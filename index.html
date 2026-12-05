@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1F3FB8">
 <meta name="description" content="Learn perspective drawing step by step, on real paper. By @perspective.sketch">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Perspective Sketch">
+<meta property="og:title" content="Perspective Sketch: learn perspective drawing step by step">
+<meta property="og:description" content="On real paper, one line at a time. Lessons for adults and kids. By @perspective.sketch">
+<meta property="og:url" content="https://ardacubuk22-blip.github.io/perspective-sketch/">
+<meta property="og:image" content="https://ardacubuk22-blip.github.io/perspective-sketch/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A room drawn step by step in one-point perspective">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Perspective">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -967,6 +981,13 @@ body.kid .app.full .btn.primary:hover,body.kid .app.full .btn.ok:hover{backgroun
 body.kid .app.full .btn.primary:active,body.kid .app.full .btn.ok:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #2E2F33}
 body.kid .app.full .btn.ghost{background:#F7F5F0;color:#2E2F33;border:2px solid #2E2F33;box-shadow:none}
 body.kid .app.full .btn.ghost:active{transform:translate(1px,1px)}
+
+/* stage 1: touch targets of at least 44px */
+.btn.small{min-height:44px}
+.codelink{min-height:44px}
+.consent{min-height:44px}
+.consent input{width:24px;height:24px;margin-top:0}
+input[aria-label="Promo code"]{min-height:44px}
 </style>
 </head>
 <body>
@@ -1083,7 +1104,7 @@ function box2(){const g=box2geo(),{hy,V1,V2,F0,F1,L0,L1,R0,R1,K}=g;
     {title:'The nearest corner',text:'Draw one vertical line below the horizon. This is the corner of the box closest to you.',tip:'only verticals stay straight',shapes:[L(F0,F1)]},
     {title:'Connect to both VPs',text:'From the top and the bottom of that line, draw light lines to both vanishing points.',tip:'four guide lines',shapes:[G(F0,V1),G(F1,V1),G(F0,V2),G(F1,V2)]},
     {title:'Set the width',text:'Pick how wide each side is and draw two more verticals. Ink the edges between them.',tip:'the box now has two faces',shapes:[L(L0,L1),L(R0,R1),L(F0,L0),L(F1,L1),L(F0,R0),L(F1,R1)]},
-    {title:'Close the top',text:'From the top of each new edge, draw a line to the opposite VP. Where they cross is the back corner of the top.',tip:'cross the lines, find the corner',shapes:[G(K,V2),G(K,V1),L(L0,K),L(R0,K)]},
+    {title:'Close the top',text:'Put your ruler on each VP and the top of the opposite new edge; draw a guide through it. Where the guides cross is the back corner; ink both back top edges.',tip:'cross the lines, find the corner',shapes:[G(K,V2),G(K,V1),L(L0,K),L(R0,K)]},
     {title:'Shade it',text:'Shade the right side and give the top a light tone. That is a box in two-point perspective.',tip:'one light, one shadow',shapes:[P([F0,R0,R1,F1]),P([F0,L0,K,R0],'shadeLight')]}
   ]}
 function house(){const {hy,V1,V2,F0,F1,L0,L1,R0,R1}=box2geo();
@@ -1210,7 +1231,7 @@ const KIDS={
     ['The front corner','Draw a straight line going down. That is the corner of the block.',''],
     ['Lines to both dots','Draw lines from the top and the bottom of the corner to both dots.',''],
     ['The sides','Draw two more lines going down for the sides.',''],
-    ['The top','From the new tops, draw lines to the other dot. Where they cross is the back corner.','criss-cross!'],
+    ['The top','From each magic dot, draw a soft line through the top of the new standing-up line on the other side. Trace the back edges to the crossing.','criss-cross! ruler on the dot first'],
     ['Color it','Color one side and the top. Your toy block is done!','']]},
   house:{title:'Dream House',steps:[
     ['Start with a block','Draw the toy block again, but without the top.',''],
@@ -1330,7 +1351,7 @@ function rocket(){const hy=238,V1=[8,hy],V2=[392,hy],F0=[200,120],F1=[200,262];
     {title:'Flames and shade',text:'Draw zigzag flames under the rocket and shade the right side. Three, two, one, lift off!',tip:'',shapes:[...fl.slice(1).map((p,i)=>L(fl[i],p)),P([F0,R0,R1,F1]),P([Ap,F0,R0],'shadeLight')]}
   ]}
 
-function treehouse(){const hy=70,V=[315,hy],t=.3,d=p=>lerp(p,V,t);
+function treehouse(){const hy=70,V=[315,hy],t=25/95,d=p=>lerp(p,V,t);
   const A=[120,120],B=[220,120],C=[220,190],Dd=[120,190],Pk=[170,72];
   const Pk2=d(Pk),B2=d(B),C2=d(C);
   const tr0=[150,190],tr1=[188,190],trb0=[140,292],trb1=[198,292];
@@ -1339,7 +1360,8 @@ function treehouse(){const hy=70,V=[315,hy],t=.3,d=p=>lerp(p,V,t);
     {title:'The house front',text:'Draw a square facing you, one side at a time. This is the front wall of the little house.',tip:'',shapes:rectL(A,B,C,Dd)},
     {title:'The roof front',text:'Mark the middle above the square and draw the roof: one line from the peak to each top corner.',tip:'',shapes:[D(Pk,''),L(Pk,A),L(Pk,B)]},
     {title:'Lines to the VP',text:'Put your ruler on the VP and draw light lines to the roof peak, the top right corner and the bottom right corner.',tip:'',shapes:[G(V,Pk),G(V,B),G(V,C)]},
-    {title:'Depth of the house',text:'Choose the depth. Draw the back edge of the roof from the peak, the back roof edge and the back wall edge straight down. Ink the edges that go back.',tip:'',shapes:[L(Pk,Pk2),L(Pk2,B2),L(B2,C2),L(B,B2),L(C,C2)]},
+    {title:'Measure the depth',text:'Halve the top edge twice. Measure that quarter on the paper, right of the top right corner; draw a vertical there between the two guides and ink both guides (to the VP) up to it.',tip:'measure on the paper, never along the guide',shapes:[M([145,114],[145,126]),M([170,114],[170,126]),M([195,114],[195,126]),M([220,128],[245,128],'1/4'),L(B2,C2),L(B,B2),L(C,C2)]},
+    {title:'Back of the roof',text:'From the top of the new vertical, draw a slanted line parallel to the right roof edge, up to the peak guide. Then ink the ridge back to the peak.',tip:'slanted follows the roof slope; the ridge runs to the VP but lies on the horizon, so it looks flat',shapes:[L(B2,Pk2),L(Pk,Pk2)]},
     {title:'The trunk and the ground',text:'Under the house, draw the tree trunk: two lines going down, a little wider at the bottom. Then draw a flat ground line under the tree.',tip:'trees are not perfectly straight',shapes:[L(tr0,trb0),L(tr1,trb1),Th([78,292],[226,292])]},
     {title:'Door and window',text:'Draw a door on the front wall and a small square window next to it.',tip:'',shapes:[L([135,190],[135,150]),L([135,150],[158,150]),L([158,150],[158,190]),...rectL([180,140],[205,140],[205,162],[180,162])]},
     {title:'The ladder',text:'Draw two straight lines for the ladder, from the ground up to the door, then the steps across.',tip:'',shapes:[L([96,292],[132,190]),L([118,292],[154,190]),...[272,250,228,206].map(y=>{const f=(292-y)/102;return Th([96+36*f,y],[118+36*f,y])})]},
@@ -1413,22 +1435,24 @@ function bedroom(){const hy=130,V=[240,hy],ER=8;
   const wl=232.5,wr=277.5;
   const dt=[300,100],dn=1.5,df=2.2,d1b=lerp(V,p3,dn),d1t=lerp(V,dt,dn),d2b=lerp(V,p3,df),d2t=lerp(V,dt,df),knob=lerp(V,[300,145],2.05);
   const r1=[wl,190],r2=[wr,190],a1=lerp(V,r1,1.35),a2=lerp(V,r2,1.35),b1=lerp(V,r1,2.2),b2=lerp(V,r2,2.2);
-  const fl=lerp(V,bw0,1.3),fr=lerp(V,bw1,1.3);
+  const fc=2/(1+1/1.7),fl=lerp(V,bw0,fc),fr=lerp(V,bw1,fc),X15=s=>Object.assign(s,{until:15});
   return [
     {title:'Eye level and VP',text:'Draw the horizon across the middle of the page and put the vanishing point a little right of the centre. You are standing in the doorway, looking into the room.',tip:'the horizon is the height of your eyes',shapes:[G([10,hy],[390,hy]),T([22,hy-8],'horizon','hor'),D(V,'VP')]},
     {title:'The back wall',text:'Draw a rectangle around the vanishing point, one side at a time: top, right, bottom, left. Two sides are horizontal, two are vertical. This is the far wall of the bedroom.',tip:'the VP sits inside the wall',shapes:[L(p1,p2),L(p2,p3),U(L(p3,p4)),U(L(p4,p1))]},
     {title:'Walls, floor and ceiling',text:'Put your ruler on the VP and on one corner of the wall. Draw a light line from the VP to the corner, then keep going in ink to the edge of the page. Do this for all four corners.',tip:'start at the VP, pass the corner, keep going',shapes:[G(V,p1),L(p1,ext(V,p1)),G(V,p2),L(p2,ext(V,p2)),G(V,p3),L(p3,ext(V,p3)),G(V,p4),U(L(p4,ext(V,p4)))]},
     {title:'Measure the wall',text:'Everything in this room is measured from the back wall. Find the middle of the bottom edge, then the middle of each half: 4 equal parts. Do the same on the left edge.',tip:'halve, then halve again',shapes:[...[120,165,210,255,300].map(tx),...[70,100,130,160,190].map(ty)]},
-    {title:'The bed against the wall',text:'The bed is 2 parts wide and 1 part high. On the back wall, draw a horizontal line at the first mark from the floor, 2 parts long. Then a vertical line down to the floor.',tip:'2 parts wide, 1 part high',shapes:[M([120,202],[210,202],'2 parts'),M([106,160],[106,190],'1 part'),L(bw0,bw1),L(bw1,bw2)]},
+    {title:'The bed against the wall',text:'From the first left-edge mark above the floor, draw a horizontal line to above the second bottom-edge mark. Then draw a vertical line down to the floor.',tip:'2 parts wide (bottom edge), 1 part high (left edge)',shapes:[M([120,202],[210,202],'2 parts'),M([106,160],[106,190],'1 part'),L(bw0,bw1),L(bw1,bw2)]},
     {title:'Bed lines from the VP',text:'Put your ruler on the VP. Draw three light lines through the three corners of the bed and out into the room. The bed will grow along these lines.',tip:'everything that goes back runs to the VP',shapes:[G(V,lerp(V,bw1,1.95)),G(V,lerp(V,bw2,1.95)),G(V,lerp(V,bw0,1.95))]},
     {title:'The foot of the bed',text:'Choose how long the bed is. Draw a vertical line between the two right-hand guide lines. From its top and its bottom, draw horizontal lines to the left wall. Close the foot with a vertical line.',tip:'verticals stay vertical, horizontals stay parallel to the horizon',shapes:[L(ftr,fbr),L(ftr,ftl),L(fbr,fbl),L(ftl,fbl)]},
     {title:'Ink the sides of the bed',text:'Ink the three edges that run back to the wall, along the guide lines: the top right edge, the bottom right edge and the top edge on the left wall.',tip:'three edges, all pointing to the VP',shapes:[L(bw1,ftr),L(bw2,fbr),L(bw0,ftl)]},
     {title:'Erase what the bed hides',text:'The bed stands in front of the wall. Erase the lines you can no longer see: the floor line behind the bed, the bottom of the wall corner, and the floor line of the left wall beside the bed.',tip:'what is behind disappears',shapes:[X([120,190],[210,190]),X([120,160],[120,190]),X(p4,fbl),Sx(L([210,190],p3)),Sx(L(p1,[120,160])),Sx(L(fbl,ext(V,p4)))]},
-    {title:'The window',text:'On the floor line, find the middle of part 3 and the middle of part 4. Go straight up from both marks. The window starts at the top quarter mark and ends at the bottom quarter mark: two vertical and two horizontal lines.',tip:'the wall faces you, so no VP here',shapes:[tx(wl),tx(wr),ty(100),ty(160),L([wl,160],[wl,100]),L([wl,100],[wr,100]),L([wr,100],[wr,160]),L([wr,160],[wl,160])]},
+    {title:'The window',text:'Above the middles of parts 3 and 4 (bottom edge), draw two verticals between the left-edge marks just below the top and just above the floor. Join them with two horizontals.',tip:'the wall faces you, so no VP here',shapes:[tx(wl),tx(wr),ty(100),ty(160),L([wl,160],[wl,100]),L([wl,100],[wr,100]),L([wr,100],[wr,160]),L([wr,160],[wl,160])]},
     {title:'Window bars',text:'Draw a vertical bar straight up from the middle of the window. The horizontal bar sits exactly on the horizon, because the horizon is at half the wall.',tip:'the cross is on the marks you measured',shapes:[Th([255,100],[255,160]),Th([wl,130],[wr,130])]},
     {title:'The door on the right wall',text:'A door is three quarters of the wall high. From the VP, draw a light line through the top quarter mark on the right corner and along the right wall. Draw two vertical lines from the floor line up to it, then ink the top of the door. Add a small handle.',tip:'the door gets taller as it comes closer',shapes:[M([294,100],[306,100]),G(V,lerp(V,dt,2.45)),L(d1b,d1t),L(d2b,d2t),L(d1t,d2t),E(knob,2.6,3.6)]},
     {title:'The rug',text:'The rug is as wide as the window. From the VP, draw two light lines through the same two marks on the floor line. Draw two horizontal lines between them for the far and the near end, then ink the two sides.',tip:'same marks, same width',shapes:[tx(wl),tx(wr),G(V,lerp(V,r1,2.3)),G(V,lerp(V,r2,2.3)),L(a1,a2),L(b1,b2),L(a1,b1),L(a2,b2)]},
-    {title:'Headboard, blanket and shade',text:'On the wall, draw the headboard: half a part high and as wide as the bed, one vertical and one horizontal line. Draw a horizontal line across the bed for the folded blanket. Then shade the side of the bed and give the rug a light tone.',tip:'light comes from the window',shapes:[M([218,145],[218,160],'half'),L([210,160],[210,145]),L([210,145],[120,145]),Th(fl,fr),P([bw1,ftr,fbr,bw2]),P([a1,a2,b2,b1],'shadeLight')]}
+    {title:'The headboard',text:'From the bed\'s top right corner at the wall, draw a vertical line up half a part, then a horizontal line left to the wall\'s left edge.',tip:'half a part = halve the gap between the first two left-edge marks above the floor',shapes:[M([218,145],[218,160],'half'),L([210,160],[210,145]),L([210,145],[120,145])]},
+    {title:'The folded blanket',text:'Draw a light X corner to corner on the bed top (slanted, for measuring only). Through the crossing, draw a horizontal line across the bed.',tip:'the crossing is the middle in perspective. Rub out the X after',shapes:[X15(G(bw0,ftr)),X15(G(bw1,ftl)),Th(fl,fr)]},
+    {title:'Shade it',text:'Shade the side of the bed and give the rug a light tone. Your cozy bedroom is done!',tip:'keep the shading soft',shapes:[P([bw1,ftr,fbr,bw2]),P([a1,a2,b2,b1],'shadeLight')]}
   ]}
 function bookshelf(){const hy=60,V=[320,hy],K=11/13,ER=11;
   const bk=p=>lerp(V,p,K),U=(s,n=ER)=>Object.assign(s,{until:n}),Sx=s=>Object.assign(s,{silent:true}),X=(a,b)=>({t:'l',a,b,k:'erase'});
@@ -1493,16 +1517,18 @@ Object.assign(KIDS,{
     ['The back wall','Draw a big box around the dot: top, side, bottom, side. That is the far wall.',''],
     ['The room','Put your ruler on the dot. Draw a line through each corner of the wall, all the way to the edge of the paper.','start at the dot'],
     ['Measure the wall','Find the middle of the bottom line. Then the middle of each half. Now it has 4 equal parts! Do the same on the left side.','measure, do not guess'],
-    ['The bed on the wall','The bed is 2 parts wide and 1 part tall. Draw a flat line and a standing-up line on the wall.','2 wide, 1 tall'],
+    ['The bed on the wall','Start at the first left mark above the floor. Draw a flat line to above the second bottom mark, then a standing-up line down to the floor.','2 wide, 1 tall'],
     ['Bed lines','Draw three soft lines from the dot through the corners of the bed, out into the room.','start at the dot'],
     ['The end of the bed','Draw a standing-up line between the soft lines. Draw flat lines over to the left wall, and close the end of the bed.',''],
     ['The sides of the bed','Draw over the three soft lines between the wall and the end of the bed.','they all point to the dot'],
     ['Rub out','The bed is in front now. Rub out the lines hiding behind the bed.','what is behind disappears'],
-    ['The window','Find the middle of part 3 and part 4. Go straight up and draw the window between the quarter marks.',''],
+    ['The window','Above the middles of bottom parts 3 and 4, draw two standing-up lines between the side marks. Join them with flat lines.','use the side marks just below the top and just above the floor'],
     ['Window cross','Draw a line up the middle and a flat line across. The flat one sits on the sky line!',''],
     ['The door','Draw a soft line from the dot along the right wall. Draw two standing-up lines up to it, then the top of the door. Add a little handle.','the door looks bigger near you'],
     ['The rug','Draw two soft lines from the dot through the window marks. Draw two flat lines between them and you have a rug.','as wide as the window'],
-    ['Headboard and blanket','Draw the headboard on the wall behind the bed. Draw a flat line on the bed for the blanket and color the side of the bed. Good night!','']]},
+    ['The headboard','Cut the first part above the floor in half. From the bed\'s top corner, draw a standing-up line that high, then a flat line to the wall.','as wide as the bed'],
+    ['The blanket fold','Draw a soft X on the bed top. Through the crossing, draw a flat line across. Rub out the X.','the X finds the middle'],
+    ['Shade and color','Color the side of the bed a little darker. Give the rug a soft color. Good night!','there is no wrong color']]},
   robot:{title:'Box Robot',steps:[
     ['Line and dot','Draw the sky line up high and put the magic dot on the right side.','we look down at the robot'],
     ['The tummy','Draw a big box shape facing you, one side at a time. That is the robot tummy!',''],
@@ -1545,7 +1571,8 @@ Object.assign(KIDS,{
     ['The little house','Draw a square for the front of the house.',''],
     ['The roof','Put a dot above the middle and draw the roof to both top corners.',''],
     ['Soft lines','Draw soft lines from the magic dot to the roof tip and two corners.','start at the dot'],
-    ['Make it deep','Draw the back of the roof and the side wall along the soft lines.',''],
+    ['How deep?','Copy one small piece to the right of the top right corner. Draw a standing-up line there and trace the soft lines to it.','cut the top line in half twice for the piece'],
+    ['The roof goes back','From the top of the new standing-up line, draw a line like the front roof edge to the soft line. Trace the soft line back to the peak.','same slope as the front roof'],
     ['Trunk and ground','Draw the trunk under the house, a bit wider at the bottom, and a flat ground line.',''],
     ['Door and window','Draw a door and a small window on the front.',''],
     ['The ladder','Draw a ladder from the ground up to the door.',''],
@@ -1650,7 +1677,7 @@ function kblock(){const {hy,V1,V2,F0,F1,L0,L1,R0,R1,K:Kc}=box2geo();
     K('The front corner','Draw one standing-up line under the sky line. This is the corner closest to you.','',[L(F0,F1)]),
     K('Lines to both dots','From each dot, draw soft lines to the top and the bottom of the corner.','start at a dot',[G(V1,F0),G(V1,F1),G(V2,F0),G(V2,F1)]),
     K('The two sides','Draw a standing-up line on each side. Ink the edges between them.','',[L(L0,L1),L(R0,R1),L(F0,L0),L(F1,L1),L(F0,R0),L(F1,R1)]),
-    K('Close the top','Draw two soft lines across from the dots. Where they cross is the back corner. Now it is a toy block!','',[G(V2,Kc),G(V1,Kc),L(L0,Kc),L(R0,Kc)])
+    K('Close the top','From each magic dot, draw a soft line through the top of the new standing-up line on the other side. Trace the back edges to the crossing. Toy block!','',[G(V2,Kc),G(V1,Kc),L(L0,Kc),L(R0,Kc)])
   ]}
 function kbus(){const hy=110,V1=[6,hy],V2=[394,hy],F0=[288,130],F1=[288,196];
   const L0=atX(F0,V1,120),L1=atX(F1,V1,120),R0=atX(F0,V2,344),R1=atX(F1,V2,344),Kc=inter(L0,V2,R0,V1);
@@ -1693,7 +1720,7 @@ let player=null;
 function hush(){try{if(player){player.pause();player=null}}catch(e){}}
 function play(key,force){
   if(!S.voice&&!force)return;hush();
-  try{player=new Audio('audio/'+key+'.mp3?v=10');const p=player.play();if(p&&p.catch)p.catch(()=>toast('Tap the speaker to hear the voice'))}catch(e){}
+  try{player=new Audio('audio/'+key+'.mp3?v=11');const p=player.play();if(p&&p.catch)p.catch(()=>toast('Tap the speaker to hear the voice'))}catch(e){}
 }
 /* line types: every new line is named as vertical, horizontal (parallel to the horizon), going to a VP, or slanted */
 function lineKinds(l,i){
