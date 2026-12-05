@@ -1120,6 +1120,89 @@ body.kid .app.full .btn.primary:hover,body.kid .app.full .btn.ok:hover{backgroun
 body.kid .app.full .btn.primary:active,body.kid .app.full .btn.ok:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #2E2F33}
 body.kid .app.full .btn.ghost{background:#F7F5F0;color:#2E2F33;border:2px solid #2E2F33;box-shadow:none}
 body.kid .app.full .btn.ghost:active{transform:translate(1px,1px)}
+/* ===== v30 Atelier skin (adults): colourful, artistic, warm ===== */
+body:not(.kid){--ink:#12283E;--muted:#5E6B7A;--bg:#F7EFE2;--surface:#FFFDF8;--line:#E7DAC4;
+ --c-coral:#FF5D4F;--c-ochre:#FFB627;--c-teal:#1FA6A0;--c-pink:#E8438A;--c-sky:#4FA3D9;--c-navy:#12283E;
+ --accent:#FF5D4F;--accent-deep:#C9392D;--accent-ink:#fff;--accent-soft:#FFE3DD;
+ background:radial-gradient(900px 520px at 105% -8%,rgba(255,182,39,.38),transparent 62%),radial-gradient(760px 520px at -12% 18%,rgba(31,166,160,.26),transparent 60%),radial-gradient(700px 600px at 110% 75%,rgba(232,67,138,.20),transparent 60%),var(--bg);background-attachment:fixed}
+body:not(.kid) h1,body:not(.kid) h2,body:not(.kid) .brand{font-family:'Bricolage Grotesque','Instrument Sans',sans-serif;letter-spacing:-.01em}
+body:not(.kid) h1,body:not(.kid) .lu-head h2,body:not(.kid) .hn-body h1{font-weight:800}
+/* header */
+body:not(.kid) .brand{font-weight:800}
+body:not(.kid) .brand svg{border-radius:12px;box-shadow:0 3px 0 var(--c-navy)}
+body:not(.kid) .chip{background:#fff;border:2px solid var(--c-navy);box-shadow:0 3px 0 var(--c-navy);font-weight:700}
+/* hero card: ink-navy with colourful brush shapes */
+body:not(.kid) .hero-next{position:relative;overflow:hidden;background:var(--c-navy);border:0;border-radius:28px;box-shadow:0 8px 0 #0A1826,0 18px 30px -12px rgba(18,40,62,.45);padding:12px 12px 18px;color:#fff}
+body:not(.kid) .hero-next::before{content:"";position:absolute;right:-60px;top:-50px;width:230px;height:230px;border-radius:46% 54% 60% 40%/50% 40% 60% 50%;background:var(--c-ochre);opacity:.95}
+body:not(.kid) .hero-next::after{content:"";position:absolute;left:-40px;bottom:-70px;width:200px;height:200px;border-radius:58% 42% 40% 60%/45% 55% 45% 55%;background:var(--c-pink);opacity:.9}
+body:not(.kid) .hero-next>*{position:relative;z-index:1}
+body:not(.kid) .hn-art{border-radius:20px;border:3px solid #fff;box-shadow:0 6px 0 rgba(0,0,0,.25);transform:rotate(-1.4deg);background:#FFFDF8}
+body:not(.kid) .hn-tag{background:var(--c-coral);color:#fff;border:2px solid #fff;font-weight:800;letter-spacing:.04em}
+body:not(.kid) .hn-body h1{color:#fff;font-size:30px;line-height:1.08;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+body:not(.kid) .btn.primary{background:var(--c-coral);color:#fff;box-shadow:0 5px 0 var(--accent-deep);border-radius:16px;font-weight:800}
+body:not(.kid) .btn.primary:active{box-shadow:0 1px 0 var(--accent-deep)}
+body:not(.kid) .hero-next .btn.primary{background:var(--c-ochre);color:var(--c-navy);box-shadow:0 5px 0 #B77F00}
+/* units: each its own colour */
+body:not(.kid) .lunit{--uc:var(--c-teal);--ut:#D6F1EF;background:var(--ut);border-radius:28px;padding:14px 12px 16px;border:2px solid var(--uc);position:relative}
+body:not(.kid) .lunit.u2{--uc:var(--c-coral);--ut:#FFE6E0}
+body:not(.kid) .lunit.u3{--uc:var(--c-pink);--ut:#FCDDEB}
+body:not(.kid) .lu-head h2{font-size:23px;color:var(--c-navy)}
+body:not(.kid) .lunit .lu-head h2::before{width:14px;height:14px;border-radius:50%;background:var(--uc)!important;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--uc)}
+body:not(.kid) .lu-c{background:var(--uc);color:#fff;border:0;font-weight:800}
+body:not(.kid) .lt-art{background:#FFFDF8;border:2.5px solid var(--c-navy);border-radius:18px;box-shadow:0 4px 0 var(--c-navy)}
+body:not(.kid) .ltile:hover .lt-art{transform:translateY(-3px) rotate(-.8deg);box-shadow:0 7px 0 var(--c-navy)}
+body:not(.kid) .ltile.current .lt-art{border-color:var(--uc);box-shadow:0 0 0 4px var(--uc),0 7px 0 var(--c-navy)}
+body:not(.kid) .lt-t{font-weight:700;color:var(--c-navy)}
+body:not(.kid) .ltile.locked .lt-art{filter:saturate(.7)}
+body:not(.kid) .lt-b.cur{background:var(--uc)!important;color:#fff}
+body:not(.kid) .ltile.soon .lt-art{background:transparent;border:2.5px dashed var(--uc);box-shadow:none;color:var(--uc);font-weight:800}
+/* mission */
+body:not(.kid) .mission,body:not(.kid) [class*="mission"]{border-radius:20px}
+/* studio (Draw tab) */
+body:not(.kid) .studio{background:var(--c-navy);color:#fff;border:0;border-radius:28px;box-shadow:0 8px 0 #0A1826}
+body:not(.kid) .studio::before{content:"";position:absolute;right:-50px;top:-60px;width:210px;height:210px;border-radius:50%;background:var(--c-teal);opacity:.9}
+body:not(.kid) .studio::after{content:"";position:absolute;right:70px;bottom:-70px;width:150px;height:150px;border-radius:50%;background:var(--c-ochre);opacity:.9}
+body:not(.kid) .studio>*{position:relative;z-index:1}
+body:not(.kid) .studio h1,body:not(.kid) .studio .studio-sub,body:not(.kid) .studio .eyebrow{color:#fff}
+body:not(.kid) .studio .eyebrow{color:var(--c-ochre)}
+body:not(.kid) .studio .how li,body:not(.kid) .studio-stats span{color:#fff}
+body:not(.kid) .libsec:nth-of-type(odd) .dcard{background:#E3F5F3;border-color:var(--c-teal)}
+body:not(.kid) .libsec:nth-of-type(even) .dcard{background:#FFF0C9;border-color:var(--c-ochre)}
+body:not(.kid) .dcard{border:2.5px solid var(--c-navy);border-radius:22px;box-shadow:0 5px 0 var(--c-navy)}
+body:not(.kid) .dprev .paper{background:#FFFDF8;border-radius:14px}
+body:not(.kid) .lshead h2{font-size:24px;color:var(--c-navy)}
+/* bottom nav: dark pill, coral active */
+body:not(.kid) .tabs{background:var(--c-navy);border:0;border-radius:26px;box-shadow:0 8px 0 #0A1826,0 14px 30px -10px rgba(0,0,0,.5);left:12px;right:12px;bottom:12px;padding:6px 8px;-webkit-backdrop-filter:none;backdrop-filter:none}
+body:not(.kid) .tabs button{color:#B9C6D6}
+body:not(.kid) .tabs button:hover{color:#fff}
+body:not(.kid) .tabs button[aria-current="page"]{background:var(--c-coral);color:#fff}
+@media (min-width:720px){body:not(.kid) .tabs{left:50%;right:auto;bottom:16px}}
+/* desktop: Squiggle-style sidebar */
+@media (min-width:1000px){
+ body:not(.kid) .tabs{left:0;top:0;bottom:0;right:auto;transform:none;width:216px;border-radius:0 28px 28px 0;box-shadow:6px 0 0 #0A1826;padding:26px 14px}
+ body:not(.kid) .tabs div{max-width:none;margin:0;display:flex;flex-direction:column;gap:8px}
+ body:not(.kid) .tabs button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:12px 14px;border-radius:999px}
+ body:not(.kid) .app{margin-left:max(240px,calc(50% - 360px + 108px));max-width:760px;padding-bottom:40px}
+}
+/* lesson player keeps calm paper */
+body:not(.kid) .app.lessonv .hero-next::before,body:not(.kid) .app.lessonv .hero-next::after{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body:not(.kid){--bg:#0E1A28;--surface:#16273A;--ink:#F3EBDD;--muted:#A5B3C3;--line:#2A3E55;background:radial-gradient(800px 500px at 105% -8%,rgba(255,182,39,.18),transparent 62%),radial-gradient(700px 500px at -12% 18%,rgba(31,166,160,.18),transparent 60%),var(--bg)}
+ :root:not([data-theme="light"]) body:not(.kid) .lunit{--ut:#16273A}:root:not([data-theme="light"]) body:not(.kid) .lu-head h2,:root:not([data-theme="light"]) body:not(.kid) .lt-t,:root:not([data-theme="light"]) body:not(.kid) .lshead h2{color:#F3EBDD}
+ :root:not([data-theme="light"]) body:not(.kid) .libsec .dcard{background:#16273A!important;color:#F3EBDD}}
+/* v30 fixes */
+body:not(.kid) .hero-next::before{right:-80px;top:-90px;width:190px;height:190px}
+body:not(.kid) .hero-next::after{left:-70px;bottom:-90px;width:170px;height:170px}
+body:not(.kid) .hn-body h1{font-family:'Bricolage Grotesque',sans-serif;position:relative;z-index:2}
+body:not(.kid) .mtile{background:#FFF0C9;border:2.5px solid var(--c-navy);border-left-width:2.5px;border-radius:22px;box-shadow:0 5px 0 var(--c-navy)}
+body:not(.kid) .mtile .mt-art{background:#FFFDF8;border:2px solid var(--c-navy);border-radius:12px}
+body:not(.kid) .mtile *{color:var(--c-navy)}
+body:not(.kid) .mtile .mt-end *{color:inherit}
+body:not(.kid) .studio .how li{background:rgba(255,255,255,.14);color:#fff;border:2px solid rgba(255,255,255,.4);border-radius:16px}
+body:not(.kid) .studio .how li *{color:#fff}
+body:not(.kid) .studio .how li span{background:var(--c-ochre);color:var(--c-navy)}
+body:not(.kid) .studio-stats span,body:not(.kid) .studio-stats b{color:#fff}
+body:not(.kid) .studio-stats b{color:var(--c-ochre);font-size:1.15em}
+body:not(.kid) .studio::after{right:-60px;bottom:-110px;width:150px;height:150px}
 </style>
 </head>
 <body>
