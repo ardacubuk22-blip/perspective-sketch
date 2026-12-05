@@ -128,6 +128,35 @@ body.kid .app.lessonv .segs i{background:#F1E4BE}
 .onb2-street{height:clamp(130px,30vw,200px);object-fit:cover;object-position:center 60%}
 .whocard.kid img{object-position:20% center}
 @media (min-width:760px){.whocard{grid-template-columns:44% 1fr;min-height:150px}.whocard b{font-size:23px}.whocard b em{display:block;font-size:.8em}}
+
+/* talk room v29 */
+body.kid #tab-talk{display:none}
+.thead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tme{display:flex;align-items:center;gap:10px}.tme b{display:block;font-size:17px}.tme small{color:var(--muted)}
+.ttopic{display:grid;gap:2px;padding:12px 14px;border:3px solid #1D2B4F;border-radius:18px;background:#FFE066;color:#1D2B4F;box-shadow:0 4px 0 #1D2B4F}
+.ttopic span{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.ttopic b{font-size:17px;line-height:1.25}
+.trules{font-size:13px;color:var(--muted);margin:0}
+.tdemo{font-size:13px;margin:0;padding:8px 12px;border-radius:12px;background:#FFF3C4;color:#1D2B4F}
+.tlist{display:flex;flex-direction:column;gap:12px;min-height:260px;max-height:46vh;overflow-y:auto;padding:12px;border:3px solid #1D2B4F;border-radius:20px;background:#F2FAFF;scroll-behavior:smooth}
+.tmsg{display:flex;gap:8px;align-items:flex-end;max-width:92%}
+.tmsg.me{flex-direction:row-reverse;align-self:flex-end}
+.tav{flex:none;border-radius:50%;display:block}
+.tbub{position:relative;background:#fff;border:2.5px solid #1D2B4F;border-radius:18px 18px 18px 4px;padding:6px 12px 8px;box-shadow:0 3px 0 #1D2B4F;min-width:80px}
+.tmsg.me .tbub{background:#FFE066;border-radius:18px 18px 4px 18px}
+.tmeta{display:flex;align-items:baseline;gap:8px;font-size:12px}.tmeta b{color:#1D2B4F}.tmeta time{color:#6B7488}
+.trep{margin-left:auto;background:none;border:0;color:#6B7488;font-size:11.5px;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+.tbub p{margin:2px 0 0;font-size:16px;line-height:1.35;overflow-wrap:anywhere;color:#1D2B4F}
+.tbub.big p{font-size:38px;line-height:1.1}
+.tstick{display:flex;gap:6px;overflow-x:auto;padding:2px 0}
+.tsb{flex:none;width:46px;height:46px;border-radius:14px;border:2.5px solid #1D2B4F;background:#fff;font-size:24px;cursor:pointer;box-shadow:0 3px 0 #1D2B4F}
+.tsb:active{transform:translateY(2px);box-shadow:0 1px 0 #1D2B4F}
+.tcomp{display:flex;gap:8px}.tcomp input{flex:1;min-width:0;height:50px;border:2.5px solid #1D2B4F;border-radius:16px;padding:0 14px;font:inherit;font-size:16px;background:#fff;color:#1D2B4F}
+.tjoin{display:grid;gap:14px}.tjoin h1{margin:0}.tlab{font-weight:800;font-size:14px}
+.tnick{height:52px;border:2.5px solid #1D2B4F;border-radius:16px;padding:0 14px;font:inherit;font-size:18px;background:#fff;color:#1D2B4F}
+.tav-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tavb{display:grid;justify-items:center;gap:4px;padding:8px 2px;border:2.5px solid transparent;border-radius:16px;background:var(--surface);cursor:pointer;font:inherit;color:inherit}
+.tavb span{font-size:12px;font-weight:700}.tavb.on{border-color:#1D2B4F;background:#FFE066;box-shadow:0 3px 0 #1D2B4F}
+.tav-grid .tav{width:56px;height:56px}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -258,7 +287,8 @@ p{margin:0}
 
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:5}
-.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+body.kid .tabs div{grid-template-columns:repeat(4,1fr);gap:6px}
 .tabs button{background:none;border:0;border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted)}
 .tabs button[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
 
@@ -1109,6 +1139,7 @@ body.kid .app.full .btn.ghost:active{transform:translate(1px,1px)}
     <button id="tab-learn" data-act="tab" data-tab="learn"><svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Learn</button>
     <button id="tab-draw" data-act="tab" data-tab="draw"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>Draw</button>
     <button id="tab-challenge" data-act="tab" data-tab="challenge"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>30 days</button>
+    <button id="tab-talk" data-act="tab" data-tab="talk"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>Talk</button>
     <button id="tab-profile" data-act="tab" data-tab="profile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
   </div>
 </nav>
@@ -2200,8 +2231,8 @@ function header(){
   <div class="stats"><span class="chip flame" title="Day streak">${I.flame}${S.streak}</span><span class="chip gemc" title="Gems">${I.gem}${S.gems}</span>${onTrial()?`<span class="chip pro" title="Pro trial days left">PRO ${daysLeft()}d</span>`:''}</div></header>`;
 }
 function setTabs(name){
-  document.getElementById('tabs').hidden=!['learn','draw','challenge','profile'].includes(name);
-  for(const t of ['learn','draw','challenge','profile']){const b=document.getElementById('tab-'+t);if(t===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+  document.getElementById('tabs').hidden=!['learn','draw','challenge','talk','profile'].includes(name);
+  for(const t of ['learn','draw','challenge','talk','profile']){const b=document.getElementById('tab-'+t);if(t===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
 }
 
 /* ---------- views ---------- */
@@ -2416,15 +2447,18 @@ function paywall(){
 /* ---------- render ---------- */
 const app=document.getElementById('app');
 function render(scrollTop,quiet){
+  if(S.mode&&view.name==='talk'&&isKid())view={name:'learn'};
+  if(view.name!=='talk')talkStop();
   document.body.classList.toggle('kid',isKid());document.body.dataset.paper=S.paper||'grid';
   const name=S.mode?view.name:'onboard';
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
   setTabs(name==='mine'?'profile':name);
-  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():vProfile();
+  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():vProfile();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
+  if(name==='talk')talkInit();
   if(scrollTop)window.scrollTo(0,0);
 }
 let toastT;
@@ -2433,6 +2467,104 @@ const sheet=document.getElementById('sheetwrap');
 function openPaywall(focusCode){sheet.innerHTML=paywall();sheet.hidden=false;const ci=sheet.querySelector('#codein');(focusCode&&ci?ci:sheet.querySelector('[data-act="gopro"]')).focus()}
 function doApply(){const inp=document.getElementById('codein');if(!inp)return;const r=applyCode(inp.value);toast(CODE_MSG[r]);if(r==='ok'){closePaywall();render()}}
 function closePaywall(){sheet.hidden=true;sheet.innerHTML=''}
+
+/* ---------- Talk room (v29): public chat for adults, cartoon avatars, no sign-up ---------- */
+const TKEY='ps-talk-v1';
+const T_SKIN=['#FFD7B5','#F2B88C','#C98E5E','#8D5A3B','#FFE0C2','#E8A87C','#6F4429','#FAD1B8'];
+const T_HAIR=['#3B2A20','#1D1D1F','#B5651D','#F2C230','#D33F49','#5B8DEF','#7B4FD6','#2E2F33'];
+const T_BG=['#FFE066','#BDE7FF','#FFD0E0','#D5F5C0','#FFD8A8','#E0D4FF','#C8F2EA','#FFC9C0'];
+const T_NAMES=['Sunny','Compass','Graphite','Pixel','Charcoal','Dot','Ruler','Sketchy'];
+const T_STICKERS=['✏️','📐','🎨','⭐','👏','😂','❤️','🤔'];
+const T_PROMPTS=['What are you drawing today?','Show-and-tell: which lesson was hardest?','Share one tip that helped your lines.','What object will you draw in perspective this week?','Where is your horizon line today?'];
+const T_BAD=/(https?:\/\/|www\.|\.com\b|\.net\b|\.ru\b|t\.me\/|@\w{3,}|fuck|shit|bitch|nigg|orospu|siktir|amk\b)/i;
+const talk={me:null,msgs:[],hidden:new Set(),err:null,busy:false,timer:null,lastId:0,lastSend:0,demo:false,joinAv:0};
+try{const m=JSON.parse(localStorage.getItem(TKEY)||'null');if(m&&m.nick&&m.cid)talk.me=m}catch(e){}
+function talkAvatar(i,size){
+  i=((+i||0)%8+8)%8;const sk=T_SKIN[i],hr=T_HAIR[(i*3+1)%8],bg=T_BG[i],st=i%4,ink='#1D2B4F';
+  const hair=[
+    `<path d="M14 34C12 14 26 8 34 8s22 6 18 26c-3-8-9-12-18-12s-15 4-20 12z" fill="${hr}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`,
+    `<path d="M13 32 15 10l9 9 8-12 8 12 9-9 2 22c-5-9-11-12-19-12s-15 3-19 12z" fill="${hr}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`,
+    `<g fill="${hr}" stroke="${ink}" stroke-width="3"><circle cx="19" cy="20" r="9"/><circle cx="32" cy="15" r="10"/><circle cx="45" cy="20" r="9"/></g>`,
+    `<g fill="${hr}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"><circle cx="32" cy="8" r="7"/><path d="M14 33C14 17 24 14 32 14s18 3 18 19c-4-8-10-11-18-11s-14 3-18 11z"/></g>`][st];
+  const mouth=[`<path d="M25 44q7 7 14 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`,
+    `<path d="M24 42h16q-1 9-8 9t-8-9z" fill="#fff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`,
+    `<ellipse cx="32" cy="46" rx="4" ry="5" fill="#C94A38" stroke="${ink}" stroke-width="3"/>`,
+    `<path d="M26 45q8 5 14-3" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`][(i+st)%4];
+  return `<svg class="tav" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${T_NAMES[i]} avatar"><circle cx="32" cy="32" r="31" fill="${bg}"/><circle cx="32" cy="36" r="19" fill="${sk}" stroke="${ink}" stroke-width="3"/>${hair}<circle cx="25" cy="36" r="2.8" fill="${ink}"/><circle cx="39" cy="36" r="2.8" fill="${ink}"/><circle cx="24" cy="35" r="1" fill="#fff"/><circle cx="38" cy="35" r="1" fill="#fff"/><circle cx="20" cy="42" r="3" fill="#FF8FB1" opacity=".55"/><circle cx="44" cy="42" r="3" fill="#FF8FB1" opacity=".55"/>${mouth}</svg>`;
+}
+function talkClean(s){return String(s||'').replace(/[\u0000-\u001f<>]/g,' ').replace(/\s+/g,' ').trim()}
+function talkOk(s){return !T_BAD.test(s)}
+function talkTime(t){try{const d=new Date(t);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function vTalk(){
+  if(!talk.me)return vTalkJoin();
+  const topic=T_PROMPTS[Math.floor(Date.now()/86400000)%T_PROMPTS.length];
+  return `<header class="thead"><div class="tme">${talkAvatar(talk.me.av,40)}<div><b>${esc(talk.me.nick)}</b><small>Talk room</small></div></div><button class="btn ghost small" data-act="tleave" aria-label="Change name and avatar">Change</button></header>
+  <section class="ttopic"><span>Today's question</span><b>${esc(topic)}</b></section>
+  <p class="trules">Be kind. No links, no personal info. Report anything that feels off.</p>
+  ${talk.demo?`<p class="tdemo">The room is warming up. You can try it here, but only you can see these messages for now.</p>`:''}
+  <div class="tlist" id="tlist" role="log" aria-live="polite">${talkListHTML()}</div>
+  <div class="tstick" aria-label="Stickers">${T_STICKERS.map(s=>`<button type="button" class="tsb" data-act="tsticker" data-s="${s}" aria-label="Send sticker ${s}">${s}</button>`).join('')}</div>
+  <form class="tcomp" id="tcomp" autocomplete="off"><input id="tinput" maxlength="280" placeholder="Say something about perspective..." aria-label="Message"><button class="btn primary" type="submit" data-act="tsend">Send</button></form>`;
+}
+function vTalkJoin(){
+  return `<div class="tjoin"><h1>Join the talk room</h1><p class="studio-sub">Pick a name and a character. No sign-up, no email.</p>
+  <label class="tlab" for="tnick">Your name</label><input id="tnick" class="tnick" maxlength="16" placeholder="2 to 16 letters" autocomplete="off">
+  <div class="tlab">Your character</div><div class="tav-grid">${T_NAMES.map((n,i)=>`<button type="button" class="tavb${i===talk.joinAv?' on':''}" data-act="tpick" data-i="${i}" aria-pressed="${i===talk.joinAv}" aria-label="${n}">${talkAvatar(i,64)}<span>${n}</span></button>`).join('')}</div>
+  <p class="trules">Everyone here is a drawing learner. Be kind. No links or personal info.</p>
+  <button class="btn primary wide" data-act="tjoin">Enter the room</button></div>`;
+}
+function talkListHTML(){
+  const rows=talk.msgs.filter(m=>!talk.hidden.has(m.id));
+  if(!rows.length)return `<p class="foot-note">${talk.busy?'Loading…':'No messages yet. Say hi!'}</p>`;
+  return rows.map(m=>{const mine=talk.me&&m.mine;const big=/^(\p{Extended_Pictographic}|⭐|❤)️?$/u.test(m.body);
+    return `<div class="tmsg${mine?' me':''}">${talkAvatar(m.av,38)}<div class="tbub${big?' big':''}"><div class="tmeta"><b>${esc(m.nick)}</b><time>${talkTime(m.at)}</time>${mine?'':`<button type="button" class="trep" data-act="trep" data-id="${m.id}" aria-label="Report message from ${esc(m.nick)}">Report</button>`}</div><p>${esc(m.body)}</p></div></div>`}).join('');
+}
+function talkPaint(stick){const l=document.getElementById('tlist');if(!l)return;const near=l.scrollHeight-l.scrollTop-l.clientHeight<90;l.innerHTML=talkListHTML();if(stick||near)l.scrollTop=l.scrollHeight}
+async function talkLoad(first){
+  if(!talk.me)return;talk.busy=first&&!talk.msgs.length;
+  try{
+    const s=await sbSession(true);if(!s)throw new Error('no session');
+    const rows=await sbReq('/rest/v1/talk_messages?select=id,created_at,uid,nick,av,body&hidden=eq.false&order=id.desc&limit=60',{},s.at);
+    talk.demo=false;talk.err=null;
+    talk.msgs=rows.reverse().map(r=>({id:r.id,at:r.created_at,nick:r.nick,av:r.av,body:r.body,mine:r.uid===s.uid}));
+  }catch(e){talk.err=e.message;if(!talk.demo){talk.demo=true;if(!talk.msgs.length)talk.msgs=[{id:'d1',at:Date.now(),nick:'Pip',av:7,body:'Welcome! What are you drawing today?',mine:false}]}}
+  talk.busy=false;
+  if(view.name==='talk'){const d=document.querySelector('.tdemo');if(talk.demo&&!d){render(false,true)}else if(!talk.demo&&d){render(false,true)}else talkPaint(first)}
+}
+function talkInit(){
+  talkStop();if(!talk.me)return;
+  talkLoad(true);talk.timer=setInterval(()=>{if(document.hidden||view.name!=='talk')return;if(!talk.demo||talk.err)talkLoad(false)},6000);
+  const l=document.getElementById('tlist');if(l)l.scrollTop=l.scrollHeight;
+  const f=document.getElementById('tcomp');if(f)f.addEventListener('submit',ev=>{ev.preventDefault();talkSend()});
+}
+function talkStop(){if(talk.timer){clearInterval(talk.timer);talk.timer=null}}
+async function talkSend(text){
+  const inp=document.getElementById('tinput');const body=talkClean(text!=null?text:(inp?inp.value:''));
+  if(!body)return;
+  if(!talkOk(body)){toast('Please keep it friendly: no links or rude words');return}
+  if(Date.now()-talk.lastSend<2500){toast('One moment, then send again');return}
+  talk.lastSend=Date.now();if(inp&&text==null)inp.value='';
+  const mine={id:'l'+Date.now(),at:Date.now(),nick:talk.me.nick,av:talk.me.av,body,mine:true};
+  if(talk.demo){talk.msgs.push(mine);talkPaint(true);return}
+  try{
+    const s=await sbSession(true);
+    await sbReq('/rest/v1/talk_messages',{method:'POST',headers:Object.assign({Prefer:'return=minimal'},JSONH),body:JSON.stringify({nick:talk.me.nick,av:talk.me.av,body})},s.at);
+    talk.msgs.push(mine);talkPaint(true);talkLoad(false);
+  }catch(e){talk.demo=true;talk.err=e.message;talk.msgs.push(mine);render(false,true);const l=document.getElementById('tlist');if(l)l.scrollTop=l.scrollHeight}
+}
+async function talkReport(id){
+  talk.hidden.add(id);talkPaint(false);toast('Thanks. We will look at it.');
+  if(talk.demo||String(id).startsWith('l'))return;
+  try{const s=await sbSession(true);await sbReq('/rest/v1/talk_reports',{method:'POST',headers:Object.assign({Prefer:'return=minimal'},JSONH),body:JSON.stringify({message_id:id})},s.at)}catch(e){}
+}
+function talkJoin(){
+  const el=document.getElementById('tnick');const nick=talkClean(el?el.value:'').slice(0,16);
+  if(nick.length<2){toast('Pick a name with at least 2 letters');return}
+  if(!talkOk(nick)){toast('Please pick a friendlier name');return}
+  talk.me={nick,av:talk.joinAv,cid:(crypto.randomUUID?crypto.randomUUID():String(Date.now()))};
+  try{localStorage.setItem(TKEY,JSON.stringify(talk.me))}catch(e){}
+  render(true);
+}
 
 function openLesson(i,lib){
   const l=(lib?LIB:PATH())[i];
@@ -2448,6 +2580,11 @@ document.addEventListener('click',e=>{
   if(a==='node'){const i=+el.dataset.i,l=PATH()[i];
     if(S.done[l.id]||i===nextIdx())openLesson(i);
     else toast(`Finish “${LT(PATH()[nextIdx()])}” first`);return}
+  if(a==='tpick'){talk.joinAv=+el.dataset.i;document.querySelectorAll('.tavb').forEach(b=>{const on=+b.dataset.i===talk.joinAv;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});return}
+  if(a==='tjoin'){talkJoin();return}
+  if(a==='tsticker'){talkSend(el.dataset.s);return}
+  if(a==='trep'){talkReport(isNaN(+el.dataset.id)?el.dataset.id:+el.dataset.id);return}
+  if(a==='tleave'){talk.me=null;talkStop();try{localStorage.removeItem(TKEY)}catch(e){};render(true);return}
   if(a==='soon'){toast('Coming soon');return}
   if(a==='lib'){openLesson(+el.dataset.i,true);return}
   if(a==='close'||a==='home'){hush();view={name:'learn'};render(true);return}
