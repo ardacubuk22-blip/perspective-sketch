@@ -1139,7 +1139,7 @@ body.kid .app.full .btn.ghost:active{transform:translate(1px,1px)}
     <button id="tab-learn" data-act="tab" data-tab="learn"><svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Learn</button>
     <button id="tab-draw" data-act="tab" data-tab="draw"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>Draw</button>
     <button id="tab-challenge" data-act="tab" data-tab="challenge"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>30 days</button>
-    <button id="tab-talk" data-act="tab" data-tab="talk"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>Talk</button>
+    <button id="tab-talk" data-act="tab" data-tab="talk"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>Club</button>
     <button id="tab-profile" data-act="tab" data-tab="profile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
   </div>
 </nav>
@@ -2498,7 +2498,7 @@ function talkTime(t){try{const d=new Date(t);return d.toLocaleTimeString([],{hou
 function vTalk(){
   if(!talk.me)return vTalkJoin();
   const topic=T_PROMPTS[Math.floor(Date.now()/86400000)%T_PROMPTS.length];
-  return `<header class="thead"><div class="tme">${talkAvatar(talk.me.av,40)}<div><b>${esc(talk.me.nick)}</b><small>Talk room</small></div></div><button class="btn ghost small" data-act="tleave" aria-label="Change name and avatar">Change</button></header>
+  return `<header class="thead"><div class="tme">${talkAvatar(talk.me.av,40)}<div><b>${esc(talk.me.nick)}</b><small>Pencil Club</small></div></div><button class="btn ghost small" data-act="tleave" aria-label="Change name and avatar">Change</button></header>
   <section class="ttopic"><span>Today's question</span><b>${esc(topic)}</b></section>
   <p class="trules">Be kind. No links, no personal info. Report anything that feels off.</p>
   ${talk.demo?`<p class="tdemo">The room is warming up. You can try it here, but only you can see these messages for now.</p>`:''}
@@ -2507,11 +2507,11 @@ function vTalk(){
   <form class="tcomp" id="tcomp" autocomplete="off"><input id="tinput" maxlength="280" placeholder="Say something about perspective..." aria-label="Message"><button class="btn primary" type="submit" data-act="tsend">Send</button></form>`;
 }
 function vTalkJoin(){
-  return `<div class="tjoin"><h1>Join the talk room</h1><p class="studio-sub">Pick a name and a character. No sign-up, no email.</p>
+  return `<div class="tjoin"><h1>Join the Pencil Club</h1><p class="studio-sub">Pick a name and a character. No sign-up, no email.</p>
   <label class="tlab" for="tnick">Your name</label><input id="tnick" class="tnick" maxlength="16" placeholder="2 to 16 letters" autocomplete="off">
   <div class="tlab">Your character</div><div class="tav-grid">${T_NAMES.map((n,i)=>`<button type="button" class="tavb${i===talk.joinAv?' on':''}" data-act="tpick" data-i="${i}" aria-pressed="${i===talk.joinAv}" aria-label="${n}">${talkAvatar(i,64)}<span>${n}</span></button>`).join('')}</div>
   <p class="trules">Everyone here is a drawing learner. Be kind. No links or personal info.</p>
-  <button class="btn primary wide" data-act="tjoin">Enter the room</button></div>`;
+  <button class="btn primary wide" data-act="tjoin">Enter the club</button></div>`;
 }
 function talkListHTML(){
   const rows=talk.msgs.filter(m=>!talk.hidden.has(m.id));
