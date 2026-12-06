@@ -1934,7 +1934,7 @@ const isKid=()=>S.mode==='kid';
 const KST={kroad:'🛣️',kgift:'🎁',khouse:'🏠',kcastle:'🏰',kblock:'🧸',kbus:'🚌',bookshelf:'📚'};
 const LT=l=>isKid()?KIDS[l.id].title:l.title;
 function ST(l,i){const s=l.steps[i];if(!isKid())return s;const k=KIDS[l.id].steps[i];return {title:k[0],text:k[1],tip:k[2]}}
-const wsURL=l=>WS+l.id+(isKid()?'-kids':'')+'.pdf';
+const wsURL=l=>WS+l.id+(isKid()&&!l.lib?'-kids':'')+'.pdf';
 
 /* narration: pre-recorded English voice files, same on every phone */
 let player=null;
@@ -2431,7 +2431,7 @@ function vLesson(){
   <div class="legend"><span><b style="background:var(--new)"></b>${isKid()?'draw this now':'this step'}</span><span><b style="background:var(--ink)"></b>${isKid()?'done lines':'ink'}</span><span><b style="background:var(--guide)"></b>${isKid()?'soft helper line':'light guide'}</span></div>
   ${isKid()?`<div class="kstrip" aria-label="All steps">${l.steps.map((_,i)=>`<div class="kst ${i<s?'done':i===s?'cur':''}"><div class="kst-p">${art(l,i,'step')}</div><span>Step ${i+1}</span></div>`).join('')}</div>`:''}
   <div class="lactions"><button class="btn ghost" data-act="prev" aria-label="Previous step" ${s===0?'disabled':''}>${I.back}</button><button class="btn ghost" data-act="replay" aria-label="Replay this step">${I.replay}</button><button class="btn ${s===n-1?'ok':'primary'}" data-act="next">${s===n-1?I.check+'I drew it':'Next step'+I.next}</button></div>
-  ${(l.lib||l.nows)?'':`<div class="extras"><a class="btn ghost small" href="${wsURL(l)}" target="_blank" rel="noopener">${I.dl}Practice sheet (PDF)</a></div>`}`;
+  ${l.nows?'':`<div class="extras"><a class="btn ghost small" href="${wsURL(l)}" target="_blank" rel="noopener">${I.dl}Practice sheet (PDF)</a></div>`}`;
 }
 function vComplete(){
   const l=curL();const gained=view.gained;
@@ -2444,7 +2444,7 @@ function vComplete(){
     <label class="upload" for="photo">${I.cam}<span>${photoURL?'Choose another photo':'Add a photo of your drawing'}</span><input id="photo" type="file" accept="image/*"></label></section>
   ${sendPanel(l)}
   <section class="panel"><h3>${isKid()?'Color it your way':'Color it (optional)'}</h3><p class="fine2">${isKid()?'Pick your own colors for every part. Tap to fill!':'Try colors on the finished drawing, then save the picture.'}</p><button class="btn ghost" data-act="color">${I.pencil}${colorsGet()[l.id]?(isKid()?'Keep coloring':'Continue coloring'):(isKid()?'Start coloring':'Open coloring')}</button></section>
-  ${(l.lib||l.nows)?'':`<section class="panel"><h3>Practice more</h3><p style="font-size:14px;color:var(--muted)">Print the sheet: trace the lines first, then draw it on your own.</p><a class="btn ghost" href="${wsURL(l)}" target="_blank" rel="noopener">${I.dl}Download practice sheet (PDF)</a></section>`}
+  ${l.nows?'':`<section class="panel"><h3>Practice more</h3><p style="font-size:14px;color:var(--muted)">Print the sheet: trace the lines first, then draw it on your own.</p><a class="btn ghost" href="${wsURL(l)}" target="_blank" rel="noopener">${I.dl}Download practice sheet (PDF)</a></section>`}
   <section class="panel"><h3>Share it</h3><p style="font-size:14px">${isKid()?'Ask a grown-up to post your drawing and tag us. We feature the best ones!':'Post your drawing and tag the page. The best ones get featured.'}</p>
     <div class="copyrow"><code id="tagtext">#perspectivesketch @perspective.sketch</code><button class="iconbtn" data-act="copy" aria-label="Copy tags">${I.copy}</button></div></section>
   ${l.lib?`<button class="btn primary wide" data-act="tab" data-tab="draw">${I.pencil}Pick another drawing</button>`:`<button class="btn primary wide" data-act="home">${ni<0?'Back to lessons':'Continue to the next lesson'}</button>`}`;
