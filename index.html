@@ -1203,6 +1203,16 @@ body:not(.kid) .studio .how li span{background:var(--c-ochre);color:var(--c-navy
 body:not(.kid) .studio-stats span,body:not(.kid) .studio-stats b{color:#fff}
 body:not(.kid) .studio-stats b{color:var(--c-ochre);font-size:1.15em}
 body:not(.kid) .studio::after{right:-60px;bottom:-110px;width:150px;height:150px}
+/* v30.1 lesson: use the full width for the drawing */
+@media (min-width:960px){
+ body .app.lessonv,body .app.colorv,body .app.full{margin-left:auto!important;margin-right:auto!important}
+ body .app.lessonv{max-width:min(1500px,96vw)!important;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr)!important;column-gap:36px}
+ body .app.lessonv > #canvas{top:70px}
+ body .app.lessonv .lbody h2{font-size:30px}
+ body .app.lessonv .lbody p.txt{font-size:18px}
+}
+@media (min-width:1400px){body .app.lessonv{grid-template-columns:minmax(0,2.2fr) minmax(360px,1fr)!important}}
+@media (min-width:960px){#canvas svg{max-height:calc(100vh - 150px)!important;width:100%}}
 </style>
 </head>
 <body>
