@@ -1293,6 +1293,50 @@ body.kid .tr,body.kid .tr-text h2{font-family:"Baloo 2",var(--body)}
 .tr-msg.ok{color:#1F9D3A}.tr-msg.bad{color:#D9363E}
 .tr-bar.shake{animation:trshake .35s}
 @keyframes trshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* v35 color step + end screens */
+.tr-bar{position:relative}
+.tr-bar .tr-ok{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0);width:30px;height:30px;border-radius:50%;background:#5BD236;color:#fff;display:grid;place-items:center;transition:transform .25s}
+.tr-bar .tr-ok .ico{width:18px;height:18px;stroke-width:3}
+.tr.ok .tr-bar .tr-ok{transform:translate(-50%,-50%) scale(1)}
+.tr-lines{pointer-events:none;opacity:.9}.tr-lines svg{overflow:visible}
+.trcolor .tr-board svg{background:#FFFDF8}
+.tre{position:fixed;inset:0;z-index:70;background:#D6E6FB;color:#12283E;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 16px;font-family:var(--body);overflow:auto}
+.tre-w{background:#fff}
+.tre-done{position:absolute;top:16px;right:16px;border:0;background:#fff;border-radius:999px;padding:12px 24px;font-weight:800;font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,.08);color:#12283E}
+.tre-done.go{background:#5BD236}
+.tre-medal{width:110px;height:auto;animation:trePop .6s cubic-bezier(.2,1.6,.4,1) both;position:relative;z-index:1}
+.tre-burst{position:absolute;left:50%;top:calc(50% - 140px);width:0;height:0}
+.tre-burst i{position:absolute;left:-2px;top:-90px;width:4px;height:60px;border-radius:4px;background:linear-gradient(#FF7A1A,#FFE27A);transform-origin:2px 90px;opacity:0;animation:treRay .9s ease-out .2s forwards}
+.tre-burst i:nth-child(1){transform:rotate(0.0deg)}.tre-burst i:nth-child(2){transform:rotate(22.5deg)}.tre-burst i:nth-child(3){transform:rotate(45.0deg)}.tre-burst i:nth-child(4){transform:rotate(67.5deg)}.tre-burst i:nth-child(5){transform:rotate(90.0deg)}.tre-burst i:nth-child(6){transform:rotate(112.5deg)}.tre-burst i:nth-child(7){transform:rotate(135.0deg)}.tre-burst i:nth-child(8){transform:rotate(157.5deg)}.tre-burst i:nth-child(9){transform:rotate(180.0deg)}.tre-burst i:nth-child(10){transform:rotate(202.5deg)}.tre-burst i:nth-child(11){transform:rotate(225.0deg)}.tre-burst i:nth-child(12){transform:rotate(247.5deg)}.tre-burst i:nth-child(13){transform:rotate(270.0deg)}.tre-burst i:nth-child(14){transform:rotate(292.5deg)}.tre-burst i:nth-child(15){transform:rotate(315.0deg)}.tre-burst i:nth-child(16){transform:rotate(337.5deg)}
+@keyframes treRay{0%{opacity:0;top:-60px}40%{opacity:1}100%{opacity:.85;top:-110px}}
+@keyframes trePop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.tre-total{position:relative;background:#fff;border-radius:22px;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(560px,100%);font-size:22px;font-weight:800}
+.tre-total span{display:flex;align-items:center;gap:8px}.tre-total .ico{color:#5BD236}
+.tre-total b{font-weight:600}.tre-total em,.tre-cards em{font-style:normal;color:#3FB21E;font-weight:800}
+.tre-hs{position:absolute;top:-14px;right:22px;background:#FF2E2E;color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 12px;letter-spacing:.04em}
+.tre-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:min(560px,100%)}
+@media (min-width:760px){.tre-cards{grid-template-columns:repeat(4,1fr);width:min(900px,100%)}}
+.tre-cards div{background:rgba(255,255,255,.75);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.tre-cards span{font-weight:800;font-size:15px}.tre-cards b{text-align:right;font-size:18px;font-weight:600}
+.tre-fire{width:110px;height:110px;color:#F0612E;animation:trePop .6s cubic-bezier(.2,1.6,.4,1) both}.tre-fire .ico{width:100%;height:100%;stroke-width:1.6;fill:#FF7A3D}
+.tre-big{margin:0;font-size:40px;color:#E8422F;font-weight:800}
+.tre-week{border:2px solid #D6E6FB;border-radius:22px;padding:14px 16px;width:min(520px,100%);text-align:center}
+.tre-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.tre-day{display:flex;flex-direction:column;align-items:center;gap:6px}.tre-day small{color:#8A94A6;font-weight:700}
+.tre-day b{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:18px;font-weight:600}
+.tre-day.on b{background:#C9F0CF}.tre-day.now small{color:#E8422F}.tre-day.now b{outline:3px solid #E8422F}
+.tre-week p{margin:12px 0 0;border-top:2px solid #D6E6FB;padding-top:12px}
+.tre-next h2{margin:0;font-size:28px}
+.tre-x{position:absolute;top:16px;right:16px}
+.tre-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(900px,100%)}
+@media (max-width:600px){.tre-pick{grid-template-columns:1fr 1fr}}
+.tre-card{position:relative;border:0;background:none;display:flex;flex-direction:column;gap:8px;align-items:center;color:#12283E;font-weight:800;font-size:16px}
+.tre-card .paper{display:block;width:100%;border-radius:22px;background-color:#fff;border:0;box-shadow:0 4px 0 rgba(18,40,62,.12)}
+.tre-card .paper svg{display:block;width:100%;height:auto}
+.tre-lock{position:absolute;top:10px;right:10px;background:#fff;border-radius:50%;width:32px;height:32px;display:grid;place-items:center}
+.tre-lock .ico{width:18px;height:18px}
+@media (prefers-reduced-motion:reduce){.tre-medal,.tre-burst i,.tre-fire{animation:none;opacity:1}}
+body.kid .tre{font-family:"Baloo 2",var(--body)}
 </style>
 </head>
 <body>
@@ -2639,7 +2683,7 @@ function render(scrollTop,quiet){
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
   setTabs(name==='mine'?'profile':name);
-  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='trace'?vTrace():vProfile();
+  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='trace'?vTrace():name==='trend'?vTrend():vProfile();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
@@ -2751,78 +2795,133 @@ function talkJoin(){
   render(true);
 }
 
-/* ---------- v34: draw on screen (trace mode) ---------- */
+/* ---------- v35: draw on screen (trace mode) + color step + score/streak/next screens ---------- */
 const TR_COLS=['#12283E','#FF5D4F','#2D5BFF','#1FA6A0','#E8438A','#FFB627'];
+const TR_FILL=['#FFB627','#FF5D4F','#1FA6A0','#2D5BFF','#E8438A','#B79AE3','#D3DF3E','#E8A48E','#F4E3D8'];
 const TR_TOL=7;
 let tr=null;
-function trTargets(l,s){const out=[];
+const trN=()=>tr.l.steps.length+(tr.reg&&tr.reg.count?1:0);
+const trIsColor=()=>tr.reg&&tr.reg.count&&tr.s===tr.l.steps.length;
+function trTargets(l,s){const out=[];if(!l.steps[s])return out;
   for(const sh of l.steps[s].shapes){
     if(sh.t==='l'&&sh.k!=='erase')out.push([sh.a,sh.b]);
     else if(sh.t==='e'){const [cx,cy]=sh.c,N=28,pts=[];const a0=sh.half==='top'?Math.PI:0,a1=sh.half?(sh.half==='top'?2*Math.PI:Math.PI):2*Math.PI;
       for(let k=0;k<=N;k++){const t=a0+(a1-a0)*k/N;pts.push([cx+sh.rx*Math.cos(t),cy+sh.ry*Math.sin(t)])}
       for(let k=0;k<N;k++)out.push([pts[k],pts[k+1]])}}
   return out}
-function trAllTargets(l,s){let o=[];for(let i=0;i<=s;i++)o=o.concat(trTargets(l,i));return o}
+function trAllTargets(l,s){let o=[];for(let i=0;i<=Math.min(s,l.steps.length-1);i++)o=o.concat(trTargets(l,i));return o}
 function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=a[0]+t*dx-p[0],y=a[1]+t*dy-p[1];return Math.sqrt(x*x+y*y)}
-function trScore(){const l=tr.l,tg=trTargets(l,tr.s);
-  const segs=[];tr.strokes.forEach(st=>{if(st.pts.length===1)segs.push([st.pts[0],st.pts[0]]);for(let k=1;k<st.pts.length;k++)segs.push([st.pts[k-1],st.pts[k]])});
+const trDense=st=>{if(st.pts.length!==2)return st.pts;const [a,b]=st.pts,n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)),r=[];for(let k=0;k<=n;k++)r.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return r};
+/* closed areas of the finished drawing, found on a 400x300 bitmap */
+function trRegions(l){return new Promise(res=>{try{
+  const d=document.createElement('div');d.innerHTML=art(l,l.steps.length-1,'color');const sv=d.querySelector('svg');if(!sv)return res(null);
+  sv.setAttribute('width',W);sv.setAttribute('height',H);sv.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  sv.querySelectorAll('text').forEach(t=>t.remove());sv.querySelectorAll('g').forEach(g=>{g.removeAttribute('filter');g.removeAttribute('class')});
+  sv.querySelectorAll('path,line,polyline,polygon,ellipse,circle').forEach(p=>{p.setAttribute('fill','none');p.setAttribute('stroke','#000');p.setAttribute('stroke-width','2.6');p.removeAttribute('class');p.removeAttribute('pathLength');p.removeAttribute('style')});
+  const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);
+    const D=x.getImageData(0,0,W,H).data,N=W*H,lab=new Int32Array(N).fill(-1),regs=[],wall=i=>D[i*4]<170;
+    for(let i=0;i<N;i++){if(lab[i]!==-1||wall(i))continue;const id=regs.length,stk=[i],px=[];let edge=false;lab[i]=id;
+      while(stk.length){const j=stk.pop();px.push(j);const xx=j%W,yy=(j/W)|0;if(xx===0||yy===0||xx===W-1||yy===H-1)edge=true;
+        if(xx>0&&lab[j-1]===-1&&!wall(j-1)){lab[j-1]=id;stk.push(j-1)}if(xx<W-1&&lab[j+1]===-1&&!wall(j+1)){lab[j+1]=id;stk.push(j+1)}
+        if(yy>0&&lab[j-W]===-1&&!wall(j-W)){lab[j-W]=id;stk.push(j-W)}if(yy<H-1&&lab[j+W]===-1&&!wall(j+W)){lab[j+W]=id;stk.push(j+W)}}
+      regs.push({px,edge})}
+    const good=regs.filter(r=>!r.edge&&r.px.length>=220).sort((a,b)=>b.px.length-a.px.length).slice(0,8);
+    if(!good.length)return res(null);
+    const mask=new Uint8Array(N);let count=0;good.forEach(r=>r.px.forEach(j=>{mask[j]=1;count++}));
+    const o=document.createElement('canvas');o.width=W*2;o.height=H*2;const ox=o.getContext('2d'),od=ox.createImageData(W*2,H*2);
+    for(let j=0;j<N;j++){if(!mask[j])continue;const xx=j%W,yy=(j/W)|0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const X=xx*2+a,Y=yy*2+b,q=(Y*W*2+X)*4,on=((X>>3)+(Y>>3))%2;od.data[q]=on?106:169;od.data[q+1]=on?139:188;od.data[q+2]=on?216:235;od.data[q+3]=170}}
+    ox.putImageData(od,0,0);res({mask,count,img:o.toDataURL()})};
+  im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(sv))}catch(e){res(null)}})}
+function trColorCov(){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.lineCap='round';x.lineJoin='round';x.strokeStyle='#000';x.fillStyle='#000';
+  tr.strokes.filter(st=>st.cs).forEach(st=>{x.lineWidth=st.w;x.beginPath();x.moveTo(st.pts[0][0],st.pts[0][1]);if(st.pts.length===1)x.lineTo(st.pts[0][0]+.1,st.pts[0][1]);st.pts.forEach(p=>x.lineTo(p[0],p[1]));x.stroke()});
+  const d=x.getImageData(0,0,W,H).data,m=tr.reg.mask;let hit=0;for(let j=0;j<m.length;j++)if(m[j]&&d[j*4+3]>40)hit++;return hit/tr.reg.count}
+function trScore(){if(trIsColor()){return {cov:trColorCov(),off:0}}
+  const l=tr.l,tg=trTargets(l,tr.s),lineSt=tr.strokes.filter(st=>!st.cs);
+  const segs=[];lineSt.forEach(st=>{if(st.pts.length===1)segs.push([st.pts[0],st.pts[0]]);for(let k=1;k<st.pts.length;k++)segs.push([st.pts[k-1],st.pts[k]])});
   let tot=0,hit=0;
   tg.forEach(([a,b])=>{const len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(len/4));
     for(let k=0;k<=n;k++){const p=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n];tot++;if(segs.some(([u,v])=>segDist(p,u,v)<=TR_TOL))hit++}});
   const all=trAllTargets(l,tr.s);let ink=0,off=0;
-  tr.strokes.forEach(st=>{const P=st.pts.length===2?(()=>{const [a,b]=st.pts,n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)),r=[];for(let k=0;k<=n;k++)r.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return r})():st.pts;
-    P.forEach(p=>{ink++;if(!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6))off++})});
+  lineSt.forEach(st=>trDense(st).forEach(p=>{ink++;if(!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6))off++}));
   return {cov:tot?hit/tot:1,off:ink?off/ink:0}}
 function trPath(st){return st.pts.length===1?`M${st.pts[0][0].toFixed(1)} ${st.pts[0][1].toFixed(1)}l0.01 0`:'M'+st.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}
-function vTrace(){const l=curL(),n=l.steps.length,st=ST(l,tr.s);
+const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Fill the checkered parts with any colors you like.':'Fill the checkered areas. Pick colors with the dot on the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
+function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   const tools=`<div class="tr-rail">
     <button class="tr-col" data-act="trcol" aria-label="Change color" style="background:${tr.color}"></button>
-    <label class="tr-size" aria-label="Brush size"><input type="range" id="trsize" min="1" max="6" step=".5" value="${tr.size}"></label>
+    <label class="tr-size" aria-label="Brush size"><input type="range" id="trsize" min="${col?4:1}" max="${col?18:6}" step=".5" value="${tr.size}"></label>
     <button class="tr-tool${tr.tool==='pen'?' on':''}" data-act="trtool" data-t="pen" aria-label="Pen">${I.pencil}</button>
-    <button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines"><svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+    ${col?'':`<button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines"><svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>`}
     <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button></div>`;
-  return `<div class="tr" id="tr">
+  const board=col?`<image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink"></g><g class="tr-lines">${art(l,l.steps.length-1,'color')}</g>`
+   :`<g class="tr-ref">${tr.s>0?art(l,tr.s-1,'thumb'):''}</g>
+      <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
+      <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
+      <g id="trink"></g>`;
+  return `<div class="tr${col?' trcolor':''}" id="tr">
   <div class="tr-top"><button class="iconbtn" data-act="trclose" aria-label="Close">${I.x}</button>
     <button class="iconbtn" data-act="trundo" aria-label="Undo">${I.replay}</button>
     <button class="iconbtn" data-act="trredo" aria-label="Redo"><svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg></button>
-    <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i></div>
+    <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i><b class="tr-ok" aria-hidden="true">${I.check}</b></div>
     <span class="tr-n">${tr.s+1}/${n}</span>
     <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button></div>
   <div class="tr-main">${tools}
-    <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-msg" id="trmsg" aria-live="polite"></p><p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p></div>
-    <div class="tr-board"><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">
-      <g class="tr-ref">${tr.s>0?art(l,tr.s-1,'thumb'):''}</g>
-      <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
-      <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
-      <g id="trink"></g></svg></div></div></div>`}
-function trPaint(){const g=document.getElementById('trink');if(!g)return;
-  g.innerHTML=tr.strokes.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' stroke-dasharray="1 0" opacity=".75"':''}/>`).join('');
+    <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-msg" id="trmsg" aria-live="polite"></p>${col?'':`<p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p>`}</div>
+    <div class="tr-board"><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">${board}</svg></div></div></div>`}
+function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
+  const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>st.cs).concat(tr.strokes.filter(st=>!st.cs));
+  g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':''}/>`).join('');
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
-  const none=!trTargets(tr.l,tr.s).length,pass=none||(sc.cov>=.8&&sc.off<=.2);tr.pass=pass;
-  const F=document.querySelector('.tr-flag'),M=document.getElementById('trmsg');
+  const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
+  const F=document.querySelector('.tr-flag'),M=document.getElementById('trmsg'),T=document.getElementById('tr');
   if(F){F.classList.toggle('ready',pass);F.setAttribute('aria-disabled',pass?'false':'true')}
-  if(M){M.className='tr-msg '+(pass?'ok':sc.off>.2?'bad':'');M.textContent=pass?(none?'Nothing to draw here. Tap the flag.':'Great! Tap the flag for the next step.'):sc.off>.2?'Some lines are off the path. Undo or erase the red ones.':(sc.cov>0?'Good, keep tracing the dashed lines.':'Trace the dashed lines.')}
-  if(pass&&!tr.stepDone){tr.stepDone=true;tr.acc.push(1-sc.off);document.getElementById('tr').classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
-  if(!pass&&tr.stepDone){tr.stepDone=false;tr.acc.pop();document.getElementById('tr').classList.remove('ok')}}
+  if(M){M.className='tr-msg '+(pass?'ok':sc.off>.2?'bad':'');M.textContent=pass?(none?'Nothing to draw here. Tap the flag.':'Great! Tap the flag for the next step.'):col?(sc.cov>0?`Keep coloring: ${Math.round(sc.cov*100)}% filled`:'Paint over the checkered areas.'):sc.off>.2?'Some lines are off the path. Undo or erase the red ones.':(sc.cov>0?'Good, keep tracing the dashed lines.':'Trace the dashed lines.')}
+  if(pass&&!tr.stepDone){tr.stepDone=true;tr.acc[tr.s]=col?Math.min(1,sc.cov):1-sc.off;if(tr.clean)tr.first[tr.s]=1;if(T)T.classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
+  if(!pass&&tr.stepDone){tr.stepDone=false;delete tr.acc[tr.s];delete tr.first[tr.s];if(T)T.classList.remove('ok')}}
 const TR_PRAISE=['Nice line!','Great, keep going','Clean!','Looking good','Steady hand!'];
-function trGo(s){tr.s=s;tr.stepDone=false;app.innerHTML=vTrace();trInit()}
-function trFinish(){const l=tr.l,acc=tr.acc.length?Math.round(100*tr.acc.reduce((a,b)=>a+b,0)/tr.acc.length):0;track('trace/done/'+l.id);
-  toast(`Finished! Accuracy ${acc}%`);const i=view.i,lib=view.lib;tr=null;view={name:'lesson',i,lib,s:l.steps.length-1};
-  const b=document.createElement('button');b.dataset.act='next';b.hidden=true;app.appendChild(b);b.click()}
-function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;
+function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(trIsColor()){tr.ruler=false;tr.tool='pen';tr.size=10;tr.color=TR_FILL[0]}app.innerHTML=vTrace();trInit()}
+function trSmooth(){const fs=tr.strokes.filter(st=>!st.cs&&st.pts.length>3);if(!fs.length)return 1;let tot=0;
+  fs.forEach(st=>{let turn=0,n=0;for(let k=2;k<st.pts.length;k++){const a=st.pts[k-2],b=st.pts[k-1],c=st.pts[k];const a1=Math.atan2(b[1]-a[1],b[0]-a[0]),a2=Math.atan2(c[1]-b[1],c[0]-b[0]);let d=Math.abs(a2-a1);if(d>Math.PI)d=2*Math.PI-d;turn+=d;n++}tot+=Math.max(0,Math.min(1,1-(n?turn/n:0)/.5))});return tot/fs.length}
+function trFinish(){const l=tr.l,T=trN(),accs=[];for(let k=0;k<T;k++)accs.push(tr.acc[k]!=null?tr.acc[k]:0);
+  const match=Math.round(1000*accs.reduce((a,b)=>a+b,0)/T),smooth=Math.round(300*trSmooth()),first=Math.round(50*Object.keys(tr.first).length/T),secs=Math.round((Date.now()-tr.t0)/1000),total=match+smooth+first;
+  S.trBest=S.trBest||{};const best=total>(S.trBest[l.id]||0);if(best)S.trBest[l.id]=total;
+  track('trace/done/'+l.id);const i=view.i,lib=view.lib;tr=null;view={name:'lesson',i,lib,s:l.steps.length-1};
+  const b=document.createElement('button');b.dataset.act='next';b.hidden=true;app.appendChild(b);b.click();
+  view=Object.assign({},view,{name:'trend',stage:'score',sc:{match,smooth,first,secs,total,best}});save();render(true)}
+function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const col=trIsColor();
   const pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [Math.max(0,Math.min(W,q.x)),Math.max(0,Math.min(H,q.y))]};
   let cur=null;
-  const eraseAt=p=>{const n0=tr.strokes.length;tr.strokes=tr.strokes.filter(st=>!st.pts.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<8)&&!(st.pts.length===2&&segDist(p,st.pts[0],st.pts[1])<8));if(tr.strokes.length!==n0)trPaint()};
-  sv.onpointerdown=e=>{e.preventDefault();sv.setPointerCapture(e.pointerId);tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
+  const eraseAt=p=>{const n0=tr.strokes.length;tr.strokes=tr.strokes.filter(st=>(col?!st.cs:false)||!(trDense(st).some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<(col?st.w/2+4:8))));if(tr.strokes.length!==n0){tr.clean=false;trPaint()}};
+  sv.onpointerdown=e=>{e.preventDefault();try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
-    cur={c:tr.color,w:+tr.size,pts:[p]};tr.strokes.push(cur);trPaint()};
+    cur={c:tr.color,w:+tr.size,pts:[p],cs:col};tr.strokes.push(cur);trPaint()};
   sv.onpointermove=e=>{if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
-    if(tr.ruler){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
-  sv.onpointerup=sv.onpointercancel=()=>{if(cur&&!cur.erase){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=cur.pts.length===2?(()=>{const [a,b]=cur.pts,n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)),r=[];for(let k=0;k<=n;k++)r.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return r})():cur.pts;
-      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}cur=null;trPaint()};
+    if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
+  sv.onpointerup=sv.onpointercancel=()=>{if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
+      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}cur=null;trPaint()};
   const sz=document.getElementById('trsize');if(sz)sz.oninput=()=>{tr.size=+sz.value};
   trPaint()}
+/* end screens */
+const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
+function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0};
+  if(v.stage==='score'){const mm=String(Math.floor(sc.secs/60)).padStart(2,'0')+':'+String(sc.secs%60).padStart(2,'0');
+    return `<div class="tre"><button class="tre-done" data-act="trendgo">Done</button>
+    <div class="tre-burst" aria-hidden="true">${'<i></i>'.repeat(16)}</div>${MEDAL}
+    <div class="tre-total">${sc.best?'<span class="tre-hs">HIGHSCORE</span>':''}<span>${I.gem}Score</span><b><em>${sc.total}</em> / 1350</b></div>
+    <div class="tre-cards"><div><span>Match</span><b><em>${sc.match}</em> / 1000</b></div><div><span>Smoothness</span><b><em>${sc.smooth}</em> / 300</b></div><div><span>First try</span><b><em>${sc.first}</em> / 50</b></div><div><span>Time</span><b>${mm}</b></div></div></div>`}
+  if(v.stage==='streak'){const t=today(),mon=weekKey(t),L=['Mo','Tu','We','Th','Fr','Sa','Su'];
+    const days=L.map((d,k)=>{const ds=dayShift(mon,k),on=(S.log||[]).includes(ds);return `<div class="tre-day${ds===t?' now':''}${on?' on':''}"><small>${d}</small><b>${Number(ds.slice(8))}</b></div>`}).join('');
+    return `<div class="tre tre-w"><button class="tre-done go" data-act="trendgo">Continue</button>
+    <div class="tre-fire" aria-hidden="true">${I.flame}</div><h2 class="tre-big">${S.streak} day${S.streak===1?'':'s'}</h2>
+    <div class="tre-week"><div class="tre-days">${days}</div><p>${isKid()?'Draw every day to keep your fire going!':'Draw daily to keep your streak going!'}</p></div></div>`}
+  const cur=curL(),P=PATH(),ni=nextIdx(),c=[];
+  if(ni>=0&&P[ni].id!==cur.id)c.push({l:P[ni],act:'open',i:ni});
+  LIB.forEach((l,i)=>{if(c.length<3&&!S.done[l.id]&&l.id!==cur.id&&(!l.pro||isPro()))c.push({l,act:'lib',i})});
+  LIB.forEach((l,i)=>{if(c.length<3&&l.id!==cur.id&&!c.some(z=>z.l.id===l.id))c.push({l,act:'lib',i})});
+  return `<div class="tre tre-next"><button class="tre-x iconbtn" data-act="trendclose" aria-label="Close">${I.x}</button><h2>Next lesson</h2>
+   <div class="tre-pick">${c.map(z=>`<button class="tre-card" data-act="${z.act}" data-i="${z.i}"><span class="paper">${art(z.l,z.l.steps.length-1,'thumb')}</span>${z.l.pro&&!isPro()?`<i class="tre-lock">${I.lock}</i>`:''}<b>${esc(LT(z.l))}</b></button>`).join('')}</div>
+   <button class="btn ghost" data-act="trendclose">See my results</button></div>`}
 
 function openLesson(i,lib){
   const l=(lib?LIB:PATH())[i];
@@ -2852,14 +2951,17 @@ document.addEventListener('click',e=>{
   if(a==='testvoice'){play(isKid()?'k-test':'a-test',true);return}
   if(a==='prev'){view.s=Math.max(0,view.s-1);render();return}
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
-  if(a==='trace'){hush&&hush();const l=curL();tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:[]};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);return}
-  if(a==='trclose'){const s=tr?tr.s:0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
-  if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());trPaint()}return}
+  if(a==='trace'){hush&&hush();const l=curL();tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
+    trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
+  if(a==='trclose'){const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
+  if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
   if(a==='trredo'){if(tr&&tr.redo.length){tr.undo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.redo.pop());trPaint()}return}
-  if(a==='trcol'){tr.color=TR_COLS[(TR_COLS.indexOf(tr.color)+1)%TR_COLS.length];tr.tool='pen';el.style.background=tr.color;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));return}
+  if(a==='trcol'){const P=trIsColor()?TR_FILL:TR_COLS;tr.color=P[(P.indexOf(tr.color)+1)%P.length];tr.tool='pen';el.style.background=tr.color;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));return}
   if(a==='trtool'){tr.tool=el.dataset.t;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b===el));return}
   if(a==='trruler'){tr.ruler=!tr.ruler;el.classList.toggle('on',tr.ruler);const h=document.querySelector('.tr-hint');if(h)h.textContent=tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.';return}
-  if(a==='trnext'){if(!tr)return;if(!tr.pass){toast(isKid()?'Trace the dashed lines first!':'Finish this step first: trace the dashed lines.');const b=document.querySelector('.tr-bar');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}return}if(tr.s<tr.l.steps.length-1)trGo(tr.s+1);else trFinish();return}
+  if(a==='trnext'){if(!tr)return;if(!tr.pass){toast(isKid()?'Finish this part first!':'Finish this step first.');const b=document.querySelector('.tr-bar');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}return}if(tr.s<trN()-1)trGo(tr.s+1);else trFinish();return}
+  if(a==='trendgo'){view.stage=view.stage==='score'?(view.streakUp?'streak':'next'):'next';render(true);return}
+  if(a==='trendclose'){view=Object.assign({},view,{name:'complete'});render(true);return}
   if(a==='next'){const l=curL();
     if(view.s<l.steps.length-1){view.s++;render();return}
     const before=earned();let gained=0,g=0;S.doneAt=S.doneAt||{};S.doneAt[l.id]=today();if(!S.done[l.id]){S.done[l.id]=true;gained=20;S.xp+=gained;g=gemsFor(l);S.gems+=g}
