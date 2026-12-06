@@ -1286,6 +1286,13 @@ body.kid .tr,body.kid .tr-text h2{font-family:"Baloo 2",var(--body)}
  .tr-text{grid-row:1}.tr-board{grid-row:1}
  .tr-size input{writing-mode:vertical-lr;direction:rtl;width:28px;height:120px}
 }
+
+.tr-flag{background:#C9D1DC;color:#7A8698;transition:background .2s}
+.tr-flag.ready{background:#5BD236;color:#12283E;animation:trpulse .7s ease 2}
+.tr-msg{font-weight:700;font-size:14px!important;color:#5E6B7A;margin-top:8px!important}
+.tr-msg.ok{color:#1F9D3A}.tr-msg.bad{color:#D9363E}
+.tr-bar.shake{animation:trshake .35s}
+@keyframes trshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 </style>
 </head>
 <body>
@@ -2782,18 +2789,22 @@ function vTrace(){const l=curL(),n=l.steps.length,st=ST(l,tr.s);
     <span class="tr-n">${tr.s+1}/${n}</span>
     <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button></div>
   <div class="tr-main">${tools}
-    <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p></div>
+    <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-msg" id="trmsg" aria-live="polite"></p><p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p></div>
     <div class="tr-board"><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">
       <g class="tr-ref">${tr.s>0?art(l,tr.s-1,'thumb'):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
       <g id="trink"></g></svg></div></div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;
-  g.innerHTML=tr.strokes.map(st=>`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
-  const sc=trScore(),gw=Math.round(sc.cov*100),rw=Math.min(100-gw,Math.round(sc.off*60));
+  g.innerHTML=tr.strokes.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' stroke-dasharray="1 0" opacity=".75"':''}/>`).join('');
+  const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
-  if(!tr.stepDone&&sc.cov>=.8){tr.stepDone=true;tr.acc.push(1-sc.off);document.getElementById('tr').classList.add('ok');
-    const l=tr.l;setTimeout(()=>{if(!tr||view.name!=='trace')return;if(tr.s<l.steps.length-1){toast(TR_PRAISE[(tr.s)%TR_PRAISE.length]);trGo(tr.s+1)}else trFinish()},650)}}
+  const none=!trTargets(tr.l,tr.s).length,pass=none||(sc.cov>=.8&&sc.off<=.2);tr.pass=pass;
+  const F=document.querySelector('.tr-flag'),M=document.getElementById('trmsg');
+  if(F){F.classList.toggle('ready',pass);F.setAttribute('aria-disabled',pass?'false':'true')}
+  if(M){M.className='tr-msg '+(pass?'ok':sc.off>.2?'bad':'');M.textContent=pass?(none?'Nothing to draw here. Tap the flag.':'Great! Tap the flag for the next step.'):sc.off>.2?'Some lines are off the path. Undo or erase the red ones.':(sc.cov>0?'Good, keep tracing the dashed lines.':'Trace the dashed lines.')}
+  if(pass&&!tr.stepDone){tr.stepDone=true;tr.acc.push(1-sc.off);document.getElementById('tr').classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
+  if(!pass&&tr.stepDone){tr.stepDone=false;tr.acc.pop();document.getElementById('tr').classList.remove('ok')}}
 const TR_PRAISE=['Nice line!','Great, keep going','Clean!','Looking good','Steady hand!'];
 function trGo(s){tr.s=s;tr.stepDone=false;app.innerHTML=vTrace();trInit()}
 function trFinish(){const l=tr.l,acc=tr.acc.length?Math.round(100*tr.acc.reduce((a,b)=>a+b,0)/tr.acc.length):0;track('trace/done/'+l.id);
@@ -2808,7 +2819,8 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;
     cur={c:tr.color,w:+tr.size,pts:[p]};tr.strokes.push(cur);trPaint()};
   sv.onpointermove=e=>{if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
-  sv.onpointerup=sv.onpointercancel=()=>{cur=null;trPaint()};
+  sv.onpointerup=sv.onpointercancel=()=>{if(cur&&!cur.erase){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=cur.pts.length===2?(()=>{const [a,b]=cur.pts,n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)),r=[];for(let k=0;k<=n;k++)r.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return r})():cur.pts;
+      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}cur=null;trPaint()};
   const sz=document.getElementById('trsize');if(sz)sz.oninput=()=>{tr.size=+sz.value};
   trPaint()}
 
@@ -2847,7 +2859,7 @@ document.addEventListener('click',e=>{
   if(a==='trcol'){tr.color=TR_COLS[(TR_COLS.indexOf(tr.color)+1)%TR_COLS.length];tr.tool='pen';el.style.background=tr.color;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));return}
   if(a==='trtool'){tr.tool=el.dataset.t;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b===el));return}
   if(a==='trruler'){tr.ruler=!tr.ruler;el.classList.toggle('on',tr.ruler);const h=document.querySelector('.tr-hint');if(h)h.textContent=tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.';return}
-  if(a==='trnext'){if(!tr)return;const sc=trScore();if(!tr.stepDone)tr.acc.push(sc.cov*(1-sc.off));if(tr.s<tr.l.steps.length-1)trGo(tr.s+1);else trFinish();return}
+  if(a==='trnext'){if(!tr)return;if(!tr.pass){toast(isKid()?'Trace the dashed lines first!':'Finish this step first: trace the dashed lines.');const b=document.querySelector('.tr-bar');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}return}if(tr.s<tr.l.steps.length-1)trGo(tr.s+1);else trFinish();return}
   if(a==='next'){const l=curL();
     if(view.s<l.steps.length-1){view.s++;render();return}
     const before=earned();let gained=0,g=0;S.doneAt=S.doneAt||{};S.doneAt[l.id]=today();if(!S.done[l.id]){S.done[l.id]=true;gained=20;S.xp+=gained;g=gemsFor(l);S.gems+=g}
