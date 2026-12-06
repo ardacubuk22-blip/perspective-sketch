@@ -1337,6 +1337,7 @@ body.kid .tr,body.kid .tr-text h2{font-family:"Baloo 2",var(--body)}
 .tre-lock .ico{width:18px;height:18px}
 @media (prefers-reduced-motion:reduce){.tre-medal,.tre-burst i,.tre-fire{animation:none;opacity:1}}
 body.kid .tre{font-family:"Baloo 2",var(--body)}
+.tr-paper{flex:none;display:flex;align-items:center;gap:4px;border:1.5px solid #D3DAE3;background:#fff;border-radius:12px;padding:8px 10px;font-weight:700;font-size:13px;color:#12283E}.tr-paper .ico{width:18px;height:18px}@media (max-width:420px){.tr-paper span{display:none}}
 </style>
 </head>
 <body>
@@ -2961,7 +2962,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="iconbtn" data-act="trundo" aria-label="Undo">${I.replay}</button>
     <button class="iconbtn" data-act="trredo" aria-label="Redo"><svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg></button>
     <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i><b class="tr-ok" aria-hidden="true">${I.check}</b></div>
-    <span class="tr-n">${tr.s+1}/${n}</span>
+    <span class="tr-n">${tr.s+1}/${n}</span><button class="tr-paper" data-act="trpaper" aria-label="Draw on paper instead"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg><span>Paper</span></button>
     <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button></div>
   <div class="tr-main">${tools}
     <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-msg" id="trmsg" aria-live="polite"></p>${col?'':`<p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p>`}</div>
@@ -3025,6 +3026,7 @@ function openLesson(i,lib){
   const l=(lib?LIB:PATH())[i];
   if(l.pro&&!isPro()){openPaywall();return}
   photoURL=null;track('open/'+l.id);view={name:'lesson',i,s:0,lib:!!lib};render(true);
+  if(S.drawMode!=='paper'){const b=document.createElement('button');b.dataset.act='trace';b.hidden=true;app.appendChild(b);b.click()}
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
@@ -3049,8 +3051,9 @@ document.addEventListener('click',e=>{
   if(a==='testvoice'){play(isKid()?'k-test':'a-test',true);return}
   if(a==='prev'){view.s=Math.max(0,view.s-1);render();return}
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
-  if(a==='trace'){hush&&hush();const l=curL();tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
+  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
+  if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trclose'){const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
   if(a==='trredo'){if(tr&&tr.redo.length){tr.undo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.redo.pop());trPaint()}return}
