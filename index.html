@@ -1834,9 +1834,74 @@ function bookshelf(){const hy=60,V=[320,hy],K=11/13,ER=11;
     {title:'The plant pot',text:'Rim: an ellipse as wide as the two lines, one pot-width above the X. Bottom: a smaller, rounder ellipse on the X, joined by two slanted sides.',tip:'Add a few free leaves. The pot faces you, so its height equals its width. The further below the horizon, the rounder the ellipse. Round sides and leaves are not box edges, so slanted and curved lines are allowed.',shapes:[M([cx+pw/2+8,rimY],[cx+pw/2+8,cX[1]],'= width'),E([cx,rimY],pw/2,2),U(E(bC,bRx,bRy)),L(...sideL),L(...sideR),E([cx-6.7,rimY-8.4],2.4,6.5),E([cx,rimY-11.4],2.8,9),E([cx+6.7,rimY-8.4],2.4,6.5)]},
     {title:'Erase what the books and the plant hide',text:'Erase what the books and the plant hide: the back-panel lines behind the books, the top\'s back edge behind the pot, and the back half of the pot\'s bottom ellipse.',tip:'What is behind disappears. If you like, shade the side panel and the inside walls a little darker.',shapes:[X([160,f1[1]],[x1,f1[1]]),X([170,f2[1]],[x1,f2[1]]),X([xl,f3[1]],[x1,f3[1]]),X([ex0,bTL[1]],[ex1,bTL[1]]),Object.assign(E(bC,bRx,bRy,'erase'),{half:'top'}),Sx(L(f1,[160,f1[1]])),Sx(L(f2,[170,f2[1]])),Sx(L(f3,[xl,f3[1]])),Sx(L(bTL,[ex0,bTL[1]])),Sx(L([ex1,bTL[1]],bTR)),Sx(Object.assign(E(bC,bRx,bRy),{half:'bottom'})),P([TR,bTR,bBR,BR])]}
   ]}
+/* v36: animals in perspective (dog, cat) */
+const inPoly=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c};
+function splitBy(a,b,polys){const N=160,out={vis:[],hid:[]};let st=0,prev=null;const ins=t=>polys.some(pl=>inPoly(lerp(a,b,t),pl));
+  for(let k=0;k<=N;k++){const h=ins(k/N);if(prev===null){prev=h;continue}if(h!==prev){const e=(k-.5)/N;(prev?out.hid:out.vis).push([lerp(a,b,st),lerp(a,b,e)]);st=e;prev=h}}
+  (prev?out.hid:out.vis).push([lerp(a,b,st),b]);out.vis=out.vis.filter(([p,q])=>Math.hypot(q[0]-p[0],q[1]-p[1])>1.5);out.hid=out.hid.filter(([p,q])=>Math.hypot(q[0]-p[0],q[1]-p[1])>1.5);return out}
+function dog(){const hy=56,V=[344,hy],t=.15,d=p=>lerp(p,V,t),q=40;
+  const A=[100,150],B=[260,150],C=[260,190],Dd=[100,190];
+  const H0=[80,150],H1=[80,90],H2=[140,90],H3=[140,150],H1b=d(H1),H2b=d(H2),H3b=d(H3),B2=d(B),C2=d(C);
+  const S0=[50,150],S1=[50,120],S2=[80,120],S1c=atX(S1,V,80);
+  const earL=[[82,90],[92,56],[108,90]],earR=[[112,90],[128,54],[138,90]];
+  const ER=10,U=s=>Object.assign(s,{until:ER}),Sx=s=>Object.assign(s,{silent:true}),X=(a,b)=>({t:'l',a,b,k:'erase'});
+  const headTop=[[H1,H1b],[H1b,H2b],[H2,H2b]];
+  const er=headTop.map(([a,b])=>splitBy(a,b,[earL,earR]));
+  const ly=230,lw=20,near=[110,230];
+  const legN=x=>{const b0=[x,ly],b1=[x+lw,ly],bb=lerp(b1,V,.1);return [L([x,190],b0),L(b0,b1),L(b1,[x+lw,190]),L(b1,bb),L(bb,[bb[0],190])]};
+  const body=[A,B,B2,C2,C,Dd],nearLegs=near.map(x=>[[x,190],[x+lw,190],[x+lw,ly],[x,ly]]);
+  const legF=x=>{const f=p=>lerp(p,V,.16),b0=f([x,ly]),b1=f([x+lw,ly]),top0=f([x,190]),top1=f([x+lw,190]);
+    const segs=[[top0,b0],[b0,b1],[b1,top1]].map(([a,b])=>splitBy(a,b,[body,...nearLegs]).vis).flat();return segs.map(([a,b])=>L(a,b))};
+  const ex=(k)=>H1[0]+60*k,ey=k=>H1[1]+60*k;
+  const tail=[[262,160],[300,118],[306,124],[262,174]];
+  return [
+    {title:'Eye level and VP',text:'Draw the horizon near the top of the page and put the vanishing point on the right. Verticals stay vertical, horizontals stay parallel to the horizon, and everything that goes back meets at the VP.',tip:'VP on the right = we see the right side',shapes:[G([10,hy],[390,hy]),D(V,'VP')]},
+    {title:'The body',text:'Draw a long rectangle facing you, one side at a time. This is the front of the dog\'s body. Everything else is measured from it.',tip:'front faces stay flat',shapes:rectL(A,B,C,Dd)},
+    {title:'Measure: 4 equal parts',text:'Find the middle of the top edge, then the middle of each half. Now the body is 4 parts long. One part is also the height of the body.',tip:'measure, do not guess',shapes:[...[0,1,2,3,4].map(k=>M([A[0]+k*q,143],[A[0]+k*q,157])),M([A[0]-10,150],[A[0]-10,190],'1 part')]},
+    {title:'The head is a square',text:'The head is one and a half parts wide, and just as tall. It sits on the left end and sticks out half a part past the body. Draw it: up, across and down.',tip:'height = width',shapes:[M([H1[0],80],[H2[0],80],'1½ parts'),M([66,H1[1]],[66,H0[1]],'= width'),L(H0,H1),L(H1,H2),L(H2,H3),L([80,150],[100,150])]},
+    {title:'Head lines to the VP',text:'Put your ruler on the VP and draw light lines to three corners of the head: top left, top right and bottom right.',tip:'start every guide at the VP',shapes:[G(V,H1),G(V,H2),G(V,H3)]},
+    {title:'Give the head depth',text:'Choose a small depth. Draw the back edges: one across the top, one straight down on the right. Ink the three depth edges along the guides.',tip:'back edges are parallel to the front ones',shapes:[U(L(H1b,H2b)),L(H2b,H3b),U(L(H1,H1b)),U(L(H2,H2b)),L(H3,H3b)]},
+    {title:'Body lines to the VP',text:'Draw light lines from the VP to the top right and the bottom right corners of the body.',tip:'',shapes:[G(V,B),G(V,C)]},
+    {title:'Give the body depth',text:'Use the same depth as the head. Draw the back edge straight down on the right, the depth edges, and the back edge of the top. The head hides the start of the top edge.',tip:'stop the line where the head covers it',shapes:[L(B,B2),L(C,C2),L(B2,C2),L(H3b,B2)]},
+    {title:'The snout',text:'The snout is half a head tall and half a head long. Measure it from the head and draw a small rectangle on the left. Its top edge goes back to the VP only until it reaches the head.',tip:'snout = ½ head',shapes:[M([S1[0],112],[S2[0],112],'½ head'),M([42,S1[1]],[42,S0[1]],'½ head'),L(S0,S1),L(S1,S2),L(S0,H0),L(S1,S1c)]},
+    {title:'Two ears',text:'Draw two pointy ears on the top front edge of the head. Ears are not boxes, so their sides are slanted lines: that is allowed here.',tip:'slanted lines are fine for soft shapes',shapes:[L(earL[0],earL[1]),L(earL[1],earL[2]),L(earR[0],earR[1]),L(earR[1],earR[2])]},
+    {title:'Erase what the ears hide',text:'The ears stand in front of the top of the head. Rub out the parts of the head lines that are behind the ears.',tip:'nothing shows through a solid shape',shapes:[...er.flatMap(o=>o.hid.map(([a,b])=>X(a,b))),...er.flatMap(o=>o.vis.map(([a,b])=>Sx(L(a,b))))]},
+    {title:'Measure the legs',text:'The legs are as long as the body is tall: 1 part. Each leg is half a part wide. The front leg sits in the first part, the back leg in the last part.',tip:'leg = 1 part',shapes:[M([A[0]-10,150],[A[0]-10,190],'1 part'),M([A[0]-10,190],[A[0]-10,ly],'1 part'),M([near[0],ly+8],[near[0]+lw,ly+8],'½'),M([near[1],ly+8],[near[1]+lw,ly+8],'½')]},
+    {title:'The near legs',text:'Draw the two near legs as rectangles facing you. The bottom right edge of each leg goes back toward the VP: follow the dashed guide.',tip:'every edge that goes back points to the VP',shapes:[...legN(near[0]),...legN(near[1])]},
+    {title:'The far legs',text:'The other two legs stand behind, a little to the right and higher, along the lines to the VP. Draw only the parts you can see under the body and next to the near legs.',tip:'farther away = higher on the page',shapes:[...legF(near[0]),...legF(near[1])]},
+    {title:'Face and tail',text:'Put a round eye in the top third of the head, a nose at the tip of the snout and a short mouth line. The tail is two slanted lines going up from the back of the body.',tip:'happy dog, happy tail',shapes:[E([ex(.62),ey(.32)],5,5),E([S1[0]+4,S1[1]+6],5,4),L([S1[0]+4,S0[1]-8],[H0[0]-2,S0[1]-8]),L(tail[0],tail[1]),L(tail[1],tail[2]),L(tail[2],tail[3]),L(tail[3],tail[0])]},
+    {title:'Shade it',text:'Shade the right sides of the body and head and give the top faces a light tone. Your box dog is ready!',tip:'light comes from the left',shapes:[P([H2,H2b,H3b,H3]),P([B,B2,C2,C]),P([H1,H2,H2b,H1b],'shadeLight')]}
+  ]}
+function cat(){const hy=48,V=[350,hy],t=.14,d=p=>lerp(p,V,t),w=80;
+  const A=[150,170],B=[230,170],C=[230,270],Dd=[150,270];
+  const H0=[150,170],H1=[150,100],H2=[230,100],H3=[230,170],H1b=d(H1),H2b=d(H2),H3b=d(H3),B2=d(B),C2=d(C);
+  const earL=[[154,100],[164,72],[182,100]],earR=[[198,100],[216,72],[226,100]];
+  const ER=8,U=s=>Object.assign(s,{until:ER}),Sx=s=>Object.assign(s,{silent:true}),X=(a,b)=>({t:'l',a,b,k:'erase'});
+  const er=[[H1,H1b],[H1b,H2b],[H2,H2b]].map(([a,b])=>splitBy(a,b,[earL,earR]));
+  const ex=k=>150+w*k,ey=k=>100+70*k;
+  const pawY=258,paws=[[160,186],[194,220]];
+  const tailPts=[[232,262],[276,240],[286,206],[280,200],[268,236],[232,250]];
+  return [
+    {title:'Eye level and VP',text:'Draw the horizon high on the page and put the vanishing point on the right. Verticals stay vertical, horizontals stay parallel to the horizon, and everything that goes back meets at the VP.',tip:'',shapes:[G([10,hy],[390,hy]),D(V,'VP')]},
+    {title:'The body',text:'The cat is sitting, so the body is a tall rectangle facing you. Draw it one side at a time.',tip:'front faces stay flat',shapes:rectL(A,B,C,Dd)},
+    {title:'The head on top',text:'The head is as wide as the body. Its height is the width cut into 8 parts, 7 of them: halve the width three times to find 1/8. Draw it right on top of the body.',tip:'measure, do not guess',shapes:[M([150,178],[230,178],'width'),M([138,170],[138,100],'7/8 width'),L(H0,H1),L(H1,H2),L(H2,H3)]},
+    {title:'Head lines to the VP',text:'Put your ruler on the VP and draw light lines to the top left, top right and bottom right corners of the head.',tip:'start every guide at the VP',shapes:[G(V,H1),G(V,H2),G(V,H3),G(V,C)]},
+    {title:'Depth for head and body',text:'Choose a small depth. Draw the back edge across the top of the head and one straight down on the right, all the way to the bottom of the body. Ink the depth edges.',tip:'one depth for the whole cat',shapes:[U(L(H1b,H2b)),L(H2b,C2),U(L(H1,H1b)),U(L(H2,H2b)),L(C,C2)]},
+    {title:'Two pointy ears',text:'Draw two triangle ears on the top front edge of the head. Their sides are slanted lines, which is fine for ears.',tip:'slanted lines are allowed for soft shapes',shapes:[L(earL[0],earL[1]),L(earL[1],earL[2]),L(earR[0],earR[1]),L(earR[1],earR[2])]},
+    {title:'Measure the face',text:'Divide the head height into 3 equal parts with light marks. The eyes go in the top third, the nose sits on the line between the middle and bottom thirds.',tip:'thirds make a calm face',shapes:[M([140,100],[140,123.3],'⅓'),M([140,123.3],[140,146.6],'⅓'),M([140,146.6],[140,170],'⅓')]},
+    {title:'Erase what the ears hide',text:'The ears stand in front of the top of the head. Rub out the head lines behind them.',tip:'nothing shows through a solid shape',shapes:[...er.flatMap(o=>o.hid.map(([a,b])=>X(a,b))),...er.flatMap(o=>o.vis.map(([a,b])=>Sx(L(a,b))))]},
+    {title:'Eyes and nose',text:'Draw two round eyes in the top third, one in each half of the head. Draw the nose as a small upside-down triangle on the line.',tip:'',shapes:[E([ex(.3),ey(.48)],9,10),E([ex(.7),ey(.48)],9,10),L([ex(.45),ey(.66)],[ex(.55),ey(.66)]),L([ex(.55),ey(.66)],[ex(.5),ey(.74)]),L([ex(.5),ey(.74)],[ex(.45),ey(.66)])]},
+    {title:'Whiskers',text:'Whiskers are horizontal lines, parallel to the horizon. Draw three on each side of the nose.',tip:'horizontal = parallel to the horizon',shapes:[...[.66,.75,.84].flatMap(k=>[L([ex(-.12),ey(k)],[ex(.36),ey(k)]),L([ex(.64),ey(k)],[ex(1.12),ey(k)])])]},
+    {title:'Front paws',text:'The paws are a quarter of the body wide. Halve the bottom edge twice and draw two small rectangles on the bottom of the body.',tip:'paw = ¼ width',shapes:[...[0,1,2,3,4].map(k=>M([150+k*20,264],[150+k*20,276])),...paws.flatMap(([a,b])=>[L([a,pawY],[b,pawY]),L([a,pawY],[a,270]),L([b,pawY],[b,270])])]},
+    {title:'The tail',text:'The tail curls up along the right side. Draw it with slanted lines from the bottom of the body.',tip:'',shapes:[L(tailPts[0],tailPts[1]),L(tailPts[1],tailPts[2]),L(tailPts[2],tailPts[3]),L(tailPts[3],tailPts[4]),L(tailPts[4],tailPts[5])]},
+    {title:'Shade it',text:'Shade the right side and give the top of the head a light tone. Your box cat is ready!',tip:'light comes from the left',shapes:[P([H2,H2b,C2,C]),P([H1,H2,H2b,H1b],'shadeLight')]}
+  ]}
+
 const LIB=[
   {id:'bookshelf',lib:'place',unit:2,lv:2,title:'Bookshelf with books',mins:8,added:'2026-11-12',steps:bookshelf()},
   {id:'bedroom',lib:'place',unit:3,lv:2,title:'Cozy bedroom',mins:12,added:'2026-11-10',steps:bedroom()},
+  {id:'dog',lib:'fun',unit:1,title:'Box dog',mins:9,added:'2026-12-07',noaudio:true,steps:dog()},
+  {id:'cat',lib:'fun',unit:1,title:'Box cat',mins:8,added:'2026-12-07',noaudio:true,steps:cat()},
   {id:'robot',lib:'fun',unit:1,title:'Box robot',mins:6,added:'2026-11-09',steps:robot()},
   {id:'train',lib:'fun',unit:2,title:'Train on the tracks',mins:7,pro:true,added:'2026-11-09',steps:train()},
   {id:'rocket',lib:'fun',unit:2,title:'Rocket',mins:6,pro:true,added:'2026-11-09',steps:rocket()},
@@ -1874,6 +1939,37 @@ Object.assign(KIDS,{
     ['The door','Draw a soft line from the dot along the right wall. Draw two standing-up lines up to it, then the top of the door. Add a little handle.','the door looks bigger near you'],
     ['The rug','Draw two soft lines from the dot through the window marks. Draw two flat lines between them and you have a rug.','as wide as the window'],
     ['Headboard and blanket','Draw the headboard on the wall behind the bed. Draw a flat line on the bed for the blanket and color the side of the bed. Good night!','']]},
+  dog:{title:'Box Dog',steps:[
+    ['Line and dot','Draw the sky line up high and put the magic dot on the right side.','we look down at the dog'],
+    ['The tummy','Draw a long box shape facing you. That is the dog\'s body!',''],
+    ['Cut it in 4','Find the middle of the top line, then the middle of each half. Now it has 4 equal parts.','measure, do not guess'],
+    ['A square head','The head is one and a half parts wide and just as tall. Put it on the left end.','tall = wide'],
+    ['Head lines','Put your ruler on the magic dot. Draw soft lines to three corners of the head.','start at the dot'],
+    ['Make the head fat','Draw the back of the head along the soft lines. Now it is a real box!',''],
+    ['Body lines','Draw soft lines from the magic dot to the two right corners of the body.',''],
+    ['Make the body fat','Draw the back of the body the same way. The head hides a little bit.','stop where the head is'],
+    ['The nose box','The snout is half as big as the head. Draw a little box on the left side.',''],
+    ['Two ears','Draw two pointy ears on top of the head. Slanty lines are fine for ears!',''],
+    ['Rub out','Rub out the lines that are behind the ears.','ears cover them'],
+    ['Measure the legs','The legs are as long as the body is tall. Each leg is half a part wide.','leg = 1 part'],
+    ['Front legs','Draw the two near legs. The bottom line on the side goes to the magic dot.',''],
+    ['Back legs','The other two legs are behind. Draw just the bits you can see.','far away = higher'],
+    ['Face and tail','Give your dog an eye, a nose, a smile and a happy tail.','woof!'],
+    ['Color it','Color the right sides darker. Your dog is ready to play!','']]},
+  cat:{title:'Box Cat',steps:[
+    ['Line and dot','Draw the sky line up high and put the magic dot on the right side.',''],
+    ['The body','The cat is sitting, so draw a tall box shape facing you.',''],
+    ['The head','The head is as wide as the body and a tiny bit less tall. Put it on top.','measure, do not guess'],
+    ['Soft lines','Put your ruler on the magic dot and draw soft lines to the corners on the right and top.','start at the dot'],
+    ['Make it fat','Draw the back edges along the soft lines. Now the cat is a real box!',''],
+    ['Pointy ears','Draw two triangle ears on top of the head.',''],
+    ['Face in 3','Cut the head into 3 equal parts with tiny marks.',''],
+    ['Rub out','Rub out the lines behind the ears.',''],
+    ['Eyes and nose','Two round eyes up top, and a little triangle nose.','meow'],
+    ['Whiskers','Whiskers are flat lines, like the sky line. Draw three on each side.',''],
+    ['Paws','Cut the bottom into 4 parts and draw two little paws.',''],
+    ['The tail','Draw a curly tail going up the side.',''],
+    ['Color it','Color the side darker. Your cat is ready!','']]},
   robot:{title:'Box Robot',steps:[
     ['Line and dot','Draw the sky line up high and put the magic dot on the right side.','we look down at the robot'],
     ['The tummy','Draw a big box shape facing you, one side at a time. That is the robot tummy!',''],
@@ -2096,6 +2192,8 @@ function kindList(l,i,kid,spoken){
 const has3=l=>l.steps.some(st=>st.shapes.some(sh=>sh.t==='d'&&sh.label==='VP3'));
 /* what each lesson teaches (shown on step 1) */
 const GOALS={
+  dog:['How to build an animal from boxes: one unit for the whole body, depth to one VP, and erasing what the ears hide.','How to make a dog out of boxes!'],
+  cat:['How to build a sitting cat from one tall box, measure its face in thirds, and use horizontal whiskers.','How to make a cat out of boxes!'],
   road:['How the horizon and one vanishing point create depth, and how to space equal objects (poles) correctly.','The sky line, the magic dot, and how far things get smaller.'],
   box1:['How to turn a flat square into a 3D box with one vanishing point.','How to turn a square into a magic 3D box.'],
   room:['How to build a whole room around one vanishing point: walls, floor, ceiling, a door and a window.','How to draw a room you could walk into!'],
@@ -2124,7 +2222,7 @@ function kindSpoken(l,i,kid){const ks=kindList(l,i,kid,true).map(x=>x.t);if(!ks.
 function kindChips(l,i){const ks=kindList(l,i,isKid(),false);if(!ks.length)return '';
   const ic={hz:'—',v:'│',h:'―',vp:'→',s:'╱',r:'○'};
   return `<div class="kinds" aria-label="Lines in this step">${ks.map(x=>`<span class="kchip k-${x.k}"><i aria-hidden="true">${ic[x.k]}</i>${esc(x.t)}</span>`).join('')}</div>`}
-const narrate=(l,i)=>play((isKid()?'k-':'a-')+l.id+'-'+i);
+const narrate=(l,i)=>l.noaudio?null:play((isKid()?'k-':'a-')+l.id+'-'+i);
 const PROMPTS=['A horizon line with 5 boxes: above, on and below it','A road to the horizon with telephone poles','Stairs made of stacked one-point boxes','A simple room with a door','A long hallway with 3 doors on each side','Your initials as 3D one-point letters','A table and a chair in one-point','Three two-point boxes of different heights','Five boxes floating above and below the horizon','A simple house in two-point','A street corner with two buildings','Windows and doors on a two-point building','Stairs in two-point','A can sitting on a box (cylinders)','A cup and a bottle in perspective','A bookshelf full of books','A car built from boxes','Your desk from your own eye level','The corner of your bedroom','A three-point tower looking up','A three-point tower looking down','A city block from a bird’s-eye view','A bridge over a river','Cast the shadow of a box','A spiral staircase','Your street, drawn from a photo','A shop front with signs','A furnished living room','A fantasy castle tower','Final piece: your own city scene'];
 const FREE_DAYS=7;
 
