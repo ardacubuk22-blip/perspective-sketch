@@ -1338,6 +1338,19 @@ body.kid .tr,body.kid .tr-text h2{font-family:"Baloo 2",var(--body)}
 @media (prefers-reduced-motion:reduce){.tre-medal,.tre-burst i,.tre-fire{animation:none;opacity:1}}
 body.kid .tre{font-family:"Baloo 2",var(--body)}
 .tr-paper{flex:none;display:flex;align-items:center;gap:4px;border:1.5px solid #D3DAE3;background:#fff;border-radius:12px;padding:8px 10px;font-weight:700;font-size:13px;color:#12283E}.tr-paper .ico{width:18px;height:18px}@media (max-width:420px){.tr-paper span{display:none}}
+/* v38 guided drawing */
+.trd{stroke:#FF5D4F;stroke-width:3.2;stroke-linecap:round;fill:none;stroke-dasharray:1;stroke-dashoffset:1;animation:trdraw .64s ease-out forwards}
+@keyframes trdraw{to{stroke-dashoffset:0}}
+.trdp{fill:#FF5D4F;stroke:#fff;stroke-width:2;opacity:0;animation:trdp .64s linear forwards}
+@keyframes trdp{0%{opacity:1}90%{opacity:1}100%{opacity:0}}
+#trdemo{transition:opacity .5s}#trdemo.fade{opacity:0}
+.tr-board{position:relative}
+.tr-goal{position:absolute;top:8px;left:8px;width:96px;border:2px solid #12283E;border-radius:12px;background:#fff;padding:2px;z-index:2;box-shadow:0 3px 0 #12283E;transition:width .25s}
+.tr-goal.big{width:min(70%,420px)}
+.tr-goal svg{display:block;width:100%;height:auto}.tr-goal span{position:absolute;bottom:-9px;left:8px;background:#12283E;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 8px;letter-spacing:.05em}
+.tr-watch{flex:none;display:flex;align-items:center;gap:4px;border:1.5px solid #FF5D4F;background:#FFF1EE;color:#C9392D;border-radius:12px;padding:8px 10px;font-weight:800;font-size:13px}
+.tr-watch .ico{width:18px;height:18px}@media (max-width:420px){.tr-watch span{display:none}}
+@media (max-width:560px){.tr-top{flex-wrap:wrap;row-gap:8px}.tr-bar{order:9;flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -1901,8 +1914,8 @@ function cat(){const hy=48,V=[350,hy],t=.14,d=p=>lerp(p,V,t),w=80;
 const LIB=[
   {id:'bookshelf',lib:'place',unit:2,lv:2,title:'Bookshelf with books',mins:8,added:'2026-11-12',steps:bookshelf()},
   {id:'bedroom',lib:'place',unit:3,lv:2,title:'Cozy bedroom',mins:12,added:'2026-11-10',steps:bedroom()},
-  {id:'dog',lib:'fun',unit:1,title:'Box dog',mins:9,added:'2026-12-07',noaudio:true,steps:dog()},
-  {id:'cat',lib:'fun',unit:1,title:'Box cat',mins:8,added:'2026-12-07',noaudio:true,steps:cat()},
+  {id:'dog',lib:'fun',unit:1,title:'Box dog',mins:9,added:'2026-12-07',steps:dog()},
+  {id:'cat',lib:'fun',unit:1,title:'Box cat',mins:8,added:'2026-12-07',steps:cat()},
   {id:'robot',lib:'fun',unit:1,title:'Box robot',mins:6,added:'2026-11-09',steps:robot()},
   {id:'train',lib:'fun',unit:2,title:'Train on the tracks',mins:7,pro:true,added:'2026-11-09',steps:train()},
   {id:'rocket',lib:'fun',unit:2,title:'Rocket',mins:6,pro:true,added:'2026-11-09',steps:rocket()},
@@ -2786,7 +2799,7 @@ function render(scrollTop,quiet){
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
-  if(name==='trace')trInit();
+  if(name==='trace'){trInit();trStepStart()}
   if(scrollTop)window.scrollTo(0,0);
 }
 let toastT;
@@ -2956,17 +2969,17 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
    :`<g class="tr-ref">${tr.s>0?art(l,tr.s-1,'thumb'):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
-      <g id="trink"></g>`;
+      <g id="trink"></g><g id="trdemo"></g>`;
   return `<div class="tr${col?' trcolor':''}" id="tr">
   <div class="tr-top"><button class="iconbtn" data-act="trclose" aria-label="Close">${I.x}</button>
     <button class="iconbtn" data-act="trundo" aria-label="Undo">${I.replay}</button>
     <button class="iconbtn" data-act="trredo" aria-label="Redo"><svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg></button>
     <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i><b class="tr-ok" aria-hidden="true">${I.check}</b></div>
-    <span class="tr-n">${tr.s+1}/${n}</span><button class="tr-paper" data-act="trpaper" aria-label="Draw on paper instead"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg><span>Paper</span></button>
+    <span class="tr-n">${tr.s+1}/${n}</span>${col?'':`<button class="tr-watch" data-act="trwatch" aria-label="Watch how to draw this step"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Watch</span></button>`}<button class="tr-paper" data-act="trpaper" aria-label="Draw on paper instead"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg><span>Paper</span></button>
     <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button></div>
   <div class="tr-main">${tools}
     <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-msg" id="trmsg" aria-live="polite"></p>${col?'':`<p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p>`}</div>
-    <div class="tr-board"><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">${board}</svg></div></div></div>`}
+    <div class="tr-board"><button class="tr-goal" data-act="trgoal" aria-label="Show the finished drawing">${art(l,l.steps.length-1,'thumb')}<span>GOAL</span></button><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">${board}</svg></div></div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
   const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>st.cs).concat(tr.strokes.filter(st=>!st.cs));
   g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':''}/>`).join('');
@@ -2979,7 +2992,8 @@ function trPaint(){const g=document.getElementById('trink');if(!g)return;const c
   if(pass&&!tr.stepDone){tr.stepDone=true;tr.acc[tr.s]=col?Math.min(1,sc.cov):1-sc.off;if(tr.clean)tr.first[tr.s]=1;if(T)T.classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
   if(!pass&&tr.stepDone){tr.stepDone=false;delete tr.acc[tr.s];delete tr.first[tr.s];if(T)T.classList.remove('ok')}}
 const TR_PRAISE=['Nice line!','Great, keep going','Clean!','Looking good','Steady hand!'];
-function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(trIsColor()){tr.ruler=false;tr.tool='pen';tr.size=10;tr.color=TR_FILL[0]}app.innerHTML=vTrace();trInit()}
+function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(trIsColor()){tr.ruler=false;tr.tool='pen';tr.size=10;tr.color=TR_FILL[0]}app.innerHTML=vTrace();trInit();trStepStart()}
+function trStepStart(){if(!tr)return;if(!trIsColor()){if(!tr.l.noaudio)narrate(tr.l,tr.s);setTimeout(trDemoStep,350)}}
 function trSmooth(){const fs=tr.strokes.filter(st=>!st.cs&&st.pts.length>3);if(!fs.length)return 1;let tot=0;
   fs.forEach(st=>{let turn=0,n=0;for(let k=2;k<st.pts.length;k++){const a=st.pts[k-2],b=st.pts[k-1],c=st.pts[k];const a1=Math.atan2(b[1]-a[1],b[0]-a[0]),a2=Math.atan2(c[1]-b[1],c[0]-b[0]);let d=Math.abs(a2-a1);if(d>Math.PI)d=2*Math.PI-d;turn+=d;n++}tot+=Math.max(0,Math.min(1,1-(n?turn/n:0)/.5))});return tot/fs.length}
 function trFinish(){const l=tr.l,T=trN(),accs=[];for(let k=0;k<T;k++)accs.push(tr.acc[k]!=null?tr.acc[k]:0);
@@ -2998,9 +3012,34 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.onpointermove=e=>{if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
   sv.onpointerup=sv.onpointercancel=()=>{if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
-      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}cur=null;trPaint()};
+      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;cur=null;trPaint();if(was&&was.bad)trMistake(was)};
   const sz=document.getElementById('trsize');if(sz)sz.oninput=()=>{tr.size=+sz.value};
   trPaint()}
+/* v38: guided drawing: watch demo, goal card, spoken hints on mistakes */
+const TR_HINT={vert:['Not quite. This line is vertical: keep it straight up and down, from dot to dot.','Oops! This is a standing-up line. Go straight up and down.'],
+  hor:['Almost. This line is horizontal: keep it level, parallel to the horizon.','Oops! This is a flat line, just like the sky line.'],
+  vp:['Try again. This line goes to the vanishing point: start at the red dot and aim at the VP.','Oops! This line goes to the magic dot. Start at the red dot!'],
+  slant:['Close. Follow the dashed line from its red start dot to its end.','Almost! Follow the dotted line from the red dot.'],
+  round:['Go slowly around the dashed curve, in one smooth movement.','Go slowly around the round dotted line.']};
+function trKind(a,b,l){const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  if(Math.abs(dy)/len<.035)return 'hor';if(Math.abs(dx)/len<.035)return 'vert';
+  const vps=[];l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))vps.push(sh.p)}));
+  if(vps.some(v=>Math.abs((v[0]-a[0])*dy-(v[1]-a[1])*dx)/len<4))return 'vp';return 'slant'}
+let trSayAt=0,trAud=null;
+function trSay(key){if(S.voice===false)return;try{if(trAud)trAud.pause();trAud=new Audio('audio/'+key+'.mp3?v=11');trAud.play().catch(()=>{})}catch(e){}}
+function trUncovered(){const l=tr.l,tg=trTargets(l,tr.s),segs=[];tr.strokes.filter(st=>!st.cs&&!st.bad).forEach(st=>{const P=trDense(st);for(let k=1;k<P.length;k++)segs.push([P[k-1],P[k]])});
+  return tg.filter(([a,b])=>{let hit=0,n=6;for(let k=0;k<=n;k++){const p=lerp(a,b,k/n);if(segs.some(([u,v])=>segDist(p,u,v)<=TR_TOL))hit++}return hit<n})}
+function trDemo(list,opt={}){const g=document.getElementById('trdemo');if(!g||!list.length)return;const step=.75,max=Math.min(list.length,8);
+  g.innerHTML=list.slice(0,max).map(([a,b],k)=>{const len=Math.hypot(b[0]-a[0],b[1]-a[1]).toFixed(1);return `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" pathLength="1" class="trd" style="animation-delay:${(k*step).toFixed(2)}s"/><circle r="5" class="trdp" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" style="animation-delay:${(k*step).toFixed(2)}s"><animate attributeName="cx" from="${a[0].toFixed(1)}" to="${b[0].toFixed(1)}" dur="${step*.85}s" begin="${(k*step).toFixed(2)}s" fill="freeze"/><animate attributeName="cy" from="${a[1].toFixed(1)}" to="${b[1].toFixed(1)}" dur="${step*.85}s" begin="${(k*step).toFixed(2)}s" fill="freeze"/></circle>`}).join('');
+  clearTimeout(tr.demoT);tr.demoT=setTimeout(()=>{const g2=document.getElementById('trdemo');if(g2)g2.classList.add('fade');setTimeout(()=>{const g3=document.getElementById('trdemo');if(g3){g3.innerHTML='';g3.classList.remove('fade')}},600)},max*step*1000+900)}
+function trDemoStep(){if(!tr||trIsColor())return;const tg=trTargets(tr.l,tr.s);
+  const lines=tg.length>12?tr.l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>[z.a,z.b]).concat(tg.length?[]:[]):tg;trDemo(lines.length?lines:tg)}
+function trMistake(st){const now=Date.now();const un=trUncovered();if(!un.length)return;
+  const m=trDense(st),mid=m[Math.floor(m.length/2)];let best=un[0],bd=1e9;un.forEach(s=>{const d=segDist(mid,s[0],s[1]);if(d<bd){bd=d;best=s}});
+  trDemo([best]);const k=trKind(best[0],best[1],tr.l),tx=TR_HINT[k][isKid()?1:0];
+  const M=document.getElementById('trmsg');if(M){M.className='tr-msg bad';M.textContent=tx}
+  if(now-trSayAt>5000){trSayAt=now;trSay((isKid()?'khint-':'hint-')+k)}}
+
 /* end screens */
 const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
 function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0};
@@ -3053,6 +3092,8 @@ document.addEventListener('click',e=>{
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
   if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
+  if(a==='trwatch'){trDemoStep();if(tr&&!tr.l.noaudio)narrate(tr.l,tr.s);return}
+  if(a==='trgoal'){el.classList.toggle('big');return}
   if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trclose'){const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
