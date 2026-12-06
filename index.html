@@ -1213,6 +1213,10 @@ body:not(.kid) .studio::after{right:-60px;bottom:-110px;width:150px;height:150px
 }
 @media (min-width:1400px){body .app.lessonv{grid-template-columns:minmax(0,2.2fr) minmax(360px,1fr)!important}}
 @media (min-width:960px){#canvas svg{max-height:calc(100vh - 150px)!important;width:100%}}
+
+.palsw{display:flex;gap:8px;margin:2px 0 10px}
+.palbtn{border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px}
+.palbtn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 </style>
 </head>
 <body>
@@ -2219,12 +2223,15 @@ function sendPanel(l){
 }
 /* ---------- optional coloring: kids pick their own colors ---------- */
 const PAL=['#FF5A5F','#FF9F1C','#FFD23F','#3BCEAC','#0EAD69','#4D96FF','#2D5BFF','#9B5DE5','#F15BB5','#8D6E63','#B0BEC5','#1E2228'];
-let col={tool:'fill',color:PAL[3],undo:[],wall:null};
+const PAL_BF=['#1B45A8','#6B1B3D','#8A4FC0','#B79AE3','#E48BC7','#D3DF3E','#F26A1B','#F4E3D8','#E8A48E','#3B1670','#9C2F4F','#1E2228'];
+const PALS={classic:['Classic',PAL],butterfly:['Butterfly',PAL_BF]};
+const BF_LESSONS=['bookshelf','bedroom','robot','cafe'];
+let col={tool:'fill',color:PAL[3],undo:[],wall:null,pal:null};
 function vColor(){const l=curL();
   return `<div class="mhead"><button class="iconbtn" data-act="colorback" aria-label="Back">${I.back}</button><h1>${isKid()?'Color it your way':'Color your drawing'}</h1></div>
   <p class="fine2">${isKid()?'Pick any color you like and tap a part to fill it. There is no wrong color!':'Optional: pick colors and tap an area to fill it, or switch to the brush.'}</p>
   <div class="paper colorwrap" id="cw"><canvas id="cc" width="800" height="600"></canvas>${art(l,l.steps.length-1,'color')}</div>
-  <div class="cpanel"><p class="eyebrow">Colors</p><div class="pal" role="radiogroup" aria-label="Colors">${PAL.map(c=>`<button class="sw2${c===col.color?' on':''}" data-act="pick" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-checked="${c===col.color}" role="radio"></button>`).join('')}</div>
+  <div class="cpanel"><p class="eyebrow">Colors</p><div class="palsw" role="tablist" aria-label="Palettes">${Object.entries(PALS).map(([k,[n]])=>`<button class="palbtn${(col.pal||(BF_LESSONS.includes(l.id)?'butterfly':'classic'))===k?' on':''}" data-act="palset" data-p="${k}">${n}</button>`).join('')}</div><div class="pal" role="radiogroup" aria-label="Colors">${PALS[col.pal||(BF_LESSONS.includes(l.id)?'butterfly':'classic')][1].map(c=>`<button class="sw2${c===col.color?' on':''}" data-act="pick" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-checked="${c===col.color}" role="radio"></button>`).join('')}</div>
   <p class="eyebrow">Tools</p><div class="ctools"><div class="seg2">${[['fill','Fill','<svg class="ico" viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15s2 2.4 2 3.6a2 2 0 0 1-4 0c0-1.2 2-3.6 2-3.6z"/></svg>'],['brush','Brush',I.pencil],['erase','Eraser','<svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg>']].map(([k,t,ic])=>`<button data-act="ctool" data-t="${k}" aria-pressed="${col.tool===k}">${ic}${t}</button>`).join('')}</div>
   <div class="row2"><button class="btn ghost small" data-act="cundo">${I.replay}Undo</button><button class="btn ghost small" data-act="credo"><svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg>Redo</button><button class="btn ghost small" data-act="cclear">Clear</button><button class="btn primary small" data-act="csave">${I.dl}Save picture</button></div></div></div>`}
 function colorLinesSVG(stroke,w){const sv=document.querySelector('#cw svg');if(!sv)return '';const c=sv.cloneNode(true);c.setAttribute('width','800');c.setAttribute('height','600');c.setAttribute('xmlns','http://www.w3.org/2000/svg');
@@ -2705,8 +2712,9 @@ document.addEventListener('click',e=>{
   if(a==='send'){doSend();return}
   if(a==='ask'){doAsk();return}
   if(a==='lead'){doLead();return}
-  if(a==='color'){hush();view=Object.assign({},view,{name:'color'});render(true);track('color/'+curL().id);return}
+  if(a==='color'){hush();{const dl=BF_LESSONS.includes(curL().id)?'butterfly':'classic';col.pal=dl;col.color=PALS[dl][1][0]}view=Object.assign({},view,{name:'color'});render(true);track('color/'+curL().id);return}
   if(a==='colorback'){view=Object.assign({},view,{name:'complete'});render(true);return}
+  if(a==='palset'){col.pal=el.dataset.p;col.color=PALS[col.pal][1][0];if(col.tool==='erase')col.tool='fill';document.querySelectorAll('.palbtn').forEach(b=>b.classList.toggle('on',b===el));const pe=document.querySelector('.pal');if(pe)pe.innerHTML=PALS[col.pal][1].map((c,i)=>`<button class="sw2${i===0?' on':''}" data-act="pick" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-checked="${i===0}" role="radio"></button>`).join('');return}
   if(a==='pick'){col.color=el.dataset.c;if(col.tool==='erase')col.tool='fill';document.querySelectorAll('.sw2').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});document.querySelectorAll('[data-act="ctool"]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===col.tool));return}
   if(a==='ctool'){col.tool=el.dataset.t;document.querySelectorAll('[data-act="ctool"]').forEach(b=>b.setAttribute('aria-pressed',b===el));return}
   if(a==='cundo'){const cv=document.getElementById('cc');const u=col.undo.pop();if(u&&cv){const x=cv.getContext('2d');(col.redo=col.redo||[]).push(x.getImageData(0,0,800,600));x.putImageData(u,0,0);colorAutosave()}return}
