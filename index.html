@@ -1217,6 +1217,27 @@ body:not(.kid) .studio::after{right:-60px;bottom:-110px;width:150px;height:150px
 .palsw{display:flex;gap:8px;margin:2px 0 10px}
 .palbtn{border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px}
 .palbtn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+
+/* v33: today goal strip + streak celebration */
+.today{display:flex;align-items:center;gap:14px;background:var(--surface);border:2px solid var(--c-navy,var(--ink));border-radius:22px;padding:12px 16px;box-shadow:0 4px 0 var(--c-navy,var(--ink))}
+.today .td-flame{flex:none;width:64px;height:64px;border-radius:18px;background:#FFE3D6;color:#F0612E;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.today .td-flame .ico{width:22px;height:22px}.today .td-flame b{font-size:22px;font-weight:800}.today .td-flame small{font-size:10px;font-weight:700;opacity:.8}
+.today.tdone .td-flame{background:#F0612E;color:#fff}
+.today h2{font-size:17px;margin:0;line-height:1.25}.today .eyebrow{margin:0}.today .td-rest{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.streakup{position:relative;display:flex;align-items:center;gap:14px;background:#FFF0C9;border:2.5px solid #12283E;border-radius:22px;padding:14px 16px;box-shadow:0 5px 0 #12283E;overflow:hidden;animation:suPop .55s cubic-bezier(.2,1.6,.4,1) both}
+.streakup b{font-size:20px;color:#12283E}.streakup p{margin:2px 0 0;font-size:14px;color:#12283E}
+.su-flame{flex:none;width:58px;height:58px;border-radius:50%;background:#F0612E;color:#fff;display:grid;place-items:center;animation:suFlame 1.2s ease-in-out .4s 3}
+.su-flame .ico{width:30px;height:30px}
+.su-burst{position:absolute;left:44px;top:50%;width:0;height:0;pointer-events:none}
+.su-burst i{position:absolute;width:8px;height:8px;border-radius:2px;background:#FFB627;opacity:0;animation:suBurst .9s ease-out .15s forwards}
+.su-burst i:nth-child(3n){background:#E8438A}.su-burst i:nth-child(3n+1){background:#1FA6A0}
+.su-burst i:nth-child(1){--a:0deg}.su-burst i:nth-child(2){--a:30deg}.su-burst i:nth-child(3){--a:60deg}.su-burst i:nth-child(4){--a:90deg}.su-burst i:nth-child(5){--a:120deg}.su-burst i:nth-child(6){--a:150deg}.su-burst i:nth-child(7){--a:180deg}.su-burst i:nth-child(8){--a:210deg}.su-burst i:nth-child(9){--a:240deg}.su-burst i:nth-child(10){--a:270deg}.su-burst i:nth-child(11){--a:300deg}.su-burst i:nth-child(12){--a:330deg}
+@keyframes suBurst{0%{opacity:1;transform:rotate(var(--a)) translateX(0)}100%{opacity:0;transform:rotate(var(--a)) translateX(70px)}}
+@keyframes suPop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes suFlame{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.streakup,.su-flame,.su-burst i{animation:none}}
+body.kid .today,body.kid .streakup{font-family:"Baloo 2",var(--body)}
+.done-head .reward{flex-wrap:wrap;justify-content:center}.done-head .reward .chip{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2017,11 +2038,15 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!Array.isArray(S.log))S.log=S.last?[S.last]:[];
 if(!S.gemsInit){S.gemsInit=true;S.gems=(S.gems||0)+S.days.length;for(const id in S.done){const l=(typeof LESSONS!=='undefined')&&LESSONS.find(x=>x.id===id);if(l)S.gems+=l.unit}save()}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function bumpStreak(){const t=today();if(S.last===t)return;const y=dayShift(t,-1),y2=dayShift(t,-2);
-  if(S.last===y)S.streak++;
-  else if(S.last===y2&&S.streak>0&&S.restWeek!==weekKey(t)){S.restWeek=weekKey(t);S.streak++;setTimeout(()=>toast('You missed a day, so we used your rest day. Your streak is safe!'),900)}
+const REST_PER_WEEK=2;
+function restUsed(){const w=weekKey(today());if(S.restW===w)return S.restN||0;return S.restWeek===w?1:0}
+function restLeftN(){return Math.max(0,REST_PER_WEEK-restUsed())}
+function bumpStreak(){const t=today();if(S.last===t)return false;
+  let missed=0;if(S.last){let d=dayShift(S.last,1);while(d<t&&missed<5){missed++;d=dayShift(d,1)}}
+  if(S.last&&missed===0)S.streak++;
+  else if(S.last&&S.streak>0&&missed<=restLeftN()){const used=restUsed()+missed;S.restW=weekKey(t);S.restN=used;S.streak++;setTimeout(()=>toast(missed>1?`You missed ${missed} days, so we used ${missed} rest days. Your streak is safe!`:'You missed a day, so we used a rest day. Your streak is safe!'),900)}
   else S.streak=1;
-  S.last=t;S.log=(S.log||[]).filter(x=>x>=dayShift(t,-60));if(!S.log.includes(t))S.log.push(t)}
+  S.last=t;S.log=(S.log||[]).filter(x=>x>=dayShift(t,-60));if(!S.log.includes(t))S.log.push(t);track('streak/'+S.streak);return true}
 
 let view={name:'learn'},selDay=null,resetArm=false,photoURL=null;
 
@@ -2096,7 +2121,7 @@ function questFor(day){
   if(k==='day')return {date:day,kind:'day',d,done:false};
   const pick=pool[seed%pool.length];return {date:day,kind:'lib',id:pick.l.id,i:pick.i,done:false};
 }
-function quest(){const t=today();if(!S.quest||S.quest.date!==t){S.quest=questFor(t);save()}return S.quest}
+function quest(){const t=today();if(!S.quest||S.quest.date!==t||(S.quest.kind!=='day'&&!(S.quest.kind==='lib'?LIB:PATH()).some(z=>z.id===S.quest.id))){S.quest=questFor(t);save()}return S.quest}
 function questText(q){
   if(q.kind==='day')return {t:isKid()?`Draw challenge day ${q.d}`:`Draw challenge day ${q.d}`,x:PROMPTS[q.d-1]};
   const l=(q.kind==='lib'?LIB:PATH()).find(z=>z.id===q.id);return {t:`Draw: ${l?LT(l):''}`,x:l?`${l.steps.length} steps · about ${l.mins} min`:''};
@@ -2104,11 +2129,11 @@ function questText(q){
 function questDone(kind,key){const q=S.quest;if(!q||q.date!==today()||q.done)return false;
   if((q.kind==='day'&&kind==='day'&&q.d===key)||(q.kind!=='day'&&kind===q.kind&&q.id===key)){q.done=true;S.gems+=QUEST_GEMS;S.questN=(S.questN||0)+1;save();track('quest/done');return true}return false}
 function questCard(){const q=quest(),tx=questText(q);
-  const restLeft=S.restWeek!==weekKey(today());
+  const restLeft=restLeftN();
   const go=q.kind==='day'?`data-act="questday" data-d="${q.d}"`:`data-act="${q.kind==='lib'?'lib':'open'}" data-i="${q.i}"`;
   return `<section class="quest${q.done?' qdone':''}"><div class="q-top"><p class="eyebrow">${isKid()?"Today's mission":"Today's mission"}</p><span class="q-prog" aria-label="Progress ${q.done?1:0} of 1">${q.done?1:0} / 1</span></div>
   <h2>${esc(tx.t)}</h2>${tx.x?`<p class="q-sub">${esc(tx.x)}</p>`:''}
-  <div class="q-row"><span class="q-reward">${I.gem}+${QUEST_GEMS} gems</span><span class="q-rest">${restLeft?(isKid()?'Missed a day? Your streak gets 1 free rest day each week.':'1 rest day a week keeps your streak safe'):(isKid()?'Rest day used this week':'Rest day used this week')}</span></div>
+  <div class="q-row"><span class="q-reward">${I.gem}+${QUEST_GEMS} gems</span><span class="q-rest">${restLeft?(isKid()?`Missed a day? You have ${restLeft} free rest day${restLeft>1?'s':''} this week.`:`${restLeft} rest day${restLeft>1?'s':''} left this week keep your streak safe`):'Rest days used this week'}</span></div>
   ${q.done?`<p class="q-ok">${I.check}${isKid()?'Mission done! See you tomorrow.':'Mission complete. Come back tomorrow for a new one.'}</p>`:`<button class="btn primary wide" ${go}>${I.pencil}Start drawing</button>`}</section>`}
 
 /* ---------- drawing reviews (Supabase) ---------- */
@@ -2374,6 +2399,9 @@ function kidMap(){
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}Have a code? Ask a grown-up</button>`:'';
   return header()+warn+banner+missionTile(P,ni,q)+worlds+code;
 }
+function todayStrip(){const n=S.streak,doneToday=S.last===today(),rl=restLeftN();
+  const msg=doneToday?'You drew today. See you tomorrow!':(n?`Draw one lesson to make it ${n+1} days`:'Draw one lesson today to start your streak');
+  return `<section class="today${doneToday?' tdone':''}"><div class="td-flame">${I.flame}<b>${n}</b><small>day${n===1?'':'s'}</small></div><div class="td-txt"><p class="eyebrow">${doneToday?'Done for today':"Today's goal"}</p><h2>${msg}</h2><p class="td-rest">${rl} rest day${rl===1?'':'s'} left this week</p></div></section>`}
 function vLearn(){
   if(isKid())return kidMap();
   const ni=nextIdx(),q=quest(),P=PATH();
@@ -2393,7 +2421,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}${isKid()?'Have a code? Ask a grown-up':'Have a code from Instagram?'}</button>`:'';
-  return header()+warn+hero+mission+units+code;
+  return header()+warn+todayStrip()+hero+mission+units+code;
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
 function levelOf(l){const n=vpCount(l);if(l.lv===2&&n<2)return {k:2,t:'Intermediate',kt:'Medium',p:n+'-point'};return n>=3?{k:3,t:'Advanced',kt:'Hard',p:'3-point'}:n===2?{k:2,t:'Intermediate',kt:'Medium',p:'2-point'}:{k:1,t:'Beginner',kt:'Easy',p:'1-point'}}
@@ -2444,6 +2472,7 @@ function vComplete(){
   const l=curL();const gained=view.gained;
   const ni=nextIdx();
   return `<div class="done-head"><p class="eyebrow">${isKid()?'You did it!':'Lesson complete'}</p><h1>${esc(LT(l))}</h1><div class="reward">${view.gems?`<span class="chip gemc">${I.gem}+${view.gems} gem${view.gems>1?'s':''}</span>`:''}${view.quest?`<span class="chip qchip">${I.check}Mission +${QUEST_GEMS}</span>`:''}<span class="chip flame">${I.flame}${S.streak} day streak</span></div></div>
+  ${view.streakUp?`<section class="streakup" aria-live="polite"><div class="su-burst" aria-hidden="true">${'<i></i>'.repeat(12)}</div><div class="su-flame">${I.flame}</div><div><b>${S.streak===1?'Day 1! Your streak starts now':`${S.streak}-day streak!`}</b><p>${isKid()?'Come back tomorrow and draw one more picture.':'One lesson tomorrow keeps it going.'}</p></div></section>`:''}
   <div class="paper">${art(l,l.steps.length-1,'final')}</div>
   ${(view.badges||[]).map(b=>`<section class="newbadge"><i>${I.medal}</i><div><b>Badge unlocked: ${esc(b.name)}</b><p style="font-size:13.5px">${esc(b.desc)}</p></div></section>`).join('')}
   <section class="panel"><h3>Compare with your drawing</h3><p style="color:var(--muted);font-size:14px">Take a photo of your paper to compare. You can send it to Arda for a score.</p>
@@ -2483,7 +2512,7 @@ function vChallenge(){
   <div class="chbar"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="${doneN}" aria-label="${doneN} of 30 days"><span style="width:${doneN/30*100}%"></span></div><div class="miles" aria-hidden="true">${mileHtml}</div></div>
   <div class="chstats"><div><b>${doneN}</b><span>done</span></div><div><b>${30-doneN}</b><span>to go</span></div><div><b>${S.streak}</b><span>day streak</span></div>${nextMile?`<div><b>${nextMile-doneN}</b><span>to day ${nextMile}</span></div>`:''}</div>
   ${!allDone?`<button class="btn primary wide" data-act="day" data-d="${Math.min(next,30)}" data-scroll="1">${I.pencil}${isKid()?"Today's drawing":"Start today's challenge"}</button>`:''}</section>
-  <section class="panel weekp"><div class="wk-top"><h3>${isKid()?'This week':'This week'}</h3><span class="fine2">${S.restWeek===weekKey(today())?'Rest day used':'1 rest day keeps your streak safe'}</span></div><div class="wdots">${weekDots()}</div></section>
+  <section class="panel weekp"><div class="wk-top"><h3>${isKid()?'This week':'This week'}</h3><span class="fine2">${restLeftN()?`${restLeftN()} rest day${restLeftN()>1?'s':''} left this week`:'Rest days used this week'}</span></div><div class="wdots">${weekDots()}</div></section>
   <section class="panel daypanel" id="daypanel"><div class="dp-top"><p class="eyebrow">Day ${d}${isNext?(isKid()?' · today':' · today'):''}</p><span class="dlevel"><span class="lvdots lv${lv.k}" aria-hidden="true"><i></i><i></i><i></i></span>${isKid()?lv.kt:lv.t} · about 10 min</span></div>
   <p class="prompt">${esc(PROMPTS[d-1])}</p><p class="fine2">${isKid()?'You need a pencil, a ruler and any paper.':'Pencil, ruler and any paper. Draw it on paper, then mark it done.'}</p>${action}${helpBtn}</section>
   <section class="panel"><div class="wk-top"><h3>All 30 days</h3><span class="fine2">${doneN} / 30</span></div><div class="days">${cells}</div>
@@ -2697,7 +2726,7 @@ document.addEventListener('click',e=>{
   if(a==='next'){const l=curL();
     if(view.s<l.steps.length-1){view.s++;render();return}
     const before=earned();let gained=0,g=0;S.doneAt=S.doneAt||{};S.doneAt[l.id]=today();if(!S.done[l.id]){S.done[l.id]=true;gained=20;S.xp+=gained;g=gemsFor(l);S.gems+=g}
-    bumpStreak();const qd=questDone(view.lib?'lib':'lesson',l.id);save();track('done/'+l.id);view={name:'complete',i:view.i,lib:view.lib,gained,gems:g,quest:qd,badges:newBadges(before)};render(true);return}
+    const up=bumpStreak();const qd=questDone(view.lib?'lib':'lesson',l.id);save();track('done/'+l.id);view={name:'complete',i:view.i,lib:view.lib,gained,gems:g,quest:qd,badges:newBadges(before),streakUp:up};render(true);return}
   if(a==='copy'){const txt=document.getElementById('tagtext').textContent;
     const fallback=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('tagtext'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Copy it from here.')};
     try{navigator.clipboard.writeText(txt).then(()=>toast('Tags copied'),fallback)}catch(err){fallback()}return}
