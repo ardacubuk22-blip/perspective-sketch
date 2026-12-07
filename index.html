@@ -3039,20 +3039,22 @@ function vPS(){const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}$
     <button class="tr-tool${ps.tool==='pen'?' on':''}" data-act="pstool" data-t="pen" aria-label="Freehand">${I.pencil}</button>
     <button class="tr-tool${ps.tool==='erase'?' on':''}" data-act="pstool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button>
     <button class="tr-tool${ps.guides?' on':''}" data-act="psguides" aria-label="Show guide lines"><svg class="ico" viewBox="0 0 24 24"><path d="M12 12L2 6M12 12L2 18M12 12l10-6M12 12l10 6M2 12h20"/></svg></button>
+    <button class="tr-tool${ps.vpEdit?' on':''}" data-act="psvp" aria-label="${ps.vpEdit?'Lock vanishing points':'Move vanishing points'}">${ps.vpEdit?'<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>':'<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'}</button>
     <button class="tr-tool" data-act="psfit" aria-label="Fit the whole page"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
     <div class="tr-board"><svg id="pssvg" viewBox="${ps.vb.join(' ')}" aria-label="Perspective drawing board"><defs>${trFxDefs()}</defs>
       <rect x="0" y="0" width="400" height="300" fill="#fff" stroke="#D5DCE6"/>
       <g id="psg">${psGuides()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div></div>
-  <p class="ps-hint">${ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Drag a VP dot to move it. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Drag a VP dot to move it. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
+  <p class="ps-hint">${ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
 function psPaint(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('');const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
 function psArc(c,p0,q){const a0=Math.atan2(p0[1]-c[1],p0[0]-c[0]);let a1=Math.atan2(q[1]-c[1],q[0]-c[0]),sw=a1-a0;while(sw>Math.PI)sw-=2*Math.PI;while(sw<-Math.PI)sw+=2*Math.PI;
   const n=Math.max(2,Math.ceil(Math.abs(sw)*c[2]/3)),o=[];for(let i=0;i<=n;i++){const t=a0+sw*i/n;o.push([c[0]+c[2]*Math.cos(t),c[1]+c[2]*Math.sin(t)])}return o}
-function psSnap(a,p){const dx=p[0]-a[0],dy=p[1]-a[1],len=Math.hypot(dx,dy);if(len<4)return [a,p];
+function psSnap(a,p,cur){const dx=p[0]-a[0],dy=p[1]-a[1],len=Math.hypot(dx,dy);if(len<4)return [a,p];let best=cur&&cur.fam;if(!best){
   const cands=[];
   if(ps.mode<=3){ps.vps.forEach(v=>{const ux=v[0]-a[0],uy=v[1]-a[1],l=Math.hypot(ux,uy)||1;cands.push({d:[ux/l,uy/l]})});if(ps.mode<3)cands.push({d:[0,1]});if(ps.mode===1)cands.push({d:[1,0]})}
   else{const v=ps.vps;[[v[0],v[1]],[v[2],v[3]]].forEach(([A,B])=>{const c=circ3(A,B,a);if(!c){const ux=B[0]-A[0],uy=B[1]-A[1],l=Math.hypot(ux,uy)||1;cands.push({d:[ux/l,uy/l]});return}const rx=a[0]-c[0],ry=a[1]-c[1],rl=Math.hypot(rx,ry)||1;cands.push({d:[-ry/rl,rx/rl],c})});
     if(ps.mode===5){const C=v[4],ux=C[0]-a[0],uy=C[1]-a[1],l=Math.hypot(ux,uy)||1;cands.push({d:[ux/l,uy/l]})}}
-  let best=null,bc=Math.cos((ps.mode>=4?25:14)*Math.PI/180);cands.forEach(k=>{const c=Math.abs((dx*k.d[0]+dy*k.d[1])/len);if(c>bc){bc=c;best=k}});
+  let bc=ps.mode>=4?-1:Math.cos(14*Math.PI/180);best=null;cands.forEach(k=>{const c=Math.abs((dx*k.d[0]+dy*k.d[1])/len);if(c>bc){bc=c;best=k}});
+  if(best&&cur&&len>14*ps.vb[2]/480)cur.fam=best}
   if(!best)return [a,p];
   if(best.c){const c=best.c,vx=p[0]-c[0],vy=p[1]-c[1],vl=Math.hypot(vx,vy)||1;return psArc(c,a,[c[0]+vx/vl*c[2],c[1]+vy/vl*c[2]])}
   const t=dx*best.d[0]+dy*best.d[1];return [a,[a[0]+best.d[0]*t,a[1]+best.d[1]*t]]}
@@ -3068,7 +3070,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size>=2){dropCur();const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,m:toU((a.x+b.x)/2,(a.y+b.y)/2),vb:ps.vb.slice()};return}
     try{sv.setPointerCapture(e.pointerId)}catch(_){}const p=pt(e),z=ps.vb[2]/480;
-    const k=ps.vps.findIndex(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<16*z);
+    const k=ps.vpEdit?ps.vps.findIndex(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<18*z):-1;
     if(k>=0){cur={vp:k};return}
     ps.undo.push(JSON.stringify(ps.strokes));if(ps.undo.length>80)ps.undo.shift();
     if(ps.tool==='erase'){cur={erase:true};eraseAt(p);return}
@@ -3083,8 +3085,8 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
       else{const V=ps.vps;if(cur.vp<2){ps.hz=v[1];V[0][1]=V[1][1]=ps.hz;if(V[4])V[4][1]=ps.hz}else if(cur.vp<4){V[2][0]=V[3][0]=v[0];if(V[4])V[4][0]=v[0]}else{ps.hz=v[1];V[0][1]=V[1][1]=v[1];V[2][0]=V[3][0]=v[0]}}
       psPaint();return}
     if(cur.erase){eraseAt(p);return}
-    if(cur.snap){cur.pts=psSnap(cur.a,p)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480)cur.pts.push(p)}psPaint()};
-  sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}if(cur&&cur.snap&&cur.pts.length<2)ps.strokes.pop();if(cur)delete cur.a;cur=null;psPaint()};
+    if(cur.snap){cur.pts=psSnap(cur.a,p,cur)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480)cur.pts.push(p)}psPaint()};
+  sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}if(cur&&cur.snap&&cur.pts.length<2)ps.strokes.pop();if(cur){delete cur.a;delete cur.fam}cur=null;psPaint()};
   const sz=document.getElementById('pssize');if(sz)sz.oninput=()=>{ps.size=+sz.value};
   psPaint()}
 function psSvgText(w,h){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="${w}" height="${h}"><defs>${trFxDefs()}</defs><rect width="400" height="300" fill="#fff"/>${ps.guides?`<g opacity=".8">${psGuides()}</g>`:''}${ps.strokes.map(psStrokeSvg).join('')}</svg>`}
@@ -3637,6 +3639,7 @@ document.addEventListener('click',e=>{
   if(a==='pscol'){ps.color=TR_COLS[(TR_COLS.indexOf(ps.color)+1)%TR_COLS.length];el.style.background=ps.color;return}
   if(a==='psexport'){if(!proGate('psx','Save as image'))return;psExport();return}
   if(a==='pssvg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG();return}
+  if(a==='psvp'){ps.vpEdit=!ps.vpEdit;render();toast(ps.vpEdit?'Vanishing points unlocked: drag to move':'Vanishing points locked');return}
   if(a==='psfit'){psSetVB(PS_VB.slice());return}
   if(a==='gostudio'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('studio/waitlist/'+(pl?pl.textContent:'plan'));S.studioWait=Date.now();save();closePaywall();toast('Thanks! You are on the Studio Pro list.');if(window.sfx)sfx('chime');return}
   if(a==='trshopen'){const p=document.getElementById('trsh');if(p)p.hidden=!p.hidden;const q=document.getElementById('trbr');if(q)q.hidden=true;return}
