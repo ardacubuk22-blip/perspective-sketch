@@ -2090,7 +2090,49 @@ function face(){
     {title:'The hair',text:'Draw the hair line around the top of the head, then add the shape of the hair. Try bangs across the forehead.',tip:'hair goes a little outside the head, it has volume',shapes:[...hair,...bangs]},
     {title:'Extras',text:'Add cheek marks and glasses. Small details give your character personality.',tip:'try other shapes of glasses, freckles, a beard',shapes:[...cheeks,...glasses]}
   ]}
+function fishCity(){
+  const CX=200,CY=150,R=140,C=[CX,CY],T=[CX,CY-R],B=[CX,CY+R],VL=[CX-R,CY],VR=[CX+R,CY];
+  const eps=x=>Math.abs(x)<1e-4?1e-4*(x<0?-1:1)||1e-4:x;
+  const vC=u=>{u=eps(u);const p=CX+R*u,cx=(p*p-CX*CX-R*R)/(2*(p-CX));return [cx,Math.abs(cx-p),Math.sign(p-cx)]};
+  const hC=v=>{v=eps(v);const q=CY+R*v,cy=(q*q-CY*CY-R*R)/(2*(q-CY));return [cy,Math.abs(cy-q)]};
+  const F=(u,v)=>{const [cx,r,sg]=vC(u),[cy,rh]=hC(v);const X=y=>cx+sg*Math.sqrt(Math.max(0,r*r-(y-CY)*(y-CY)));const h=y=>Math.hypot(X(y)-CX,y-cy)-rh;
+    let a=CY-R+.01,b=CY+R-.01,ha=h(a);for(let i=0;i<60;i++){const m=(a+b)/2,hm=h(m);if((hm<0)===(ha<0)){a=m;ha=hm}else b=m}const y=(a+b)/2;return [X(y),y]};
+  const poly=(pts,mk=L)=>{const o=[];for(let i=1;i<pts.length;i++)o.push(mk(pts[i-1],pts[i]));return o};
+  const vSeg=(u,v1,v2,mk=L,n=10)=>poly(Array.from({length:n+1},(_,i)=>F(u,v1+(v2-v1)*i/n)),mk);
+  const hSeg=(v,u1,u2,mk=L,n=10)=>poly(Array.from({length:n+1},(_,i)=>F(u1+(u2-u1)*i/n,v)),mk);
+  const onRad=(Q,u)=>{const [cx,r]=vC(u),g=t=>Math.hypot(CX+(Q[0]-CX)*t-cx,CY+(Q[1]-CY)*t-CY)-r;let a=.02,b=1,ga=g(a);for(let i=0;i<60;i++){const m=(a+b)/2,gm=g(m);if((gm<0)===(ga<0)){a=m;ga=gm}else b=m}const t=(a+b)/2;return [CX+(Q[0]-CX)*t,CY+(Q[1]-CY)*t]};
+  const radAt=(P,Q,f)=>[P[0]+(Q[0]-P[0])*f,P[1]+(Q[1]-P[1])*f];
+  const frame=poly(Array.from({length:41},(_,i)=>{const a=i/40*2*Math.PI;return [CX+R*Math.cos(a),CY+R*Math.sin(a)]}),G);
+  // buildings: s=-1 left, +1 right
+  const bld=s=>{const un=.55*s,uf=.2*s,uo=.9*s,vt=-.65,vb=.55;const NT=F(un,vt),NB=F(un,vb),FT=onRad(NT,uf),FB=onRad(NB,uf);
+    return {NT,NB,FT,FB,near:vSeg(un,vt,vb),
+      farArc:poly(Array.from({length:9},(_,i)=>{const y=FT[1]+(FB[1]-FT[1])*i/8;const [cx,r,sg]=vC(uf);return [cx+sg*Math.sqrt(Math.max(0,r*r-(y-CY)*(y-CY))),y]})),
+      guides:[G(C,NT),G(C,NB)],wall:[L(FT,NT),L(FB,NB)],
+      front:[...hSeg(vt,un,uo),...hSeg(vb,un,uo),...vSeg(uo,vt,vb)],
+      win:[...[-.4,-.15,.1,.35].flatMap(v=>hSeg(v,un+.06*s,uo-.04*s,L,6)),...[.25,.5,.75].map(f=>L(radAt(FT,FB,f),radAt(NT,NB,f)))]}};
+  const Lb=bld(-1),Rb=bld(1);
+  const road2=[-1,1].map(sg=>{const NB=sg<0?Lb.NB:Rb.NB,ang=Math.atan2(NB[1]-CY,NB[0]-CX)+sg*0.2,dx=Math.cos(ang),dy=Math.sin(ang),y0=F(0,.1)[1],t0=(y0-CY)/dy,t1=R*.97;return L([CX+dx*t0,CY+dy*t0],[CX+dx*t1,CY+dy*t1])});
+  const ct=[...vSeg(-.08,-.42,.1),...vSeg(.08,-.42,.1),...hSeg(-.42,-.08,.08,L,4),...hSeg(.1,-.08,.08,L,4)];
+  const ctTop=F(0,-.42),roof=[L(F(-.08,-.42),[CX,ctTop[1]-24]),L([CX,ctTop[1]-24],F(.08,-.42))];
+  const towers=[...vSeg(-.14,-.7,-.42),L(F(-.14,-.7),F(-.1,-.72)),...vSeg(-.1,-.72,-.43),...vSeg(.12,-.62,-.42),L(F(.12,-.62),F(.16,-.64)),...vSeg(.16,-.64,-.4)];
+  const ctWin=[...[-.3,-.18,-.06].flatMap(v=>hSeg(v,-.06,.06,L,3)),L(F(-.03,.1),F(-.03,0)),L(F(-.03,0),F(.03,0)),L(F(.03,0),F(.03,.1))];
+  return [
+    {title:'Circle and five points',text:'Draw a big light circle. Then the horizon across the middle and a light vertical line down the middle. Put VP1 and VP2 at the ends of the horizon, VP3 at the top, VP4 at the bottom and VP5 in the centre. Rule for 5-point: lines going straight back run to VP5; verticals bend along curves through VP3 and VP4; horizontals bend along curves through VP1 and VP2.',tip:'this is fisheye perspective: the whole view fits in the circle',shapes:[...frame,G(VL,VR),G(T,B),D(VL,'VP1'),D(VR,'VP2'),D(T,'VP3'),D(B,'VP4'),D(C,'VP5')]},
+    {title:'Vertical guide curves',text:'Draw light curves from VP3 down to VP4, like the lines of a globe. They bend more the further they are from the centre.',tip:'curved verticals: through VP3 and VP4',shapes:[-.85,-.55,-.2,.2,.55,.85].flatMap(u=>vSeg(u,-1+.002,1-.002,G,14))},
+    {title:'Horizontal guide curves',text:'Now draw light curves from VP1 to VP2, above and below the horizon. Together they make a curved grid.',tip:'curved horizontals: through VP1 and VP2',shapes:[-.65,-.42,.1,.55].flatMap(v=>hSeg(v,-1+.002,1-.002,G,14))},
+    {title:'The street',text:'Put your ruler on VP5 and draw the two edges of the street down toward the bottom of the circle. Lines going straight back stay straight in 5-point.',tip:'to VP5: straight lines',shapes:road2},
+    {title:'Left building: front edge',text:'Draw the nearest edge of the left building along a vertical guide curve, from the top grid curve down to the lower one.',tip:'curved vertical',shapes:Lb.near},
+    {title:'Left building: lines to VP5',text:'From VP5, draw light guide lines to the top and the bottom of that edge.',tip:'to VP5',shapes:Lb.guides},
+    {title:'Left building: side wall',text:'Ink the top and bottom of the side wall along those guides, then close the wall with the next curved vertical. The wall gets smaller toward the centre.',tip:'far edge: curved vertical',shapes:[...Lb.wall,...Lb.farArc]},
+    {title:'Left building: front face',text:'Draw the top and bottom of the front face along the horizontal grid curves, and close it with the outer curved vertical.',tip:'curved horizontals',shapes:Lb.front},
+    {title:'Right building: edge and wall',text:'Do the same on the right: the near edge on a vertical curve, then the side wall with its top and bottom running to VP5.',tip:'mirror the left side',shapes:[...Rb.near,...Rb.guides,...Rb.wall,...Rb.farArc]},
+    {title:'Right building: front face',text:'Draw the front face of the right building along the horizontal curves, and close it with the outer curve.',tip:'curved horizontals',shapes:Rb.front},
+    {title:'The far building',text:'At the end of the street, draw a small building around VP5 and a pointed roof. Close to the centre the curves are almost straight.',tip:'small = far away',shapes:[...ct,...roof]},
+    {title:'Towers behind',text:'Add two thin towers behind the far building. Stop each tower where the building covers it.',tip:'stop at the roof line',shapes:towers},
+    {title:'Windows',text:'Draw rows of windows on the front faces along the horizontal curves. On the side walls the window lines run to VP5. Add windows and a door to the far building.',tip:'front: curves, side walls: to VP5',shapes:[...Lb.win,...Rb.win,...ctWin]}
+  ]}
 const LIB=[
+  {id:'fishcity',lib:'place',unit:3,lv:3,title:'Fisheye city (5-point)',mins:15,pro:true,added:'2026-12-08',steps:fishCity()},
   {id:'face',lib:'fun',unit:1,title:'Build a face',mins:7,added:'2026-12-08',steps:face()},
   {id:'tree',lib:'fun',unit:1,title:'Hatching and a tree',mins:8,added:'2026-12-08',steps:tree()},
   {id:'bookshelf',lib:'place',unit:2,lv:2,title:'Bookshelf with books',mins:8,added:'2026-11-12',steps:bookshelf()},
@@ -2339,6 +2381,7 @@ const KL=[
 ];
 KIDS.tree={title:'Hatching and a tree',steps:[['Hatching practice','Copy the four small boxes. Lines in one direction make a flat shadow.','tap the boxes to practise'],['More hatch styles','Now try wavy lines, scales, crossed lines, zigzags, arcs, dots, stipples and herringbone.','same rule: even spacing'],['The ground line','Draw one long line across the bottom. The tree stands on it.',''],['The trunk','Draw two lines from the ground up. Wider at the bottom.',''],['The branches','Draw the big branches out to the left and right, then two small ones on top.',''],['The crown','Draw the round crown, then loopy strokes inside for leaves.',''],['Hatch the shade','Shade the lower right with short diagonal lines.',''],['The rock','Draw a rock on the right and hatch its shadow side.',''],['Grass','Draw short grass strokes along the ground line.','']]};
 KIDS.face={title:'Build a face',steps:[['Head and guide lines','Draw an oval for the head and soft lines down and across the middle.','eyes sit in the middle'],['The eyes','Draw two round eyes on the middle line.',''],['Pupils and brows','Add pupils and eyebrows. Brows change the mood!',''],['Nose and mouth','Draw a nose and a mouth. A curve up is a smile.',''],['The ears','Draw an ear on each side.',''],['The hair','Draw the hair and some bangs.',''],['Extras','Add cheeks and glasses.','']]};
+KIDS.fishcity={title:'Fisheye city',steps:[['Circle and five dots','Draw a big circle, a sky line across and a line down the middle. Put five magic dots: left, right, top, bottom and the middle.','everything bends like a fishbowl'],['Up and down curves','Draw soft curves from the top dot to the bottom dot.',''],['Side curves','Draw soft curves from the left dot to the right dot.',''],['The street','Draw the street with two lines from the middle dot.','start at the middle dot'],['Left building edge','Draw the edge of the left building on a curve.',''],['Lines to the middle','Draw soft lines from the middle dot to the top and bottom of the edge.',''],['The side wall','Draw the side wall along those lines and close it with a curve.',''],['The front','Draw the front of the building along the side curves.',''],['Right building','Do the same on the right side.',''],['Right front','Draw the front of the right building.',''],['Far building','Draw a small building with a pointy roof in the middle.',''],['Towers','Add two tall towers behind it.',''],['Windows','Draw lots of windows. Your city is done!','']]};
 KL.forEach(l=>{KIDS[l.id]={title:l.title,steps:l.steps.map(s=>[s.title,s.text,s.tip])}});
 const KPUNITS=[{n:1,cls:'u1',title:'One magic dot',soon:[]},{n:2,cls:'u2',title:'Two magic dots',soon:['Toy train']}];
 const PATH=()=>isKid()?KL:LESSONS,PUNITS=()=>isKid()?KPUNITS:UNITS;
@@ -3265,7 +3308,7 @@ function trPath(st){return st.pts.length===1?`M${st.pts[0][0].toFixed(1)} ${st.p
 const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Fill the checkered parts with any colors you like.':'Fill the checkered areas. Pick colors with the dot on the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
 /* v43: texture brushes + tree/bush stamps for the colour step; curves switch the ruler off */
 const trHasCurve=(l,s)=>{const st=l.steps[s];if(!st)return false;if(st.shapes.some(z=>z.t==='e'&&z.k!=='erase'))return true;
-  const ls=st.shapes.filter(z=>z.t==='l'&&z.k!=='erase'&&z.k!=='guide');let ch=0;for(let i=1;i<ls.length;i++){const a=ls[i-1],b=ls[i];if(Math.hypot(a.b[0]-b.a[0],a.b[1]-b.a[1])<.5&&Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])<30)ch++}return ch>=5};
+  const ls=st.shapes.filter(z=>z.t==='l'&&z.k!=='erase');let ch=0;for(let i=1;i<ls.length;i++){const a=ls[i-1],b=ls[i];if(Math.hypot(a.b[0]-b.a[0],a.b[1]-b.a[1])<.5&&Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])<30)ch++}return ch>=5};
 function shapePts(k,a,p){const x0=Math.min(a[0],p[0]),x1=Math.max(a[0],p[0]),y0=Math.min(a[1],p[1]),y1=Math.max(a[1],p[1]),cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2,ry=(y1-y0)/2,o=[];
   if(k==='oval'){for(let i=0;i<=48;i++){const t=i/48*2*Math.PI;o.push([cx+rx*Math.cos(t),cy+ry*Math.sin(t)])}return o}
   const C=[[cx,y0],[x1,cy],[cx,y1],[x0,cy],[cx,y0]];for(let i=0;i<4;i++)for(let j=0;j<10;j++)o.push([C[i][0]+(C[i+1][0]-C[i][0])*j/10,C[i][1]+(C[i+1][1]-C[i][1])*j/10]);o.push(C[4]);return o}
