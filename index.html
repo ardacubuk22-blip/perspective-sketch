@@ -163,6 +163,7 @@ body.kid #tab-talk{display:none}
 .tavb{display:grid;justify-items:center;gap:4px;padding:8px 2px;border:2.5px solid transparent;border-radius:16px;background:var(--surface);cursor:pointer;font:inherit;color:inherit}
 .tavb span{font-size:12px;font-weight:700}.tavb.on{border-color:#1D2B4F;background:#FFE066;box-shadow:0 3px 0 #1D2B4F}
 .tav-grid .tav{width:56px;height:56px}
+.pl{display:inline-flex;vertical-align:middle;margin-left:4px;width:18px;height:18px;border-radius:50%;background:#FFB627;align-items:center;justify-content:center}.pl-ico{width:11px;height:11px;fill:none;stroke:#12283E;stroke-width:2.6;stroke-linecap:round}.br-b{position:relative}.br-b .pl{position:absolute;top:6px;right:6px;margin:0}.pw-ok{background:#E8F8E4;color:#1F7A2E;font-weight:700;border-radius:14px;padding:12px;text-align:center}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -362,7 +363,7 @@ body.kid .tabs div{grid-template-columns:repeat(4,1fr);gap:6px}
 .plan{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 /* sheet */
-.scrim{position:fixed;inset:0;background:rgba(10,14,22,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.scrim{position:fixed;inset:0;background:rgba(10,14,22,.5);z-index:120;display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:520px;background:var(--surface);border-radius:22px 22px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;max-height:92%;overflow:auto;animation:up .3s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .sheet-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -2396,6 +2397,12 @@ const TRIAL_DAYS=15;
 const CODES={SKETCH15:'Instagram bio',REEL15:'Instagram Reels',STORY15:'Instagram Stories',DM15:'Instagram DMs',YT15:'YouTube',FRIEND15:'Friends'};
 const validCode=c=>!!CODES[c]||/^PS-[A-Z0-9]{4}$/.test(c);
 function isPro(){return S.pro||Date.now()<S.trialEnd}
+const PRO_BR=['ink','marker','charcoal'];const PG_OK=new Set();
+function proGate(key,label){if(isPro()||PG_OK.has(key))return true;S.tried=S.tried||{};
+  if(!S.tried[key]){S.tried[key]=Date.now();save();PG_OK.add(key);track('pro/try/'+key);toast(`Free try: ${label}. Pro keeps it unlocked.`);return true}
+  track('pro/lock/'+key);document.querySelectorAll('#trbr,#trtex').forEach(x=>x.hidden=true);openPaywall(false,key);return false}
+const lockI=`<svg class="pl-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+const proLock=key=>!isPro()&&!PG_OK.has(key)?`<span class="pl" aria-label="Pro">${lockI}</span>`:'';
 const onTrial=()=>!S.pro&&Date.now()<S.trialEnd;
 const trialOver=()=>!S.pro&&S.trialEnd>0&&Date.now()>=S.trialEnd;
 const daysLeft=()=>Math.max(0,Math.ceil((S.trialEnd-Date.now())/864e5));
@@ -2881,15 +2888,16 @@ function vProfile(){
   <section class="panel"><h3>Reset</h3><p class="fine2">Progress is saved on this device only.</p>
   <button class="btn ghost" data-act="reset">${resetArm?'Tap again to erase all progress':'Reset progress'}</button></section>`;
 }
-function paywall(){
+const PW_WHY={'br-ink':'Unlock the Ink brush','br-marker':'Unlock the Marker','br-charcoal':'Unlock Charcoal',tex:'Unlock textures and trees','3d':'Paint your drawing in 3D'};
+function paywall(why){
   return `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pw-title" data-stop="1">
-  <div class="sheet-top"><div><p class="eyebrow">Perspective Pro</p><h2 id="pw-title">Draw anything in perspective</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">${I.x}</button></div>
+  <div class="sheet-top"><div><p class="eyebrow">Perspective Pro</p><h2 id="pw-title">${PW_WHY[why]||'Draw anything in perspective'}</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">${I.x}</button></div>
   <div class="cmp"><div class="cmp-col"><p class="eyebrow">Free</p><ul><li>${PATH().filter(l=>!l.pro).length} lessons${isKid()?'':' (Unit 1 + the two-point box)'}</li><li>${LIB.filter(l=>!l.pro).length} studio drawings</li><li>Challenge days 1–7</li><li>Daily mission and badges</li><li>Send drawings to Arda</li></ul></div>
-  <div class="cmp-col pro"><p class="eyebrow">Pro adds</p><ul><li>All ${PATH().length} lessons${isKid()?'':', up to three-point'}</li><li>All ${LIB.length} studio drawings</li><li>All 30 challenge days</li><li>New lessons every week</li><li>Printable practice sheets (PDF)</li></ul></div></div>
+  <div class="cmp-col pro"><p class="eyebrow">Pro adds</p><ul><li>All ${PATH().length} lessons${isKid()?'':', up to three-point'}</li><li>All ${LIB.length} studio drawings</li><li>All 30 challenge days</li><li>New lessons every week</li><li>Printable practice sheets (PDF)</li><li>Pro brushes: ink, marker, charcoal</li><li>Textures and trees for coloring</li><li>Paint your drawing in 3D</li></ul></div></div>
   <div class="plans"><button class="planopt" aria-pressed="true" data-act="plan"><span class="save">Save 50%</span><small>Yearly</small><b>$29.99</b><small>$2.50 / month</small></button><button class="planopt" aria-pressed="false" data-act="plan"><small>Monthly</small><b>$4.99</b><small>billed monthly</small></button></div>
-  <button class="btn primary wide" data-act="gopro">Continue with Pro</button>
+  ${S.waitlist?`<p class="pw-ok">You are on the list. We will tell you first when Pro opens.</p>`:`<button class="btn primary wide" data-act="gopro">Get Pro</button>`}
   ${!S.trialCode&&!S.pro?`<div style="display:flex;flex-direction:column;gap:8px"><p style="font-size:14px;font-weight:600">Have a code? Get 15 days free</p>${codeBox()}</div>`:''}
-  <p class="fine">Prototype: example prices, no payment is taken. The button unlocks Pro on this device so you can try every lesson.</p></div></div>`;
+  <p class="fine">Pro is opening soon. Tap Get Pro to save your spot. No payment is taken today.</p></div></div>`;
 }
 
 /* ---------- render ---------- */
@@ -2914,7 +2922,7 @@ function render(scrollTop,quiet){
 let toastT;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)}
 const sheet=document.getElementById('sheetwrap');
-function openPaywall(focusCode){sheet.innerHTML=paywall();sheet.hidden=false;const ci=sheet.querySelector('#codein');(focusCode&&ci?ci:sheet.querySelector('[data-act="gopro"]')).focus()}
+function openPaywall(focusCode,why){sheet.innerHTML=paywall(why);sheet.hidden=false;const ci=sheet.querySelector('#codein');(focusCode&&ci?ci:sheet.querySelector('[data-act="gopro"]')).focus()}
 function doApply(){const inp=document.getElementById('codein');if(!inp)return;const r=applyCode(inp.value);toast(CODE_MSG[r]);if(r==='ok'){closePaywall();render()}}
 function closePaywall(){sheet.hidden=true;sheet.innerHTML=''}
 
@@ -3099,8 +3107,8 @@ function trTexDefs(){const k='stroke="#12283E" stroke-width=".6" fill="none" str
    +`<symbol id="sp-t6" viewBox="-50 -50 100 100" overflow="visible">${disc}<path d="${star}" ${ink} stroke-width="1.6"/><circle r="44" ${ink}/></symbol>`
    +`<symbol id="sp-t7" viewBox="-50 -50 100 100" overflow="visible">${bush.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" opacity=".9"/>`).join('')}${bush.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" ${ink} stroke-width="1.8"/>`).join('')}</symbol>`;
   return d}
-function trTexPanel(){return `<div class="tr-tex" id="trtex" hidden><p>Textures</p><div class="tx-grid">${TEX.map(([id,n])=>`<button class="tx-b${(tr.tool==='pen'&&(tr.tex||'solid')===id)?' on':''}" data-act="trtex" data-t="${id}" aria-label="${n}"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${tr.color}"/>${id==='solid'?'':`<rect width="40" height="40" rx="6" fill="url(#tx-${id})"/>`}</svg></button>`).join('')}</div>
-  <p>Trees and bushes (tap to place)</p><div class="tx-grid">${STAMPS.map(([id,n])=>`<button class="tx-b${tr.tool==='stamp'&&tr.stampId===id?' on':''}" data-act="trstamp" data-t="${id}" aria-label="${n}"><svg viewBox="-52 -52 104 104" style="color:#7FC27A"><use href="#sp-${id}" x="-50" y="-50" width="100" height="100"/></svg></button>`).join('')}</div></div>`}
+function trTexPanel(){return `<div class="tr-tex" id="trtex" hidden><p>Textures ${proLock('tex')}</p><div class="tx-grid">${TEX.map(([id,n])=>`<button class="tx-b${(tr.tool==='pen'&&(tr.tex||'solid')===id)?' on':''}" data-act="trtex" data-t="${id}" aria-label="${n}"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${tr.color}"/>${id==='solid'?'':`<rect width="40" height="40" rx="6" fill="url(#tx-${id})"/>`}</svg></button>`).join('')}</div>
+  <p>Trees and bushes (tap to place) ${proLock('tex')}</p><div class="tx-grid">${STAMPS.map(([id,n])=>`<button class="tx-b${tr.tool==='stamp'&&tr.stampId===id?' on':''}" data-act="trstamp" data-t="${id}" aria-label="${n}"><svg viewBox="-52 -52 104 104" style="color:#7FC27A"><use href="#sp-${id}" x="-50" y="-50" width="100" height="100"/></svg></button>`).join('')}</div></div>`}
 
 const trFix=h=>h.replace('<svg ',`<svg x="0" y="0" width="${W}" height="${H}" `);
 function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
@@ -3268,7 +3276,7 @@ function v3open(id,opt){const f=MODELS[id];if(!f)return;const m=M3();f(m);let mn
   const c=mn.map((v,i)=>(v+mx[i])/2),sz=Math.max(...mx.map((v,i)=>v-mn[i]));
   S.m3c=S.m3c||{};const saved=S.m3c[id]||{};
   v3={after:!!(opt&&opt.after),id,F:m.F,c,sz,yaw:-.6,pit:-.4,zoom:1,auto:true,cols:saved,base:(S.m3b||{})[id]||{},pc:TR_FILL[2],ptx:null};
-  const o=document.createElement('div');o.className='v3';o.id='v3';o.innerHTML=`<div class="v3-top"><b>${isKid()?'Spin your drawing!':'Your drawing in 3D'}</b>${opt&&opt.after?`<button class="v3skip" data-act="v3close">Skip</button>`:`<button class="tbtn" data-act="v3close" aria-label="Close">${I.x}</button>`}</div><svg id="v3svg" viewBox="-200 -150 400 300"><defs>${document.getElementById('tx-br')?'':trTexDefs()}</defs><g id="v3g"></g></svg><p class="v3-hint">${isKid()?'Drag to spin it. Tap a side to paint it!':'Drag to rotate · tap a face to paint it · pinch to zoom'}</p>
+  const o=document.createElement('div');o.className='v3';o.id='v3';o.innerHTML=`<div class="v3-top"><b>${isKid()?'Spin your drawing!':'Your drawing in 3D'} ${proLock('3d')}</b>${opt&&opt.after?`<button class="v3skip" data-act="v3close">Skip</button>`:`<button class="tbtn" data-act="v3close" aria-label="Close">${I.x}</button>`}</div><svg id="v3svg" viewBox="-200 -150 400 300"><defs>${document.getElementById('tx-br')?'':trTexDefs()}</defs><g id="v3g"></g></svg><p class="v3-hint">${isKid()?'Drag to spin it. Tap a side to paint it!':'Drag to rotate · tap a face to paint it · pinch to zoom'}</p>
   <div class="v3-bar"><div class="v3-row">${TR_FILL.map(c=>`<button class="v3c${c===TR_FILL[2]?' on':''}" data-act="v3col" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
   <div class="v3-row">${[['solid','Plain'],['br','Brick'],['wd','Wood'],['st','Stone'],['dg','Hatching'],['dt','Dots'],['gr','Grass'],['sc','Scales']].map(([t,n],k)=>`<button class="v3t${k===0?' on':''}" data-act="v3tex" data-t="${t}" aria-label="${n}"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="5" fill="#fff"/>${t==='solid'?'<rect x="6" y="6" width="18" height="18" rx="3" fill="#C9D1DC"/>':`<rect width="30" height="30" rx="5" fill="url(#tx-${t})"/>`}</svg></button>`).join('')}</div>
   ${opt&&opt.after?`<button class="btn primary v3go" data-act="v3close">${isKid()?'All done!':'Continue'}</button>`:''}</div>`;
@@ -3279,7 +3287,7 @@ function v3open(id,opt){const f=MODELS[id];if(!f)return;const m=M3();f(m);let mn
     if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=true;
     if(ps.size===1&&last){v3.yaw+=(e.clientX-last[0])*.01;v3.pit=Math.max(-1.4,Math.min(.3,v3.pit-(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];v3draw()}};
   sv.onpointerup=sv.onpointercancel=e=>{ps.delete(e.pointerId);pd=null;last=ps.size?[...ps.values()][0]:null;
-    if(e.type==='pointerup'&&down&&!down.moved&&!ps.size){const el=document.elementFromPoint(e.clientX,e.clientY),f=el&&el.closest&&el.closest('[data-f]');if(f){v3.cols[f.dataset.f]=[v3.pc,v3.ptx];S.m3c[v3.id]=v3.cols;save();v3draw();sfx('pop');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}}}down=null};
+    if(e.type==='pointerup'&&down&&!down.moved&&!ps.size){const el=document.elementFromPoint(e.clientX,e.clientY),f=el&&el.closest&&el.closest('[data-f]');if(f&&proGate('3d','Paint in 3D')){document.querySelectorAll('.v3 .pl').forEach(x=>x.remove());v3.cols[f.dataset.f]=[v3.pc,v3.ptx];S.m3c[v3.id]=v3.cols;save();v3draw();sfx('pop');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}}}down=null};
   sv.onwheel=e=>{e.preventDefault();v3.zoom=Math.max(.5,Math.min(3,v3.zoom*(e.deltaY>0?.9:1.1)));v3draw()};
   const spin=()=>{if(!v3||!document.getElementById('v3'))return;if(v3.auto){v3.yaw+=.012;v3draw()}requestAnimationFrame(spin)};v3draw();requestAnimationFrame(spin);track('3d/'+id)}
 function v3draw(){const sv=document.getElementById('v3svg');if(!sv||!v3)return;const {F,c,sz,yaw,pit,zoom}=v3,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),D=sz*2.6,bw=sv.clientWidth||400,bh=sv.clientHeight||300,S=Math.min(bw,bh)*.36*zoom;sv.setAttribute('viewBox',`${-bw/2} ${-bh/2} ${bw} ${bh}`);
@@ -3338,7 +3346,7 @@ function brushAttr(st){const b=st.br||'pen',c=st.c,w=st.w;
   if(b==='marker')return `stroke="${c}" stroke-width="${(w*2.4).toFixed(2)}" opacity=".55"`;
   if(b==='charcoal')return `stroke="${c}" stroke-width="${(w*2).toFixed(2)}" opacity=".8" filter="url(#fx-char)"`;
   return `stroke="${c}" stroke-width="${w}"`}
-function trBrushPanel(){return `<div class="tr-tex tr-br" id="trbr" hidden><p>Line style</p><div class="br-list">${BRUSH.map(([id,n])=>`<button class="br-b${(tr.brush||'pencil')===id?' on':''}" data-act="trbrush" data-t="${id}"><svg viewBox="0 0 120 24"><defs>${id==='pencil'||id==='ink'||id==='charcoal'?trFxDefs().replace(/id="fx-/g,'id="pv'+id+'-'):''}</defs><path d="M6 16C30 4 50 20 70 10S100 6 114 12" fill="none" stroke-linecap="round" ${brushAttr({br:id,c:'#12283E',w:2.6}).replace('url(#fx-','url(#pv'+id+'-')}/></svg><span>${n}</span></button>`).join('')}</div></div>`}
+function trBrushPanel(){return `<div class="tr-tex tr-br" id="trbr" hidden><p>Line style</p><div class="br-list">${BRUSH.map(([id,n])=>`<button class="br-b${(tr.brush||'pencil')===id?' on':''}" data-act="trbrush" data-t="${id}"><svg viewBox="0 0 120 24"><defs>${id==='pencil'||id==='ink'||id==='charcoal'?trFxDefs().replace(/id="fx-/g,'id="pv'+id+'-'):''}</defs><path d="M6 16C30 4 50 20 70 10S100 6 114 12" fill="none" stroke-linecap="round" ${brushAttr({br:id,c:'#12283E',w:2.6}).replace('url(#fx-','url(#pv'+id+'-')}/></svg><span>${n}</span>${PRO_BR.includes(id)?proLock('br-'+id):''}</button>`).join('')}</div></div>`}
 
 /* end screens */
 const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
@@ -3394,10 +3402,10 @@ document.addEventListener('click',e=>{
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
   if(a==='trbropen'){const p=document.getElementById('trbr');if(p)p.hidden=!p.hidden;return}
-  if(a==='trbrush'){tr.brush=S.brush=el.dataset.t;save();tr.tool='pen';const p=document.getElementById('trbr');if(p)p.hidden=true;document.querySelectorAll('.br-b').forEach(b=>b.classList.toggle('on',b===el));document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));toast(BRUSH.find(x=>x[0]===tr.brush)[1]);return}
+  if(a==='trbrush'){const bid=el.dataset.t;if(PRO_BR.includes(bid)&&!proGate('br-'+bid,(BRUSH.find(x=>x[0]===bid)||[,bid])[1]))return;tr.brush=bid;if(!PRO_BR.includes(bid)||isPro())S.brush=bid;save();tr.tool='pen';const p=document.getElementById('trbr');if(p)p.hidden=true;document.querySelectorAll('.br-b').forEach(b=>b.classList.toggle('on',b===el));document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));toast(BRUSH.find(x=>x[0]===tr.brush)[1]);return}
   if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
-  if(a==='trtex'){tr.tex=el.dataset.t==='solid'?null:el.dataset.t;tr.tool='pen';if(tr.tex)tr.size=Math.max(tr.size,10);trGo(tr.s);return}
-  if(a==='trstamp'){tr.tool='stamp';tr.stampId=el.dataset.t;tr.size=13;trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
+  if(a==='trtex'){if(el.dataset.t!=='solid'&&!proGate('tex','Textures'))return;tr.tex=el.dataset.t==='solid'?null:el.dataset.t;tr.tool='pen';if(tr.tex)tr.size=Math.max(tr.size,10);trGo(tr.s);return}
+  if(a==='trstamp'){if(!proGate('tex','Trees and textures'))return;tr.tool='stamp';tr.stampId=el.dataset.t;tr.size=13;trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
   if(a==='v3'){v3open(el.dataset.id);return}
   if(a==='v3col'){if(v3){v3.pc=el.dataset.c;document.querySelectorAll('.v3c').forEach(b=>b.classList.toggle('on',b===el))}return}
   if(a==='v3tex'){if(v3){v3.ptx=el.dataset.t==='solid'?null:el.dataset.t;document.querySelectorAll('.v3t').forEach(b=>b.classList.toggle('on',b===el))}return}
@@ -3459,7 +3467,7 @@ document.addEventListener('click',e=>{
     const fb=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('invtext'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Copy it from here.')};
     try{navigator.clipboard.writeText(txt).then(()=>toast('Invite link copied'),fb)}catch(err){fb()}return}
   if(a==='plan'){sheet.querySelectorAll('.planopt').forEach(b=>b.setAttribute('aria-pressed',b===el?'true':'false'));return}
-  if(a==='gopro'){S.pro=true;save();closePaywall();toast('Pro unlocked on this device');render();return}
+  if(a==='gopro'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('pro/waitlist/'+(pl?pl.textContent:'plan'));S.waitlist=Date.now();save();closePaywall();toast('Thanks! You are on the Pro list.');if(window.sfx)sfx('chime');return}
   if(a==='reset'){if(!resetArm){resetArm=true;render();return}S=Object.assign(blank(),{trialEnd:S.trialEnd,trialCode:S.trialCode,myCode:S.myCode,gemsInit:true});save();resetArm=false;selDay=null;toast('Progress erased');render();return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closePaywall();if(e.key==='Enter'&&e.target&&e.target.id==='codein'){e.preventDefault();doApply()}});
