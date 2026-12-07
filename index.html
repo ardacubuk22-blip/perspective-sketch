@@ -176,6 +176,7 @@ body.kid #tab-talk{display:none}
 .s3les{position:absolute;right:8px;top:8px;width:min(300px,70%);background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(18,40,62,.18);padding:10px 12px;z-index:4}.s3les-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}.s3les-x{border:0;background:transparent;font-size:15px}.s3les p{margin:4px 0 8px;font-size:13px;line-height:1.35;color:#3A4A5E}.s3les-bar{height:6px;background:#EEF1F5;border-radius:3px;overflow:hidden;margin-bottom:8px}.s3les-bar i{display:block;height:100%;background:#5BD13B;transition:width .3s}.s3les-next{width:100%;opacity:.45}.s3les-next.ready{opacity:1}.s3lesb{background:linear-gradient(135deg,#FFE58F,#FFB627)}
 @media (orientation:portrait){.s3 .tr-board{flex-direction:column;justify-content:flex-start;gap:6px}.s3les{position:static;width:auto;align-self:stretch;padding:8px 10px}.s3les p{margin:2px 0 6px}.s3 .tr-board svg{flex:1;min-height:0}}
 .s3gl{position:absolute;pointer-events:none;border-radius:14px;z-index:0}.s3 .tr-board svg{position:relative;z-index:1;background:transparent!important}
+.s3sm{display:flex;flex-direction:column;align-items:center;font-size:10px;font-weight:800;color:#5B6B80;gap:2px}.s3sm input{width:84px}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3173,7 +3174,7 @@ function s3Grid(pl,on){const o=[],col=S3C[pl],op=on?.55:.14,R=120,st=20,line=(f,
   if(on){const c=[[-R,-R],[R,-R],[R,R],[-R,R]].map(([u,v])=>s3Proj(s3PlanePts(pl,u,v)));if(c.every(Boolean))o.push(`<polygon points="${c.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="${col}" opacity=".06"/>`)}return o.join('')}
 function s3Axes(){const O=s3Proj([0,0,0]);if(!O)return '';return [[[60,0,0],'#E8438A'],[[0,60,0],'#1FA6A0'],[[0,0,60],'#7B4FD6']].map(([p,c])=>{const P=s3Proj(p);return P?`<line x1="${O[0]}" y1="${O[1]}" x2="${P[0]}" y2="${P[1]}" stroke="${c}" stroke-width="1.4" opacity=".5"/>`:''}).join('')}
 function s3Open(){if(!studioGate('s3d','3D Sketch'))return;const sv=S.s3d||{};const lay=sv.layers&&sv.layers.length?sv.layers:[{id:1,name:'Layer 1',vis:true}];
-  s3={strokes:(sv.strokes||[]).map(st=>Object.assign({L:lay[0].id},st)),layers:lay,layer:lay[lay.length-1].id,plane:'front',off:{floor:-80,front:0,side:0},ang:{floor:0,front:0,side:0},bend:{floor:0,front:0,side:0},br:'pen',yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false,sel:[],mirror:false,grid:true};track('s3d/open');view={name:'s3d'};render(true)}
+  s3={strokes:(sv.strokes||[]).map(st=>Object.assign({L:lay[0].id},st)),layers:lay,layer:lay[lay.length-1].id,plane:'front',off:{floor:-80,front:0,side:0},ang:{floor:0,front:0,side:0},bend:{floor:0,front:0,side:0},br:'pen',yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false,sel:[],mirror:false,grid:true,smooth:S.s3smooth!=null?S.s3smooth:45};track('s3d/open');view={name:'s3d'};render(true)}
 function s3Save(){try{S.s3d={strokes:s3.strokes.slice(-600).map(({c,w,p,br,f,L})=>({c,w,p,br,f,L})),layers:s3.layers};save()}catch(e){}}
 const s3Vis=st=>{const l=s3.layers.find(x=>x.id===st.L);return !l||l.vis};
 function s3UV(pl,h){const B=s3Basis(pl);return [dot3(B.U,h),dot3(B.V,h)]}
@@ -3181,7 +3182,7 @@ function s3ShapePts(kind,pl,a,b){const [u0,v0]=s3UV(pl,a),[u1,v1]=s3UV(pl,b),P=(
   if(kind==='line'){for(let i=0;i<=16;i++)o.push(P(u0+(u1-u0)*i/16,v0+(v1-v0)*i/16));return o}
   if(kind==='rect'){const C=[[u0,v0],[u1,v0],[u1,v1],[u0,v1],[u0,v0]];for(let k=0;k<4;k++)for(let i=0;i<8;i++)o.push(P(C[k][0]+(C[k+1][0]-C[k][0])*i/8,C[k][1]+(C[k+1][1]-C[k][1])*i/8));o.push(P(u0,v0));return o}
   const ru=Math.abs(u1-u0),rv=Math.abs(v1-v0);for(let i=0;i<=48;i++){const t=i/48*2*Math.PI;o.push(P(u0+ru*Math.cos(t),v0+rv*Math.sin(t)))}return o}
-const s3Mir=st=>Object.assign({},st,{p:st.p.map(q=>[-q[0],q[1],q[2]])});
+const s3Mir=st=>Object.assign({},st,{p:st.p.map(q=>q.length>3?[-q[0],q[1],q[2],q[3]]:[-q[0],q[1],q[2]])});
 function s3StrokeSvg(st,P,w,sel){const d=`M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}`,gr=st.br==='pencil'||st.br==='charcoal';let h;
   if(st.f)h=`<path d="${d}Z" fill="${st.c}" fill-opacity="${gr?1:.82}" stroke="${st.c}" stroke-width=".8" stroke-linejoin="round"${gr?' filter="url(#fx-grain)"':''}/>`;
   else{const dd=d+(P.length===1?'l.01 0':''),cap='fill="none" stroke-linecap="round" stroke-linejoin="round"';
@@ -3210,7 +3211,7 @@ function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data
     <button class="iconbtn ps-ex" data-act="s3png" aria-label="Save image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>PNG</small></button></div>
   <div class="tr-main"><div class="tr-rail">
     <button class="tr-col" data-act="s3col" aria-label="Change color" style="background:${s3.color}"></button>
-    <label class="tr-size" aria-label="Brush size"><input type="range" id="s3size" min="1" max="8" step=".5" value="${s3.size}"></label>
+    <label class="tr-size" aria-label="Brush size"><input type="range" id="s3size" min="1" max="8" step=".5" value="${s3.size}"></label><label class="s3sm" aria-label="Smoothing">Smooth<input type="range" id="s3smooth" min="0" max="100" step="5" value="${s3.smooth!=null?s3.smooth:45}"></label>
     <button class="tr-tool s3brb" data-act="s3br" aria-label="Brush: ${s3.br}"><svg class="ico" viewBox="0 0 24 24"><path d="M3 18c4-6 8 2 12-4s4-6 6-7"/></svg><small>${(S3BR.find(b=>b[0]===s3.br)||['','Pen'])[1]}</small></button>
     ${tb('pen','Draw',I.pencil)}
     ${tb('line','Straight line','<svg class="ico" viewBox="0 0 24 24"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/></svg>')}
@@ -3243,7 +3244,7 @@ function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
     if(s3.tool==='move'){const h=s3Hit(sx,sy);if(!h||!s3.sel.length)return;pushUndo();mv={h0:h,orig:s3.sel.map(i=>s3.strokes[i].p.map(q=>q.slice()))};return}
     pushUndo();
     if(s3.tool==='erase'){cur={erase:true};eraseAt(sx,sy);return}
-    const h=s3Hit(sx,sy);if(!h){s3.undo.pop();return}cur={c:s3.color,w:+s3.size,p:[h],br:s3.br,L:s3.layer};if(s3.tool==='fill')cur.f=true;if(['line','rect','ellipse'].includes(s3.tool)){cur.sh=s3.tool;cur.a=h;cur.pl=s3.plane}s3.strokes.push(cur);s3Paint()};
+    const h=s3Hit(sx,sy);if(!h){s3.undo.pop();return}const pen0=e.pointerType==='pen'&&e.pressure>0;h.push(pen0?Math.round((.3+e.pressure*1.2)*100)/100:.9);cur={c:s3.color,w:+s3.size,p:[h],br:s3.br,L:s3.layer,sm:[sx,sy],lt:performance.now(),lw:h[3],pen:pen0};if(s3.tool==='fill')cur.f=true;if(['line','rect','ellipse'].includes(s3.tool)){cur.sh=s3.tool;cur.a=h;cur.pl=s3.plane}s3.strokes.push(cur);s3Paint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pin&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;s3.yaw=pin.yaw+(mx-pin.x)*.008;s3.pitch=Math.max(-1.45,Math.min(1.45,pin.pitch+(my-pin.y)*.008));s3.dist=Math.max(200,Math.min(1400,pin.dist*pin.d/d));s3Paint();return}
     if(orb){s3.yaw=orb.yaw+(e.clientX-orb.x)*.008;s3.pitch=Math.max(-1.45,Math.min(1.45,orb.pitch+(e.clientY-orb.y)*.008));s3Paint();return}
@@ -3251,14 +3252,19 @@ function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
     if(band){const x=Math.min(band.x,sx),y=Math.min(band.y,sy);band.w=Math.abs(sx-band.x);band.h=Math.abs(sy-band.y);band.x2=x;band.y2=y;if(bandEl){bandEl.setAttribute('x',x);bandEl.setAttribute('y',y);bandEl.setAttribute('width',band.w);bandEl.setAttribute('height',band.h);bandEl.setAttribute('visibility','visible')}return}
     if(mv){const h=s3Hit(sx,sy);if(!h)return;const d=[h[0]-mv.h0[0],h[1]-mv.h0[1],h[2]-mv.h0[2]];s3.sel.forEach((i,k)=>{s3.strokes[i].p=mv.orig[k].map(q=>[q[0]+d[0],q[1]+d[1],q[2]+d[2]].map(n=>Math.round(n*10)/10))});s3Paint();return}
     if(!cur)return;if(cur.erase){eraseAt(sx,sy);return}
-    const h=s3Hit(sx,sy,cur.p[cur.p.length-1]);if(!h)return;
-    if(cur.sh){cur.p=s3ShapePts(cur.sh,cur.pl,cur.a,h)}else{const q=cur.p[cur.p.length-1];if(Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>1.5)cur.p.push(h)}s3Paint()};
+    if(cur.sh){const h=s3Hit(sx,sy,cur.p[cur.p.length-1]);if(!h)return;cur.p=s3ShapePts(cur.sh,cur.pl,cur.a,h);s3Paint();return}
+    const evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e],k=s3SmK();
+    for(const ev of evs){const [ex,ey]=toV(ev.clientX,ev.clientY);const px=cur.sm[0],py=cur.sm[1];cur.sm=[px+(ex-px)*k,py+(ey-py)*k];
+      const now=performance.now(),dt=Math.max(1,now-cur.lt),v=Math.hypot(cur.sm[0]-px,cur.sm[1]-py)/dt;cur.lt=now;
+      const pw=ev.pointerType==='pen'&&ev.pressure>0?.3+ev.pressure*1.2:Math.max(.45,Math.min(1.25,1.25-v*1.6));cur.lw=cur.lw*.75+pw*.25;
+      const h=s3Hit(cur.sm[0],cur.sm[1],cur.p[cur.p.length-1]);if(!h)continue;const q=cur.p[cur.p.length-1];if(Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>1.2){h.push(Math.round(cur.lw*100)/100);cur.p.push(h)}}
+    s3Paint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pin){if(ptrs.size<2)pin=null;return}orb=null;
     if(band){if(band.w>3&&band.h>3){const x0=band.x2,y0=band.y2,x1=x0+band.w,y1=y0+band.h;s3.sel=[];s3.strokes.forEach((st,i)=>{if(s3Vis(st)&&st.p.some(p=>{const q=s3Proj(p);return q&&q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1}))s3.sel.push(i)});toast(s3.sel.length?s3.sel.length+' selected':'Nothing selected')}else s3.sel=[];band=null;if(bandEl)bandEl.setAttribute('visibility','hidden');s3Paint();return}
     if(mv){mv=null;s3Save();return}
-    if(cur&&!cur.erase){if(cur.sh&&cur.p.length<3){s3.strokes.pop();s3.undo.pop()}else{delete cur.sh;delete cur.a;delete cur.pl;if(s3.mirror)s3.strokes.push(s3Mir(cur))}s3Paint();s3Save();s3LesCheck()}
+    if(cur&&!cur.erase){if(cur.sh&&cur.p.length<3){s3.strokes.pop();s3.undo.pop()}else{if(!cur.sh&&cur.p.length>4)cur.p=s3Chaikin(cur.p);delete cur.sh;delete cur.a;delete cur.pl;delete cur.sm;delete cur.lt;delete cur.lw;delete cur.pen;if(s3.mirror)s3.strokes.push(s3Mir(cur))}s3Paint();s3Save();s3LesCheck()}
     else if(cur&&cur.erase)s3Save();cur=null};
-  const sz=document.getElementById('s3size');if(sz)sz.oninput=()=>{s3.size=+sz.value};
+  const sz=document.getElementById('s3size');if(sz)sz.oninput=()=>{s3.size=+sz.value};const smi=document.getElementById('s3smooth');if(smi)smi.oninput=()=>{s3.smooth=+smi.value;S.s3smooth=s3.smooth;save()};
   const of=document.getElementById('s3off');if(of)of.oninput=()=>{s3.off[s3.plane]=+of.value;s3Paint()};const ag=document.getElementById('s3ang');if(ag)ag.oninput=()=>{s3.ang[s3.plane]=+ag.value;s3Paint()};const bd=document.getElementById('s3bend');if(bd)bd.oninput=()=>{s3.bend[s3.plane]=+bd.value;s3Paint()};
   if(s3.gl){const sv2=document.getElementById('s3svg');const old=s3.gl.R.domElement;if(sv2&&old.parentNode!==sv2.parentNode)sv2.parentNode.insertBefore(old,sv2);s3.gl.gkey=''}else s3GLSetup();
   if(!window._s3rz){window._s3rz=1;window.addEventListener('resize',()=>{if(s3&&s3.gl)s3Paint()})}
@@ -3285,7 +3291,7 @@ function s3LesPanel(){if(!s3.les)return '';const st=S3LES.steps[s3.les.i],n=S3LE
 let threeP=null;
 function loadThree(){if(window.THREE)return Promise.resolve(window.THREE);if(threeP)return threeP;
   threeP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/three-r128.min.js';s.onload=()=>ok(window.THREE);s.onerror=()=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';t.onload=()=>ok(window.THREE);t.onerror=no;document.head.appendChild(t)};document.head.appendChild(s)});return threeP}
-const s3T=p=>[p[0],p[1],-p[2]];
+const s3T=p=>[p[0],p[1],-p[2],p[3]];
 function s3GLSetup(){if(!s3||s3.noGL)return;loadThree().then(T=>{if(!s3||view.name!=='s3d')return;const sv=document.getElementById('s3svg'),bd=sv&&sv.parentNode;if(!sv||!bd)return;
     let R;try{R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false})}catch(e){s3.noGL=true;return}
     R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));R.setClearColor(0xffffff,1);const cv=R.domElement;cv.className='s3gl';bd.insertBefore(cv,sv);
@@ -3306,19 +3312,40 @@ function s3GLGrid(){const G=s3.gl,T=G.T,key=JSON.stringify([s3.grid,s3.plane,s3.
     if(on){const c=[[-R0,-R0],[R0,-R0],[R0,R0],[-R0,R0]],P=[];for(let i=0;i<=16;i++)for(let j=0;j<=16;j++)P.push(s3T(s3PlanePts(pl,-R0+2*R0*i/16,-R0+2*R0*j/16)));const idx=[];for(let i=0;i<16;i++)for(let j=0;j<16;j++){const a=i*17+j;idx.push(a,a+17,a+1,a+1,a+17,a+18)}
       const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(P.flat(),3));pg.setIndex(idx);G.grid.add(new T.Mesh(pg,new T.MeshBasicMaterial({color:S3C[pl],transparent:true,opacity:.06,side:T.DoubleSide,depthWrite:false})))}})
   const ax=new T.BufferGeometry();ax.setAttribute('position',new T.Float32BufferAttribute([0,0,0,60,0,0,0,0,0,0,60,0,0,0,0,0,0,-60],3));G.grid.add(new T.LineSegments(ax,new T.LineBasicMaterial({color:0x8899aa,transparent:true,opacity:.5})))}
+/* ---------- v72: pen feel (pressure, smoothing, textured brushes) ---------- */
+const s3SmK=()=>{const v=s3&&s3.smooth!=null?s3.smooth:45;return 1-v/100*.82};
+function s3Chaikin(p){if(p.length<4)return p;const o=[p[0]];for(let i=0;i+1<p.length;i++){const a=p[i],b=p[i+1],L=Math.max(a.length,b.length);const q=(t)=>Array.from({length:L},(_,k)=>(a[k]??1)*(1-t)+(b[k]??1)*t);o.push(q(.25).map(n=>Math.round(n*100)/100),q(.75).map(n=>Math.round(n*100)/100))}o.push(p[p.length-1]);return o}
+let s3TexC={};
+function s3Tex(T,kind){if(s3TexC[kind])return s3TexC[kind];const S=128,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),d=x.createImageData(S,S);
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){let v;const r=Math.random();
+    if(kind==='pencil'){const streak=(Math.sin(j*.9+Math.sin(i*.05)*3)+1)/2;v=r<.55+.25*streak?255:Math.round(60+r*80)}
+    else if(kind==='charcoal'){const blot=(Math.sin(i*.21+j*.07)+Math.sin(j*.33-i*.11))*.25+.5;v=r<.35+.4*blot?255:Math.round(r*90)}
+    else if(kind==='marker'){const e=Math.abs(j/S-.5)*2;v=Math.round(255*(e>.82?.55:.92)*(1-r*.08))}
+    else{v=Math.round(225+r*30)}
+    const q=(j*S+i)*4;d.data[q]=d.data[q+1]=d.data[q+2]=v;d.data[q+3]=255}
+  x.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;s3TexC[kind]=t;return t}
+function s3VarTube(T,V,R,seg=7){const n=V.length,pos=[],nor=[],uv=[],idx=[];let N=null,len=0;
+  for(let i=0;i<n;i++){const a=V[Math.max(0,i-1)],b=V[Math.min(n-1,i+1)];const t=b.clone().sub(a);if(t.lengthSq()<1e-9)t.set(1,0,0);t.normalize();
+    if(!N){N=new T.Vector3(0,1,0);if(Math.abs(N.dot(t))>.9)N.set(1,0,0);}N.sub(t.clone().multiplyScalar(N.dot(t)));if(N.lengthSq()<1e-9){N.set(0,0,1).sub(t.clone().multiplyScalar(t.z))}N.normalize();const B=t.clone().cross(N);
+    if(i>0)len+=V[i].distanceTo(V[i-1]);
+    for(let k=0;k<=seg;k++){const ang=k/seg*Math.PI*2,cs=Math.cos(ang),sn=Math.sin(ang),dir=N.clone().multiplyScalar(cs).add(B.clone().multiplyScalar(sn));pos.push(V[i].x+dir.x*R[i],V[i].y+dir.y*R[i],V[i].z+dir.z*R[i]);nor.push(dir.x,dir.y,dir.z);uv.push(len/26,k/seg)}}
+  for(let i=0;i+1<n;i++)for(let k=0;k<seg;k++){const a=i*(seg+1)+k,b=a+seg+1;idx.push(a,b,a+1,a+1,b,b+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g}
+function s3Radii(st,V,base){const n=V.length,taper=st.br==='ink'||st.br==='pencil'||st.br==='pen'||st.br==='charcoal',tl=Math.max(2,Math.round(n*.12));
+  return V.map((_,i)=>{let r=base*(st.p[i]&&st.p[i][3]!=null?st.p[i][3]:1);if(taper&&n>6){const e=Math.min(i,n-1-i);if(e<tl)r*=.35+.65*e/tl}return Math.max(.08,r)})}
 function s3GLStroke(st,sel){const G=s3.gl,T=G.T,col=new T.Color(st.c),pts=st.p.map(s3T);
   if(st.f){if(pts.length<3)return null;const a=new T.Vector3(...pts[0]);let n=new T.Vector3();for(let i=1;i+1<pts.length;i++){const b=new T.Vector3(...pts[i]).sub(a),c=new T.Vector3(...pts[i+1]).sub(a);n.add(b.cross(c))}if(n.lengthSq()<1e-6)return null;n.normalize();
     const u=new T.Vector3(1,0,0);if(Math.abs(u.dot(n))>.9)u.set(0,1,0);u.sub(n.clone().multiplyScalar(u.dot(n))).normalize();const w=n.clone().cross(u);
     const c2=pts.map(p=>{const d=new T.Vector3(...p).sub(a);return new T.Vector2(d.dot(u),d.dot(w))});let tris;try{tris=T.ShapeUtils.triangulateShape(c2,[])}catch(e){return null}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts.flat(),3));g.setIndex(tris.flat());g.computeVertexNormals();
-    const gr=st.br==='pencil'||st.br==='charcoal';return new T.Mesh(g,new T.MeshStandardMaterial({color:col,roughness:gr?1:.75,metalness:0,side:T.DoubleSide,transparent:true,opacity:gr?.95:.85,emissive:sel?0x2D9CFF:0x000000,emissiveIntensity:sel?.35:0,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}))}
-  const V=pts.map(p=>new T.Vector3(...p));if(V.length===1)V.push(V[0].clone().add(new T.Vector3(.2,0,0)));
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts.map(p=>p.slice(0,3)).flat(),3));g.setAttribute('uv',new T.Float32BufferAttribute(c2.flatMap(v=>[v.x/28,v.y/28]),2));g.setIndex(tris.flat());g.computeVertexNormals();
+    const gr=st.br==='pencil'||st.br==='charcoal'||st.br==='marker';return new T.Mesh(g,new T.MeshStandardMaterial({color:col,roughness:gr?1:.75,metalness:0,side:T.DoubleSide,transparent:true,opacity:gr?.95:.85,alphaMap:gr?s3Tex(T,st.br):null,alphaTest:gr?.2:0,emissive:sel?0x2D9CFF:0x000000,emissiveIntensity:sel?.35:0,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}))}
+  const V=pts.map(p=>new T.Vector3(p[0],p[1],p[2]));if(V.length===1)V.push(V[0].clone().add(new T.Vector3(.2,0,0)));
   const rad=st.w*({pencil:.32,ink:.5,marker:1.05,charcoal:.85,neon:.42,dash:.4}[st.br]||.42);
   const curve=new T.CurvePath();for(let i=1;i<V.length;i++)if(V[i].distanceTo(V[i-1])>.01)curve.add(new T.LineCurve3(V[i-1],V[i]));if(!curve.curves.length)curve.add(new T.LineCurve3(V[0],V[0].clone().add(new T.Vector3(.2,0,0))));const seg=Math.min(900,Math.max(4,curve.curves.length*4));
-  const grp=new T.Group();const geo=new T.TubeGeometry(curve,seg,rad,6,false);
-  const mat=st.br==='neon'?new T.MeshBasicMaterial({color:col}):new T.MeshStandardMaterial({color:col,roughness:st.br==='marker'?.4:.85,metalness:0,transparent:st.br==='marker',opacity:st.br==='marker'?.6:1,emissive:sel?0x2D9CFF:0x000000,emissiveIntensity:sel?.6:0});
+  const grp=new T.Group();const RR=s3Radii(st,V,rad);const geo=st.br==='dash'?new T.TubeGeometry(curve,seg,rad,6,false):s3VarTube(T,V,RR);const tx=['pencil','charcoal','marker'].includes(st.br)?s3Tex(T,st.br):null;
+  const mat=st.br==='neon'?new T.MeshBasicMaterial({color:col}):new T.MeshStandardMaterial({color:col,roughness:st.br==='marker'?.4:.85,metalness:0,transparent:!!tx||st.br==='marker',opacity:st.br==='marker'?.7:1,alphaMap:tx,alphaTest:tx&&st.br!=='marker'?.25:0,side:tx?T.DoubleSide:T.FrontSide,emissive:sel?0x2D9CFF:0x000000,emissiveIntensity:sel?.6:0});
   if(st.br==='dash'){const pts2=curve.getSpacedPoints(Math.max(2,Math.round(curve.getLength()/(rad*5))));for(let i=0;i+1<pts2.length;i+=2){const g=new T.TubeGeometry(new T.LineCurve3(pts2[i],pts2[i+1]),1,rad,6,false);grp.add(new T.Mesh(g,mat))}geo.dispose()}else grp.add(new T.Mesh(geo,mat));
-  if(st.br==='neon'){grp.add(new T.Mesh(new T.TubeGeometry(curve,seg,rad*2.6,8,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.22,depthWrite:false,blending:T.AdditiveBlending})))}
+  if(st.br==='neon'){grp.add(new T.Mesh(s3VarTube(T,V,RR.map(r=>r*2.6),8),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.22,depthWrite:false,blending:T.AdditiveBlending})))}
   return grp}
 function s3GLSync(){const G=s3.gl;s3GLGrid();const live=new Set();
   s3.strokes.forEach((st,i)=>{if(!s3Vis(st))return;const sel=s3.sel.includes(i),last=st.p[st.p.length-1]||[0,0,0],key=[st.p.length,st.c,st.w,st.br,st.f?1:0,sel?1:0,st.p[0]&&st.p[0].join(','),last.join(',')].join('|');
