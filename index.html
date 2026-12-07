@@ -172,6 +172,7 @@ body.kid #tab-talk{display:none}
 .ps .tr-main{min-height:0;overflow:hidden}.ps .tr-rail{overflow:auto;max-height:100%;scrollbar-width:none}@media (orientation:landscape) and (max-height:500px){.ps .tr-rail{gap:6px;padding:8px 6px}.ps .tr-rail .tr-tool{width:40px;height:40px}.ps .tr-col{width:36px;height:36px;min-height:36px;flex:none}.ps .tr-size input{width:80px}}
 .s3bar{display:flex;align-items:center;justify-content:center;gap:16px;padding:4px 12px}.s3bar .s3off{flex-direction:row;gap:8px;font-size:13px}.s3bar .s3off input{width:min(34vw,200px)}.s3dot{width:12px;height:12px;border-radius:4px}.s3 .ps-hint{padding-top:2px}
 .s3brb{display:flex;flex-direction:column;align-items:center;justify-content:center}.s3brb small{font-size:9px;font-weight:800;line-height:1}@media (max-width:640px){.s3bar{flex-wrap:wrap;gap:6px 12px}.s3bar .s3off input{width:30vw}}
+.s3selbar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;background:#12283E;border-radius:999px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.2)}.s3selbar button{border:0;background:transparent;color:#fff;font:700 13px var(--body);padding:7px 11px;border-radius:999px}.s3selbar button:hover{background:rgba(255,255,255,.15)}.s3lay{position:absolute;left:8px;top:8px;right:auto;bottom:auto;width:200px;z-index:5}.s3l{display:flex;align-items:center;gap:4px;border-radius:10px;padding:2px}.s3l.on{background:#EEF1F5}.s3l-n{flex:1;text-align:left;border:0;background:transparent;font:700 14px var(--body);padding:8px;color:#12283E}.s3l-e{border:0;background:transparent;font-size:14px;width:30px;height:30px}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3147,8 +3148,6 @@ function studioCard(){return `<section class="ps-card" data-act="pstudio" role="
 /* ---------- v66: 3D Sketch (draw on planes in space, orbit view) ---------- */
 let s3=null;
 const S3P={floor:'Floor',front:'Front',side:'Side'},S3C={floor:'#1FA6A0',front:'#7B4FD6',side:'#E8438A'};
-function s3Open(){if(!studioGate('s3d','3D Sketch'))return;const sv=S.s3d||{};s3={strokes:sv.strokes||[],plane:'front',off:{floor:-80,front:0,side:0},ang:{floor:0,front:0,side:0},bend:{floor:0,front:0,side:0},br:'pen',yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false};track('s3d/open');view={name:'s3d'};render(true)}
-function s3Save(){try{S.s3d={strokes:s3.strokes.slice(-400)};save()}catch(e){}}
 function s3Rot(p){const cy=Math.cos(s3.yaw),sy=Math.sin(s3.yaw),cp=Math.cos(s3.pitch),sp=Math.sin(s3.pitch);let x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy,y=p[1];const y2=y*cp-z*sp,z2=y*sp+z*cp;return [x,y2,z2]}
 function s3Inv(v){const cy=Math.cos(s3.yaw),sy=Math.sin(s3.yaw),cp=Math.cos(s3.pitch),sp=Math.sin(s3.pitch);const y=v[1]*cp+v[2]*sp,z1=-v[1]*sp+v[2]*cp;return [v[0]*cy+z1*sy,y,-v[0]*sy+z1*cy]}
 const S3F=420;
@@ -3160,21 +3159,43 @@ function s3Basis(pl){const a=(s3.ang[pl]||0)*Math.PI/180,off=s3.off[pl];
   if(pl==='side')return {N:rY([1,0,0],a),U:rY([0,0,1],a),V:[0,1,0],off};
   return {N:rX([0,1,0],a),U:[1,0,0],V:rX([0,0,1],a),off}}
 const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-function s3Hit(sx,sy){const [o,d]=s3Ray(sx,sy),B=s3Basis(s3.plane),k=(s3.bend[s3.plane]||0)/100*.01,dn=dot3(B.N,d);let t;
+function s3Hit(sx,sy,near){const [o,d]=s3Ray(sx,sy),B=s3Basis(s3.plane),k=(s3.bend[s3.plane]||0)/100*.01,dn=dot3(B.N,d);let t;
   if(Math.abs(k)<1e-7){if(Math.abs(dn)<1e-6)return null;t=(B.off-dot3(B.N,o))/dn}
   else{const no=dot3(B.N,o)-B.off,uo=dot3(B.U,o),ud=dot3(B.U,d),A=-k*ud*ud,Bq=dn-2*k*uo*ud,C=no-k*uo*uo;let ts=[];if(Math.abs(A)<1e-9){if(Math.abs(Bq)>1e-9)ts=[-C/Bq]}else{const D=Bq*Bq-4*A*C;if(D<0)return null;const q=Math.sqrt(D);ts=[(-Bq-q)/(2*A),(-Bq+q)/(2*A)]}
-    ts=ts.filter(x=>x>0).filter(x=>Math.abs(uo+ud*x)<=130).sort((a,b)=>a-b);if(!ts.length)return null;t=ts[0]}
+    ts=ts.filter(x=>x>0).filter(x=>Math.abs(uo+ud*x)<=130).sort((a,b)=>a-b);if(!ts.length)return null;t=ts[0];if(near&&ts.length>1){const pt=x=>[o[0]+d[0]*x,o[1]+d[1]*x,o[2]+d[2]*x],dd=x=>{const q=pt(x);return Math.hypot(q[0]-near[0],q[1]-near[1],q[2]-near[2])};t=ts.reduce((b,x)=>dd(x)<dd(b)?x:b,ts[0])}}
   if(t<=0)return null;return [o[0]+d[0]*t,o[1]+d[1]*t,o[2]+d[2]*t].map(n=>Math.round(n*10)/10)}
 function s3PlanePts(pl,u,v){const B=s3Basis(pl),k=(s3.bend[pl]||0)/100*.01,n=B.off+k*u*u;return [0,1,2].map(i=>B.N[i]*n+B.U[i]*u+B.V[i]*v)}
 function s3Grid(pl,on){const o=[],col=S3C[pl],op=on?.55:.14,R=120,st=20,line=(f,w,opa)=>{const P=[];for(let k=0;k<=12;k++){const q=s3Proj(f(-R+2*R*k/12));if(q)P.push(q)}if(P.length>1)o.push(`<path d="M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${opa}"/>`)};
   for(let a=-R;a<=R;a+=st){const m=a===0;line(t=>s3PlanePts(pl,a,t),m?1:.5,m?op+.2:op);line(t=>s3PlanePts(pl,t,a),m?1:.5,m?op+.2:op)}
   if(on){const c=[[-R,-R],[R,-R],[R,R],[-R,R]].map(([u,v])=>s3Proj(s3PlanePts(pl,u,v)));if(c.every(Boolean))o.push(`<polygon points="${c.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="${col}" opacity=".06"/>`)}return o.join('')}
 function s3Axes(){const O=s3Proj([0,0,0]);if(!O)return '';return [[[60,0,0],'#E8438A'],[[0,60,0],'#1FA6A0'],[[0,0,60],'#7B4FD6']].map(([p,c])=>{const P=s3Proj(p);return P?`<line x1="${O[0]}" y1="${O[1]}" x2="${P[0]}" y2="${P[1]}" stroke="${c}" stroke-width="1.4" opacity=".5"/>`:''}).join('')}
+function s3Open(){if(!studioGate('s3d','3D Sketch'))return;const sv=S.s3d||{};const lay=sv.layers&&sv.layers.length?sv.layers:[{id:1,name:'Layer 1',vis:true}];
+  s3={strokes:(sv.strokes||[]).map(st=>Object.assign({L:lay[0].id},st)),layers:lay,layer:lay[lay.length-1].id,plane:'front',off:{floor:-80,front:0,side:0},ang:{floor:0,front:0,side:0},bend:{floor:0,front:0,side:0},br:'pen',yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false,sel:[],mirror:false,grid:true};track('s3d/open');view={name:'s3d'};render(true)}
+function s3Save(){try{S.s3d={strokes:s3.strokes.slice(-600).map(({c,w,p,br,f,L})=>({c,w,p,br,f,L})),layers:s3.layers};save()}catch(e){}}
+const s3Vis=st=>{const l=s3.layers.find(x=>x.id===st.L);return !l||l.vis};
+function s3UV(pl,h){const B=s3Basis(pl);return [dot3(B.U,h),dot3(B.V,h)]}
+function s3ShapePts(kind,pl,a,b){const [u0,v0]=s3UV(pl,a),[u1,v1]=s3UV(pl,b),P=(u,v)=>s3PlanePts(pl,u,v).map(n=>Math.round(n*10)/10),o=[];
+  if(kind==='line'){for(let i=0;i<=16;i++)o.push(P(u0+(u1-u0)*i/16,v0+(v1-v0)*i/16));return o}
+  if(kind==='rect'){const C=[[u0,v0],[u1,v0],[u1,v1],[u0,v1],[u0,v0]];for(let k=0;k<4;k++)for(let i=0;i<8;i++)o.push(P(C[k][0]+(C[k+1][0]-C[k][0])*i/8,C[k][1]+(C[k+1][1]-C[k][1])*i/8));o.push(P(u0,v0));return o}
+  const ru=Math.abs(u1-u0),rv=Math.abs(v1-v0);for(let i=0;i<=48;i++){const t=i/48*2*Math.PI;o.push(P(u0+ru*Math.cos(t),v0+rv*Math.sin(t)))}return o}
+const s3Mir=st=>Object.assign({},st,{p:st.p.map(q=>[-q[0],q[1],q[2]])});
+function s3StrokeSvg(st,P,w,sel){const d=`M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}`,gr=st.br==='pencil'||st.br==='charcoal';let h;
+  if(st.f)h=`<path d="${d}Z" fill="${st.c}" fill-opacity="${gr?1:.82}" stroke="${st.c}" stroke-width=".8" stroke-linejoin="round"${gr?' filter="url(#fx-grain)"':''}/>`;
+  else{const dd=d+(P.length===1?'l.01 0':''),cap='fill="none" stroke-linecap="round" stroke-linejoin="round"';
+    if(st.br==='neon')h=`<path d="${dd}" stroke="${st.c}" stroke-width="${(w*3.2).toFixed(2)}" opacity=".45" filter="url(#fx-glow)" ${cap}/><path d="${dd}" stroke="${st.c}" stroke-width="${(w*1.1).toFixed(2)}" ${cap}/><path d="${dd}" stroke="#fff" stroke-width="${(w*.4).toFixed(2)}" opacity=".85" ${cap}/>`;
+    else if(st.br==='dash')h=`<path d="${dd}" stroke="${st.c}" stroke-width="${w.toFixed(2)}" stroke-dasharray="${(w*2.5).toFixed(1)} ${(w*2.2).toFixed(1)}" ${cap}/>`;
+    else h=`<path d="${dd}" ${st.br&&st.br!=='pen'?brushAttr({br:st.br,c:st.c,w:+w.toFixed(2)}):`stroke="${st.c}" stroke-width="${w.toFixed(2)}"`} ${cap}/>`}
+  return sel?`<path d="${d}${st.f?'Z':''}" stroke="#2D9CFF" stroke-width="${(w+5).toFixed(1)}" fill="${st.f?'#2D9CFF':'none'}" fill-opacity=".15" opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>`+h:h}
 function s3Paint(){const g=document.getElementById('s3g'),k=document.getElementById('s3ink');if(!g||!k)return;
-  g.innerHTML=['floor','front','side'].filter(p=>p!==s3.plane).map(p=>s3Grid(p,false)).join('')+s3Grid(s3.plane,true)+s3Axes();
-  const segs=s3.strokes.map(st=>{const P=st.p.map(s3Proj).filter(Boolean);if(P.length<1)return null;const z=P.reduce((a,b)=>a+b[2],0)/P.length,w=st.w*s3.dist/z,d=`M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}`;const gr=st.br==='pencil'||st.br==='charcoal';if(st.f)return P.length<3?null:{z:z+.5,h:`<path d="${d}Z" fill="${st.c}" fill-opacity="${gr?1:.82}" stroke="${st.c}" stroke-width=".8" stroke-linejoin="round"${gr?' filter="url(#fx-grain)"':''}/>`};return {z,h:`<path d="${d}${P.length===1?'l.01 0':''}" ${st.br&&st.br!=='pen'?brushAttr({br:st.br,c:st.c,w:+w.toFixed(2)}):`stroke="${st.c}" stroke-width="${w.toFixed(2)}"`} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}}).filter(Boolean);
-  segs.sort((a,b)=>b.z-a.z);k.innerHTML=segs.map(s=>s.h).join('')}
+  g.innerHTML=s3.grid?['floor','front','side'].filter(p=>p!==s3.plane).map(p=>s3Grid(p,false)).join('')+s3Grid(s3.plane,true)+s3Axes()+(s3.mirror?s3MirGuide():''):'';
+  const segs=[];s3.strokes.forEach((st,i)=>{if(!s3Vis(st))return;const P=st.p.map(s3Proj).filter(Boolean);if(!P.length||(st.f&&P.length<3))return;const z=P.reduce((a,b)=>a+b[2],0)/P.length,w=st.w*s3.dist/z;segs.push({z:st.f?z+.5:z,h:s3StrokeSvg(st,P,w,s3.sel.includes(i))})});
+  segs.sort((a,b)=>b.z-a.z);k.innerHTML=segs.map(s=>s.h).join('');const sb=document.getElementById('s3selbar');if(sb)sb.hidden=!s3.sel.length}
+function s3MirGuide(){const c=[[0,-120,-120],[0,120,-120],[0,120,120],[0,-120,120]].map(s3Proj);return c.every(Boolean)?`<polygon points="${c.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="none" stroke="#FFB627" stroke-width="1.2" stroke-dasharray="5 4" opacity=".8"/>`:''}
+function s3LayerPanel(){return `<div class="tr-tex s3lay" id="s3lay" hidden><p>Layers</p>${s3.layers.slice().reverse().map(l=>`<div class="s3l${l.id===s3.layer?' on':''}"><button class="s3l-n" data-act="s3lsel" data-id="${l.id}">${esc(l.name)}</button><button class="s3l-e" data-act="s3lvis" data-id="${l.id}" aria-label="${l.vis?'Hide':'Show'} layer">${l.vis?'👁':'—'}</button>${s3.layers.length>1?`<button class="s3l-e" data-act="s3ldel" data-id="${l.id}" aria-label="Delete layer">✕</button>`:''}</div>`).join('')}<button class="btn ghost small" data-act="s3ladd">+ New layer</button></div>`}
+const S3BR=[['pen','Pen'],['pencil','Pencil'],['ink','Ink'],['marker','Marker'],['charcoal','Charcoal'],['neon','Neon'],['dash','Dashed']];
 function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data-act="s3plane" data-p="${p}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${S3C[p]};margin-right:5px"></i>${S3P[p]}</button>`;
+  const tb=(t,lab,svg)=>`<button class="tr-tool${s3.tool===t?' on':''}" data-act="s3tool" data-t="${t}" aria-label="${lab}">${svg}</button>`;
+  const hints={pen:'Pick a plane, then draw on it. Move, Turn and Bend change the plane. Two fingers turn the scene.',line:'Line: drag to draw a straight line on the plane.',rect:'Rectangle: drag from one corner to the other.',ellipse:'Circle: drag out from the centre.',fill:'Fill: draw around a shape and it fills with colour on the plane.',select:'Select: drag a box around lines. Then move, copy, mirror or delete them.',move:'Move: drag to slide the selection along the plane.',orbit:'Drag to turn the scene. Pinch to zoom.',erase:'Rub over a line to erase it.'};
   return `<div class="tr ps s3" id="s3">
   <div class="tr-top"><button class="iconbtn" data-act="s3close" aria-label="Close">${I.x}</button>
     <button class="iconbtn" data-act="s3undo" aria-label="Undo">${I.replay}</button>
@@ -3185,34 +3206,53 @@ function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data
   <div class="tr-main"><div class="tr-rail">
     <button class="tr-col" data-act="s3col" aria-label="Change color" style="background:${s3.color}"></button>
     <label class="tr-size" aria-label="Brush size"><input type="range" id="s3size" min="1" max="8" step=".5" value="${s3.size}"></label>
-    <button class="tr-tool${s3.tool==='pen'?' on':''}" data-act="s3tool" data-t="pen" aria-label="Draw">${I.pencil}</button>
-    <button class="tr-tool s3brb" data-act="s3br" aria-label="Brush: ${s3.br}"><svg class="ico" viewBox="0 0 24 24"><path d="M3 18c4-6 8 2 12-4s4-6 6-7"/></svg><small>${(BRUSH.find(b=>b[0]===s3.br)||['','Pen'])[1].split(' ')[0]}</small></button>
-    <button class="tr-tool${s3.tool==='fill'?' on':''}" data-act="s3tool" data-t="fill" aria-label="Fill a shape"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12l7-7 7 7-7 7z" fill="currentColor" opacity=".35"/><path d="M5 12l7-7 7 7-7 7z"/><path d="M20 16c0 1.5-1 2.5-2 2.5s-2-1-2-2.5 2-4 2-4 2 2.5 2 4z"/></svg></button>
-    <button class="tr-tool${s3.tool==='orbit'?' on':''}" data-act="s3tool" data-t="orbit" aria-label="Rotate the view"><svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3v18"/><path d="M18 9l3 3-3 3"/></svg></button>
-    <button class="tr-tool${s3.tool==='erase'?' on':''}" data-act="s3tool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button>
+    <button class="tr-tool s3brb" data-act="s3br" aria-label="Brush: ${s3.br}"><svg class="ico" viewBox="0 0 24 24"><path d="M3 18c4-6 8 2 12-4s4-6 6-7"/></svg><small>${(S3BR.find(b=>b[0]===s3.br)||['','Pen'])[1]}</small></button>
+    ${tb('pen','Draw',I.pencil)}
+    ${tb('line','Straight line','<svg class="ico" viewBox="0 0 24 24"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/></svg>')}
+    ${tb('rect','Rectangle','<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>')}
+    ${tb('ellipse','Circle','<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>')}
+    ${tb('fill','Fill a shape','<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l7-7 7 7-7 7z" fill="currentColor" opacity=".35"/><path d="M5 12l7-7 7 7-7 7z"/></svg>')}
+    ${tb('select','Select','<svg class="ico" viewBox="0 0 24 24"><path d="M4 4h4M12 4h4M20 4v4M20 12v4M20 20h-4M12 20H8M4 20v-4M4 12V8"/><path d="M11 11l7 3-3 1-1 3z"/></svg>')}
+    ${tb('orbit','Rotate the view','<svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3v18"/><path d="M18 9l3 3-3 3"/></svg>')}
+    ${tb('erase','Eraser','<svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg>')}
+    <button class="tr-tool${s3.mirror?' on':''}" data-act="s3mirror" aria-label="Mirror drawing (symmetry)"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></svg></button>
+    <button class="tr-tool" data-act="s3layers" aria-label="Layers"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+    <button class="tr-tool${s3.grid?' on':''}" data-act="s3grid" aria-label="Show grid"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M4 16h16M10 4v16M16 4v16"/></svg></button>
     <button class="tr-tool" data-act="s3view" aria-label="Reset the view"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
-    <div class="tr-board"><svg id="s3svg" viewBox="0 0 400 300" aria-label="3D drawing space"><defs>${trFxDefs()}</defs><rect width="400" height="300" fill="#fff"/><g id="s3g"></g><g id="s3ink"></g></svg></div></div>
+    <div class="tr-board" style="position:relative"><svg id="s3svg" viewBox="0 0 400 300" aria-label="3D drawing space"><defs>${trFxDefs()}<filter id="fx-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter></defs><rect width="400" height="300" fill="#fff"/><g id="s3g"></g><g id="s3ink"></g><rect id="s3band" fill="#2D9CFF" fill-opacity=".1" stroke="#2D9CFF" stroke-dasharray="4 3" visibility="hidden"/></svg>
+      <div class="s3selbar" id="s3selbar"${s3.sel.length?'':' hidden'}><button data-act="s3smove">Move</button><button data-act="s3scopy">Copy</button><button data-act="s3smir">Mirror</button><button data-act="s3sdel">Delete</button><button data-act="s3sdone">Done</button></div>${s3LayerPanel()}</div></div>
   <div class="s3bar"><span class="s3dot" style="background:${S3C[s3.plane]}"></span><label class="s3off" aria-label="Move the drawing plane">Move<input type="range" id="s3off" min="-100" max="100" step="2" value="${s3.off[s3.plane]}"></label><label class="s3off" aria-label="Turn the drawing plane">Turn<input type="range" id="s3ang" min="-75" max="75" step="5" value="${s3.ang[s3.plane]}"></label><label class="s3off" aria-label="Bend the drawing plane">Bend<input type="range" id="s3bend" min="-100" max="100" step="5" value="${s3.bend[s3.plane]}"></label></div>
-  <p class="ps-hint">${s3.tool==='orbit'?'Drag to turn the scene. Pinch to zoom.':s3.tool==='fill'?'Fill: draw around a shape and it fills with colour on the plane.':'Pick a plane, then draw on it. Move and Turn change the plane. Use two fingers (or the rotate tool) to turn the scene.'}</p></div>`}
+  <p class="ps-hint">${s3.mirror?'Mirror is on: every line is copied to the other side. ':''}${hints[s3.tool]||hints.pen}</p></div>`}
 function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
   const toV=(X,Y)=>{const p=sv.createSVGPoint();p.x=X;p.y=Y;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [q.x,q.y]};
-  let cur=null,orb=null;const ptrs=new Map();let pin=null;
-  const eraseAt=(sx,sy)=>{const n0=s3.strokes.length;s3.strokes=s3.strokes.filter(st=>!st.p.some(p=>{const q=s3Proj(p);return q&&Math.hypot(q[0]-sx,q[1]-sy)<9}));if(n0!==s3.strokes.length)s3Paint()};
+  let cur=null,orb=null,band=null,mv=null;const ptrs=new Map();let pin=null;const bandEl=document.getElementById('s3band');
+  const eraseAt=(sx,sy)=>{const n0=s3.strokes.length;s3.strokes=s3.strokes.filter(st=>!s3Vis(st)||!st.p.some(p=>{const q=s3Proj(p);return q&&Math.hypot(q[0]-sx,q[1]-sy)<9}));if(n0!==s3.strokes.length){s3.sel=[];s3Paint()}};
+  const pushUndo=()=>{s3.undo.push(JSON.stringify(s3.strokes));if(s3.undo.length>60)s3.undo.shift()};
   sv.onwheel=e=>{e.preventDefault();s3.dist=Math.max(200,Math.min(1400,s3.dist*(e.deltaY>0?1.1:1/1.1)));s3Paint()};
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(ptrs.size>=2){if(cur){const i=s3.strokes.indexOf(cur);if(i>=0){s3.strokes.splice(i,1);s3.undo.pop()}cur=null}const [a,b]=[...ptrs.values()];pin={d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2,yaw:s3.yaw,pitch:s3.pitch,dist:s3.dist};s3Paint();return}
+    if(ptrs.size>=2){if(cur){const i=s3.strokes.indexOf(cur);if(i>=0){s3.strokes.splice(i,1);s3.undo.pop()}cur=null}band=null;mv=null;if(bandEl)bandEl.setAttribute('visibility','hidden');const [a,b]=[...ptrs.values()];pin={d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2,yaw:s3.yaw,pitch:s3.pitch,dist:s3.dist};s3Paint();return}
     try{sv.setPointerCapture(e.pointerId)}catch(_){}const [sx,sy]=toV(e.clientX,e.clientY);
     if(s3.tool==='orbit'){orb={x:e.clientX,y:e.clientY,yaw:s3.yaw,pitch:s3.pitch};return}
-    s3.undo.push(JSON.stringify(s3.strokes));if(s3.undo.length>60)s3.undo.shift();
+    if(s3.tool==='select'){band={x:sx,y:sy};return}
+    if(s3.tool==='move'){const h=s3Hit(sx,sy);if(!h||!s3.sel.length)return;pushUndo();mv={h0:h,orig:s3.sel.map(i=>s3.strokes[i].p.map(q=>q.slice()))};return}
+    pushUndo();
     if(s3.tool==='erase'){cur={erase:true};eraseAt(sx,sy);return}
-    const h=s3Hit(sx,sy);if(!h){s3.undo.pop();return}cur={c:s3.color,w:+s3.size,p:[h],br:s3.br};if(s3.tool==='fill')cur.f=true;s3.strokes.push(cur);s3Paint()};
+    const h=s3Hit(sx,sy);if(!h){s3.undo.pop();return}cur={c:s3.color,w:+s3.size,p:[h],br:s3.br,L:s3.layer};if(s3.tool==='fill')cur.f=true;if(['line','rect','ellipse'].includes(s3.tool)){cur.sh=s3.tool;cur.a=h;cur.pl=s3.plane}s3.strokes.push(cur);s3Paint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pin&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;s3.yaw=pin.yaw+(mx-pin.x)*.008;s3.pitch=Math.max(-1.45,Math.min(1.45,pin.pitch+(my-pin.y)*.008));s3.dist=Math.max(200,Math.min(1400,pin.dist*pin.d/d));s3Paint();return}
     if(orb){s3.yaw=orb.yaw+(e.clientX-orb.x)*.008;s3.pitch=Math.max(-1.45,Math.min(1.45,orb.pitch+(e.clientY-orb.y)*.008));s3Paint();return}
-    if(!cur)return;const [sx,sy]=toV(e.clientX,e.clientY);if(cur.erase){eraseAt(sx,sy);return}
-    const h=s3Hit(sx,sy);if(!h)return;const q=cur.p[cur.p.length-1];if(Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>1.5)cur.p.push(h);s3Paint()};
-  sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pin){if(ptrs.size<2)pin=null;return}orb=null;if(cur&&!cur.erase)s3Save();cur=null};
+    const [sx,sy]=toV(e.clientX,e.clientY);
+    if(band){const x=Math.min(band.x,sx),y=Math.min(band.y,sy);band.w=Math.abs(sx-band.x);band.h=Math.abs(sy-band.y);band.x2=x;band.y2=y;if(bandEl){bandEl.setAttribute('x',x);bandEl.setAttribute('y',y);bandEl.setAttribute('width',band.w);bandEl.setAttribute('height',band.h);bandEl.setAttribute('visibility','visible')}return}
+    if(mv){const h=s3Hit(sx,sy);if(!h)return;const d=[h[0]-mv.h0[0],h[1]-mv.h0[1],h[2]-mv.h0[2]];s3.sel.forEach((i,k)=>{s3.strokes[i].p=mv.orig[k].map(q=>[q[0]+d[0],q[1]+d[1],q[2]+d[2]].map(n=>Math.round(n*10)/10))});s3Paint();return}
+    if(!cur)return;if(cur.erase){eraseAt(sx,sy);return}
+    const h=s3Hit(sx,sy,cur.p[cur.p.length-1]);if(!h)return;
+    if(cur.sh){cur.p=s3ShapePts(cur.sh,cur.pl,cur.a,h)}else{const q=cur.p[cur.p.length-1];if(Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>1.5)cur.p.push(h)}s3Paint()};
+  sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pin){if(ptrs.size<2)pin=null;return}orb=null;
+    if(band){if(band.w>3&&band.h>3){const x0=band.x2,y0=band.y2,x1=x0+band.w,y1=y0+band.h;s3.sel=[];s3.strokes.forEach((st,i)=>{if(s3Vis(st)&&st.p.some(p=>{const q=s3Proj(p);return q&&q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1}))s3.sel.push(i)});toast(s3.sel.length?s3.sel.length+' selected':'Nothing selected')}else s3.sel=[];band=null;if(bandEl)bandEl.setAttribute('visibility','hidden');s3Paint();return}
+    if(mv){mv=null;s3Save();return}
+    if(cur&&!cur.erase){if(cur.sh&&cur.p.length<3){s3.strokes.pop();s3.undo.pop()}else{delete cur.sh;delete cur.a;delete cur.pl;if(s3.mirror)s3.strokes.push(s3Mir(cur))}s3Paint();s3Save()}
+    else if(cur&&cur.erase)s3Save();cur=null};
   const sz=document.getElementById('s3size');if(sz)sz.oninput=()=>{s3.size=+sz.value};
   const of=document.getElementById('s3off');if(of)of.oninput=()=>{s3.off[s3.plane]=+of.value;s3Paint()};const ag=document.getElementById('s3ang');if(ag)ag.oninput=()=>{s3.ang[s3.plane]=+ag.value;s3Paint()};const bd=document.getElementById('s3bend');if(bd)bd.oninput=()=>{s3.bend[s3.plane]=+bd.value;s3Paint()};
   s3Paint()}
@@ -3774,14 +3814,26 @@ document.addEventListener('click',e=>{
   if(a==='pssvg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG();return}
   if(a==='s3open'){s3Open();return}
   if(a==='s3close'){if(s3)s3.spin=false;s3Save();s3=null;psOpen();return}
-  if(a==='s3undo'){if(s3&&s3.undo.length){s3.strokes=JSON.parse(s3.undo.pop());s3Paint();s3Save()}return}
+  if(a==='s3undo'){if(s3&&s3.undo.length){s3.strokes=JSON.parse(s3.undo.pop());s3.sel=[];s3Paint();s3Save()}return}
   if(a==='s3plane'){s3.plane=el.dataset.p;render();return}
-  if(a==='s3tool'){s3.tool=el.dataset.t;render();return}
+  if(a==='s3tool'){s3.tool=el.dataset.t;if(s3.tool!=='select'&&s3.tool!=='move')s3.sel=[];render();return}
   if(a==='s3col'){const P3=[...TR_COLS,...TR_FILL.filter(c=>!TR_COLS.includes(c))];s3.color=P3[(P3.indexOf(s3.color)+1)%P3.length];el.style.background=s3.color;return}
   if(a==='s3view'){Object.assign(s3,{yaw:-.6,pitch:.35,dist:520});s3Paint();return}
   if(a==='s3spin'){s3.spin=!s3.spin;render();if(s3.spin)s3SpinTick();return}
   if(a==='s3png'){s3PNG();return}
-  if(a==='s3br'){const L3=['pen','pencil','ink','marker','charcoal'];s3.br=L3[(L3.indexOf(s3.br)+1)%L3.length];render();toast((BRUSH.find(b=>b[0]===s3.br)||['','Fine pen'])[1]);return}
+  if(a==='s3br'){const L3=S3BR.map(b=>b[0]);s3.br=L3[(L3.indexOf(s3.br)+1)%L3.length];render();toast((S3BR.find(b=>b[0]===s3.br)||['','Pen'])[1]);return}
+  if(a==='s3mirror'){s3.mirror=!s3.mirror;render();toast(s3.mirror?'Mirror on: lines are copied to the other side':'Mirror off');return}
+  if(a==='s3grid'){s3.grid=!s3.grid;render();return}
+  if(a==='s3layers'){const p=document.getElementById('s3lay');if(p)p.hidden=!p.hidden;return}
+  if(a==='s3ladd'){const id=Math.max(...s3.layers.map(l=>l.id))+1;s3.layers.push({id,name:'Layer '+id,vis:true});s3.layer=id;s3Save();render();document.getElementById('s3lay').hidden=false;return}
+  if(a==='s3lsel'){s3.layer=+el.dataset.id;render();document.getElementById('s3lay').hidden=false;return}
+  if(a==='s3lvis'){const l=s3.layers.find(x=>x.id===+el.dataset.id);if(l)l.vis=!l.vis;s3.sel=[];s3Save();render();document.getElementById('s3lay').hidden=false;return}
+  if(a==='s3ldel'){const id=+el.dataset.id;s3.undo.push(JSON.stringify(s3.strokes));s3.strokes=s3.strokes.filter(st=>st.L!==id);s3.layers=s3.layers.filter(l=>l.id!==id);if(s3.layer===id)s3.layer=s3.layers[s3.layers.length-1].id;s3.sel=[];s3Save();render();document.getElementById('s3lay').hidden=false;return}
+  if(a==='s3smove'){s3.tool='move';render();return}
+  if(a==='s3scopy'){s3.undo.push(JSON.stringify(s3.strokes));const n0=s3.strokes.length;s3.sel.forEach(i=>{const c=JSON.parse(JSON.stringify(s3.strokes[i]));c.p=c.p.map(q=>[q[0]+12,q[1],q[2]]);s3.strokes.push(c)});s3.sel=s3.sel.map((_,k)=>n0+k);s3.tool='move';s3Save();render();toast('Copied. Drag to place it.');return}
+  if(a==='s3smir'){s3.undo.push(JSON.stringify(s3.strokes));const n0=s3.strokes.length;s3.sel.forEach(i=>s3.strokes.push(s3Mir(s3.strokes[i])));s3.sel=s3.sel.map((_,k)=>n0+k);s3Save();s3Paint();toast('Mirrored to the other side');return}
+  if(a==='s3sdel'){s3.undo.push(JSON.stringify(s3.strokes));const S2=new Set(s3.sel);s3.strokes=s3.strokes.filter((_,i)=>!S2.has(i));s3.sel=[];s3Save();s3Paint();return}
+  if(a==='s3sdone'){s3.sel=[];if(s3.tool==='move')s3.tool='select';render();return}
   if(a==='s3vid'){s3Video();return}
   if(a==='psvp'){ps.vpEdit=!ps.vpEdit;render();toast(ps.vpEdit?'Vanishing points unlocked: drag to move':'Vanishing points locked');return}
   if(a==='psfit'){psSetVB(PS_VB.slice());return}
