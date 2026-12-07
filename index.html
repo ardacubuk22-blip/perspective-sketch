@@ -2879,6 +2879,7 @@ function render(scrollTop,quiet){
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
   if(name==='trace'){trInit();trStepStart()}
+  if(name==='trend'&&view.stage!==view._sfx){view._sfx=view.stage;sfx(view.stage==='score'?'cheer':view.stage==='streak'?'chime':'')}
   if(scrollTop)window.scrollTo(0,0);
 }
 let toastT;
@@ -3095,7 +3096,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i><b class="tr-ok" aria-hidden="true">${I.check}</b></div>
     <span class="tr-n">${tr.s+1}/${n}</span>
     <button class="tbtn" data-act="trmenu" aria-label="More options">${IC.menu}</button>
-    <div class="tr-menu" id="trmenu" hidden><button data-act="trpaper">Draw on my own paper</button><button data-act="trgoal2">Show the finished drawing</button><button data-act="trsound">${S.voice===false?'Turn voice on':'Turn voice off'}</button></div></div>
+    <div class="tr-menu" id="trmenu" hidden><button data-act="trpaper">Draw on my own paper</button><button data-act="trgoal2">Show the finished drawing</button><button data-act="trsound">${S.voice===false?'Turn voice on':'Turn voice off'}</button><button data-act="trsfx">${S.sfx===false?'Turn sound effects on':'Turn sound effects off'}</button></div></div>
   <div class="tr-main">
     <div class="tr-board"><svg id="trsvg" viewBox="${tr.vb?tr.vb.join(' '):`0 0 ${W} ${H}`}" aria-label="Drawing board">${board}</svg></div>
     <div class="tr-card${tr.info?' open':''}"><button class="tr-cardh" data-act="trinfo" aria-expanded="${tr.info?'true':'false'}"><b>${esc(st.title)}</b>${IC.info}</button>
@@ -3120,7 +3121,7 @@ function trPaint(){const g=document.getElementById('trink');if(!g)return;const c
   const F=document.querySelector('.tr-flag'),M=document.getElementById('trmsg'),T=document.getElementById('tr');
   if(F){F.classList.toggle('ready',pass);F.setAttribute('aria-disabled',pass?'false':'true')}
   if(M){M.className='tr-msg '+(pass?'ok':sc.off>.2?'bad':'');M.textContent=pass?(none?'Nothing to draw here. Tap the flag.':'Great! Tap the flag for the next step.'):col?(sc.cov>0?`Keep coloring: ${Math.round(sc.cov*100)}% filled`:'Paint over the checkered areas.'):sc.off>.2?'Some lines are off the path. Undo or erase the red ones.':(sc.cov>0?'Good, keep tracing the dashed lines.':'Trace the dashed lines.')}
-  if(pass&&!tr.stepDone){tr.stepDone=true;tr.acc[tr.s]=col?Math.min(1,sc.cov):1-sc.off;if(tr.clean)tr.first[tr.s]=1;if(T)T.classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
+  if(pass&&!tr.stepDone){tr.stepDone=true;sfx('step');tr.acc[tr.s]=col?Math.min(1,sc.cov):1-sc.off;if(tr.clean)tr.first[tr.s]=1;if(T)T.classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
   if(!pass&&tr.stepDone){tr.stepDone=false;delete tr.acc[tr.s];delete tr.first[tr.s];if(T)T.classList.remove('ok')}}
 const TR_PRAISE=['Nice line!','Great, keep going','Clean!','Looking good','Steady hand!'];
 function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(s<tr.l.steps.length){const cv=trHasCurve(tr.l,s);if(cv)tr.ruler=false;else if(tr.autoOff)tr.ruler=true;tr.autoOff=cv}if(trIsColor()&&!tr.colInit){tr.colInit=true;tr.ruler=false;tr.tool='pen';tr.size=10;tr.color=TR_FILL[2]}app.innerHTML=vTrace();trInit();trStepStart()}
@@ -3132,7 +3133,7 @@ function trFinish(){try{const bs=trBase3();if(bs){S.m3b=S.m3b||{};S.m3b[tr.l.id]
   S.trBest=S.trBest||{};const best=total>(S.trBest[l.id]||0);if(best)S.trBest[l.id]=total;
   track('trace/done/'+l.id);const i=view.i,lib=view.lib;tr=null;view={name:'lesson',i,lib,s:l.steps.length-1};
   const b=document.createElement('button');b.dataset.act='next';b.hidden=true;app.appendChild(b);b.click();
-  view=Object.assign({},view,{name:'trend',stage:'score',sc:{match,smooth,first,secs,total,best}});save();render(true);if(MODELS[l.id])setTimeout(()=>v3open(l.id,{after:true}),250)}
+  view=Object.assign({},view,{name:'trend',stage:'score',sc:{match,smooth,first,secs,total,best}},MODELS[l.id]?{_sfx:'score'}:{});save();render(true);if(MODELS[l.id])setTimeout(()=>v3open(l.id,{after:true}),250)}
 function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const col=trIsColor();
   const pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [Math.max(0,Math.min(W,q.x)),Math.max(0,Math.min(H,q.y))]};
   let cur=null;
@@ -3155,12 +3156,12 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.addEventListener('gesturestart',e=>e.preventDefault());
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock)return;if(!HT&&ptrs.size>=2){startPinch();return}if(HT&&ptrs.size>=2){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}}cur=null;trPaint();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
-    if(col&&tr.tool==='stamp'){const zs=(tr.vb?tr.vb[2]:W)/W,inr=!!(tr.reg&&tr.reg.mask[Math.round(p[1])*W+Math.round(p[0])]);tr.strokes.push({stamp:tr.stampId,c:tr.color,w:Math.max(8,+tr.size*1.8*zs),pts:[p],cs:true,clip:inr});cur=null;trPaint();return}
+    if(col&&tr.tool==='stamp'){sfx('pop');const zs=(tr.vb?tr.vb[2]:W)/W,inr=!!(tr.reg&&tr.reg.mask[Math.round(p[1])*W+Math.round(p[0])]);tr.strokes.push({stamp:tr.stampId,c:tr.color,w:Math.max(8,+tr.size*1.8*zs),pts:[p],cs:true,clip:inr});cur=null;trPaint();return}
     cur={c:tr.color,w:+tr.size,pts:[p],cs:col};if(col&&tr.tex&&tr.tex!=='solid')cur.tx=tr.tex;tr.strokes.push(cur);trPaint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock||(HT&&ptrs.size>=2)){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()}return}if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=ptrs.size?pinch:null;if(!ptrs.size)pinch=null;return}if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
-      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;if(was&&!was.erase&&!col&&!was.bad){const tg=trTargets(tr.l,tr.s);if(tg.length){const P=trDense(was);let best=null,bd=1e9;tg.forEach(t=>{const d=P.reduce((s,p)=>s+segDist(p,t[0],t[1]),0)/P.length;if(d<bd){bd=d;best=t}});if(best&&best[2]==='g')was.g=true}was.step=tr.s}cur=null;trPaint();if(was&&was.bad)trMistake(was)};
+      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;if(was&&!was.erase&&!col)sfx(was.bad?'bop':'tick');if(was&&!was.erase&&!col&&!was.bad){const tg=trTargets(tr.l,tr.s);if(tg.length){const P=trDense(was);let best=null,bd=1e9;tg.forEach(t=>{const d=P.reduce((s,p)=>s+segDist(p,t[0],t[1]),0)/P.length;if(d<bd){bd=d;best=t}});if(best&&best[2]==='g')was.g=true}was.step=tr.s}cur=null;trPaint();if(was&&was.bad)trMistake(was)};
   const sz=document.getElementById('trsize');if(sz)sz.oninput=()=>{tr.size=+sz.value};
   trPaint()}
 /* v38: guided drawing: watch demo, goal card, spoken hints on mistakes */
@@ -3236,7 +3237,7 @@ let v3=null;
 function v3open(id,opt){const f=MODELS[id];if(!f)return;const m=M3();f(m);let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];m.F.forEach(fc=>fc.p.forEach(p=>p.forEach((v,i)=>{mn[i]=Math.min(mn[i],v);mx[i]=Math.max(mx[i],v)})));
   const c=mn.map((v,i)=>(v+mx[i])/2),sz=Math.max(...mx.map((v,i)=>v-mn[i]));
   S.m3c=S.m3c||{};const saved=S.m3c[id]||{};
-  v3={id,F:m.F,c,sz,yaw:-.6,pit:-.4,zoom:1,auto:true,cols:saved,base:(S.m3b||{})[id]||{},pc:TR_FILL[2],ptx:null};
+  v3={after:!!(opt&&opt.after),id,F:m.F,c,sz,yaw:-.6,pit:-.4,zoom:1,auto:true,cols:saved,base:(S.m3b||{})[id]||{},pc:TR_FILL[2],ptx:null};
   const o=document.createElement('div');o.className='v3';o.id='v3';o.innerHTML=`<div class="v3-top"><b>${isKid()?'Spin your drawing!':'Your drawing in 3D'}</b>${opt&&opt.after?`<button class="v3skip" data-act="v3close">Skip</button>`:`<button class="tbtn" data-act="v3close" aria-label="Close">${I.x}</button>`}</div><svg id="v3svg" viewBox="-200 -150 400 300"><defs>${document.getElementById('tx-br')?'':trTexDefs()}</defs><g id="v3g"></g></svg><p class="v3-hint">${isKid()?'Drag to spin it. Tap a side to paint it!':'Drag to rotate · tap a face to paint it · pinch to zoom'}</p>
   <div class="v3-bar"><div class="v3-row">${TR_FILL.map(c=>`<button class="v3c${c===TR_FILL[2]?' on':''}" data-act="v3col" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
   <div class="v3-row">${[['solid','Plain'],['br','Brick'],['wd','Wood'],['st','Stone'],['dg','Hatching'],['dt','Dots'],['gr','Grass'],['sc','Scales']].map(([t,n],k)=>`<button class="v3t${k===0?' on':''}" data-act="v3tex" data-t="${t}" aria-label="${n}"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="5" fill="#fff"/>${t==='solid'?'<rect x="6" y="6" width="18" height="18" rx="3" fill="#C9D1DC"/>':`<rect width="30" height="30" rx="5" fill="url(#tx-${t})"/>`}</svg></button>`).join('')}</div>
@@ -3248,7 +3249,7 @@ function v3open(id,opt){const f=MODELS[id];if(!f)return;const m=M3();f(m);let mn
     if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=true;
     if(ps.size===1&&last){v3.yaw+=(e.clientX-last[0])*.01;v3.pit=Math.max(-1.4,Math.min(.3,v3.pit-(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];v3draw()}};
   sv.onpointerup=sv.onpointercancel=e=>{ps.delete(e.pointerId);pd=null;last=ps.size?[...ps.values()][0]:null;
-    if(e.type==='pointerup'&&down&&!down.moved&&!ps.size){const el=document.elementFromPoint(e.clientX,e.clientY),f=el&&el.closest&&el.closest('[data-f]');if(f){v3.cols[f.dataset.f]=[v3.pc,v3.ptx];S.m3c[v3.id]=v3.cols;save();v3draw();if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}}}down=null};
+    if(e.type==='pointerup'&&down&&!down.moved&&!ps.size){const el=document.elementFromPoint(e.clientX,e.clientY),f=el&&el.closest&&el.closest('[data-f]');if(f){v3.cols[f.dataset.f]=[v3.pc,v3.ptx];S.m3c[v3.id]=v3.cols;save();v3draw();sfx('pop');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}}}down=null};
   sv.onwheel=e=>{e.preventDefault();v3.zoom=Math.max(.5,Math.min(3,v3.zoom*(e.deltaY>0?.9:1.1)));v3draw()};
   const spin=()=>{if(!v3||!document.getElementById('v3'))return;if(v3.auto){v3.yaw+=.012;v3draw()}requestAnimationFrame(spin)};v3draw();requestAnimationFrame(spin);track('3d/'+id)}
 function v3draw(){const sv=document.getElementById('v3svg');if(!sv||!v3)return;const {F,c,sz,yaw,pit,zoom}=v3,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),D=sz*2.6,bw=sv.clientWidth||400,bh=sv.clientHeight||300,S=Math.min(bw,bh)*.36*zoom;sv.setAttribute('viewBox',`${-bw/2} ${-bh/2} ${bw} ${bh}`);
@@ -3263,6 +3264,24 @@ function v3draw(){const sv=document.getElementById('v3svg');if(!sv||!v3)return;c
   out.sort((a,b)=>b.z-a.z);
   const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),r=Math.round(((n>>16)&255)*k),g=Math.round(((n>>8)&255)*k),bb=Math.round((n&255)*k);return `rgb(${r},${g},${bb})`};
   const g=document.getElementById('v3g')||sv;g.innerHTML=`<ellipse cx="0" cy="${(S*.75).toFixed(0)}" rx="${(S*.8).toFixed(0)}" ry="${(S*.14).toFixed(0)}" fill="#12283E" opacity=".07"/>`+out.map(o=>{const d=`M${o.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}Z`;return `<g data-f="${o.fi}"><path d="${d}" fill="${shade(o.c,o.lam)}" stroke="#12283E" stroke-width="1.3" stroke-linejoin="round"/>${o.tx?`<path d="${d}" fill="url(#tx-${o.tx})" stroke="none"/>`:''}</g>`}).join('')}
+
+/* v49: sound effects (made in the browser, no files) */
+let AC=null;
+function acx(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(AC.state==='suspended')AC.resume();return AC}
+function tone(f,t0,d,type='triangle',v=.18,f2){const a=acx();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,a.currentTime+t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+t0+d);
+  g.gain.setValueAtTime(0,a.currentTime+t0);g.gain.linearRampToValueAtTime(v,a.currentTime+t0+.01);g.gain.exponentialRampToValueAtTime(.0008,a.currentTime+t0+d);o.connect(g).connect(a.destination);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+d+.05)}
+function noise(t0,d,v,fq,q=1,type='bandpass'){const a=acx();if(!a)return;const n=Math.ceil(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
+  const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type=type;f.frequency.value=fq;f.Q.value=q;g.gain.value=v;s.connect(f).connect(g).connect(a.destination);s.start(a.currentTime+t0)}
+function sfx(k){if(S.sfx===false)return;try{
+  if(k==='tick'){tone(1320,0,.07,'sine',.09)}
+  else if(k==='bop'){tone(220,0,.18,'sine',.16,140)}
+  else if(k==='step'){tone(784,0,.12,'triangle',.14);tone(1175,.08,.2,'triangle',.14)}
+  else if(k==='pop'){tone(520,0,.08,'sine',.18,900);noise(0,.04,.25,2500,2)}
+  else if(k==='swoosh'){noise(0,.28,.35,900,.6)}
+  else if(k==='chime'){[659,784,988].forEach((f,i)=>tone(f,i*.09,.5,'sine',.13))}
+  else if(k==='cheer'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,i===3?.8:.25,'triangle',.16));tone(1319,.44,.8,'sine',.08);
+    for(let i=0;i<70;i++){const t=.3+Math.random()*2.1,env=1-Math.abs(t-1.1)/1.3;noise(t,.03+Math.random()*.03,.5*Math.max(.15,env),1200+Math.random()*1800,1.2)}}
+}catch(e){}}
 
 /* end screens */
 const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
@@ -3323,9 +3342,10 @@ document.addEventListener('click',e=>{
   if(a==='v3'){v3open(el.dataset.id);return}
   if(a==='v3col'){if(v3){v3.pc=el.dataset.c;document.querySelectorAll('.v3c').forEach(b=>b.classList.toggle('on',b===el))}return}
   if(a==='v3tex'){if(v3){v3.ptx=el.dataset.t==='solid'?null:el.dataset.t;document.querySelectorAll('.v3t').forEach(b=>b.classList.toggle('on',b===el))}return}
-  if(a==='v3close'){const o=document.getElementById('v3');if(o)o.remove();v3=null;return}
+  if(a==='v3close'){const wasAfter=v3&&v3.after;const o=document.getElementById('v3');if(o)o.remove();if(wasAfter&&view.name==='trend')sfx('cheer');v3=null;return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
   if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
+  if(a==='trsfx'){S.sfx=S.sfx===false?true:false;save();el.textContent=S.sfx===false?'Turn sound effects on':'Turn sound effects off';return}
   if(a==='trsound'){S.voice=S.voice===false?true:false;save();if(S.voice===false&&trAud)try{trAud.pause()}catch(e){}hush&&!S.voice&&hush();el.textContent=S.voice===false?'Turn voice on':'Turn voice off';return}
   if(a==='trinfo'){tr.info=!tr.info;const c=document.querySelector('.tr-card');if(c)c.classList.toggle('open',tr.info);el.setAttribute('aria-expanded',tr.info);return}
   if(a==='trrot'){const d=document.documentElement;const go=()=>{try{screen.orientation.lock('landscape').catch(()=>toast('Turn your phone sideways'))}catch(e){toast('Turn your phone sideways')}};try{if(d.requestFullscreen)d.requestFullscreen().then(go,()=>toast('Turn your phone sideways'));else toast('Turn your phone sideways')}catch(e){toast('Turn your phone sideways')}return}
@@ -3338,7 +3358,7 @@ document.addEventListener('click',e=>{
   if(a==='trcol'){const P=trIsColor()?TR_FILL:TR_COLS;tr.color=P[(P.indexOf(tr.color)+1)%P.length];tr.tool='pen';el.style.background=tr.color;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));return}
   if(a==='trtool'){tr.tool=el.dataset.t;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b===el));return}
   if(a==='trruler'){tr.ruler=!tr.ruler;el.classList.toggle('on',tr.ruler);const h=document.querySelector('.tr-hint');if(h)h.textContent=tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.';return}
-  if(a==='trnext'){if(!tr)return;if(!tr.pass){toast(isKid()?'Finish this part first!':'Finish this step first.');const b=document.querySelector('.tr-bar');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}return}if(tr.s<trN()-1)trGo(tr.s+1);else trFinish();return}
+  if(a==='trnext'){if(!tr)return;if(!tr.pass){toast(isKid()?'Finish this part first!':'Finish this step first.');const b=document.querySelector('.tr-bar');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}return}sfx('swoosh');if(tr.s<trN()-1)trGo(tr.s+1);else trFinish();return}
   if(a==='trendgo'){view.stage=view.stage==='score'?(view.streakUp?'streak':'next'):'next';render(true);return}
   if(a==='trendclose'){view=Object.assign({},view,{name:'complete'});render(true);return}
   if(a==='next'){const l=curL();
