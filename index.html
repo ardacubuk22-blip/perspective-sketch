@@ -165,6 +165,7 @@ body.kid #tab-talk{display:none}
 .tav-grid .tav{width:56px;height:56px}
 .pl{display:inline-flex;vertical-align:middle;margin-left:4px;width:18px;height:18px;border-radius:50%;background:#FFB627;align-items:center;justify-content:center}.pl-ico{width:11px;height:11px;fill:none;stroke:#12283E;stroke-width:2.6;stroke-linecap:round}.br-b{position:relative}.br-b .pl{position:absolute;top:6px;right:6px;margin:0}.pw-ok{background:#E8F8E4;color:#1F7A2E;font-weight:700;border-radius:14px;padding:12px;text-align:center}
 .ps .tr-main{display:flex;flex-direction:column;gap:8px;padding:8px 10px}.ps .tr-rail{flex-direction:row;flex-wrap:wrap;justify-content:center;align-self:stretch;padding:8px;gap:10px}.ps .tr-board{flex:1;min-height:0}@media (orientation:landscape){.ps .tr-main{flex-direction:row}.ps .tr-rail{flex-direction:column;flex-wrap:nowrap;align-self:flex-start}}.ps-chips{flex:1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.ps-chip{border:1.5px solid #D5DCE6;background:#fff;border-radius:999px;padding:7px 12px;font:700 14px var(--body);color:#12283E;display:inline-flex;align-items:center}.ps-chip.on{background:#12283E;color:#fff;border-color:#12283E}.ps-hint{margin:0;padding:6px 14px 12px;text-align:center;font-size:13px;color:#5B6B80}.ps-vp{cursor:grab}.ps-card{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#F3EEFF,#E6FAF7);border-radius:20px;padding:14px;margin:12px 0;cursor:pointer;border:1.5px solid #E0D6FA}.ps-card h3{margin:2px 0;font-size:17px}.ps-card .fine2{margin:0}.ps-card-art{flex:none;width:110px;height:64px;border-radius:12px;overflow:hidden;background:#fff}.ps-card-art svg{width:100%;height:100%}
+.tre-share{display:flex;align-items:center;gap:8px;border:0;background:#FF5D4F;color:#fff;border-radius:999px;padding:12px 22px;font-weight:800;font-size:17px;box-shadow:0 4px 0 #C9372B;margin-top:10px}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3319,9 +3320,38 @@ function trReveal(done){const sv=document.getElementById('trsvg'),g=document.get
   const T=1700,t0=performance.now();const tick=now=>{const k=Math.min(1,(now-t0)/T),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,w=900*e;r.setAttribute('width',w.toFixed(1));glow.setAttribute('x',(-300+w-13).toFixed(1));
     if(k<1)requestAnimationFrame(tick);else{glow.remove();sfx('chime');const box=document.getElementById('tr');if(box)box.classList.add('ok');toast(isKid()?'It came to life!':'It came to life!');setTimeout(()=>{tr&&(tr.revealing=false);done()},900)}};
   requestAnimationFrame(tick)}
+let lastDraw=null;
+function trSnapshot(){const l=tr.l,lines=tr.strokes.filter(x=>!x.cs&&!x.bad&&!x.g&&!x.stamp),cols=tr.strokes.filter(x=>x.cs);
+  const ln=lines.map(st=>`<path d="${trPath(st)}" ${st.br&&st.br!=='pen'?brushAttr(st):`stroke="${st.c}" stroke-width="${st.w}"`} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  const cl=cols.map(st=>st.tx==='gn'?grainPath(st):isWash(st.c)?washPath(st):`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  let x0=W,y0=H,x1=0,y1=0;(lines.length?lines:cols).forEach(st=>st.pts.forEach(([a,b])=>{x0=Math.min(x0,a);y0=Math.min(y0,b);x1=Math.max(x1,a);y1=Math.max(y1,b)}));
+  let bw=x1-x0+40,bh=y1-y0+40;if(bw<60||!isFinite(bw)){x0=20;y0=20;bw=W;bh=H}if(bw/bh>4/3)bh=bw*.75;else bw=bh*4/3;bw=Math.min(bw,W);bh=Math.min(bh,H);
+  const bx=Math.max(0,Math.min(W-bw,(x0+x1)/2-bw/2)),by=Math.max(0,Math.min(H-bh,(y0+y1)/2-bh/2));
+  const wrap=b=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bx} ${by} ${bw} ${bh}" width="1200" height="900"><defs>${trFxDefs()}</defs>${b}</svg>`;
+  let am=null;if(cl&&tr.reg&&tr.reg.mask){const m=tr.reg.mask,N=W*H,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),d=x.createImageData(W,H);
+    for(let k=0;k<N;k++){const xx=k%W;const on=m[k]||(xx>0&&m[k-1])||(xx<W-1&&m[k+1])||(k>=W&&m[k-W])||(k<N-W&&m[k+W]);d.data[k*4+3]=on?255:0}x.putImageData(d,0,0);am=c.toDataURL()}
+  return {id:l.id,title:LT(l),box:[bx,by,bw,bh],col:cl?wrap(cl):null,am,lines:wrap(ln||trFix(art(l,l.steps.length-1,'color')))}}
+const loadImg=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
+const svgURL=t=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);
+async function shareDrawing(){const d=lastDraw;if(!d){toast('Finish a drawing first');return}track('share/'+d.id);
+  const [li,ci,mi]=await Promise.all([loadImg(svgURL(d.lines)),d.col?loadImg(svgURL(d.col)):null,d.am?loadImg(d.am):null]);
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+  x.fillStyle='#FFF8EC';x.fillRect(0,0,1080,1350);x.fillStyle='#fff';x.shadowColor='rgba(18,40,62,.18)';x.shadowBlur=30;x.fillRect(60,170,960,720);x.shadowBlur=0;
+  if(ci){const L=document.createElement('canvas');L.width=960;L.height=720;const lx=L.getContext('2d');lx.drawImage(ci,0,0,960,720);if(mi){lx.globalCompositeOperation='destination-in';const[bx,by,bw,bh]=d.box;lx.drawImage(mi,bx,by,bw,bh,0,0,960,720)}x.drawImage(L,60,170)}
+  if(li)x.drawImage(li,60,170,960,720);
+  x.fillStyle='#12283E';x.textAlign='center';x.font='800 58px system-ui,sans-serif';x.fillText('I drew this in perspective!',540,110);
+  x.font='600 40px system-ui,sans-serif';x.fillStyle='#5B6B80';x.fillText(d.title,540,960);
+  x.fillStyle='#FF5D4F';x.beginPath();x.roundRect?x.roundRect(240,1060,600,110,55):x.rect(240,1060,600,110);x.fill();
+  x.fillStyle='#fff';x.font='800 44px system-ui,sans-serif';x.fillText('perspective-sketch.com',540,1130);
+  x.fillStyle='#5B6B80';x.font='600 32px system-ui,sans-serif';x.fillText('Learn to draw in perspective, step by step. Free.',540,1250);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob){toast('Could not make the image');return}
+  const file=new File([blob],'my-perspective-drawing.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:'I drew this on Perspective Sketch! Try it free: https://perspective-sketch.com'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-perspective-drawing.png';document.body.appendChild(a);a.click();a.remove();toast('Saved. Share it on Instagram!')}
 function trFinish(){try{const bs=trBase3();if(bs){S.m3b=S.m3b||{};S.m3b[tr.l.id]=bs;S.m3c=S.m3c||{};delete S.m3c[tr.l.id]}}catch(e){}const l=tr.l,T=trN(),accs=[];for(let k=0;k<T;k++)accs.push(tr.acc[k]!=null?tr.acc[k]:0);
   const match=Math.round(1000*accs.reduce((a,b)=>a+b,0)/T),smooth=Math.round(300*trSmooth()),first=Math.round(50*Object.keys(tr.first).length/T),secs=Math.round((Date.now()-tr.t0)/1000),total=match+smooth+first;
   S.trBest=S.trBest||{};const best=total>(S.trBest[l.id]||0);if(best)S.trBest[l.id]=total;
+  try{lastDraw=trSnapshot()}catch(e){lastDraw=null}
   track('trace/done/'+l.id);const i=view.i,lib=view.lib;tr=null;view={name:'lesson',i,lib,s:l.steps.length-1};
   const b=document.createElement('button');b.dataset.act='next';b.hidden=true;app.appendChild(b);b.click();
   view=Object.assign({},view,{name:'trend',stage:'score',sc:{match,smooth,first,secs,total,best}},MODELS[l.id]?{_sfx:'score'}:{});save();render(true);if(MODELS[l.id])setTimeout(()=>v3open(l.id,{after:true}),250)}
@@ -3509,7 +3539,7 @@ function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0
     return `<div class="tre"><button class="tre-done" data-act="trendgo">Done</button>
     <div class="tre-burst" aria-hidden="true">${'<i></i>'.repeat(16)}</div>${MEDAL}
     <div class="tre-total">${sc.best?'<span class="tre-hs">HIGHSCORE</span>':''}<span>${I.gem}Score</span><b><em>${sc.total}</em> / 1350</b></div>
-    ${MODELS[curL().id]?`<button class="tre-3d" data-act="v3" data-id="${curL().id}"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>${isKid()?'Spin it in 3D!':'See it in 3D'}</button>`:''}<div class="tre-cards"><div><span>Match</span><b><em>${sc.match}</em> / 1000</b></div><div><span>Smoothness</span><b><em>${sc.smooth}</em> / 300</b></div><div><span>First try</span><b><em>${sc.first}</em> / 50</b></div><div><span>Time</span><b>${mm}</b></div></div></div>`}
+    ${MODELS[curL().id]?`<button class="tre-3d" data-act="v3" data-id="${curL().id}"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>${isKid()?'Spin it in 3D!':'See it in 3D'}</button>`:''}<button class="tre-share" data-act="share"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg>${isKid()?'Show your friends!':'Share my drawing'}</button><div class="tre-cards"><div><span>Match</span><b><em>${sc.match}</em> / 1000</b></div><div><span>Smoothness</span><b><em>${sc.smooth}</em> / 300</b></div><div><span>First try</span><b><em>${sc.first}</em> / 50</b></div><div><span>Time</span><b>${mm}</b></div></div></div>`}
   if(v.stage==='streak'){const t=today(),mon=weekKey(t),L=['Mo','Tu','We','Th','Fr','Sa','Su'];
     const days=L.map((d,k)=>{const ds=dayShift(mon,k),on=(S.log||[]).includes(ds);return `<div class="tre-day${ds===t?' now':''}${on?' on':''}"><small>${d}</small><b>${Number(ds.slice(8))}</b></div>`}).join('');
     return `<div class="tre tre-w"><button class="tre-done go" data-act="trendgo">Continue</button>
@@ -3565,6 +3595,7 @@ document.addEventListener('click',e=>{
   if(a==='psexport'){if(!proGate('psx','Save as image'))return;psExport();return}
   if(a==='trshopen'){const p=document.getElementById('trsh');if(p)p.hidden=!p.hidden;const q=document.getElementById('trbr');if(q)q.hidden=true;return}
   if(a==='trshape'){tr.tool=el.dataset.t;const p=document.getElementById('trsh');if(p)p.hidden=true;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.remove('on'));const sb=document.querySelector('[data-act=trshopen]');if(sb)sb.classList.add('on');toast('Drag from one corner to the opposite corner');return}
+  if(a==='share'){shareDrawing();return}
   if(a==='trbropen'){const p=document.getElementById('trbr');if(p)p.hidden=!p.hidden;return}
   if(a==='trbrush'){const bid=el.dataset.t;if(PRO_BR.includes(bid)&&!proGate('br-'+bid,(BRUSH.find(x=>x[0]===bid)||[,bid])[1]))return;tr.brush=bid;if(!PRO_BR.includes(bid)||isPro())S.brush=bid;save();tr.tool='pen';const p=document.getElementById('trbr');if(p)p.hidden=true;document.querySelectorAll('.br-b').forEach(b=>b.classList.toggle('on',b===el));document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));toast(BRUSH.find(x=>x[0]===tr.brush)[1]);return}
   if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
