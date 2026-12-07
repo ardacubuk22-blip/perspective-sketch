@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1F3FB8">
+<meta name="theme-color" content="#12283E">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Perspective">
 <meta name="description" content="Learn perspective drawing step by step, on real paper. By @perspective.sketch">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}
 /* kids v27: step count on map, step strip, bigger next button */
@@ -1429,6 +1435,10 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 .v3go{min-width:200px}
 .v3-hint{margin:0 0 8px!important}
 .v3skip{border:0;background:#12283E;color:#fff;border-radius:999px;padding:10px 22px;font-weight:800;font-size:16px}
+
+.instcard{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid #12283E;border-radius:20px;padding:10px 12px;box-shadow:0 4px 0 #12283E}
+.instcard .ic-ico img{display:block;border-radius:12px}.instcard .ic-t{flex:1;min-width:0}.instcard b{font-size:15px}.instcard p{margin:2px 0 0;font-size:12.5px;color:#5E6B7A}
+.instcard .ic-x{flex:none;width:32px;height:32px}
 </style>
 </head>
 <body>
@@ -2710,7 +2720,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}${isKid()?'Have a code? Ask a grown-up':'Have a code from Instagram?'}</button>`:'';
-  return header()+warn+todayStrip()+hero+mission+units+code;
+  return header()+warn+todayStrip()+installCard()+hero+mission+units+code;
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
 function levelOf(l){const n=vpCount(l);if(l.lv===2&&n<2)return {k:2,t:'Intermediate',kt:'Medium',p:n+'-point'};return n>=3?{k:3,t:'Advanced',kt:'Hard',p:'3-point'}:n===2?{k:2,t:'Intermediate',kt:'Medium',p:'2-point'}:{k:1,t:'Beginner',kt:'Easy',p:'1-point'}}
@@ -3277,6 +3287,14 @@ function sfx(k){if(S.sfx===false||!k)return;try{let a=SFXA[k];if(!a){a=SFXA[k]=n
   const p=a.paused?a:a.cloneNode();p.volume=k==='tick'?.6:1;p.currentTime=0;const r=p.play();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 function sfxPreload(){['tick','bop','step','pop','swoosh','chime','cheer'].forEach(k=>{if(!SFXA[k]){const a=new Audio('audio/sfx-'+k+'.mp3?v=1');a.preload='auto';SFXA[k]=a}})}
 
+
+/* v50: installable app (PWA) */
+if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;const b=document.getElementById('instbtn');if(b)b.hidden=false});
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function installCard(){if(isStandalone()||S.instHide)return '';const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<section class="instcard"><div class="ic-ico"><img src="icon-192.png" alt="" width="48" height="48"></div><div class="ic-t"><b>${isKid()?'Put the app on your phone':'Install the app'}</b><p>${ios?'Tap Share, then “Add to Home Screen”.':'One tap. Opens full screen, works offline.'}</p></div>${ios?'':`<button class="btn primary small" id="instbtn" data-act="install">Install</button>`}<button class="iconbtn ic-x" data-act="insthide" aria-label="Hide">${I.x}</button></section>`}
+
 /* end screens */
 const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
 function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0};
@@ -3337,6 +3355,8 @@ document.addEventListener('click',e=>{
   if(a==='v3col'){if(v3){v3.pc=el.dataset.c;document.querySelectorAll('.v3c').forEach(b=>b.classList.toggle('on',b===el))}return}
   if(a==='v3tex'){if(v3){v3.ptx=el.dataset.t==='solid'?null:el.dataset.t;document.querySelectorAll('.v3t').forEach(b=>b.classList.toggle('on',b===el))}return}
   if(a==='v3close'){const wasAfter=v3&&v3.after;const o=document.getElementById('v3');if(o)o.remove();if(wasAfter&&view.name==='trend')sfx('cheer');v3=null;return}
+  if(a==='install'){if(instEv){instEv.prompt();instEv.userChoice.then(c=>{track('install/'+c.outcome);instEv=null;render()})}else toast('Open the browser menu and choose “Install app” or “Add to Home screen”.');return}
+  if(a==='insthide'){S.instHide=true;save();render();return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
   if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
   if(a==='trsfx'){S.sfx=S.sfx===false?true:false;save();el.textContent=S.sfx===false?'Turn sound effects on':'Turn sound effects off';return}
