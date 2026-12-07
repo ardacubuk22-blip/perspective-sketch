@@ -1454,6 +1454,10 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 @media (min-width:640px){.fr-card{grid-template-columns:1fr;text-align:center}.fr-card .fr-pic,.fr-card .fr-ic{grid-row:auto}}
 .fr-skip{border:0;background:none;color:#5E6B7A;font-weight:700;margin-top:8px;text-decoration:underline}
 body.kid .fr{font-family:"Baloo 2",var(--body)}
+
+.br-list{display:flex;flex-direction:column;gap:6px}
+.br-b{display:flex;align-items:center;gap:10px;border:2px solid #E3E8EF;background:#fff;border-radius:12px;padding:6px 10px;color:#12283E;font-weight:700;font-size:14px}
+.br-b.on{border-color:#FF5D4F;background:#FFF4F2}.br-b svg{width:110px;height:24px;flex:none}
 </style>
 </head>
 <body>
@@ -3105,12 +3109,13 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="tr-col" data-act="trcol" aria-label="Change color" style="background:${tr.color}"></button>
     <label class="tr-size" aria-label="Brush size"><input type="range" id="trsize" min="${col?4:1}" max="${col?18:6}" step=".5" value="${tr.size}"></label>
     <button class="tr-tool${tr.tool==='pen'?' on':''}" data-act="trtool" data-t="pen" aria-label="Pen">${I.pencil}</button>
+    ${col?'':`<button class="tr-tool tr-brb" data-act="trbropen" aria-label="Line style"><svg class="ico" viewBox="0 0 24 24"><path d="M3 18c4-6 8 2 12-4s4-6 6-7"/><path d="M3 21h4" opacity=".5"/></svg></button>`}
     ${col?'':`<button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines">${IC.ruler}</button>`}
     <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser">${IC.erase}</button>
     ${col?`<button class="tr-tool tr-texb${tr.tex||tr.tool==='stamp'?' on':''}" data-act="trtexopen" aria-label="Textures and trees"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9l6-6M3 15L15 3M3 21L21 3M9 21l12-12M15 21l6-6"/></svg></button>`:''}
     <button class="tr-tool tr-fit" data-act="trfit" aria-label="Zoom out to the whole page"${tr.vb?'':' hidden'}><svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M7 10h6"/></svg></button></div>`;
-  const board=col?`<defs>${trTexDefs()}<mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs><image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g><g id="trstamp"></g>`
-   :`<g class="tr-ref">${tr.s>0?trFix(art(l,tr.s-1,'thumb')):''}</g>
+  const board=col?`<defs>${trFxDefs()}${trTexDefs()}<mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs><image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g><g id="trstamp"></g>`
+   :`<defs>${trFxDefs()}</defs><g class="tr-ref">${tr.s>0?trFix(art(l,tr.s-1,'thumb')):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b,k])=>`<line class="${k==='g'?'tg-g':'tg-i'}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
       <g id="trink"></g><g id="trdemo"></g>`;
@@ -3131,7 +3136,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     ${col?'':`<button class="tr-watchf" data-act="trwatch" aria-label="Watch how to draw this step">${IC.eye}</button>`}
     <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button>
     <p class="tr-msg" id="trmsg" aria-live="polite"></p>
-    ${col?trTexPanel():''}
+    ${col?trTexPanel():trBrushPanel()}
     <button class="tr-rot" data-act="trrot">${IC.rot}<span>Turn sideways for a bigger page</span></button>
   </div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
@@ -3139,7 +3144,7 @@ function trPaint(){const g=document.getElementById('trink');if(!g)return;const c
   const stp=st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`};
   const sg=document.getElementById('trstamp');if(sg)sg.innerHTML=tr.strokes.filter(st=>st.stamp&&!st.clip).map(st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`}).join('');
   const clipSt=col?tr.strokes.filter(st=>st.stamp&&st.clip).map(stp).join(''):'';
-  g.innerHTML=ord.map(st=>(st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"`:''}/>`).join('')+clipSt;
+  g.innerHTML=ord.map(st=>(st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+(!col&&!st.bad&&!st.g&&st.br&&st.br!=='pen'?`<path d="${trPath(st)}" ${brushAttr(st)} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"${st.br==='pencil'||st.br==='charcoal'?' filter="url(#fx-pencil)"':''}`:''}/>`)).join('')+clipSt;
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
   const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
@@ -3182,7 +3187,7 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock)return;if(!HT&&ptrs.size>=2){startPinch();return}if(HT&&ptrs.size>=2){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}}cur=null;trPaint();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
     if(col&&tr.tool==='stamp'){sfx('pop');const zs=(tr.vb?tr.vb[2]:W)/W,inr=!!(tr.reg&&tr.reg.mask[Math.round(p[1])*W+Math.round(p[0])]);tr.strokes.push({stamp:tr.stampId,c:tr.color,w:Math.max(8,+tr.size*1.8*zs),pts:[p],cs:true,clip:inr});cur=null;trPaint();return}
-    cur={c:tr.color,w:+tr.size,pts:[p],cs:col};if(col&&tr.tex&&tr.tex!=='solid')cur.tx=tr.tex;tr.strokes.push(cur);trPaint()};
+    cur={c:tr.color,w:+tr.size,pts:[p],cs:col,br:col?'pen':(tr.brush||'pencil')};if(col&&tr.tex&&tr.tex!=='solid')cur.tx=tr.tex;tr.strokes.push(cur);trPaint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock||(HT&&ptrs.size>=2)){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()}return}if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=ptrs.size?pinch:null;if(!ptrs.size)pinch=null;return}if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
@@ -3321,6 +3326,20 @@ function vFirst(){const st=view.step||0,kid=isKid();
    <div class="fr-cards two"><button class="fr-card" data-act="frmode" data-m="screen"><span class="fr-ic"><svg viewBox="0 0 64 64"><rect x="16" y="6" width="32" height="52" rx="6" fill="#fff" stroke="#12283E" stroke-width="3"/><path d="M22 40L32 18l10 22" fill="none" stroke="#FF5D4F" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="18" r="3" fill="#FF5D4F"/></svg></span><b>${kid?'On the screen':'On this screen'}</b><small>${kid?'Draw with your finger, like a game':'Trace with your finger. Get a score.'}</small></button>
    <button class="fr-card" data-act="frmode" data-m="paper"><span class="fr-ic"><svg viewBox="0 0 64 64"><rect x="10" y="10" width="40" height="46" rx="3" fill="#fff" stroke="#12283E" stroke-width="3" transform="rotate(-6 30 33)"/><path d="M44 50l12-30 4 2-12 30-5 3z" fill="#FFB627" stroke="#12283E" stroke-width="2.5"/></svg></span><b>${kid?'On paper':'On my paper'}</b><small>${kid?'Grab a pencil and paper':'Pencil and ruler. The app shows each line.'}</small></button></div></div>`}
 
+
+/* v52: brush styles for line drawing */
+const BRUSH=[['pencil','Pencil'],['pen','Fine pen'],['ink','Ink brush'],['marker','Marker'],['charcoal','Charcoal']];
+const trFxDefs=()=>`<filter id="fx-pencil" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>
+<filter id="fx-ink" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8"/></filter>
+<filter id="fx-char" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 2" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>`;
+function brushAttr(st){const b=st.br||'pen',c=st.c,w=st.w;
+  if(b==='pencil')return `stroke="${c}" stroke-width="${(w*.85).toFixed(2)}" opacity=".85" filter="url(#fx-pencil)"`;
+  if(b==='ink')return `stroke="${c}" stroke-width="${(w*1.25).toFixed(2)}" filter="url(#fx-ink)"`;
+  if(b==='marker')return `stroke="${c}" stroke-width="${(w*2.4).toFixed(2)}" opacity=".55"`;
+  if(b==='charcoal')return `stroke="${c}" stroke-width="${(w*2).toFixed(2)}" opacity=".8" filter="url(#fx-char)"`;
+  return `stroke="${c}" stroke-width="${w}"`}
+function trBrushPanel(){return `<div class="tr-tex tr-br" id="trbr" hidden><p>Line style</p><div class="br-list">${BRUSH.map(([id,n])=>`<button class="br-b${(tr.brush||'pencil')===id?' on':''}" data-act="trbrush" data-t="${id}"><svg viewBox="0 0 120 24"><defs>${id==='pencil'||id==='ink'||id==='charcoal'?trFxDefs().replace(/id="fx-/g,'id="pv'+id+'-'):''}</defs><path d="M6 16C30 4 50 20 70 10S100 6 114 12" fill="none" stroke-linecap="round" ${brushAttr({br:id,c:'#12283E',w:2.6}).replace('url(#fx-','url(#pv'+id+'-')}/></svg><span>${n}</span></button>`).join('')}</div></div>`}
+
 /* end screens */
 const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
 function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0};
@@ -3371,9 +3390,11 @@ document.addEventListener('click',e=>{
   if(a==='testvoice'){play(isKid()?'k-test':'a-test',true);return}
   if(a==='prev'){view.s=Math.max(0,view.s-1);render();return}
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
-  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
+  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',brush:S.brush||'pencil',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
+  if(a==='trbropen'){const p=document.getElementById('trbr');if(p)p.hidden=!p.hidden;return}
+  if(a==='trbrush'){tr.brush=S.brush=el.dataset.t;save();tr.tool='pen';const p=document.getElementById('trbr');if(p)p.hidden=true;document.querySelectorAll('.br-b').forEach(b=>b.classList.toggle('on',b===el));document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));toast(BRUSH.find(x=>x[0]===tr.brush)[1]);return}
   if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
   if(a==='trtex'){tr.tex=el.dataset.t==='solid'?null:el.dataset.t;tr.tool='pen';if(tr.tex)tr.size=Math.max(tr.size,10);trGo(tr.s);return}
   if(a==='trstamp'){tr.tool='stamp';tr.stampId=el.dataset.t;tr.size=13;trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
