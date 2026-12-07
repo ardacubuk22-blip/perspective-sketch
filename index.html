@@ -2298,7 +2298,7 @@ function kindSpoken(l,i,kid){const ks=kindList(l,i,kid,true).map(x=>x.t);if(!ks.
 function kindChips(l,i){const ks=kindList(l,i,isKid(),false);if(!ks.length)return '';
   const ic={hz:'—',v:'│',h:'―',vp:'→',s:'╱',r:'○'};
   return `<div class="kinds" aria-label="Lines in this step">${ks.map(x=>`<span class="kchip k-${x.k}"><i aria-hidden="true">${ic[x.k]}</i>${esc(x.t)}</span>`).join('')}</div>`}
-const narrate=(l,i)=>l.noaudio?null:play((isKid()?'k-':'a-')+l.id+'-'+i);
+const narrate=(l,i)=>{try{if(typeof trAud!=='undefined'&&trAud){trAud.pause();trAud=null}}catch(e){}return l.noaudio?null:play((isKid()?'k-':'a-')+l.id+'-'+i)};
 const PROMPTS=['A horizon line with 5 boxes: above, on and below it','A road to the horizon with telephone poles','Stairs made of stacked one-point boxes','A simple room with a door','A long hallway with 3 doors on each side','Your initials as 3D one-point letters','A table and a chair in one-point','Three two-point boxes of different heights','Five boxes floating above and below the horizon','A simple house in two-point','A street corner with two buildings','Windows and doors on a two-point building','Stairs in two-point','A can sitting on a box (cylinders)','A cup and a bottle in perspective','A bookshelf full of books','A car built from boxes','Your desk from your own eye level','The corner of your bedroom','A three-point tower looking up','A three-point tower looking down','A city block from a bird’s-eye view','A bridge over a river','Cast the shadow of a box','A spiral staircase','Your street, drawn from a photo','A shop front with signs','A furnished living room','A fantasy castle tower','Final piece: your own city scene'];
 const FREE_DAYS=7;
 
@@ -3155,7 +3155,7 @@ function trKind(a,b,l){const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
   const vps=[];l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))vps.push(sh.p)}));
   if(vps.some(v=>Math.abs((v[0]-a[0])*dy-(v[1]-a[1])*dx)/len<4))return 'vp';return 'slant'}
 let trSayAt=0,trAud=null;
-function trSay(key){if(S.voice===false)return;try{if(trAud)trAud.pause();trAud=new Audio('audio/'+key+'.mp3?v=11');trAud.play().catch(()=>{})}catch(e){}}
+function trSay(key){if(S.voice===false)return;try{hush();if(trAud)trAud.pause();trAud=new Audio('audio/'+key+'.mp3?v=11');trAud.play().catch(()=>{})}catch(e){}}
 function trUncovered(){const l=tr.l,tg=trTargets(l,tr.s),segs=[];tr.strokes.filter(st=>!st.cs&&!st.bad).forEach(st=>{const P=trDense(st);for(let k=1;k<P.length;k++)segs.push([P[k-1],P[k]])});
   return tg.filter(([a,b])=>{let hit=0,n=6;for(let k=0;k<=n;k++){const p=lerp(a,b,k/n);if(segs.some(([u,v])=>segDist(p,u,v)<=TR_TOL))hit++}return hit<n})}
 function trDemo(list,opt={}){const g=document.getElementById('trdemo');if(!g||!list.length)return;const step=.75,max=Math.min(list.length,8);
