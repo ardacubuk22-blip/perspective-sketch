@@ -1407,6 +1407,12 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 .tr-leg{display:flex;align-items:center;gap:6px;font-size:12px!important;color:#5E6B7A;flex-wrap:wrap}
 .tr-leg i{display:inline-block;width:22px;height:0;border-top:2px dashed #9DBCE6}.tr-leg i.lg-i{border-top:3px dashed #12283E;margin-left:8px}
 .tr2,.tr2 .tr-board,.tr2 .tr-board svg{touch-action:none;overscroll-behavior:contain}
+
+.tr-tex{position:absolute;right:64px;top:70px;z-index:6;width:min(300px,calc(100% - 80px));max-height:calc(100% - 90px);overflow:auto;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:10px}
+.tr-tex p{margin:4px 2px 6px;font-weight:800;font-size:13px;color:#12283E}
+.tx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.tx-b{border:2px solid #E3E8EF;background:#fff;border-radius:10px;padding:2px;aspect-ratio:1}.tx-b.on{border-color:#FF5D4F}
+.tx-b svg{display:block;width:100%;height:100%}
 </style>
 </head>
 <body>
@@ -2965,7 +2971,7 @@ function talkJoin(){
 
 /* ---------- v35: draw on screen (trace mode) + color step + score/streak/next screens ---------- */
 const TR_COLS=['#12283E','#FF5D4F','#2D5BFF','#1FA6A0','#E8438A','#FFB627'];
-const TR_FILL=['#FFB627','#FF5D4F','#1FA6A0','#2D5BFF','#E8438A','#B79AE3','#D3DF3E','#E8A48E','#F4E3D8'];
+const TR_FILL=['#7FC27A','#4E9A5B','#FFB627','#FF5D4F','#1FA6A0','#2D5BFF','#E8438A','#B79AE3','#D3DF3E','#E8A48E','#F4E3D8'];
 const TR_TOL=7;
 let tr=null;
 const trN=()=>tr.l.steps.length+(tr.reg&&tr.reg.count?1:0);
@@ -3017,6 +3023,38 @@ function trScore(){if(trIsColor()){return {cov:trColorCov(),off:0}}
   return {cov:tot?hit/tot:1,off:ink?off/ink:0}}
 function trPath(st){return st.pts.length===1?`M${st.pts[0][0].toFixed(1)} ${st.pts[0][1].toFixed(1)}l0.01 0`:'M'+st.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}
 const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Fill the checkered parts with any colors you like.':'Fill the checkered areas. Pick colors with the dot on the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
+/* v43: texture brushes + tree/bush stamps for the colour step; curves switch the ruler off */
+const trHasCurve=(l,s)=>!!(l.steps[s]&&l.steps[s].shapes.some(z=>z.t==='e'&&z.k!=='erase'));
+const TEX=[['solid','Solid'],['vl','Vertical lines'],['hl','Horizontal lines'],['dg','Diagonal hatching'],['xh','Cross-hatching'],['dt','Dots'],['br','Brick'],['wd','Wood grain'],['st','Stone'],['gr','Grass'],['wv','Waves'],['sc','Scales']];
+const STAMPS=[['t1','Tree: rays'],['t2','Tree: leafy'],['t3','Tree: branches'],['t4','Tree: dotted'],['t5','Tree: swirl'],['t6','Tree: star'],['t7','Bush']];
+function trTexDefs(){const k='stroke="#12283E" stroke-width=".6" fill="none" stroke-linecap="round"';
+  const P=(id,w,h,body,rot)=>`<pattern id="tx-${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"${rot?` patternTransform="rotate(${rot})"`:''}>${body}</pattern>`;
+  let d=P('vl',4,4,`<path d="M2 0V4" ${k}/>`)+P('hl',4,4,`<path d="M0 2H4" ${k}/>`)+P('dg',4,4,`<path d="M2 0V4" ${k}/>`,45)
+   +P('xh',5,5,`<path d="M2.5 0V5M0 2.5H5" ${k}/>`,45)+P('dt',6,6,`<circle cx="1.5" cy="1.5" r=".75" fill="#12283E"/><circle cx="4.5" cy="4.5" r=".6" fill="#12283E"/>`)
+   +P('br',16,8,`<path d="M0 .3H16M0 4.3H16M4 .3V4.3M12 4.3V8" ${k}/>`)
+   +P('wd',40,16,`<path d="M0 3C10 1 14 6 22 4S34 1 40 3M0 8C8 6 16 11 24 9S34 6 40 8M0 13C10 11 15 15 25 14S35 11 40 13M17 7c3-2 6 0 4 2s-6 0-4-2" ${k}/>`)
+   +P('st',24,18,`<path d="M1 1h9l2 5-3 3H2zM13 1h10v6l-4 2h-5zM2 11h8l2 6H1zM14 11h8l1 6h-10z" ${k}/>`)
+   +P('gr',12,9,`<path d="M2 8l1-5M3 8l2-4M4 8l-1-4M8 8l1-6M9 8l2-3M10 8l-2-4" ${k}/>`)
+   +P('wv',10,6,`<path d="M0 3q2.5-3 5 0t5 0" ${k}/>`)+P('sc',8,6,`<path d="M0 6a4 4 0 0 1 8 0M-4 3a4 4 0 0 1 8 0M4 3a4 4 0 0 1 8 0" ${k}/>`);
+  const ink='stroke="#12283E" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"',disc='<circle r="46" fill="currentColor" opacity=".85"/>';
+  const ray=n=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n,r0=i%2?10:4;return `M${(r0*Math.cos(a)).toFixed(1)} ${(r0*Math.sin(a)).toFixed(1)}L${(44*Math.cos(a)).toFixed(1)} ${(44*Math.sin(a)).toFixed(1)}`}).join('');
+  const scal=Array.from({length:14},(_,i)=>{const a=i*2*Math.PI/14,b=(i+1)*2*Math.PI/14,m=(a+b)/2;return `${i?'':`M${(40*Math.cos(a)).toFixed(1)} ${(40*Math.sin(a)).toFixed(1)}`}Q${(54*Math.cos(m)).toFixed(1)} ${(54*Math.sin(m)).toFixed(1)} ${(40*Math.cos(b)).toFixed(1)} ${(40*Math.sin(b)).toFixed(1)}`}).join('')+'Z';
+  const br=Array.from({length:5},(_,i)=>{const a=i*2*Math.PI/5+.3,c=Math.cos(a),s=Math.sin(a),p=(r,o)=>`${(r*Math.cos(a+o)).toFixed(1)} ${(r*Math.sin(a+o)).toFixed(1)}`;return `M0 0L${p(40,0)}M${p(22,0)}L${p(36,.35)}M${p(30,0)}L${p(42,-.3)}`}).join('');
+  const dots=Array.from({length:70},(_,i)=>{const a=i*2.399,r=12+30*Math.sqrt((i%35)/35);return `<circle cx="${(r*Math.cos(a)).toFixed(1)}" cy="${(r*Math.sin(a)).toFixed(1)}" r="${(1+(i%3)*.5).toFixed(1)}" fill="#12283E"/>`}).join('');
+  const sw=Array.from({length:7},(_,i)=>{const a=i*2*Math.PI/7,p=(r,o)=>`${(r*Math.cos(a+o)).toFixed(1)} ${(r*Math.sin(a+o)).toFixed(1)}`;return `M0 0Q${p(30,.6)} ${p(44,.2)}`}).join('');
+  const star=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5,r=i%2?22:44;return `${i?'L':'M'}${(r*Math.cos(a)).toFixed(1)} ${(r*Math.sin(a)).toFixed(1)}`}).join('')+'Z'+Array.from({length:5},(_,i)=>{const a=i*2*Math.PI/5;return `M0 0L${(44*Math.cos(a)).toFixed(1)} ${(44*Math.sin(a)).toFixed(1)}`}).join('');
+  const bush=[[0,0,20],[-22,-10,14],[20,-12,15],[-18,16,15],[18,16,14],[0,-26,12],[0,26,12]];
+  d+=`<symbol id="sp-t1" viewBox="-50 -50 100 100" overflow="visible">${disc}<circle r="44" ${ink}/><path d="${ray(28)}" ${ink} stroke-width="1.4"/></symbol>`
+   +`<symbol id="sp-t2" viewBox="-50 -50 100 100" overflow="visible"><path d="${scal}" fill="currentColor" opacity=".85"/><path d="${scal}" ${ink}/><path d="M-14-6q8 4 14-6M4 12q8-6 16 2M-20 18q6-8 14-4" ${ink} stroke-width="1.4"/></symbol>`
+   +`<symbol id="sp-t3" viewBox="-50 -50 100 100" overflow="visible">${disc}<circle r="44" ${ink}/><path d="${br}" ${ink} stroke-width="1.8"/></symbol>`
+   +`<symbol id="sp-t4" viewBox="-50 -50 100 100" overflow="visible">${disc}<circle r="44" ${ink} stroke-dasharray="2 4"/>${dots}</symbol>`
+   +`<symbol id="sp-t5" viewBox="-50 -50 100 100" overflow="visible">${disc}<circle r="44" ${ink}/><path d="${sw}" ${ink} stroke-width="1.6"/></symbol>`
+   +`<symbol id="sp-t6" viewBox="-50 -50 100 100" overflow="visible">${disc}<path d="${star}" ${ink} stroke-width="1.6"/><circle r="44" ${ink}/></symbol>`
+   +`<symbol id="sp-t7" viewBox="-50 -50 100 100" overflow="visible">${bush.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" opacity=".9"/>`).join('')}${bush.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" ${ink} stroke-width="1.8"/>`).join('')}</symbol>`;
+  return d}
+function trTexPanel(){return `<div class="tr-tex" id="trtex" hidden><p>Textures</p><div class="tx-grid">${TEX.map(([id,n])=>`<button class="tx-b${(tr.tool==='pen'&&(tr.tex||'solid')===id)?' on':''}" data-act="trtex" data-t="${id}" aria-label="${n}"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${tr.color}"/>${id==='solid'?'':`<rect width="40" height="40" rx="6" fill="url(#tx-${id})"/>`}</svg></button>`).join('')}</div>
+  <p>Trees and bushes (tap to place)</p><div class="tx-grid">${STAMPS.map(([id,n])=>`<button class="tx-b${tr.tool==='stamp'&&tr.stampId===id?' on':''}" data-act="trstamp" data-t="${id}" aria-label="${n}"><svg viewBox="-52 -52 104 104" style="color:#7FC27A"><use href="#sp-${id}" x="-50" y="-50" width="100" height="100"/></svg></button>`).join('')}</div></div>`}
+
 const trFix=h=>h.replace('<svg ',`<svg x="0" y="0" width="${W}" height="${H}" `);
 function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   const IC={ruler:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>',erase:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg>',eye:'<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',redo:'<svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg>',menu:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',rot:'<svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M20 8a8 8 0 0 1-3 10M4 16A8 8 0 0 1 7 6"/></svg>',info:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'};
@@ -3026,8 +3064,9 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="tr-tool${tr.tool==='pen'?' on':''}" data-act="trtool" data-t="pen" aria-label="Pen">${I.pencil}</button>
     ${col?'':`<button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines">${IC.ruler}</button>`}
     <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser">${IC.erase}</button>
+    ${col?`<button class="tr-tool tr-texb${tr.tex||tr.tool==='stamp'?' on':''}" data-act="trtexopen" aria-label="Textures and trees"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9l6-6M3 15L15 3M3 21L21 3M9 21l12-12M15 21l6-6"/></svg></button>`:''}
     <button class="tr-tool tr-fit" data-act="trfit" aria-label="Zoom out to the whole page"${tr.vb?'':' hidden'}><svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M7 10h6"/></svg></button></div>`;
-  const board=col?`<defs><mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs><image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g>`
+  const board=col?`<defs>${trTexDefs()}<mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs><image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g><g id="trstamp"></g>`
    :`<g class="tr-ref">${tr.s>0?trFix(art(l,tr.s-1,'thumb')):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b,k])=>`<line class="${k==='g'?'tg-g':'tg-i'}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
@@ -3049,11 +3088,13 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     ${col?'':`<button class="tr-watchf" data-act="trwatch" aria-label="Watch how to draw this step">${IC.eye}</button>`}
     <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button>
     <p class="tr-msg" id="trmsg" aria-live="polite"></p>
+    ${col?trTexPanel():''}
     <button class="tr-rot" data-act="trrot">${IC.rot}<span>Turn sideways for a bigger page</span></button>
   </div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
-  const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>!st.cs);
-  g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"`:''}/>`).join('');
+  const ord=col?tr.strokes.filter(st=>st.cs&&!st.stamp):tr.strokes.filter(st=>!st.cs);
+  const sg=document.getElementById('trstamp');if(sg)sg.innerHTML=tr.strokes.filter(st=>st.stamp).map(st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`}).join('');
+  g.innerHTML=ord.map(st=>(st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"`:''}/>`).join('');
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
   const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
@@ -3063,7 +3104,7 @@ function trPaint(){const g=document.getElementById('trink');if(!g)return;const c
   if(pass&&!tr.stepDone){tr.stepDone=true;tr.acc[tr.s]=col?Math.min(1,sc.cov):1-sc.off;if(tr.clean)tr.first[tr.s]=1;if(T)T.classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
   if(!pass&&tr.stepDone){tr.stepDone=false;delete tr.acc[tr.s];delete tr.first[tr.s];if(T)T.classList.remove('ok')}}
 const TR_PRAISE=['Nice line!','Great, keep going','Clean!','Looking good','Steady hand!'];
-function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(trIsColor()){tr.ruler=false;tr.tool='pen';tr.size=10;tr.color=TR_FILL[0]}app.innerHTML=vTrace();trInit();trStepStart()}
+function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(s<tr.l.steps.length){const cv=trHasCurve(tr.l,s);if(cv)tr.ruler=false;else if(tr.autoOff)tr.ruler=true;tr.autoOff=cv}if(trIsColor()&&!tr.colInit){tr.colInit=true;tr.ruler=false;tr.tool='pen';tr.size=10;tr.color=TR_FILL[2]}app.innerHTML=vTrace();trInit();trStepStart()}
 function trStepStart(){if(!tr)return;if(!trIsColor()){if(!tr.l.noaudio)narrate(tr.l,tr.s);setTimeout(trDemoStep,350)}}
 function trSmooth(){const fs=tr.strokes.filter(st=>!st.cs&&st.pts.length>3);if(!fs.length)return 1;let tot=0;
   fs.forEach(st=>{let turn=0,n=0;for(let k=2;k<st.pts.length;k++){const a=st.pts[k-2],b=st.pts[k-1],c=st.pts[k];const a1=Math.atan2(b[1]-a[1],b[0]-a[0]),a2=Math.atan2(c[1]-b[1],c[0]-b[0]);let d=Math.abs(a2-a1);if(d>Math.PI)d=2*Math.PI-d;turn+=d;n++}tot+=Math.max(0,Math.min(1,1-(n?turn/n:0)/.5))});return tot/fs.length}
@@ -3095,7 +3136,8 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.addEventListener('gesturestart',e=>e.preventDefault());
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock)return;if(!HT&&ptrs.size>=2){startPinch();return}if(HT&&ptrs.size>=2){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}}cur=null;trPaint();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
-    cur={c:tr.color,w:+tr.size,pts:[p],cs:col};tr.strokes.push(cur);trPaint()};
+    if(col&&tr.tool==='stamp'){tr.strokes.push({stamp:tr.stampId,c:tr.color,w:Math.max(24,+tr.size*4),pts:[p],cs:true});cur=null;trPaint();return}
+    cur={c:tr.color,w:+tr.size,pts:[p],cs:col};if(col&&tr.tex&&tr.tex!=='solid')cur.tx=tr.tex;tr.strokes.push(cur);trPaint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock||(HT&&ptrs.size>=2)){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()}return}if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=ptrs.size?pinch:null;if(!ptrs.size)pinch=null;return}if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
@@ -3177,9 +3219,12 @@ document.addEventListener('click',e=>{
   if(a==='testvoice'){play(isKid()?'k-test':'a-test',true);return}
   if(a==='prev'){view.s=Math.max(0,view.s-1);render();return}
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
-  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
+  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
+  if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
+  if(a==='trtex'){tr.tex=el.dataset.t==='solid'?null:el.dataset.t;tr.tool='pen';if(tr.tex)tr.size=Math.max(tr.size,10);trGo(tr.s);return}
+  if(a==='trstamp'){tr.tool='stamp';tr.stampId=el.dataset.t;if(TR_FILL.indexOf(tr.color)<3)tr.color='#7FC27A';tr.size=Math.max(tr.size,12);trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
   if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
   if(a==='trsound'){S.voice=S.voice===false?true:false;save();if(S.voice===false&&trAud)try{trAud.pause()}catch(e){}hush&&!S.voice&&hush();el.textContent=S.voice===false?'Turn voice on':'Turn voice off';return}
