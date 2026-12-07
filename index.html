@@ -1428,6 +1428,7 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 .v3t{width:36px;height:36px;border-radius:8px;border:2px solid #E3E8EF;background:#fff;padding:1px}.v3t.on{border-color:#FF5D4F}.v3t svg{width:100%;height:100%;display:block}
 .v3go{min-width:200px}
 .v3-hint{margin:0 0 8px!important}
+.v3skip{border:0;background:#12283E;color:#fff;border-radius:999px;padding:10px 22px;font-weight:800;font-size:16px}
 </style>
 </head>
 <body>
@@ -3126,7 +3127,7 @@ function trGo(s){tr.s=s;tr.stepDone=false;tr.clean=true;if(s<tr.l.steps.length){
 function trStepStart(){if(!tr)return;if(!trIsColor()){if(!tr.l.noaudio)narrate(tr.l,tr.s);setTimeout(trDemoStep,350)}}
 function trSmooth(){const fs=tr.strokes.filter(st=>!st.cs&&st.pts.length>3);if(!fs.length)return 1;let tot=0;
   fs.forEach(st=>{let turn=0,n=0;for(let k=2;k<st.pts.length;k++){const a=st.pts[k-2],b=st.pts[k-1],c=st.pts[k];const a1=Math.atan2(b[1]-a[1],b[0]-a[0]),a2=Math.atan2(c[1]-b[1],c[0]-b[0]);let d=Math.abs(a2-a1);if(d>Math.PI)d=2*Math.PI-d;turn+=d;n++}tot+=Math.max(0,Math.min(1,1-(n?turn/n:0)/.5))});return tot/fs.length}
-function trFinish(){const l=tr.l,T=trN(),accs=[];for(let k=0;k<T;k++)accs.push(tr.acc[k]!=null?tr.acc[k]:0);
+function trFinish(){try{const bs=trBase3();if(bs){S.m3b=S.m3b||{};S.m3b[tr.l.id]=bs;S.m3c=S.m3c||{};delete S.m3c[tr.l.id]}}catch(e){}const l=tr.l,T=trN(),accs=[];for(let k=0;k<T;k++)accs.push(tr.acc[k]!=null?tr.acc[k]:0);
   const match=Math.round(1000*accs.reduce((a,b)=>a+b,0)/T),smooth=Math.round(300*trSmooth()),first=Math.round(50*Object.keys(tr.first).length/T),secs=Math.round((Date.now()-tr.t0)/1000),total=match+smooth+first;
   S.trBest=S.trBest||{};const best=total>(S.trBest[l.id]||0);if(best)S.trBest[l.id]=total;
   track('trace/done/'+l.id);const i=view.i,lib=view.lib;tr=null;view={name:'lesson',i,lib,s:l.steps.length-1};
@@ -3223,12 +3224,20 @@ const MODELS={
  street:m=>{m.q([[-1,0,-4],[-1,0,4],[1,0,4],[1,0,-4]],C3.grey);[[-3,-3,2.5,C3.wall],[-3,-.5,3.5,C3.cream],[-3,2,2,C3.pink],[1,-3,3,C3.blue],[1,0,2,C3.wall],[1,2,3,C3.cream]].forEach(([x,z,h,c])=>m.B(x,0,z,2,h,2.4,c))},
  cafe:m=>{m.B(-1.5,0,-1.5,3,2.6,3,C3.cream);m.q([[-1.5,1.6,-1.52],[1.5,1.6,-1.52],[1.5,1.9,-2.1],[-1.5,1.9,-2.1]],C3.red);m.q([[-1.52,1.6,-1.5],[-2.1,1.9,-1.5],[-2.1,1.9,1.5],[-1.52,1.6,1.5]],C3.red);m.W(-1,.2,-1.5,.8,1.2,C3.glass,'z');m.W(.3,0,-1.5,.6,1.4,C3.wood,'z')}
 };
+const R36=(a,b)=>Array.from({length:b-a},(_,k)=>a+k);
+const MAP3={box1:[[[0,1],[130,205]],[[4,5],[142,160]],[[2,3],[174,188]]],
+ house:[[[0,1],[150,150]],[[2,3],[268,150]],[[6,7],[215,113]],[[8,9],[167,121]],[[10],[164,191]],[[11],[236,174]]],
+ room:[[[0],[171,253]],[[1],[203,137]],[[5],[81,131]]],
+ bookshelf:[[R36(0,36),[199,170]],[R36(36,42),[125,122]]]};
+function trBase3(){const l=tr.l,m=MAP3[l.id];if(!m)return null;const out={};const cs=tr.strokes.filter(st=>st.cs&&!st.stamp);
+  m.forEach(([faces,pt])=>{for(let i=cs.length-1;i>=0;i--){const st=cs[i],P=trDense(st);let hit=false;for(let k=0;k<P.length;k++){const a=P[k],b=P[k+1]||P[k];if(segDist(pt,a,b)<=st.w/2+1){hit=true;break}}if(hit){faces.forEach(f=>out[f]=[st.c,st.tx||null]);break}}});
+  return out}
 let v3=null;
 function v3open(id,opt){const f=MODELS[id];if(!f)return;const m=M3();f(m);let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];m.F.forEach(fc=>fc.p.forEach(p=>p.forEach((v,i)=>{mn[i]=Math.min(mn[i],v);mx[i]=Math.max(mx[i],v)})));
   const c=mn.map((v,i)=>(v+mx[i])/2),sz=Math.max(...mx.map((v,i)=>v-mn[i]));
   S.m3c=S.m3c||{};const saved=S.m3c[id]||{};
-  v3={id,F:m.F,c,sz,yaw:-.6,pit:-.4,zoom:1,auto:true,cols:saved,pc:TR_FILL[2],ptx:null};
-  const o=document.createElement('div');o.className='v3';o.id='v3';o.innerHTML=`<div class="v3-top"><b>${isKid()?'Spin your drawing!':'Your drawing in 3D'}</b><button class="tbtn" data-act="v3close" aria-label="Close">${I.x}</button></div><svg id="v3svg" viewBox="-200 -150 400 300"><defs>${document.getElementById('tx-br')?'':trTexDefs()}</defs><g id="v3g"></g></svg><p class="v3-hint">${isKid()?'Drag to spin it. Tap a side to paint it!':'Drag to rotate · tap a face to paint it · pinch to zoom'}</p>
+  v3={id,F:m.F,c,sz,yaw:-.6,pit:-.4,zoom:1,auto:true,cols:saved,base:(S.m3b||{})[id]||{},pc:TR_FILL[2],ptx:null};
+  const o=document.createElement('div');o.className='v3';o.id='v3';o.innerHTML=`<div class="v3-top"><b>${isKid()?'Spin your drawing!':'Your drawing in 3D'}</b>${opt&&opt.after?`<button class="v3skip" data-act="v3close">Skip</button>`:`<button class="tbtn" data-act="v3close" aria-label="Close">${I.x}</button>`}</div><svg id="v3svg" viewBox="-200 -150 400 300"><defs>${document.getElementById('tx-br')?'':trTexDefs()}</defs><g id="v3g"></g></svg><p class="v3-hint">${isKid()?'Drag to spin it. Tap a side to paint it!':'Drag to rotate · tap a face to paint it · pinch to zoom'}</p>
   <div class="v3-bar"><div class="v3-row">${TR_FILL.map(c=>`<button class="v3c${c===TR_FILL[2]?' on':''}" data-act="v3col" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
   <div class="v3-row">${[['solid','Plain'],['br','Brick'],['wd','Wood'],['st','Stone'],['dg','Hatching'],['dt','Dots'],['gr','Grass'],['sc','Scales']].map(([t,n],k)=>`<button class="v3t${k===0?' on':''}" data-act="v3tex" data-t="${t}" aria-label="${n}"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="5" fill="#fff"/>${t==='solid'?'<rect x="6" y="6" width="18" height="18" rx="3" fill="#C9D1DC"/>':`<rect width="30" height="30" rx="5" fill="url(#tx-${t})"/>`}</svg></button>`).join('')}</div>
   ${opt&&opt.after?`<button class="btn primary v3go" data-act="v3close">${isKid()?'All done!':'Continue'}</button>`:''}</div>`;
@@ -3250,7 +3259,7 @@ function v3draw(){const sv=document.getElementById('v3svg');if(!sv||!v3)return;c
     const a=f.p[0],b=f.p[1],d=f.p[f.p.length-1],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],nl=Math.hypot(...n)||1;
     const lam=.62+.38*Math.abs((n[0]*L[0]+n[1]*L[1]+n[2]*L[2])/nl/ll);
     const pts=P.map(p=>{const s=S/sz*D/(D+p[2]);return [p[0]*s,-p[1]*s]});
-    const uc=v3.cols[fi];out.push({z:Math.max(...P.map(p=>p[2]))*.3+P.reduce((s,p)=>s+p[2],0)/P.length*.7,pts,c:uc?uc[0]:f.c,tx:uc?uc[1]:null,lam,fi})});
+    const uc=v3.cols[fi]||v3.base[fi];out.push({z:Math.max(...P.map(p=>p[2]))*.3+P.reduce((s,p)=>s+p[2],0)/P.length*.7,pts,c:uc?uc[0]:f.c,tx:uc?uc[1]:null,lam,fi})});
   out.sort((a,b)=>b.z-a.z);
   const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),r=Math.round(((n>>16)&255)*k),g=Math.round(((n>>8)&255)*k),bb=Math.round((n&255)*k);return `rgb(${r},${g},${bb})`};
   const g=document.getElementById('v3g')||sv;g.innerHTML=`<ellipse cx="0" cy="${(S*.75).toFixed(0)}" rx="${(S*.8).toFixed(0)}" ry="${(S*.14).toFixed(0)}" fill="#12283E" opacity=".07"/>`+out.map(o=>{const d=`M${o.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}Z`;return `<g data-f="${o.fi}"><path d="${d}" fill="${shade(o.c,o.lam)}" stroke="#12283E" stroke-width="1.3" stroke-linejoin="round"/>${o.tx?`<path d="${d}" fill="url(#tx-${o.tx})" stroke="none"/>`:''}</g>`}).join('')}
