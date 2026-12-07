@@ -2525,7 +2525,7 @@ const onTrial=()=>!S.pro&&Date.now()<S.trialEnd;
 const trialOver=()=>!S.pro&&S.trialEnd>0&&Date.now()>=S.trialEnd;
 const daysLeft=()=>Math.max(0,Math.ceil((S.trialEnd-Date.now())/864e5));
 function myCode(){if(!S.myCode){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='PS-';for(let i=0;i<4;i++)c+=a[Math.floor(Math.random()*a.length)];S.myCode=c;save()}return S.myCode}
-function track(ev){try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:ev,title:ev,event:true})}catch(e){}}
+function track(ev){if(S&&S.owner)return;try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:ev,title:ev,event:true})}catch(e){}}
 function applyCode(raw){
   const c=String(raw||'').trim().toUpperCase();
   if(!validCode(c))return 'bad';
@@ -3143,7 +3143,11 @@ let toastT;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)}
 const sheet=document.getElementById('sheetwrap');
 function openPaywall(focusCode,why){sheet.innerHTML=paywall(why);sheet.hidden=false;const ci=sheet.querySelector('#codein');(focusCode&&ci?ci:sheet.querySelector('[data-act="gopro"]')).focus()}
-function doApply(){const inp=document.getElementById('codein');if(!inp)return;const r=applyCode(inp.value);toast(CODE_MSG[r]);if(r==='ok'){closePaywall();render()}}
+const OWNER_H='c8d21dba1d0c2d77e978c80e10fde7430e360b037f22b24f229a7150857cf620';
+async function ownerTry(code){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(code||'').trim().toUpperCase()));const h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(h!==OWNER_H)return false;S.pro=true;S.studioPro=true;S.owner=true;save();try{localStorage.setItem('skipgc','t')}catch(e){}return true}catch(e){return false}}
+(async()=>{try{const u=new URL(location.href),q=u.searchParams.get('owner');if(!q)return;u.searchParams.delete('owner');history.replaceState(null,'',u.pathname+u.search+u.hash);if(await ownerTry(q)){toast('Owner mode: everything is unlocked on this device');render()}}catch(e){}})();
+async function doApply(){const inp=document.getElementById('codein');if(!inp)return;if(await ownerTry(inp.value)){toast('Owner mode: everything is unlocked');closePaywall();render();return}const r=applyCode(inp.value);toast(CODE_MSG[r]);if(r==='ok'){closePaywall();render()}}
 function closePaywall(){sheet.hidden=true;sheet.innerHTML=''}
 
 /* ---------- Talk room (v29): public chat for adults, cartoon avatars, no sign-up ---------- */
