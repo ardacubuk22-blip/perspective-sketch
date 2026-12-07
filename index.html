@@ -1351,6 +1351,56 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 .tr-watch{flex:none;display:flex;align-items:center;gap:4px;border:1.5px solid #FF5D4F;background:#FFF1EE;color:#C9392D;border-radius:12px;padding:8px 10px;font-weight:800;font-size:13px}
 .tr-watch .ico{width:18px;height:18px}@media (max-width:420px){.tr-watch span{display:none}}
 @media (max-width:560px){.tr-top{flex-wrap:wrap;row-gap:8px}.tr-bar{order:9;flex-basis:100%}}
+/* v39: full-page drawing board, overlays instead of text blocks */
+.tr2{background:#fff}
+.tr2 .tr-top{gap:6px;padding:6px max(8px,env(safe-area-inset-left,0px));border-bottom:0;flex-wrap:nowrap;position:relative}
+.tr2 .tbtn{flex:none;width:40px;height:40px;border-radius:12px;border:1.5px solid #E3E8EF;background:#fff;display:grid;place-items:center;color:#12283E}
+.tr2 .tbtn .ico{width:20px;height:20px}
+.tr2 .tr-bar{order:0;flex:1 1 auto;flex-basis:auto;height:12px;min-width:60px}
+.tr2 .tr-n{font-size:12px}
+.tr-menu{position:absolute;right:8px;top:50px;z-index:5;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;padding:6px;min-width:220px}
+.tr-menu button{border:0;background:none;text-align:left;padding:12px 12px;font-weight:700;font-size:14px;border-radius:10px;color:#12283E}
+.tr-menu button:hover{background:#F2F5F9}
+.tr2 .tr-main{position:relative;display:block;padding:0;flex:1;min-height:0}
+.tr2 .tr-board{position:absolute;inset:0;padding:4px 58px 4px 4px;display:flex;align-items:center;justify-content:center}
+.tr2 .tr-board svg{width:100%;height:100%;max-width:100%;max-height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#fff}
+.tr2 .tr-card{position:absolute;left:8px;top:6px;z-index:3;max-width:min(78%,420px);background:rgba(255,255,255,.92);border-radius:14px;box-shadow:0 2px 10px rgba(18,40,62,.1)}
+.tr2 .tr-cardh{display:flex;align-items:center;gap:8px;border:0;background:none;padding:8px 12px;font-size:15px;color:#12283E;text-align:left}
+.tr2 .tr-cardh .ico{width:18px;height:18px;flex:none;color:#5E6B7A}
+.tr2 .tr-more{display:none;padding:0 12px 10px}.tr2 .tr-card.open .tr-more{display:block}
+.tr2 .tr-more p{margin:0 0 4px;font-size:14px;line-height:1.45}
+.tr2 .tr-goal{position:absolute;left:8px;bottom:8px;top:auto;width:84px;z-index:3;border-width:1.5px;box-shadow:0 2px 0 #12283E}
+.tr2 .tr-goal.big{width:min(60%,380px)}
+.tr2 .tr-goal span{display:none}
+.tr2 .tr-rail{position:absolute;right:6px;top:6px;bottom:6px;z-index:3;flex-direction:column;justify-content:flex-start;gap:10px;padding:10px 6px;border-radius:16px;background:#EEF1F5;width:50px;align-items:center}
+.tr2 .tr-rail .tr-col{width:34px;height:34px}
+.tr2 .tr-size input{writing-mode:vertical-lr;direction:rtl;width:24px;height:90px}
+.tr2 .tr-tool{width:38px;height:38px}
+.tr2 .tr-flag{position:absolute;right:64px;top:6px;z-index:3;width:54px;height:54px}
+.tr2 .tr-watchf{position:absolute;left:100px;bottom:10px;z-index:3;width:50px;height:50px;border-radius:50%;border:0;background:#FF5D4F;color:#fff;display:grid;place-items:center;box-shadow:0 3px 0 #C9392D}
+.tr2 .tr-watchf .ico{width:24px;height:24px}
+.tr2 .tr-msg{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;margin:0;max-width:min(70%,460px);text-align:center;padding:8px 14px;border-radius:999px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.14);font-size:13px!important}
+.tr2 .tr-msg:not(.ok):not(.bad){display:none}
+.tr2 .tr-msg.bad{background:#FFE9E6}.tr2 .tr-msg.ok{background:#E3F8DC}
+.tr2 .tr-rot{display:none}
+@media (orientation:portrait) and (max-width:700px){
+ .tr2 .tr-rot{display:flex;position:absolute;left:50%;transform:translateX(-50%);bottom:74px;z-index:3;align-items:center;gap:8px;border:0;background:#12283E;color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;white-space:nowrap}
+ .tr2 .tr-rot .ico{width:18px;height:18px}
+ .tr2 .tr-board{padding:64px 58px 70px 4px}
+}
+@media (min-width:900px){.tr2 .tr-card .tr-more{display:block}.tr2 .tr-card{max-width:340px}.tr2 .tr-cardh{font-size:18px}}
+@media (max-height:500px){.tr2 .tr-size input{height:60px}.tr2 .tr-rail{gap:6px;padding:6px}.tr2 .tr-tool{width:34px;height:34px}.tr2 .tr-goal{width:70px}}
+
+.tr2{-webkit-user-select:none;user-select:none}
+.tr2 .tr-card{pointer-events:none}.tr2 .tr-cardh,.tr2 .tr-card.open .tr-more{pointer-events:auto}
+@media (min-width:900px){
+ .tr2 .tr-board{left:300px;padding:8px 66px 8px 8px}
+ .tr2 .tr-card{left:16px;top:12px;width:272px;max-width:none;background:none;box-shadow:none;pointer-events:auto}
+ .tr2 .tr-cardh{font-size:22px;padding:4px 0}.tr2 .tr-more{padding:0}.tr2 .tr-more p{font-size:15px}
+ .tr2 .tr-goal{left:16px;bottom:16px;width:150px}
+ .tr2 .tr-watchf{left:180px;bottom:20px}
+ .tr2 .tr-msg{left:calc(50% + 150px)}
+}
 </style>
 </head>
 <body>
@@ -2959,27 +3009,37 @@ function trScore(){if(trIsColor()){return {cov:trColorCov(),off:0}}
 function trPath(st){return st.pts.length===1?`M${st.pts[0][0].toFixed(1)} ${st.pts[0][1].toFixed(1)}l0.01 0`:'M'+st.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}
 const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Fill the checkered parts with any colors you like.':'Fill the checkered areas. Pick colors with the dot on the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
 function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
+  const IC={ruler:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>',erase:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg>',eye:'<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',redo:'<svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg>',menu:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',rot:'<svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M20 8a8 8 0 0 1-3 10M4 16A8 8 0 0 1 7 6"/></svg>',info:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'};
   const tools=`<div class="tr-rail">
     <button class="tr-col" data-act="trcol" aria-label="Change color" style="background:${tr.color}"></button>
     <label class="tr-size" aria-label="Brush size"><input type="range" id="trsize" min="${col?4:1}" max="${col?18:6}" step=".5" value="${tr.size}"></label>
     <button class="tr-tool${tr.tool==='pen'?' on':''}" data-act="trtool" data-t="pen" aria-label="Pen">${I.pencil}</button>
-    ${col?'':`<button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines"><svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>`}
-    <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button></div>`;
+    ${col?'':`<button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines">${IC.ruler}</button>`}
+    <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser">${IC.erase}</button></div>`;
   const board=col?`<image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink"></g><g class="tr-lines">${art(l,l.steps.length-1,'color')}</g>`
    :`<g class="tr-ref">${tr.s>0?art(l,tr.s-1,'thumb'):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
       <g id="trink"></g><g id="trdemo"></g>`;
-  return `<div class="tr${col?' trcolor':''}" id="tr">
-  <div class="tr-top"><button class="iconbtn" data-act="trclose" aria-label="Close">${I.x}</button>
-    <button class="iconbtn" data-act="trundo" aria-label="Undo">${I.replay}</button>
-    <button class="iconbtn" data-act="trredo" aria-label="Redo"><svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg></button>
+  return `<div class="tr tr2${col?' trcolor':''}" id="tr">
+  <div class="tr-top"><button class="tbtn" data-act="trclose" aria-label="Close">${I.x}</button>
+    <button class="tbtn" data-act="trundo" aria-label="Undo">${I.replay}</button>
+    <button class="tbtn" data-act="trredo" aria-label="Redo">${IC.redo}</button>
     <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i><b class="tr-ok" aria-hidden="true">${I.check}</b></div>
-    <span class="tr-n">${tr.s+1}/${n}</span>${col?'':`<button class="tr-watch" data-act="trwatch" aria-label="Watch how to draw this step"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Watch</span></button>`}<button class="tr-paper" data-act="trpaper" aria-label="Draw on paper instead"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg><span>Paper</span></button>
-    <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button></div>
-  <div class="tr-main">${tools}
-    <div class="tr-text"><p class="eyebrow">${esc(LT(l))} · step ${tr.s+1}</p><h2>${esc(st.title)}</h2><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}<p class="tr-msg" id="trmsg" aria-live="polite"></p>${col?'':`<p class="tr-hint">${tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.'}</p>`}</div>
-    <div class="tr-board"><button class="tr-goal" data-act="trgoal" aria-label="Show the finished drawing">${art(l,l.steps.length-1,'thumb')}<span>GOAL</span></button><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">${board}</svg></div></div></div>`}
+    <span class="tr-n">${tr.s+1}/${n}</span>
+    <button class="tbtn" data-act="trmenu" aria-label="More options">${IC.menu}</button>
+    <div class="tr-menu" id="trmenu" hidden><button data-act="trpaper">Draw on my own paper</button><button data-act="trgoal2">Show the finished drawing</button><button data-act="trsound">${S.voice===false?'Turn voice on':'Turn voice off'}</button></div></div>
+  <div class="tr-main">
+    <div class="tr-board"><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">${board}</svg></div>
+    <div class="tr-card${tr.info?' open':''}"><button class="tr-cardh" data-act="trinfo" aria-expanded="${tr.info?'true':'false'}"><b>${esc(st.title)}</b>${IC.info}</button>
+      <div class="tr-more"><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}</div></div>
+    <button class="tr-goal" data-act="trgoal" aria-label="Show the finished drawing">${art(l,l.steps.length-1,'thumb')}</button>
+    ${tools}
+    ${col?'':`<button class="tr-watchf" data-act="trwatch" aria-label="Watch how to draw this step">${IC.eye}</button>`}
+    <button class="tr-flag" data-act="trnext" aria-label="${tr.s===n-1?'Finish':'Next step'}"><svg viewBox="0 0 24 24" class="ico"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button>
+    <p class="tr-msg" id="trmsg" aria-live="polite"></p>
+    <button class="tr-rot" data-act="trrot">${IC.rot}<span>Turn sideways for a bigger page</span></button>
+  </div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
   const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>st.cs).concat(tr.strokes.filter(st=>!st.cs));
   g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':''}/>`).join('');
@@ -3092,6 +3152,11 @@ document.addEventListener('click',e=>{
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
   if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
+  if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
+  if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
+  if(a==='trsound'){S.voice=S.voice===false?true:false;save();if(S.voice===false&&trAud)try{trAud.pause()}catch(e){}hush&&!S.voice&&hush();el.textContent=S.voice===false?'Turn voice on':'Turn voice off';return}
+  if(a==='trinfo'){tr.info=!tr.info;const c=document.querySelector('.tr-card');if(c)c.classList.toggle('open',tr.info);el.setAttribute('aria-expanded',tr.info);return}
+  if(a==='trrot'){const d=document.documentElement;const go=()=>{try{screen.orientation.lock('landscape').catch(()=>toast('Turn your phone sideways'))}catch(e){toast('Turn your phone sideways')}};try{if(d.requestFullscreen)d.requestFullscreen().then(go,()=>toast('Turn your phone sideways'));else toast('Turn your phone sideways')}catch(e){toast('Turn your phone sideways')}return}
   if(a==='trwatch'){trDemoStep();if(tr&&!tr.l.noaudio)narrate(tr.l,tr.s);return}
   if(a==='trgoal'){el.classList.toggle('big');return}
   if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
