@@ -1406,6 +1406,7 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 .tr-tg line.tg-i{stroke:#12283E;stroke-opacity:.5;stroke-width:2;stroke-dasharray:6 5}
 .tr-leg{display:flex;align-items:center;gap:6px;font-size:12px!important;color:#5E6B7A;flex-wrap:wrap}
 .tr-leg i{display:inline-block;width:22px;height:0;border-top:2px dashed #9DBCE6}.tr-leg i.lg-i{border-top:3px dashed #12283E;margin-left:8px}
+.tr2,.tr2 .tr-board,.tr2 .tr-board svg{touch-action:none;overscroll-behavior:contain}
 </style>
 </head>
 <body>
@@ -3084,10 +3085,18 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY>0?1.15:1/1.15,vbNow())};
   const startPinch=()=>{const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,vb:vbNow()};
     if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0)tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()};
-  sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size>=2){startPinch();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
+  const HT='ontouchstart' in window;let tp=null,tlock=false;
+  const tmid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2,d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)||1});
+  sv.addEventListener('touchstart',e=>{if(e.touches.length>=2){e.preventDefault();tlock=true;const m=tmid(e.touches);tp={d:m.d,mx:m.x,my:m.y,vb:vbNow()};
+    if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}}cur=null;trPaint()}},{passive:false});
+  sv.addEventListener('touchmove',e=>{if(tp&&e.touches.length>=2){e.preventDefault();const m=tmid(e.touches);zoomAt(tp.mx,tp.my,tp.d/m.d,tp.vb,m.x,m.y)}else if(tlock)e.preventDefault()},{passive:false});
+  const tend=e=>{if(e.touches.length<2)tp=null;if(!e.touches.length)setTimeout(()=>{tlock=false},60)};
+  sv.addEventListener('touchend',tend);sv.addEventListener('touchcancel',tend);
+  sv.addEventListener('gesturestart',e=>e.preventDefault());
+  sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock)return;if(!HT&&ptrs.size>=2){startPinch();return}if(HT&&ptrs.size>=2){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}}cur=null;trPaint();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
     cur={c:tr.color,w:+tr.size,pts:[p],cs:col};tr.strokes.push(cur);trPaint()};
-  sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
+  sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock||(HT&&ptrs.size>=2)){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()}return}if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=ptrs.size?pinch:null;if(!ptrs.size)pinch=null;return}if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
       const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;if(was&&!was.erase&&!col&&!was.bad){const tg=trTargets(tr.l,tr.s);if(tg.length){const P=trDense(was);let best=null,bd=1e9;tg.forEach(t=>{const d=P.reduce((s,p)=>s+segDist(p,t[0],t[1]),0)/P.length;if(d<bd){bd=d;best=t}});if(best&&best[2]==='g')was.g=true}was.step=tr.s}cur=null;trPaint();if(was&&was.bad)trMistake(was)};
