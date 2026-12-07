@@ -1413,6 +1413,14 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
 .tx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
 .tx-b{border:2px solid #E3E8EF;background:#fff;border-radius:10px;padding:2px;aspect-ratio:1}.tx-b.on{border-color:#FF5D4F}
 .tx-b svg{display:block;width:100%;height:100%}
+
+.v3{position:fixed;inset:0;z-index:90;background:radial-gradient(circle at 50% 40%,#fff,#E6EEF8);display:flex;flex-direction:column;font-family:var(--body);color:#12283E}
+.v3-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:18px}
+.v3 .tbtn{width:44px;height:44px;border-radius:12px;border:1.5px solid #D3DAE3;background:#fff;display:grid;place-items:center}
+.v3 svg#v3svg{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab}
+.v3-hint{text-align:center;margin:0 0 18px;color:#5E6B7A;font-weight:600}
+.v3btn{margin-top:4px}.v3btn .ico,.tre-3d .ico{width:22px;height:22px}
+.tre-3d{display:flex;align-items:center;gap:8px;border:0;background:#12283E;color:#fff;border-radius:999px;padding:12px 22px;font-weight:800;font-size:17px;box-shadow:0 4px 0 #0A1826}
 </style>
 </head>
 <body>
@@ -2747,6 +2755,7 @@ function vComplete(){
   return `<div class="done-head"><p class="eyebrow">${isKid()?'You did it!':'Lesson complete'}</p><h1>${esc(LT(l))}</h1><div class="reward">${view.gems?`<span class="chip gemc">${I.gem}+${view.gems} gem${view.gems>1?'s':''}</span>`:''}${view.quest?`<span class="chip qchip">${I.check}Mission +${QUEST_GEMS}</span>`:''}<span class="chip flame">${I.flame}${S.streak} day streak</span></div></div>
   ${view.streakUp?`<section class="streakup" aria-live="polite"><div class="su-burst" aria-hidden="true">${'<i></i>'.repeat(12)}</div><div class="su-flame">${I.flame}</div><div><b>${S.streak===1?'Day 1! Your streak starts now':`${S.streak}-day streak!`}</b><p>${isKid()?'Come back tomorrow and draw one more picture.':'One lesson tomorrow keeps it going.'}</p></div></section>`:''}
   <div class="paper">${art(l,l.steps.length-1,'final')}</div>
+  ${MODELS[l.id]?`<button class="btn primary wide v3btn" data-act="v3" data-id="${l.id}"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>${isKid()?'Spin it in 3D!':'See it in 3D'}</button>`:''}
   ${(view.badges||[]).map(b=>`<section class="newbadge"><i>${I.medal}</i><div><b>Badge unlocked: ${esc(b.name)}</b><p style="font-size:13.5px">${esc(b.desc)}</p></div></section>`).join('')}
   <section class="panel"><h3>Compare with your drawing</h3><p style="color:var(--muted);font-size:14px">Take a photo of your paper to compare. You can send it to Arda for a score.</p>
     ${photoURL?`<div class="compare"><figure><div class="paper">${art(l,l.steps.length-1,'final')}</div><figcaption>Lesson</figcaption></figure><figure><img src="${photoURL}" alt="Your drawing"><figcaption>Yours</figcaption></figure></div>`:''}
@@ -3169,6 +3178,68 @@ function trMistake(st){const now=Date.now();const un=trUncovered();if(!un.length
   const M=document.getElementById('trmsg');if(M){M.className='tr-msg bad';M.textContent=tx}
   if(now-trSayAt>5000){trSayAt=now;trSay((isKid()?'khint-':'hint-')+k)}}
 
+/* v45: rotate the finished drawing in 3D (hand-built models per lesson) */
+const C3={wall:'#F4E3D8',roof:'#E8573F',wood:'#C98A55',green:'#7FC27A',blue:'#7FB3E8',gold:'#FFB627',grey:'#C9D1DC',pink:'#F2A0B5',navy:'#3B4A6B',cream:'#FFF6DC',dark:'#5B4636',red:'#E8573F',glass:'#A8D8F0'};
+function M3(){const F=[];
+  let CT=null;const q=(pts,c)=>F.push(CT?{p:pts,c,ctr:CT}:{p:pts,c});
+  const B=(x,y,z,w,h,d,c,open)=>{const X=x+w,Y=y+h,Z=z+d;const f=[[[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]],[[x,y,Z],[x,Y,Z],[X,Y,Z],[X,y,Z]],[[x,y,z],[x,Y,z],[x,Y,Z],[x,y,Z]],[[X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z]],[[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],[[x,y,z],[x,y,Z],[X,y,Z],[X,y,z]]];CT=[x+w/2,y+h/2,z+d/2];f.forEach((pp,i)=>{if(!(open&&open.includes(i)))q(pp,c)});CT=null};
+  const R=(x,y,z,w,h,d,c)=>{const X=x+w,Z=z+d,m=x+w/2,T=y+h;CT=[m,y+h/3,z+d/2];q([[x,y,z],[m,T,z],[m,T,Z],[x,y,Z]],c);q([[X,y,z],[X,y,Z],[m,T,Z],[m,T,z]],c);q([[x,y,z],[X,y,z],[m,T,z]],C3.wall);q([[x,y,Z],[m,T,Z],[X,y,Z]],C3.wall);CT=null};
+  const Cy=(cx,cz,y,r,h,c,n=14,top=true)=>{CT=[cx,y+h/2,cz];const P=k=>[cx+r*Math.cos(k*2*Math.PI/n),cz+r*Math.sin(k*2*Math.PI/n)];for(let k=0;k<n;k++){const [a,b]=P(k),[e,g]=P(k+1);q([[a,y,b],[e,y,g],[e,y+h,g],[a,y+h,b]],c)}if(top)q(Array.from({length:n},(_,k)=>{const [a,b]=P(n-1-k);return [a,y+h,b]}),c);CT=null};
+  const Co=(cx,cz,y,r,h,c,n=14)=>{CT=[cx,y+h/4,cz];const P=k=>[cx+r*Math.cos(k*2*Math.PI/n),cz+r*Math.sin(k*2*Math.PI/n)];for(let k=0;k<n;k++){const [a,b]=P(k),[e,g]=P(k+1);q([[a,y,b],[e,y,g],[cx,y+h,cz]],c)}CT=null};
+  const Wh=(x,z,r,c)=>{q(Array.from({length:12},(_,k)=>[x+r*Math.cos(k*Math.PI/6),r+r*Math.sin(k*Math.PI/6),z]),c)};
+  const W=(x,y,z,w,h,c,side)=>{const e=.02;if(side==='z')q([[x,y,z-e],[x+w,y,z-e],[x+w,y+h,z-e],[x,y+h,z-e]],c);else q([[x+e,y,z],[x+e,y,z+w],[x+e,y+h,z+w],[x+e,y+h,z]],c)};
+  return {F,q,B,R,Cy,Co,W,Wh}}
+const MODELS={
+ box1:m=>m.B(-1,0,-1,2,2,2,C3.gold),box2:m=>m.B(-1,0,-1,2,2,2,C3.blue),kblock:m=>{m.B(-1,0,-1,2,2,2,C3.red);m.W(-.5,.5,-1,1,1,C3.gold,'z')},
+ kgift:m=>{m.B(-1,0,-1,2,1.6,2,C3.pink);m.B(-.15,0,-1.02,.3,1.62,2.04,C3.gold);m.B(-1.02,0,-.15,2.04,1.62,.3,C3.gold)},
+ house:m=>{m.B(-1.5,0,-1,3,2,2,C3.wall);m.R(-1.6,2,-1.1,3.2,1.3,2.2,C3.roof);m.W(-.4,0,-1,.8,1.3,C3.wood,'z');m.W(.7,.9,-1,.6,.6,C3.glass,'z')},
+ khouse:m=>{m.B(-1.2,0,-1,2.4,1.8,2,C3.cream);m.R(-1.3,1.8,-1.1,2.6,1.2,2.2,C3.red);m.W(-.3,0,-1,.6,1.1,C3.wood,'z');m.W(.5,.8,-1,.5,.5,C3.glass,'z')},
+ room:m=>{const w=3,h=2.2,d=3;m.q([[-w/2,0,0],[-w/2,0,d],[w/2,0,d],[w/2,0,0]],C3.wood);m.q([[-w/2,0,d],[-w/2,h,d],[w/2,h,d],[w/2,0,d]],C3.cream);m.q([[-w/2,0,0],[-w/2,h,0],[-w/2,h,d],[-w/2,0,d]],C3.wall);m.q([[w/2,0,0],[w/2,0,d],[w/2,h,d],[w/2,h,0]],C3.wall);m.q([[-.3,0,d-.02],[.3,0,d-.02],[.3,1.4,d-.02],[-.3,1.4,d-.02]],C3.wood);m.q([[-w/2+.02,.8,.8],[-w/2+.02,.8,1.8],[-w/2+.02,1.6,1.8],[-w/2+.02,1.6,.8]],C3.glass)},
+ stairs:m=>{for(let k=0;k<4;k++)m.B(-1,0,-1+k*.5,2,(4-k)*.4,.5,k%2?C3.wood:C3.gold)},
+ glass:m=>{m.B(-.8,0,-.8,1.6,5,1.6,C3.glass);for(let k=0;k<=4;k++){m.B(-.82+k*.4,0,-.84,.06,5,.04,C3.navy);m.B(-.84,0,-.82+k*.4,.04,5,.06,C3.navy)}},
+ tower:m=>{m.B(-.8,0,-.8,1.6,5,1.6,C3.grey);for(let k=1;k<10;k++)m.W(-.6,k*.48,-.8,1.2,.25,C3.glass,'z')},
+ birdseye:m=>{m.B(-1.5,0,-1,1.4,3,2,C3.grey);m.B(.2,0,-1,1.3,2,1.4,C3.wall);m.B(-.4,0,.6,1.8,1.2,1,C3.cream);m.q([[-2.5,0,-2],[-2.5,0,2],[2.5,0,2],[2.5,0,-2]],C3.green)},
+ kcastle:m=>{m.Cy(0,0,0,1,3,C3.grey);for(let k=0;k<8;k+=2){const a=k*Math.PI/4;m.B(Math.cos(a)*.85-.15,3,Math.sin(a)*.85-.15,.3,.3,.3,C3.grey)}m.Co(0,0,3.3,1.05,1.4,C3.red);m.W(-.25,0,-1,.5,.9,C3.wood,'z')},
+ kbus:m=>{m.B(-2,.35,-.8,4,1.5,1.6,C3.gold);for(let k=0;k<4;k++)m.W(-1.6+k*.85,1.05,-.8,.6,.5,C3.glass,'z');m.W(-2,1.05,-.6,1.2,.5,C3.glass,'x');[[-1.3,-.82],[1.3,-.82],[-1.3,.82],[1.3,.82]].forEach(([x,z])=>m.Wh(x,z,.35,C3.navy))},
+ road:m=>{m.q([[-1,0,-3],[-1,0,6],[1,0,6],[1,0,-3]],C3.grey);m.q([[-4,0,-3],[-4,0,6],[-1,0,6],[-1,0,-3]],C3.green);m.q([[1,0,-3],[1,0,6],[4,0,6],[4,0,-3]],C3.green);for(let k=0;k<4;k++)m.B(1.3,0,-2+k*2,.12,1.8,.12,C3.navy);for(let k=0;k<5;k++)m.q([[-.05,.01,-2.6+k*1.8],[-.05,.01,-1.8+k*1.8],[.05,.01,-1.8+k*1.8],[.05,.01,-2.6+k*1.8]],'#fff')},
+ kroad:m=>MODELS.road(m),
+ bookshelf:m=>{m.B(-1,0,-.5,.1,3,1,C3.wood);m.B(.9,0,-.5,.1,3,1,C3.wood);[0,1,2,2.9].forEach(y=>m.B(-1,y,-.5,2,.1,1,C3.wood));m.B(-1,0,.45,2,3,.05,C3.dark);[[-.8,C3.red],[-.6,C3.blue],[-.4,C3.green]].forEach(([x,c])=>m.B(x,2.1,-.3,.18,.7,.7,c));m.B(.3,1.1,-.3,.5,.75,.7,C3.gold);m.Cy(.5,0,3,.2,.35,C3.pink,8)},
+ bedroom:m=>{MODELS.room(m);m.B(-1.4,0,1.6,1.4,.5,1.3,C3.blue);m.B(-1.4,.5,2.6,1.4,.5,.15,C3.wood);m.q([[.2,.01,.6],[.2,.01,1.8],[1.2,.01,1.8],[1.2,.01,.6]],C3.pink)},
+ robot:m=>{m.B(-1,1,-.6,2,1.6,1.2,C3.grey);m.B(-.5,2.6,-.5,1,1,1,C3.grey);m.B(-.8,0,-.3,.4,1,.5,C3.navy);m.B(.4,0,-.3,.4,1,.5,C3.navy);m.W(-.35,3,-.5,.25,.25,C3.gold,'z');m.W(.1,3,-.5,.25,.25,C3.gold,'z');m.Cy(0,0,3.6,.05,.4,C3.navy,6);m.Cy(0,0,4,.12,.12,C3.red,8)},
+ dog:m=>{m.B(-1.5,1,-.5,3,1,1,C3.wood);m.B(-2.2,1.6,-.45,1,1,.9,C3.wood);m.B(-2.7,1.6,-.25,.5,.5,.5,C3.dark);[[-1.3,-.45],[1,-.45],[-1.3,.2],[1,.2]].forEach(([x,z])=>m.B(x,0,z,.4,1,.25,C3.wood));m.q([[-2.1,2.6,-.3],[-1.85,3.2,-.3],[-1.6,2.6,-.3]],C3.dark);m.q([[-1.6,2.6,.3],[-1.35,3.2,.3],[-1.2,2.6,.3]],C3.dark);m.B(1.5,1.8,-.08,.7,.15,.15,C3.wood)},
+ cat:m=>{m.B(-.8,0,-.5,1.6,2,1,C3.gold);m.B(-.8,2,-.5,1.6,1.4,1,C3.gold);m.q([[-.75,3.4,-.5],[-.5,4,-.5],[-.2,3.4,-.5]],C3.gold);m.q([[.2,3.4,-.5],[.5,4,-.5],[.75,3.4,-.5]],C3.gold);m.W(-.5,2.7,-.5,.25,.25,C3.navy,'z');m.W(.25,2.7,-.5,.25,.25,C3.navy,'z');m.B(.8,.2,-.1,.8,.15,.2,C3.gold);m.B(1.45,.2,-.1,.15,1,.2,C3.gold)},
+ train:m=>{m.B(-2.5,.4,-.7,3.2,1.4,1.4,C3.red);m.B(.7,.4,-.7,1.6,2.2,1.4,C3.blue);m.Cy(-1.8,0,1.8,.25,.8,C3.navy,10);[-2,-.8,.3,1.5].forEach(x=>{m.Wh(x,-.72,.4,C3.navy);m.Wh(x,.72,.4,C3.navy)})},
+ rocket:m=>{m.Cy(0,0,0,.7,3,C3.cream);m.Co(0,0,3,.7,1.4,C3.red);[0,1,2].forEach(k=>{const a=k*2*Math.PI/3;m.q([[Math.cos(a)*.7,0,Math.sin(a)*.7],[Math.cos(a)*1.3,-.2,Math.sin(a)*1.3],[Math.cos(a)*.7,1,Math.sin(a)*.7]],C3.red)});m.W(-.25,2,-.7,.5,.5,C3.glass,'z')},
+ treehouse:m=>{m.B(-.3,0,-.3,.6,2.4,.6,C3.wood);m.B(-1.2,2.4,-1,2.4,.15,2,C3.wood);m.B(-1,2.55,-.8,2,1.3,1.6,C3.cream);m.R(-1.1,3.85,-.9,2.2,.9,1.8,C3.green);m.W(-.25,2.55,-.8,.5,.8,C3.wood,'z')},
+ street:m=>{m.q([[-1,0,-4],[-1,0,4],[1,0,4],[1,0,-4]],C3.grey);[[-3,-3,2.5,C3.wall],[-3,-.5,3.5,C3.cream],[-3,2,2,C3.pink],[1,-3,3,C3.blue],[1,0,2,C3.wall],[1,2,3,C3.cream]].forEach(([x,z,h,c])=>m.B(x,0,z,2,h,2.4,c))},
+ cafe:m=>{m.B(-1.5,0,-1.5,3,2.6,3,C3.cream);m.q([[-1.5,1.6,-1.52],[1.5,1.6,-1.52],[1.5,1.9,-2.1],[-1.5,1.9,-2.1]],C3.red);m.q([[-1.52,1.6,-1.5],[-2.1,1.9,-1.5],[-2.1,1.9,1.5],[-1.52,1.6,1.5]],C3.red);m.W(-1,.2,-1.5,.8,1.2,C3.glass,'z');m.W(.3,0,-1.5,.6,1.4,C3.wood,'z')}
+};
+let v3=null;
+function v3open(id){const f=MODELS[id];if(!f)return;const m=M3();f(m);let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];m.F.forEach(fc=>fc.p.forEach(p=>p.forEach((v,i)=>{mn[i]=Math.min(mn[i],v);mx[i]=Math.max(mx[i],v)})));
+  const c=mn.map((v,i)=>(v+mx[i])/2),sz=Math.max(...mx.map((v,i)=>v-mn[i]));
+  v3={F:m.F,c,sz,yaw:-.6,pit:-.4,zoom:1,auto:true};
+  const o=document.createElement('div');o.className='v3';o.id='v3';o.innerHTML=`<div class="v3-top"><b>${isKid()?'Spin your drawing!':'Your drawing in 3D'}</b><button class="tbtn" data-act="v3close" aria-label="Close">${I.x}</button></div><svg id="v3svg" viewBox="-200 -150 400 300"></svg><p class="v3-hint">${isKid()?'Drag to spin it around':'Drag to rotate · pinch or scroll to zoom'}</p>`;
+  document.body.appendChild(o);const sv=o.querySelector('#v3svg');
+  const ps=new Map();let last=null,pd=null;
+  sv.onpointerdown=e=>{v3.auto=false;ps.set(e.pointerId,[e.clientX,e.clientY]);try{sv.setPointerCapture(e.pointerId)}catch(_){}last=[e.clientX,e.clientY];if(ps.size===2){const [a,b]=[...ps.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}};
+  sv.onpointermove=e=>{if(!ps.has(e.pointerId))return;ps.set(e.pointerId,[e.clientX,e.clientY]);if(ps.size===2&&pd){const [a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);v3.zoom=Math.max(.5,Math.min(3,v3.zoom*d/pd));pd=d;v3draw();return}
+    if(ps.size===1&&last){v3.yaw+=(e.clientX-last[0])*.01;v3.pit=Math.max(-1.4,Math.min(.3,v3.pit-(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];v3draw()}};
+  sv.onpointerup=sv.onpointercancel=e=>{ps.delete(e.pointerId);pd=null;last=ps.size?[...ps.values()][0]:null};
+  sv.onwheel=e=>{e.preventDefault();v3.zoom=Math.max(.5,Math.min(3,v3.zoom*(e.deltaY>0?.9:1.1)));v3draw()};
+  const spin=()=>{if(!v3||!document.getElementById('v3'))return;if(v3.auto){v3.yaw+=.012;v3draw()}requestAnimationFrame(spin)};v3draw();requestAnimationFrame(spin);track('3d/'+id)}
+function v3draw(){const sv=document.getElementById('v3svg');if(!sv||!v3)return;const {F,c,sz,yaw,pit,zoom}=v3,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),D=sz*2.6,bw=sv.clientWidth||400,bh=sv.clientHeight||300,S=Math.min(bw,bh)*.36*zoom;sv.setAttribute('viewBox',`${-bw/2} ${-bh/2} ${bw} ${bh}`);
+  const L=[-.5,.8,-.6],ll=Math.hypot(...L);
+  const tf=p=>{let x=p[0]-c[0],y=p[1]-c[1],z=p[2]-c[2];let X=x*cy-z*sy,Z=x*sy+z*cy;let Y=y*cp-Z*sp;Z=y*sp+Z*cp;return [X,Y,Z]};
+  const out=[];F.forEach(f=>{const P=f.p.map(tf);
+    if(f.ctr){const a=P[0],b=P[1],d=P[P.length-1],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const C=tf(f.ctr),fc=[0,1,2].map(i=>P.reduce((s,p)=>s+p[i],0)/P.length);if(n[0]*(fc[0]-C[0])+n[1]*(fc[1]-C[1])+n[2]*(fc[2]-C[2])<0)n=n.map(x=>-x);if(n[0]*(0-fc[0])+n[1]*(0-fc[1])+n[2]*(-D-fc[2])<=0)return}const k=D/(D+P.reduce((s,p)=>s+p[2],0)/P.length);
+    const a=f.p[0],b=f.p[1],d=f.p[f.p.length-1],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],nl=Math.hypot(...n)||1;
+    const lam=.62+.38*Math.abs((n[0]*L[0]+n[1]*L[1]+n[2]*L[2])/nl/ll);
+    const pts=P.map(p=>{const s=S/sz*D/(D+p[2]);return [p[0]*s,-p[1]*s]});
+    out.push({z:Math.max(...P.map(p=>p[2]))*.3+P.reduce((s,p)=>s+p[2],0)/P.length*.7,pts,c:f.c,lam})});
+  out.sort((a,b)=>b.z-a.z);
+  const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),r=Math.round(((n>>16)&255)*k),g=Math.round(((n>>8)&255)*k),bb=Math.round((n&255)*k);return `rgb(${r},${g},${bb})`};
+  sv.innerHTML=`<ellipse cx="0" cy="${(S*.75).toFixed(0)}" rx="${(S*.8).toFixed(0)}" ry="${(S*.14).toFixed(0)}" fill="#12283E" opacity=".07"/>`+out.map(o=>`<path d="M${o.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}Z" fill="${shade(o.c,o.lam)}" stroke="#12283E" stroke-width="1.3" stroke-linejoin="round"/>`).join('')}
+
 /* end screens */
 const MEDAL=`<svg class="tre-medal" viewBox="0 0 120 140" aria-hidden="true"><path d="M38 78L24 132l20-10 12 18 14-52z" fill="#7A4FD6"/><path d="M82 78l14 54-20-10-12 18-14-52z" fill="#E8438A"/><path d="M60 6l17 8 18 2 8 16 10 13-4 18 4 18-10 13-8 16-18 2-17 8-17-8-18-2-8-16L7 79l4-18-4-18 10-13 8-16 18-2z" fill="#FFB627" stroke="#E07A00" stroke-width="4"/><path d="M60 30l8.8 17.8 19.6 2.9-14.2 13.8 3.4 19.5L60 74.8 42.4 84l3.4-19.5-14.2-13.8 19.6-2.9z" fill="#FFE27A"/></svg>`;
 function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0};
@@ -3176,7 +3247,7 @@ function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0
     return `<div class="tre"><button class="tre-done" data-act="trendgo">Done</button>
     <div class="tre-burst" aria-hidden="true">${'<i></i>'.repeat(16)}</div>${MEDAL}
     <div class="tre-total">${sc.best?'<span class="tre-hs">HIGHSCORE</span>':''}<span>${I.gem}Score</span><b><em>${sc.total}</em> / 1350</b></div>
-    <div class="tre-cards"><div><span>Match</span><b><em>${sc.match}</em> / 1000</b></div><div><span>Smoothness</span><b><em>${sc.smooth}</em> / 300</b></div><div><span>First try</span><b><em>${sc.first}</em> / 50</b></div><div><span>Time</span><b>${mm}</b></div></div></div>`}
+    ${MODELS[curL().id]?`<button class="tre-3d" data-act="v3" data-id="${curL().id}"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>${isKid()?'Spin it in 3D!':'See it in 3D'}</button>`:''}<div class="tre-cards"><div><span>Match</span><b><em>${sc.match}</em> / 1000</b></div><div><span>Smoothness</span><b><em>${sc.smooth}</em> / 300</b></div><div><span>First try</span><b><em>${sc.first}</em> / 50</b></div><div><span>Time</span><b>${mm}</b></div></div></div>`}
   if(v.stage==='streak'){const t=today(),mon=weekKey(t),L=['Mo','Tu','We','Th','Fr','Sa','Su'];
     const days=L.map((d,k)=>{const ds=dayShift(mon,k),on=(S.log||[]).includes(ds);return `<div class="tre-day${ds===t?' now':''}${on?' on':''}"><small>${d}</small><b>${Number(ds.slice(8))}</b></div>`}).join('');
     return `<div class="tre tre-w"><button class="tre-done go" data-act="trendgo">Continue</button>
@@ -3225,6 +3296,8 @@ document.addEventListener('click',e=>{
   if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
   if(a==='trtex'){tr.tex=el.dataset.t==='solid'?null:el.dataset.t;tr.tool='pen';if(tr.tex)tr.size=Math.max(tr.size,10);trGo(tr.s);return}
   if(a==='trstamp'){tr.tool='stamp';tr.stampId=el.dataset.t;if(TR_FILL.indexOf(tr.color)<3)tr.color='#7FC27A';tr.size=Math.max(tr.size,12);trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
+  if(a==='v3'){v3open(el.dataset.id);return}
+  if(a==='v3close'){const o=document.getElementById('v3');if(o)o.remove();v3=null;return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
   if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
   if(a==='trsound'){S.voice=S.voice===false?true:false;save();if(S.voice===false&&trAud)try{trAud.pause()}catch(e){}hush&&!S.voice&&hush();el.textContent=S.voice===false?'Turn voice on':'Turn voice off';return}
