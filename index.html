@@ -170,6 +170,7 @@ body.kid #tab-talk{display:none}
 @media (max-width:640px){.ps .tr-top{flex-wrap:wrap;gap:6px;justify-content:space-between}.ps-chips{order:5;flex-basis:100%;flex-wrap:nowrap;justify-content:space-between;gap:4px}.ps-chip{flex:1;justify-content:center;padding:6px 2px;font-size:12.5px}.ps-sp{display:none}.ps-chip.psst::after{content:'';position:absolute;top:-3px;right:-2px;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#7B4FD6,#1FA6A0)}}
 .s3chip{background:linear-gradient(135deg,#7B4FD6,#1FA6A0)!important;color:#fff!important;border:0!important}.s3off{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:800;color:#5B6B80;gap:4px}.s3off input{width:90px}
 .ps .tr-main{min-height:0;overflow:hidden}.ps .tr-rail{overflow:auto;max-height:100%;scrollbar-width:none}@media (orientation:landscape) and (max-height:500px){.ps .tr-rail{gap:6px;padding:8px 6px}.ps .tr-rail .tr-tool{width:40px;height:40px}.ps .tr-col{width:36px;height:36px;min-height:36px;flex:none}.ps .tr-size input{width:80px}}
+.s3bar{display:flex;align-items:center;justify-content:center;gap:16px;padding:4px 12px}.s3bar .s3off{flex-direction:row;gap:8px;font-size:13px}.s3bar .s3off input{width:min(34vw,200px)}.s3dot{width:12px;height:12px;border-radius:4px}.s3 .ps-hint{padding-top:2px}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3145,21 +3146,27 @@ function studioCard(){return `<section class="ps-card" data-act="pstudio" role="
 /* ---------- v66: 3D Sketch (draw on planes in space, orbit view) ---------- */
 let s3=null;
 const S3P={floor:'Floor',front:'Front',side:'Side'},S3C={floor:'#1FA6A0',front:'#7B4FD6',side:'#E8438A'};
-function s3Open(){if(!studioGate('s3d','3D Sketch'))return;const sv=S.s3d||{};s3={strokes:sv.strokes||[],plane:'front',off:{floor:-80,front:0,side:0},yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false};track('s3d/open');view={name:'s3d'};render(true)}
+function s3Open(){if(!studioGate('s3d','3D Sketch'))return;const sv=S.s3d||{};s3={strokes:sv.strokes||[],plane:'front',off:{floor:-80,front:0,side:0},ang:{floor:0,front:0,side:0},yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false};track('s3d/open');view={name:'s3d'};render(true)}
 function s3Save(){try{S.s3d={strokes:s3.strokes.slice(-400)};save()}catch(e){}}
 function s3Rot(p){const cy=Math.cos(s3.yaw),sy=Math.sin(s3.yaw),cp=Math.cos(s3.pitch),sp=Math.sin(s3.pitch);let x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy,y=p[1];const y2=y*cp-z*sp,z2=y*sp+z*cp;return [x,y2,z2]}
 function s3Inv(v){const cy=Math.cos(s3.yaw),sy=Math.sin(s3.yaw),cp=Math.cos(s3.pitch),sp=Math.sin(s3.pitch);const y=v[1]*cp+v[2]*sp,z1=-v[1]*sp+v[2]*cp;return [v[0]*cy+z1*sy,y,-v[0]*sy+z1*cy]}
 const S3F=420;
 function s3Proj(p){const r=s3Rot(p),z=r[2]+s3.dist;if(z<20)return null;return [200+r[0]*S3F/z,150-r[1]*S3F/z,z]}
 function s3Ray(sx,sy){const d=s3Inv([sx-200,-(sy-150),S3F]),o=s3Inv([0,0,-s3.dist]);return [o,d]}
-function s3Hit(sx,sy){const [o,d]=s3Ray(sx,sy),k=s3.plane==='floor'?1:s3.plane==='front'?2:0,v=s3.off[s3.plane];if(Math.abs(d[k])<1e-6)return null;const t=(v-o[k])/d[k];if(t<=0)return null;return [o[0]+d[0]*t,o[1]+d[1]*t,o[2]+d[2]*t].map(n=>Math.round(n*10)/10)}
-function s3PlanePts(pl,u,v){const off=s3.off[pl];return pl==='floor'?[u,off,v]:pl==='front'?[u,v,off]:[off,v,u]}
+const rY=(v,a)=>[v[0]*Math.cos(a)+v[2]*Math.sin(a),v[1],-v[0]*Math.sin(a)+v[2]*Math.cos(a)],rX=(v,a)=>[v[0],v[1]*Math.cos(a)-v[2]*Math.sin(a),v[1]*Math.sin(a)+v[2]*Math.cos(a)];
+function s3Basis(pl){const a=(s3.ang[pl]||0)*Math.PI/180,off=s3.off[pl];
+  if(pl==='front')return {N:rY([0,0,1],a),U:rY([1,0,0],a),V:[0,1,0],off};
+  if(pl==='side')return {N:rY([1,0,0],a),U:rY([0,0,1],a),V:[0,1,0],off};
+  return {N:rX([0,1,0],a),U:[1,0,0],V:rX([0,0,1],a),off}}
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function s3Hit(sx,sy){const [o,d]=s3Ray(sx,sy),B=s3Basis(s3.plane),dn=dot3(B.N,d);if(Math.abs(dn)<1e-6)return null;const t=(B.off-dot3(B.N,o))/dn;if(t<=0)return null;return [o[0]+d[0]*t,o[1]+d[1]*t,o[2]+d[2]*t].map(n=>Math.round(n*10)/10)}
+function s3PlanePts(pl,u,v){const B=s3Basis(pl);return [0,1,2].map(i=>B.N[i]*B.off+B.U[i]*u+B.V[i]*v)}
 function s3Grid(pl,on){const o=[],col=S3C[pl],op=on?.55:.14,R=120,st=20;for(let a=-R;a<=R;a+=st){for(const [p,q] of [[s3PlanePts(pl,a,-R),s3PlanePts(pl,a,R)],[s3PlanePts(pl,-R,a),s3PlanePts(pl,R,a)]]){const A=s3Proj(p),B=s3Proj(q);if(A&&B)o.push(`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${col}" stroke-width="${a===0?1:.5}" opacity="${a===0?op+.2:op}"/>`)}}
   if(on){const c=[[-R,-R],[R,-R],[R,R],[-R,R]].map(([u,v])=>s3Proj(s3PlanePts(pl,u,v)));if(c.every(Boolean))o.push(`<polygon points="${c.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="${col}" opacity=".06"/>`)}return o.join('')}
 function s3Axes(){const O=s3Proj([0,0,0]);if(!O)return '';return [[[60,0,0],'#E8438A'],[[0,60,0],'#1FA6A0'],[[0,0,60],'#7B4FD6']].map(([p,c])=>{const P=s3Proj(p);return P?`<line x1="${O[0]}" y1="${O[1]}" x2="${P[0]}" y2="${P[1]}" stroke="${c}" stroke-width="1.4" opacity=".5"/>`:''}).join('')}
 function s3Paint(){const g=document.getElementById('s3g'),k=document.getElementById('s3ink');if(!g||!k)return;
   g.innerHTML=['floor','front','side'].filter(p=>p!==s3.plane).map(p=>s3Grid(p,false)).join('')+s3Grid(s3.plane,true)+s3Axes();
-  const segs=s3.strokes.map(st=>{const P=st.p.map(s3Proj).filter(Boolean);if(P.length<1)return null;const z=P.reduce((a,b)=>a+b[2],0)/P.length,w=st.w*s3.dist/z;return {z,h:`<path d="M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}${P.length===1?'l.01 0':''}" stroke="${st.c}" stroke-width="${w.toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}}).filter(Boolean);
+  const segs=s3.strokes.map(st=>{const P=st.p.map(s3Proj).filter(Boolean);if(P.length<1)return null;const z=P.reduce((a,b)=>a+b[2],0)/P.length,w=st.w*s3.dist/z,d=`M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}`;if(st.f)return P.length<3?null:{z:z+.5,h:`<path d="${d}Z" fill="${st.c}" fill-opacity=".82" stroke="${st.c}" stroke-width=".8" stroke-linejoin="round"/>`};return {z,h:`<path d="${d}${P.length===1?'l.01 0':''}" stroke="${st.c}" stroke-width="${w.toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}}).filter(Boolean);
   segs.sort((a,b)=>b.z-a.z);k.innerHTML=segs.map(s=>s.h).join('')}
 function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data-act="s3plane" data-p="${p}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${S3C[p]};margin-right:5px"></i>${S3P[p]}</button>`;
   return `<div class="tr ps s3" id="s3">
@@ -3172,12 +3179,14 @@ function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data
     <button class="tr-col" data-act="s3col" aria-label="Change color" style="background:${s3.color}"></button>
     <label class="tr-size" aria-label="Brush size"><input type="range" id="s3size" min="1" max="8" step=".5" value="${s3.size}"></label>
     <button class="tr-tool${s3.tool==='pen'?' on':''}" data-act="s3tool" data-t="pen" aria-label="Draw">${I.pencil}</button>
+    <button class="tr-tool${s3.tool==='fill'?' on':''}" data-act="s3tool" data-t="fill" aria-label="Fill a shape"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12l7-7 7 7-7 7z" fill="currentColor" opacity=".35"/><path d="M5 12l7-7 7 7-7 7z"/><path d="M20 16c0 1.5-1 2.5-2 2.5s-2-1-2-2.5 2-4 2-4 2 2.5 2 4z"/></svg></button>
     <button class="tr-tool${s3.tool==='orbit'?' on':''}" data-act="s3tool" data-t="orbit" aria-label="Rotate the view"><svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3v18"/><path d="M18 9l3 3-3 3"/></svg></button>
     <button class="tr-tool${s3.tool==='erase'?' on':''}" data-act="s3tool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button>
     <button class="tr-tool" data-act="s3view" aria-label="Reset the view"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <label class="s3off" aria-label="Move the drawing plane">Plane<input type="range" id="s3off" min="-100" max="100" step="2" value="${s3.off[s3.plane]}"></label></div>
+    </div>
     <div class="tr-board"><svg id="s3svg" viewBox="0 0 400 300" aria-label="3D drawing space"><rect width="400" height="300" fill="#fff"/><g id="s3g"></g><g id="s3ink"></g></svg></div></div>
-  <p class="ps-hint">${s3.tool==='orbit'?'Drag to turn the scene. Pinch to zoom.':'Pick a plane, then draw on it. Move the plane with the slider. Use two fingers (or the rotate tool) to turn the scene.'}</p></div>`}
+  <div class="s3bar"><span class="s3dot" style="background:${S3C[s3.plane]}"></span><label class="s3off" aria-label="Move the drawing plane">Move<input type="range" id="s3off" min="-100" max="100" step="2" value="${s3.off[s3.plane]}"></label><label class="s3off" aria-label="Turn the drawing plane">Turn<input type="range" id="s3ang" min="-75" max="75" step="5" value="${s3.ang[s3.plane]}"></label></div>
+  <p class="ps-hint">${s3.tool==='orbit'?'Drag to turn the scene. Pinch to zoom.':s3.tool==='fill'?'Fill: draw around a shape and it fills with colour on the plane.':'Pick a plane, then draw on it. Move and Turn change the plane. Use two fingers (or the rotate tool) to turn the scene.'}</p></div>`}
 function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
   const toV=(X,Y)=>{const p=sv.createSVGPoint();p.x=X;p.y=Y;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [q.x,q.y]};
   let cur=null,orb=null;const ptrs=new Map();let pin=null;
@@ -3189,7 +3198,7 @@ function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
     if(s3.tool==='orbit'){orb={x:e.clientX,y:e.clientY,yaw:s3.yaw,pitch:s3.pitch};return}
     s3.undo.push(JSON.stringify(s3.strokes));if(s3.undo.length>60)s3.undo.shift();
     if(s3.tool==='erase'){cur={erase:true};eraseAt(sx,sy);return}
-    const h=s3Hit(sx,sy);if(!h){s3.undo.pop();return}cur={c:s3.color,w:+s3.size,p:[h]};s3.strokes.push(cur);s3Paint()};
+    const h=s3Hit(sx,sy);if(!h){s3.undo.pop();return}cur={c:s3.color,w:+s3.size,p:[h]};if(s3.tool==='fill')cur.f=true;s3.strokes.push(cur);s3Paint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pin&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;s3.yaw=pin.yaw+(mx-pin.x)*.008;s3.pitch=Math.max(-1.45,Math.min(1.45,pin.pitch+(my-pin.y)*.008));s3.dist=Math.max(200,Math.min(1400,pin.dist*pin.d/d));s3Paint();return}
     if(orb){s3.yaw=orb.yaw+(e.clientX-orb.x)*.008;s3.pitch=Math.max(-1.45,Math.min(1.45,orb.pitch+(e.clientY-orb.y)*.008));s3Paint();return}
@@ -3197,7 +3206,7 @@ function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
     const h=s3Hit(sx,sy);if(!h)return;const q=cur.p[cur.p.length-1];if(Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>1.5)cur.p.push(h);s3Paint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pin){if(ptrs.size<2)pin=null;return}orb=null;if(cur&&!cur.erase)s3Save();cur=null};
   const sz=document.getElementById('s3size');if(sz)sz.oninput=()=>{s3.size=+sz.value};
-  const of=document.getElementById('s3off');if(of)of.oninput=()=>{s3.off[s3.plane]=+of.value;s3Paint()};
+  const of=document.getElementById('s3off');if(of)of.oninput=()=>{s3.off[s3.plane]=+of.value;s3Paint()};const ag=document.getElementById('s3ang');if(ag)ag.oninput=()=>{s3.ang[s3.plane]=+ag.value;s3Paint()};
   s3Paint()}
 function s3SpinTick(){if(!s3||!s3.spin||view.name!=='s3d')return;s3.yaw+=.012;s3Paint();requestAnimationFrame(s3SpinTick)}
 function s3PNG(){const sv=document.getElementById('s3svg');if(!sv)return;const src=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="2000" height="1500">${sv.innerHTML}</svg>`;
@@ -3754,7 +3763,7 @@ document.addEventListener('click',e=>{
   if(a==='s3undo'){if(s3&&s3.undo.length){s3.strokes=JSON.parse(s3.undo.pop());s3Paint();s3Save()}return}
   if(a==='s3plane'){s3.plane=el.dataset.p;render();return}
   if(a==='s3tool'){s3.tool=el.dataset.t;render();return}
-  if(a==='s3col'){s3.color=TR_COLS[(TR_COLS.indexOf(s3.color)+1)%TR_COLS.length];el.style.background=s3.color;return}
+  if(a==='s3col'){const P3=[...TR_COLS,...TR_FILL.filter(c=>!TR_COLS.includes(c))];s3.color=P3[(P3.indexOf(s3.color)+1)%P3.length];el.style.background=s3.color;return}
   if(a==='s3view'){Object.assign(s3,{yaw:-.6,pitch:.35,dist:520});s3Paint();return}
   if(a==='s3spin'){s3.spin=!s3.spin;render();if(s3.spin)s3SpinTick();return}
   if(a==='s3png'){s3PNG();return}
