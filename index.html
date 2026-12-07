@@ -177,6 +177,7 @@ body.kid #tab-talk{display:none}
 @media (orientation:portrait){.s3 .tr-board{flex-direction:column;justify-content:flex-start;gap:6px}.s3les{position:static;width:auto;align-self:stretch;padding:8px 10px}.s3les p{margin:2px 0 6px}.s3 .tr-board svg{flex:1;min-height:0}}
 .s3gl{position:absolute;pointer-events:none;border-radius:14px;z-index:0}.s3 .tr-board svg{position:relative;z-index:1;background:transparent!important}
 .s3sm{display:flex;flex-direction:column;align-items:center;font-size:10px;font-weight:800;color:#5B6B80;gap:2px}.s3sm input{width:84px}
+.s3g{overflow:auto}.s3g-t{flex:1;font-size:18px}.s3imp{cursor:pointer}.s3g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:14px}.s3g-new{border:2px dashed #C9D2DE;border-radius:18px;background:#F7F9FC;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:800 15px var(--body);color:#12283E}.s3g-new span{font-size:34px;line-height:1}.s3g-les{border-color:#FFD27A;background:#FFF8E6}.s3g-card{border-radius:18px;background:#fff;box-shadow:0 2px 10px rgba(18,40,62,.1);overflow:hidden;display:flex;flex-direction:column}.s3g-open{border:0;background:#fff;padding:0;text-align:left;display:flex;flex-direction:column}.s3g-open img,.s3g-empty{width:100%;aspect-ratio:4/3;object-fit:cover;background:#EEF1F5;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;color:#9AA6B8}.s3g-open b{padding:8px 10px 0;font-size:14px}.s3g-open small{padding:0 10px 6px;color:#7A889A;font-size:12px}.s3g-act{display:flex;border-top:1px solid #EEF1F5}.s3g-act button{flex:1;border:0;background:transparent;padding:8px 0;font-size:15px}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3038,12 +3039,13 @@ function render(scrollTop,quiet){
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
   setTabs(name==='mine'?'profile':name);if(name==='first')document.getElementById('tabs').hidden=true;
-  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
   if(name==='pstudio')psInit();
   if(name==='s3d')s3Init();
+  if(name==='s3gal')s3GalInit();
   if(name==='trace'){trInit();trStepStart();sfxPreload()}
   if(name==='trend'&&view.stage!==view._sfx){view._sfx=view.stage;sfx(view.stage==='score'?'cheer':view.stage==='streak'?'chime':'')}
   if(scrollTop)window.scrollTo(0,0);
@@ -3175,7 +3177,7 @@ function s3Grid(pl,on){const o=[],col=S3C[pl],op=on?.55:.14,R=120,st=20,line=(f,
 function s3Axes(){const O=s3Proj([0,0,0]);if(!O)return '';return [[[60,0,0],'#E8438A'],[[0,60,0],'#1FA6A0'],[[0,0,60],'#7B4FD6']].map(([p,c])=>{const P=s3Proj(p);return P?`<line x1="${O[0]}" y1="${O[1]}" x2="${P[0]}" y2="${P[1]}" stroke="${c}" stroke-width="1.4" opacity=".5"/>`:''}).join('')}
 function s3Open(){if(!studioGate('s3d','3D Sketch'))return;const sv=S.s3d||{};const lay=sv.layers&&sv.layers.length?sv.layers:[{id:1,name:'Layer 1',vis:true}];
   s3={strokes:(sv.strokes||[]).map(st=>Object.assign({L:lay[0].id},st)),layers:lay,layer:lay[lay.length-1].id,plane:'front',off:{floor:-80,front:0,side:0},ang:{floor:0,front:0,side:0},bend:{floor:0,front:0,side:0},br:'pen',yaw:-.6,pitch:.35,dist:520,color:TR_COLS[0],size:2.5,tool:'pen',undo:[],spin:false,sel:[],mirror:false,grid:true,smooth:S.s3smooth!=null?S.s3smooth:45};track('s3d/open');view={name:'s3d'};render(true)}
-function s3Save(){try{S.s3d={strokes:s3.strokes.slice(-600).map(({c,w,p,br,f,L})=>({c,w,p,br,f,L})),layers:s3.layers};save()}catch(e){}}
+function s3Save(){try{if(s3&&s3.pid)s3SaveProj();}catch(e){}try{S.s3d={strokes:s3.strokes.slice(-600).map(({c,w,p,br,f,L})=>({c,w,p,br,f,L})),layers:s3.layers};save()}catch(e){}}
 const s3Vis=st=>{const l=s3.layers.find(x=>x.id===st.L);return !l||l.vis};
 function s3UV(pl,h){const B=s3Basis(pl);return [dot3(B.U,h),dot3(B.V,h)]}
 function s3ShapePts(kind,pl,a,b){const [u0,v0]=s3UV(pl,a),[u1,v1]=s3UV(pl,b),P=(u,v)=>s3PlanePts(pl,u,v).map(n=>Math.round(n*10)/10),o=[];
@@ -3208,6 +3210,7 @@ function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data
     <button class="iconbtn ps-ex s3lesb" data-act="s3lesson" aria-label="Guided lesson"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3z"/><path d="M7 8v5c0 1.5 2.5 3 5 3s5-1.5 5-3V8"/></svg><small>LESSON</small></button>
     <button class="iconbtn ps-ex" data-act="s3spin" aria-label="Spin"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><small>${s3.spin?'STOP':'SPIN'}</small></button>
     <button class="iconbtn ps-ex" data-act="s3vid" aria-label="Save spin video"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg><small>VIDEO</small></button>
+    <button class="iconbtn ps-ex" data-act="s3glb" aria-label="Save 3D file for Blender"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><small>3D FILE</small></button>
     <button class="iconbtn ps-ex" data-act="s3png" aria-label="Save image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>PNG</small></button></div>
   <div class="tr-main"><div class="tr-rail">
     <button class="tr-col" data-act="s3col" aria-label="Change color" style="background:${s3.color}"></button>
@@ -3353,6 +3356,27 @@ function s3GLSync(){const G=s3.gl;s3GLGrid();const live=new Set();
     if(!e){const m=s3GLStroke(st,sel);if(!m)return;G.ink.add(m);e={key,mesh:m};G.cache.set(st,e)}live.add(st)});
   G.cache.forEach((e,st)=>{if(!live.has(st)){G.ink.remove(e.mesh);e.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});G.cache.delete(st)}});
   if(s3GLCam())G.R.render(G.sc,G.cam)}
+/* ---------- v73: projects gallery, project files, GLB export ---------- */
+const S3PK='ps-s3-projects';
+function s3Projects(){try{return JSON.parse(localStorage.getItem(S3PK)||'[]')}catch(e){return []}}
+function s3PutProjects(a){try{localStorage.setItem(S3PK,JSON.stringify(a));return true}catch(e){toast('Storage is full. Delete an old drawing or save it as a file.');return false}}
+function s3Migrate(){const a=s3Projects();if(!a.length&&S.s3d&&S.s3d.strokes&&S.s3d.strokes.length){a.push({id:'p'+Date.now(),name:'My first 3D sketch',updated:Date.now(),strokes:S.s3d.strokes,layers:S.s3d.layers||[{id:1,name:'Layer 1',vis:true}]});s3PutProjects(a)}return a}
+function s3Gallery(){if(!studioGate('s3d','3D Sketch'))return;if(s3&&s3.gl)s3GLDispose();s3=null;s3Migrate();view={name:'s3gal'};track('s3d/gallery');render(true)}
+function vS3Gal(){const a=s3Projects().sort((x,y)=>y.updated-x.updated);
+  return `<div class="tr ps s3g"><div class="tr-top"><button class="iconbtn" data-act="s3galx" aria-label="Back to Studio">${I.x}</button><b class="s3g-t">3D Sketch</b><label class="btn ghost small s3imp">Open file<input type="file" id="s3file" accept=".json,.ps3d,application/json" hidden></label></div>
+  <div class="s3g-grid"><button class="s3g-new" data-act="s3new"><span>+</span>New drawing</button><button class="s3g-new s3g-les" data-act="s3newles"><span>🎓</span>Lesson: Car in 3D</button>
+  ${a.map(p=>`<div class="s3g-card"><button class="s3g-open" data-act="s3popen" data-id="${p.id}">${p.thumb?`<img src="${p.thumb}" alt="">`:'<i class="s3g-empty">3D</i>'}<b>${esc(p.name)}</b><small>${new Date(p.updated).toLocaleDateString()}</small></button>
+    <div class="s3g-act"><button data-act="s3pren" data-id="${p.id}" aria-label="Rename">✎</button><button data-act="s3pdup" data-id="${p.id}" aria-label="Duplicate">⧉</button><button data-act="s3pfile" data-id="${p.id}" aria-label="Save as file">⇩</button><button data-act="s3pdel" data-id="${p.id}" aria-label="Delete">🗑</button></div></div>`).join('')}</div>
+  <p class="ps-hint">Your drawings are saved on this device. Use ⇩ to keep a copy as a file (for another phone, Google Drive or email) and “Open file” to load it again.</p></div>`}
+function s3GalInit(){const f=document.getElementById('s3file');if(f)f.onchange=async()=>{const fl=f.files&&f.files[0];if(!fl)return;try{const d=JSON.parse(await fl.text());if(!d||!Array.isArray(d.strokes))throw 0;const a=s3Projects();a.push({id:'p'+Date.now(),name:(d.name||fl.name.replace(/\.[^.]+$/,'')).slice(0,40),updated:Date.now(),strokes:d.strokes,layers:d.layers||[{id:1,name:'Layer 1',vis:true}],thumb:d.thumb||''});if(s3PutProjects(a)){toast('Drawing opened');render()}}catch(e){toast('This file is not a 3D Sketch drawing')}}}
+function s3OpenProj(id,les){const a=s3Projects();let p=a.find(x=>x.id===id);if(!p){p={id:'p'+Date.now(),name:les?'Car lesson':'Drawing '+(a.length+1),updated:Date.now(),strokes:[],layers:[{id:1,name:'Layer 1',vis:true}]};a.push(p);s3PutProjects(a)}
+  S.s3d={strokes:p.strokes,layers:p.layers};s3Open();if(s3){s3.pid=p.id;s3.pname=p.name;if(les)s3LesStart()}}
+function s3SaveProj(thumb){if(!s3||!s3.pid)return;const a=s3Projects(),p=a.find(x=>x.id===s3.pid);if(!p)return;p.strokes=s3.strokes.map(({c,w,p,br,f,L})=>({c,w,p,br,f,L}));p.layers=s3.layers;p.updated=Date.now();if(thumb)p.thumb=thumb;s3PutProjects(a)}
+function s3Thumb(){try{if(s3.gl){s3GLSync();const cw=s3.gl.R.domElement,c=document.createElement('canvas');c.width=240;c.height=180;const x=c.getContext('2d'),sw=cw.width,sh=cw.height,sc=Math.min(sw/400,sh/300);x.fillStyle='#fff';x.fillRect(0,0,240,180);x.drawImage(cw,(sw-400*sc)/2,(sh-300*sc)/2,400*sc,300*sc,0,0,240,180);return c.toDataURL('image/jpeg',.7)}}catch(e){}return ''}
+function s3FileOf(p){psDownload(new Blob([JSON.stringify({app:'perspective-sketch-3d',v:1,name:p.name,strokes:p.strokes,layers:p.layers,thumb:p.thumb||''})],{type:'application/json'}),(p.name||'3d-sketch').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'.ps3d.json');track('s3d/file')}
+let gltfP=null;function loadGLTF(){if(window.THREE&&THREE.GLTFExporter)return Promise.resolve();if(gltfP)return gltfP;gltfP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/GLTFExporter-r128.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});return gltfP}
+async function s3GLB(){if(!s3||!s3.gl){toast('3D export needs WebGL');return}toast('Preparing 3D file…');try{await loadGLTF();s3GLSync();const T=s3.gl.T,ex=new T.GLTFExporter(),root=new T.Group();root.name=s3.pname||'3D Sketch';root.add(s3.gl.ink.clone(true));
+  ex.parse(root,res=>{psDownload(new Blob([res],{type:'model/gltf-binary'}),((s3.pname||'3d-sketch').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'3d-sketch')+'.glb');toast('3D file saved (.glb). Open it in Blender.');track('s3d/glb')},{binary:true})}catch(e){toast('Could not make the 3D file')}}
 function s3SpinTick(){if(!s3||!s3.spin||view.name!=='s3d')return;s3.yaw+=.012;s3Paint();requestAnimationFrame(s3SpinTick)}
 async function s3Video(){if(!window.MediaRecorder){toast('Video is not supported in this browser');return}if(s3.rec)return;
   const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}});if(!mt){toast('Video is not supported here');return}
@@ -3909,8 +3933,17 @@ document.addEventListener('click',e=>{
   if(a==='pscol'){ps.color=TR_COLS[(TR_COLS.indexOf(ps.color)+1)%TR_COLS.length];el.style.background=ps.color;return}
   if(a==='psexport'){if(!proGate('psx','Save as image'))return;psExport();return}
   if(a==='pssvg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG();return}
-  if(a==='s3open'){s3Open();return}
-  if(a==='s3close'){if(s3){s3.spin=false;s3GLDispose()}s3Save();s3=null;psOpen();return}
+  if(a==='s3open'){s3Gallery();return}
+  if(a==='s3close'){if(s3){s3.spin=false;s3Save();s3SaveProj(s3Thumb());s3GLDispose()}s3=null;s3Gallery();return}
+  if(a==='s3galx'){s3=null;psOpen();return}
+  if(a==='s3new'){s3OpenProj(null,false);return}
+  if(a==='s3newles'){s3OpenProj(null,true);return}
+  if(a==='s3popen'){s3OpenProj(el.dataset.id,false);return}
+  if(a==='s3pren'){const a2=s3Projects(),p=a2.find(x=>x.id===el.dataset.id);if(!p)return;const n=prompt('Name this drawing',p.name);if(n&&n.trim()){p.name=n.trim().slice(0,40);s3PutProjects(a2);render()}return}
+  if(a==='s3pdup'){const a2=s3Projects(),p=a2.find(x=>x.id===el.dataset.id);if(!p)return;a2.push(Object.assign(JSON.parse(JSON.stringify(p)),{id:'p'+Date.now(),name:p.name+' copy',updated:Date.now()}));s3PutProjects(a2);render();return}
+  if(a==='s3pfile'){const p=s3Projects().find(x=>x.id===el.dataset.id);if(p)s3FileOf(p);return}
+  if(a==='s3pdel'){const id=el.dataset.id;if(el.dataset.arm!=='1'){el.dataset.arm='1';el.textContent='Sure?';setTimeout(()=>{if(el.isConnected){el.dataset.arm='';el.textContent='🗑'}},2500);return}s3PutProjects(s3Projects().filter(x=>x.id!==id));render();toast('Drawing deleted');return}
+  if(a==='s3glb'){s3GLB();return}
   if(a==='s3undo'){if(s3&&s3.undo.length){s3.strokes=JSON.parse(s3.undo.pop());s3.sel=[];s3Paint();s3Save()}return}
   if(a==='s3plane'){s3.plane=el.dataset.p;render();return}
   if(a==='s3tool'){s3.tool=el.dataset.t;if(s3.tool!=='select'&&s3.tool!=='move')s3.sel=[];render();return}
