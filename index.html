@@ -2992,7 +2992,10 @@ function trRegions(l){return new Promise(res=>{try{
     const mask=new Uint8Array(N);let count=0;good.forEach(r=>r.px.forEach(j=>{mask[j]=1;count++}));
     const o=document.createElement('canvas');o.width=W*2;o.height=H*2;const ox=o.getContext('2d'),od=ox.createImageData(W*2,H*2);
     for(let j=0;j<N;j++){if(!mask[j])continue;const xx=j%W,yy=(j/W)|0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const X=xx*2+a,Y=yy*2+b,q=(Y*W*2+X)*4,on=((X>>3)+(Y>>3))%2;od.data[q]=on?106:169;od.data[q+1]=on?139:188;od.data[q+2]=on?216:235;od.data[q+3]=170}}
-    ox.putImageData(od,0,0);res({mask,count,img:o.toDataURL()})};
+    ox.putImageData(od,0,0);
+    const mk=document.createElement('canvas');mk.width=W;mk.height=H;const mx=mk.getContext('2d'),md=mx.createImageData(W,H);
+    for(let j=0;j<N;j++){let on=mask[j];if(!on){const xx=j%W;on=(xx>0&&mask[j-1])||(xx<W-1&&mask[j+1])||(j>=W&&mask[j-W])||(j<N-W&&mask[j+W])}const v=on?255:0;md.data[j*4]=v;md.data[j*4+1]=v;md.data[j*4+2]=v;md.data[j*4+3]=255}
+    mx.putImageData(md,0,0);res({mask,count,img:o.toDataURL(),mimg:mk.toDataURL()})};
   im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(sv))}catch(e){res(null)}})}
 function trColorCov(){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.lineCap='round';x.lineJoin='round';x.strokeStyle='#000';x.fillStyle='#000';
   tr.strokes.filter(st=>st.cs).forEach(st=>{x.lineWidth=st.w;x.beginPath();x.moveTo(st.pts[0][0],st.pts[0][1]);if(st.pts.length===1)x.lineTo(st.pts[0][0]+.1,st.pts[0][1]);st.pts.forEach(p=>x.lineTo(p[0],p[1]));x.stroke()});
@@ -3008,6 +3011,7 @@ function trScore(){if(trIsColor()){return {cov:trColorCov(),off:0}}
   return {cov:tot?hit/tot:1,off:ink?off/ink:0}}
 function trPath(st){return st.pts.length===1?`M${st.pts[0][0].toFixed(1)} ${st.pts[0][1].toFixed(1)}l0.01 0`:'M'+st.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}
 const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Fill the checkered parts with any colors you like.':'Fill the checkered areas. Pick colors with the dot on the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
+const trFix=h=>h.replace('<svg ',`<svg x="0" y="0" width="${W}" height="${H}" `);
 function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   const IC={ruler:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>',erase:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg>',eye:'<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',redo:'<svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg>',menu:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',rot:'<svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M20 8a8 8 0 0 1-3 10M4 16A8 8 0 0 1 7 6"/></svg>',info:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'};
   const tools=`<div class="tr-rail">
@@ -3015,9 +3019,10 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <label class="tr-size" aria-label="Brush size"><input type="range" id="trsize" min="${col?4:1}" max="${col?18:6}" step=".5" value="${tr.size}"></label>
     <button class="tr-tool${tr.tool==='pen'?' on':''}" data-act="trtool" data-t="pen" aria-label="Pen">${I.pencil}</button>
     ${col?'':`<button class="tr-tool${tr.ruler?' on':''}" data-act="trruler" aria-label="Ruler: straight lines">${IC.ruler}</button>`}
-    <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser">${IC.erase}</button></div>`;
-  const board=col?`<image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink"></g><g class="tr-lines">${art(l,l.steps.length-1,'color')}</g>`
-   :`<g class="tr-ref">${tr.s>0?art(l,tr.s-1,'thumb'):''}</g>
+    <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser">${IC.erase}</button>
+    <button class="tr-tool tr-fit" data-act="trfit" aria-label="Zoom out to the whole page"${tr.vb?'':' hidden'}><svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M7 10h6"/></svg></button></div>`;
+  const board=col?`<defs><mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs><image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g>`
+   :`<g class="tr-ref">${tr.s>0?trFix(art(l,tr.s-1,'thumb')):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
       <g id="trink"></g><g id="trdemo"></g>`;
@@ -3030,7 +3035,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="tbtn" data-act="trmenu" aria-label="More options">${IC.menu}</button>
     <div class="tr-menu" id="trmenu" hidden><button data-act="trpaper">Draw on my own paper</button><button data-act="trgoal2">Show the finished drawing</button><button data-act="trsound">${S.voice===false?'Turn voice on':'Turn voice off'}</button></div></div>
   <div class="tr-main">
-    <div class="tr-board"><svg id="trsvg" viewBox="0 0 ${W} ${H}" aria-label="Drawing board">${board}</svg></div>
+    <div class="tr-board"><svg id="trsvg" viewBox="${tr.vb?tr.vb.join(' '):`0 0 ${W} ${H}`}" aria-label="Drawing board">${board}</svg></div>
     <div class="tr-card${tr.info?' open':''}"><button class="tr-cardh" data-act="trinfo" aria-expanded="${tr.info?'true':'false'}"><b>${esc(st.title)}</b>${IC.info}</button>
       <div class="tr-more"><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}</div></div>
     <button class="tr-goal" data-act="trgoal" aria-label="Show the finished drawing">${art(l,l.steps.length-1,'thumb')}</button>
@@ -3041,7 +3046,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="tr-rot" data-act="trrot">${IC.rot}<span>Turn sideways for a bigger page</span></button>
   </div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
-  const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>st.cs).concat(tr.strokes.filter(st=>!st.cs));
+  const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>!st.cs);
   g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':''}/>`).join('');
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
@@ -3066,12 +3071,20 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   const pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [Math.max(0,Math.min(W,q.x)),Math.max(0,Math.min(H,q.y))]};
   let cur=null;
   const eraseAt=p=>{const n0=tr.strokes.length;tr.strokes=tr.strokes.filter(st=>(col?!st.cs:false)||!(trDense(st).some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<(col?st.w/2+4:8))));if(tr.strokes.length!==n0){tr.clean=false;trPaint()}};
-  sv.onpointerdown=e=>{e.preventDefault();try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
+  const ptrs=new Map();let pinch=null;
+  const vbNow=()=>tr.vb?tr.vb.slice():[0,0,W,H];
+  const setVB=vb=>{let [x,y,w,h]=vb;w=Math.max(W/6,Math.min(W,w));h=w*H/W;x=Math.max(0,Math.min(W-w,x));y=Math.max(0,Math.min(H-h,y));tr.vb=(w>=W-.5)?null:[x,y,w,h];sv.setAttribute('viewBox',(tr.vb||[0,0,W,H]).join(' '));const f=document.querySelector('.tr-fit');if(f)f.hidden=!tr.vb};
+  const geo=vb=>{const r=sv.getBoundingClientRect(),sc=Math.min(r.width/vb[2],r.height/vb[3]);return {sc,ox:r.left+(r.width-vb[2]*sc)/2,oy:r.top+(r.height-vb[3]*sc)/2}};
+  const zoomAt=(cx,cy,f,vb0,cx1,cy1)=>{const g=geo(vb0),wx=vb0[0]+(cx-g.ox)/g.sc,wy=vb0[1]+(cy-g.oy)/g.sc,w1=Math.max(W/6,Math.min(W,vb0[2]*f)),h1=w1*H/W,g1=geo([0,0,w1,h1]);setVB([wx-((cx1!=null?cx1:cx)-g1.ox)/g1.sc,wy-((cy1!=null?cy1:cy)-g1.oy)/g1.sc,w1,h1])};
+  sv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY>0?1.15:1/1.15,vbNow())};
+  const startPinch=()=>{const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,vb:vbNow()};
+    if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0)tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()};
+  sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size>=2){startPinch();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
     cur={c:tr.color,w:+tr.size,pts:[p],cs:col};tr.strokes.push(cur);trPaint()};
-  sv.onpointermove=e=>{if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
+  sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
-  sv.onpointerup=sv.onpointercancel=()=>{if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
+  sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=ptrs.size?pinch:null;if(!ptrs.size)pinch=null;return}if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
       const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;cur=null;trPaint();if(was&&was.bad)trMistake(was)};
   const sz=document.getElementById('trsize');if(sz)sz.oninput=()=>{tr.size=+sz.value};
   trPaint()}
@@ -3152,6 +3165,7 @@ document.addEventListener('click',e=>{
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
   if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',ruler:true,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
+  if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
   if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
   if(a==='trsound'){S.voice=S.voice===false?true:false;save();if(S.voice===false&&trAud)try{trAud.pause()}catch(e){}hush&&!S.voice&&hush();el.textContent=S.voice===false?'Turn voice on':'Turn voice off';return}
