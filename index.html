@@ -1401,6 +1401,11 @@ body.kid .tre{font-family:"Baloo 2",var(--body)}
  .tr2 .tr-watchf{left:180px;bottom:20px}
  .tr2 .tr-msg{left:calc(50% + 150px)}
 }
+
+.tr-tg line.tg-g{stroke:#9DBCE6;stroke-width:1.4;stroke-dasharray:4 4}
+.tr-tg line.tg-i{stroke:#12283E;stroke-opacity:.5;stroke-width:2;stroke-dasharray:6 5}
+.tr-leg{display:flex;align-items:center;gap:6px;font-size:12px!important;color:#5E6B7A;flex-wrap:wrap}
+.tr-leg i{display:inline-block;width:22px;height:0;border-top:2px dashed #9DBCE6}.tr-leg i.lg-i{border-top:3px dashed #12283E;margin-left:8px}
 </style>
 </head>
 <body>
@@ -2966,7 +2971,7 @@ const trN=()=>tr.l.steps.length+(tr.reg&&tr.reg.count?1:0);
 const trIsColor=()=>tr.reg&&tr.reg.count&&tr.s===tr.l.steps.length;
 function trTargets(l,s){const out=[];if(!l.steps[s])return out;
   for(const sh of l.steps[s].shapes){
-    if(sh.t==='l'&&sh.k!=='erase')out.push([sh.a,sh.b]);
+    if(sh.t==='l'&&sh.k!=='erase')out.push([sh.a,sh.b,(sh.k==='guide'||sh.auto)?'g':'i']);
     else if(sh.t==='e'){const [cx,cy]=sh.c,N=28,pts=[];const a0=sh.half==='top'?Math.PI:0,a1=sh.half?(sh.half==='top'?2*Math.PI:Math.PI):2*Math.PI;
       for(let k=0;k<=N;k++){const t=a0+(a1-a0)*k/N;pts.push([cx+sh.rx*Math.cos(t),cy+sh.ry*Math.sin(t)])}
       for(let k=0;k<N;k++)out.push([pts[k],pts[k+1]])}}
@@ -3023,7 +3028,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="tr-tool tr-fit" data-act="trfit" aria-label="Zoom out to the whole page"${tr.vb?'':' hidden'}><svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M7 10h6"/></svg></button></div>`;
   const board=col?`<defs><mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs><image href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g>`
    :`<g class="tr-ref">${tr.s>0?trFix(art(l,tr.s-1,'thumb')):''}</g>
-      <g class="tr-tg">${trTargets(l,tr.s).map(([a,b])=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
+      <g class="tr-tg">${trTargets(l,tr.s).map(([a,b,k])=>`<line class="${k==='g'?'tg-g':'tg-i'}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase').map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
       <g id="trink"></g><g id="trdemo"></g>`;
   return `<div class="tr tr2${col?' trcolor':''}" id="tr">
@@ -3037,7 +3042,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   <div class="tr-main">
     <div class="tr-board"><svg id="trsvg" viewBox="${tr.vb?tr.vb.join(' '):`0 0 ${W} ${H}`}" aria-label="Drawing board">${board}</svg></div>
     <div class="tr-card${tr.info?' open':''}"><button class="tr-cardh" data-act="trinfo" aria-expanded="${tr.info?'true':'false'}"><b>${esc(st.title)}</b>${IC.info}</button>
-      <div class="tr-more"><p>${esc(st.text)}</p>${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}</div></div>
+      <div class="tr-more"><p>${esc(st.text)}</p>${col?'':`<p class="tr-leg"><i class="lg-g"></i>${isKid()?'helper line (soft)':'helper line, light'}<i class="lg-i"></i>${isKid()?'real line':'final line'}</p>`}${st.tip?`<p class="tr-tip">${esc(st.tip)}</p>`:''}</div></div>
     <button class="tr-goal" data-act="trgoal" aria-label="Show the finished drawing">${art(l,l.steps.length-1,'thumb')}</button>
     ${tools}
     ${col?'':`<button class="tr-watchf" data-act="trwatch" aria-label="Watch how to draw this step">${IC.eye}</button>`}
@@ -3047,7 +3052,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   </div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
   const ord=col?tr.strokes.filter(st=>st.cs):tr.strokes.filter(st=>!st.cs);
-  g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':''}/>`).join('');
+  g.innerHTML=ord.map(st=>`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"`:''}/>`).join('');
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
   const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
@@ -3085,7 +3090,7 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=ptrs.size?pinch:null;if(!ptrs.size)pinch=null;return}if(cur&&!cur.erase&&!col){const all=trAllTargets(tr.l,tr.s);if(all.length){const P=trDense(cur);
-      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;cur=null;trPaint();if(was&&was.bad)trMistake(was)};
+      const off=P.filter(p=>!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6)).length/P.length;if(off>.4){cur.bad=true;tr.clean=false;if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}}}const was=cur;if(was&&!was.erase&&!col&&!was.bad){const tg=trTargets(tr.l,tr.s);if(tg.length){const P=trDense(was);let best=null,bd=1e9;tg.forEach(t=>{const d=P.reduce((s,p)=>s+segDist(p,t[0],t[1]),0)/P.length;if(d<bd){bd=d;best=t}});if(best&&best[2]==='g')was.g=true}was.step=tr.s}cur=null;trPaint();if(was&&was.bad)trMistake(was)};
   const sz=document.getElementById('trsize');if(sz)sz.oninput=()=>{tr.size=+sz.value};
   trPaint()}
 /* v38: guided drawing: watch demo, goal card, spoken hints on mistakes */
