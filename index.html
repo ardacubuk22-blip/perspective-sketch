@@ -164,6 +164,7 @@ body.kid #tab-talk{display:none}
 .tavb span{font-size:12px;font-weight:700}.tavb.on{border-color:#1D2B4F;background:#FFE066;box-shadow:0 3px 0 #1D2B4F}
 .tav-grid .tav{width:56px;height:56px}
 .pl{display:inline-flex;vertical-align:middle;margin-left:4px;width:18px;height:18px;border-radius:50%;background:#FFB627;align-items:center;justify-content:center}.pl-ico{width:11px;height:11px;fill:none;stroke:#12283E;stroke-width:2.6;stroke-linecap:round}.br-b{position:relative}.br-b .pl{position:absolute;top:6px;right:6px;margin:0}.pw-ok{background:#E8F8E4;color:#1F7A2E;font-weight:700;border-radius:14px;padding:12px;text-align:center}
+.ps .tr-main{display:flex;flex-direction:column;gap:8px;padding:8px 10px}.ps .tr-rail{flex-direction:row;flex-wrap:wrap;justify-content:center;align-self:stretch;padding:8px;gap:10px}.ps .tr-board{flex:1;min-height:0}@media (orientation:landscape){.ps .tr-main{flex-direction:row}.ps .tr-rail{flex-direction:column;flex-wrap:nowrap;align-self:flex-start}}.ps-chips{flex:1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.ps-chip{border:1.5px solid #D5DCE6;background:#fff;border-radius:999px;padding:7px 12px;font:700 14px var(--body);color:#12283E;display:inline-flex;align-items:center}.ps-chip.on{background:#12283E;color:#fff;border-color:#12283E}.ps-hint{margin:0;padding:6px 14px 12px;text-align:center;font-size:13px;color:#5B6B80}.ps-vp{cursor:grab}.ps-card{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#F3EEFF,#E6FAF7);border-radius:20px;padding:14px;margin:12px 0;cursor:pointer;border:1.5px solid #E0D6FA}.ps-card h3{margin:2px 0;font-size:17px}.ps-card .fine2{margin:0}.ps-card-art{flex:none;width:110px;height:64px;border-radius:12px;overflow:hidden;background:#fff}.ps-card-art svg{width:100%;height:100%}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2817,7 +2818,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}${isKid()?'Have a code? Ask a grown-up':'Have a code from Instagram?'}</button>`:'';
-  const fresh=!Object.keys(S.done||{}).length;return header()+warn+(fresh?'':todayStrip()+installCard())+hero+(fresh?'':mission)+units+code;
+  const fresh=!Object.keys(S.done||{}).length;return header()+warn+(fresh?'':todayStrip()+studioCard()+installCard())+hero+(fresh?'':mission)+units+code;
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
 function levelOf(l){const n=vpCount(l);if(l.lv===2&&n<2)return {k:2,t:'Intermediate',kt:'Medium',p:n+'-point'};return n>=3?{k:3,t:'Advanced',kt:'Hard',p:'3-point'}:n===2?{k:2,t:'Intermediate',kt:'Medium',p:'2-point'}:{k:1,t:'Beginner',kt:'Easy',p:'1-point'}}
@@ -2959,12 +2960,12 @@ function vProfile(){
   <section class="panel"><h3>Reset</h3><p class="fine2">Progress is saved on this device only.</p>
   <button class="btn ghost" data-act="reset">${resetArm?'Tap again to erase all progress':'Reset progress'}</button></section>`;
 }
-const PW_WHY={'br-ink':'Unlock the Ink brush','br-marker':'Unlock the Marker','br-charcoal':'Unlock Charcoal',tex:'Unlock textures and trees','3d':'Paint your drawing in 3D'};
+const PW_WHY={ps2:'Unlock 2-point perspective',ps3:'Unlock 3-point perspective',psx:'Save your drawings as images','br-ink':'Unlock the Ink brush','br-marker':'Unlock the Marker','br-charcoal':'Unlock Charcoal',tex:'Unlock textures and trees','3d':'Paint your drawing in 3D'};
 function paywall(why){
   return `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pw-title" data-stop="1">
   <div class="sheet-top"><div><p class="eyebrow">Perspective Pro</p><h2 id="pw-title">${PW_WHY[why]||'Draw anything in perspective'}</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">${I.x}</button></div>
   <div class="cmp"><div class="cmp-col"><p class="eyebrow">Free</p><ul><li>${PATH().filter(l=>!l.pro).length} lessons${isKid()?'':' (Unit 1 + the two-point box)'}</li><li>${LIB.filter(l=>!l.pro).length} studio drawings</li><li>Challenge days 1–7</li><li>Daily mission and badges</li><li>Send drawings to Arda</li></ul></div>
-  <div class="cmp-col pro"><p class="eyebrow">Pro adds</p><ul><li>All ${PATH().length} lessons${isKid()?'':', up to three-point'}</li><li>All ${LIB.length} studio drawings</li><li>All 30 challenge days</li><li>New lessons every week</li><li>Printable practice sheets (PDF)</li><li>Pro brushes: ink, marker, charcoal</li><li>Textures and trees for coloring</li><li>Paint your drawing in 3D</li></ul></div></div>
+  <div class="cmp-col pro"><p class="eyebrow">Pro adds</p><ul><li>All ${PATH().length} lessons${isKid()?'':', up to three-point'}</li><li>All ${LIB.length} studio drawings</li><li>All 30 challenge days</li><li>New lessons every week</li><li>Printable practice sheets (PDF)</li><li>Pro brushes: ink, marker, charcoal</li><li>Textures and trees for coloring</li><li>Paint your drawing in 3D</li><li>Perspective Studio: 2- and 3-point grids, save as image</li></ul></div></div>
   <div class="plans"><button class="planopt" aria-pressed="true" data-act="plan"><span class="save">Save 50%</span><small>Yearly</small><b>$29.99</b><small>$2.50 / month</small></button><button class="planopt" aria-pressed="false" data-act="plan"><small>Monthly</small><b>$4.99</b><small>billed monthly</small></button></div>
   ${S.waitlist?`<p class="pw-ok">You are on the list. We will tell you first when Pro opens.</p>`:`<button class="btn primary wide" data-act="gopro">Get Pro</button>`}
   ${!S.trialCode&&!S.pro?`<div style="display:flex;flex-direction:column;gap:8px"><p style="font-size:14px;font-weight:600">Have a code? Get 15 days free</p>${codeBox()}</div>`:''}
@@ -2982,14 +2983,73 @@ function render(scrollTop,quiet){
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
   setTabs(name==='mine'?'profile':name);if(name==='first')document.getElementById('tabs').hidden=true;
-  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
+  if(name==='pstudio')psInit();
   if(name==='trace'){trInit();trStepStart();sfxPreload()}
   if(name==='trend'&&view.stage!==view._sfx){view._sfx=view.stage;sfx(view.stage==='score'?'cheer':view.stage==='streak'?'chime':'')}
   if(scrollTop)window.scrollTo(0,0);
 }
+/* ---------- v58: Perspective Studio (free drawing with a perspective grid + smart ruler) ---------- */
+let ps=null;
+const PS_VC=['#7B4FD6','#1FA6A0','#2D5BFF'];
+function psDefaults(m){return m===1?{hz:130,vps:[[200,130]]}:m===2?{hz:130,vps:[[30,130],[370,130]]}:{hz:110,vps:[[10,110],[390,110],[200,420]]}}
+function psOpen(){const m=S.psMode&&(S.psMode===1||isPro())?S.psMode:1;ps={mode:m,...psDefaults(m),strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'snap',guides:true,dens:16,drag:null};track('studio/open');view={name:'pstudio'};render(true)}
+function psGuides(){if(!ps.guides)return '';const o=[`<line x1="-200" y1="${ps.hz}" x2="600" y2="${ps.hz}" stroke="#E8438A" stroke-width=".9" opacity=".7"/>`];
+  ps.vps.forEach(([vx,vy],k)=>{const n=ps.dens;for(let i=0;i<n;i++){const a=i/n*2*Math.PI;o.push(`<line x1="${vx}" y1="${vy}" x2="${(vx+900*Math.cos(a)).toFixed(1)}" y2="${(vy+900*Math.sin(a)).toFixed(1)}" stroke="${PS_VC[k]}" stroke-width=".6" opacity=".45"/>`)}});
+  if(ps.mode<3)for(let x=20;x<400;x+=40)o.push(`<line x1="${x}" y1="0" x2="${x}" y2="300" stroke="#9AA6B8" stroke-width=".4" opacity=".35" stroke-dasharray="2 4"/>`);
+  return o.join('')}
+function psHandles(){return ps.vps.map(([x,y],k)=>`<g class="ps-vp" data-k="${k}"><circle cx="${x}" cy="${y}" r="11" fill="${PS_VC[k]}" opacity=".18"/><circle cx="${x}" cy="${y}" r="5" fill="${PS_VC[k]}"/><text x="${x+8}" y="${y-8}" font-size="9" font-weight="700" fill="${PS_VC[k]}">VP${k+1}</text></g>`).join('')}
+function psStrokeSvg(st){return st.erase?'':`<path d="${trPath(st)}" ${brushAttr({br:st.br,c:st.c,w:st.w})} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}
+function vPS(){const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}" data-act="psmode" data-m="${m}">${t}${m>1?proLock('ps'+m):''}</button>`;
+  return `<div class="tr ps" id="ps">
+  <div class="tr-top"><button class="iconbtn" data-act="psclose" aria-label="Close">${I.x}</button>
+    <button class="iconbtn" data-act="psundo" aria-label="Undo">${I.replay}</button>
+    <div class="ps-chips">${chip(1,'1-point')}${chip(2,'2-point')}${chip(3,'3-point')}</div>
+    <button class="iconbtn" data-act="psexport" aria-label="Save as image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button></div>
+  <div class="tr-main"><div class="tr-rail">
+    <button class="tr-col" data-act="pscol" aria-label="Change color" style="background:${ps.color}"></button>
+    <label class="tr-size" aria-label="Brush size"><input type="range" id="pssize" min="1" max="6" step=".5" value="${ps.size}"></label>
+    <button class="tr-tool${ps.tool==='snap'?' on':''}" data-act="pstool" data-t="snap" aria-label="Perspective ruler"><svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+    <button class="tr-tool${ps.tool==='pen'?' on':''}" data-act="pstool" data-t="pen" aria-label="Freehand">${I.pencil}</button>
+    <button class="tr-tool${ps.tool==='erase'?' on':''}" data-act="pstool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button>
+    <button class="tr-tool${ps.guides?' on':''}" data-act="psguides" aria-label="Show guide lines"><svg class="ico" viewBox="0 0 24 24"><path d="M12 12L2 6M12 12L2 18M12 12l10-6M12 12l10 6M2 12h20"/></svg></button></div>
+    <div class="tr-board"><svg id="pssvg" viewBox="-40 -40 480 380" aria-label="Perspective drawing board"><defs>${trFxDefs()}</defs>
+      <rect x="0" y="0" width="400" height="300" fill="#fff" stroke="#D5DCE6"/>
+      <g id="psg">${psGuides()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div></div>
+  <p class="ps-hint">${ps.tool==='snap'?'Drag to draw. Lines snap toward the vanishing points. Move a VP by dragging its dot.':ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for straight lines.':'Rub over a line to erase it.'}</p></div>`}
+function psPaint(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('');const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
+function psSnap(a,p){const dx=p[0]-a[0],dy=p[1]-a[1],len=Math.hypot(dx,dy);if(len<4)return p;
+  const dirs=ps.vps.map(v=>{const ux=v[0]-a[0],uy=v[1]-a[1],l=Math.hypot(ux,uy)||1;return [ux/l,uy/l]});
+  if(ps.mode<3)dirs.push([0,1]);if(ps.mode===1)dirs.push([1,0]);
+  let best=null,bc=Math.cos(14*Math.PI/180);
+  dirs.forEach(([ux,uy])=>{const c=Math.abs((dx*ux+dy*uy)/len);if(c>bc){bc=c;best=[ux,uy]}});
+  if(!best)return p;const t=dx*best[0]+dy*best[1];return [a[0]+best[0]*t,a[1]+best[1]*t]}
+function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
+  const pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [q.x,q.y]};
+  let cur=null;
+  const eraseAt=p=>{const n0=ps.strokes.length;ps.strokes=ps.strokes.filter(st=>!st.pts.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<8)&&!(st.pts.length===2&&segDist(p,st.pts[0],st.pts[1])<8));if(ps.strokes.length!==n0)psPaint()};
+  sv.onpointerdown=e=>{e.preventDefault();sv.setPointerCapture(e.pointerId);const p=pt(e);
+    const k=ps.vps.findIndex(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<16);
+    if(k>=0){cur={vp:k};return}
+    ps.undo.push(JSON.stringify(ps.strokes));if(ps.undo.length>60)ps.undo.shift();
+    if(ps.tool==='erase'){cur={erase:true};eraseAt(p);return}
+    cur={c:ps.color,w:+ps.size,pts:[p],br:'pen',snap:ps.tool==='snap'};ps.strokes.push(cur);psPaint()};
+  sv.onpointermove=e=>{if(!cur)return;const p=pt(e);
+    if(cur.vp!=null){const v=ps.vps[cur.vp];v[0]=Math.max(-300,Math.min(700,p[0]));v[1]=Math.max(-300,Math.min(700,p[1]));if(ps.mode<3||cur.vp<2){ps.hz=v[1];ps.vps.forEach((w,i)=>{if(ps.mode<3||i<2)w[1]=ps.hz})}psPaint();return}
+    if(cur.erase){eraseAt(p);return}
+    if(cur.snap){cur.pts=[cur.pts[0],psSnap(cur.pts[0],p)]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}psPaint()};
+  sv.onpointerup=sv.onpointercancel=()=>{if(cur&&cur.snap&&cur.pts.length<2)ps.strokes.pop();cur=null;psPaint()};
+  const sz=document.getElementById('pssize');if(sz)sz.oninput=()=>{ps.size=+sz.value};
+  psPaint()}
+function psExport(){const sv=document.getElementById('pssvg');if(!sv)return;
+  const body=`<rect width="400" height="300" fill="#fff"/>${ps.guides?psGuides():''}${ps.strokes.map(psStrokeSvg).join('')}`;
+  const src=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1600" height="1200"><defs>${trFxDefs()}</defs>${body}</svg>`;
+  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=1600;c.height=1200;c.getContext('2d').drawImage(img,0,0);c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='perspective-studio.png';document.body.appendChild(a);a.click();a.remove();toast('Saved to your downloads')},'image/png')};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src);track('studio/export')}
+function studioCard(){return `<section class="ps-card" data-act="pstudio" role="button" tabindex="0"><div class="ps-card-art"><svg viewBox="0 0 120 70" aria-hidden="true">${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=i/12*2*Math.PI;return `<line x1="20" y1="34" x2="${(20+140*Math.cos(a)).toFixed(0)}" y2="${(34+140*Math.sin(a)).toFixed(0)}" stroke="#7B4FD6" stroke-width=".7" opacity=".5"/><line x1="100" y1="34" x2="${(100+140*Math.cos(a)).toFixed(0)}" y2="${(34+140*Math.sin(a)).toFixed(0)}" stroke="#1FA6A0" stroke-width=".7" opacity=".5"/>`}).join('')}<path d="M60 22v34M60 22L36 28M60 22l22 7M60 56L36 48M60 56l22-8M36 28v20M82 29v19" stroke="#12283E" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div><div><p class="eyebrow">New · Perspective Studio</p><h3>Draw anything with a perspective grid</h3><p class="fine2">Place your vanishing points, and every line snaps the right way.</p></div></section>`}
 let toastT;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)}
 const sheet=document.getElementById('sheetwrap');
@@ -3479,6 +3539,14 @@ document.addEventListener('click',e=>{
   if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',brush:S.brush||'pencil',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
+  if(a==='pstudio'){psOpen();return}
+  if(a==='psclose'){ps=null;view={name:'learn'};render(true);return}
+  if(a==='psundo'){if(ps&&ps.undo.length){ps.strokes=JSON.parse(ps.undo.pop());psPaint()}return}
+  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&!proGate('ps'+m,m+'-point perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});ps.strokes=keep;if(m===1||isPro())S.psMode=m;save();render();return}
+  if(a==='pstool'){ps.tool=el.dataset.t;render();return}
+  if(a==='psguides'){ps.guides=!ps.guides;render();return}
+  if(a==='pscol'){ps.color=TR_COLS[(TR_COLS.indexOf(ps.color)+1)%TR_COLS.length];el.style.background=ps.color;return}
+  if(a==='psexport'){if(!proGate('psx','Save as image'))return;psExport();return}
   if(a==='trbropen'){const p=document.getElementById('trbr');if(p)p.hidden=!p.hidden;return}
   if(a==='trbrush'){const bid=el.dataset.t;if(PRO_BR.includes(bid)&&!proGate('br-'+bid,(BRUSH.find(x=>x[0]===bid)||[,bid])[1]))return;tr.brush=bid;if(!PRO_BR.includes(bid)||isPro())S.brush=bid;save();tr.tool='pen';const p=document.getElementById('trbr');if(p)p.hidden=true;document.querySelectorAll('.br-b').forEach(b=>b.classList.toggle('on',b===el));document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));toast(BRUSH.find(x=>x[0]===tr.brush)[1]);return}
   if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
