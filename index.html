@@ -2019,7 +2019,76 @@ function cat(){const hy=48,V=[350,hy],t=.14,d=p=>lerp(p,V,t),w=80;
     {title:'Shade it',text:'Shade the right side and give the top of the head a light tone. Your box cat is ready!',tip:'light comes from the left',shapes:[P([H2,H2b,C2,C]),P([H1,H2,H2b,H1b],'shadeLight')]}
   ]}
 
+function tree(){
+  const box=(x,y,w,h)=>[L([x,y],[x+w,y]),L([x+w,y],[x+w,y+h]),L([x+w,y+h],[x,y+h]),L([x,y+h],[x,y])];
+  const rows=[[20,'v'],[80,'d'],[140,'h'],[200,'s']];
+  const hatch=(x,y,w,h,k)=>{const o=[];
+    if(k==='v')for(let i=1;i<6;i++){const xx=x+i*w/6;o.push(L([xx,y],[xx,y+h]))}
+    if(k==='h')for(let i=1;i<6;i++){const yy=y+i*h/6;o.push(L([x,yy],[x+w,yy]))}
+    if(k==='d')for(let i=-4;i<=8;i++){const sx=x+i*w/6;const ax=Math.max(sx,x),bx=Math.min(sx+h,x+w);if(bx-ax>2)o.push(L([ax,y+h-(ax-sx)],[bx,y+h-(bx-sx)]))}
+    if(k==='s')for(let i=0;i<22;i++){const cx=x+8+((i*37)%(w-16)),cy=y+8+((i*53)%(h-16));o.push(L([cx,cy],[cx+5,cy-4]),L([cx+5,cy-4],[cx+9,cy+1]))}
+    return o};
+  const more=[];const cells=[['wave',110,20],['scale',175,20],['cross',240,20],['zig',305,20],['arc',110,100],['dots',175,100],['stip',240,100],['herr',305,100]];
+  cells.forEach(([k,x,y])=>{const w=55,h=55;more.push(...box(x,y,w,h));
+    if(k==='wave')for(let i=1;i<8;i++){const yy=y+i*h/8;let pr=null;for(let u=0;u<=20;u++){const xx=x+u*w/20,q=[xx,yy+3*Math.sin(u/20*2*Math.PI*2)];if(pr)more.push(L(pr,q));pr=q}}
+    if(k==='scale')for(let r=0;r<6;r++)for(let c=0;c<4;c++){const ax=x+c*w/4+(r%2)*w/8,ay=y+r*h/6;let pr=null;for(let u=0;u<=8;u++){const t=Math.PI*u/8,q=[ax+w/8*Math.cos(t+Math.PI),ay+h/12*Math.sin(t)];if(pr)more.push(L(pr,q));pr=q}}
+    if(k==='cross'){for(let i=1;i<6;i++){const xx=x+i*w/6;more.push(L([xx,y],[xx,y+h]))}for(let i=1;i<6;i++){const yy=y+i*h/6;more.push(L([x,yy],[x+w,yy]))}}
+    if(k==='zig')for(let i=0;i<6;i++){const yy=y+i*h/6;let pr=null;for(let u=0;u<=6;u++){const q=[x+u*w/6,yy+(u%2?-4:0)+(i%2?0:0)];if(pr)more.push(L(pr,q));pr=q}}
+    if(k==='arc')for(let r=1;r<=5;r++){let pr=null;for(let u=0;u<=10;u++){const t=u/10*Math.PI/2,R=r*6;const q=[x+R*Math.cos(t)*0+ (w*0.15*r/5)*0 + w-R*Math.cos(t),y+h-R*Math.sin(t)];if(pr)more.push(L(pr,q));pr=q}}
+    if(k==='dots')for(let i=0;i<40;i++){const u=(i*37)%w,v=(i*53)%h,d=(u/w+v/h)/2;if(d>.2+i%5*.04){const cx2=x+u,cy2=y+v;more.push(L([cx2,cy2],[cx2+.8,cy2+.8]))}}
+    if(k==='stip')for(let i=0;i<60;i++){const u=(i*29)%(w-4)+2,v=(i*43)%(h-4)+2;more.push(L([x+u,y+v],[x+u+.8,y+v+.8]))}
+    if(k==='herr')for(let i=0;i<6;i++){const yy=y+i*h/6;let pr=null;for(let u=0;u<=12;u++){const q=[x+u*w/12,yy+(u%2?-5:0)];if(pr)more.push(L(pr,q));pr=q}}
+  });
+  const cx=200,cy=85,rx=90,ry=55;
+  const inC=(x,y)=>((x-cx)/rx)**2+((y-cy)/ry)**2<.85;
+  const trunk=[L([182,250],[178,160]),L([204,250],[206,160])];
+  const br=[L([190,170],[150,110]),L([198,165],[240,120]),L([192,150],[200,110])];
+  const sub=[L([150,110],[125,80]),L([240,120],[265,92]),L([200,110],[200,70])];
+  const crown=[];{let pr=null;for(let k=0;k<=40;k++){const t=k/40*2*Math.PI,q=[cx+rx*Math.cos(t),cy+ry*Math.sin(t)];if(pr)crown.push(L(pr,q));pr=q}}
+  const leaves=[];for(let i=0;i<30;i++){const a=i*2.39996,r=.35+.6*((i*7)%10)/10,x=cx+Math.cos(a)*rx*r,y=cy+Math.sin(a)*ry*r;leaves.push(L([x,y],[x+6,y-3]),L([x+6,y-3],[x+10,y+1]))}
+  const shade=[];for(let x=140;x<=270;x+=9)for(let y=60;y<=120;y+=9){if(inC(x,y)&&x+y>cx+cy+40)shade.push(L([x,y],[x+7,y+7]))}
+  const shadeT=[];for(let y=180;y<=248;y+=7)shadeT.push(L([200,y],[206,y-6]));
+  const rock=[L([240,250],[250,218]),L([250,218],[272,208]),L([272,208],[300,214]),L([300,214],[316,250])];
+  const rockH=[];for(let x=282;x<=312;x+=7)rockH.push(L([x,250],[x+8,226]));
+  const grass=[];for(let x=30;x<380;x+=14){grass.push(L([x,252],[x-3,243]),L([x+3,252],[x+6,244]))}
+  return [
+    {title:'Hatching practice',text:'Copy the four small boxes. Lines in one direction make a flat shadow. Keep them even and evenly spaced.',tip:'tap the boxes to practise: vertical, diagonal, horizontal, scribble',shapes:[...rows.flatMap(([y,k])=>[...box(20,y,70,40),...hatch(20,y,70,40,k)])]},
+    {title:'More hatch styles',text:'Now try these: wavy lines, scales, crossed lines, zigzags, curved arcs, dots, tiny stipples and herringbone. Each one is a different texture.',tip:'same rule: even spacing, one hand movement per line',shapes:more},
+    {title:'The ground line',text:'Draw one long line across the bottom. The tree stands on it.',tip:'a light guide line',shapes:[L([20,255],[380,255])]},
+    {title:'The trunk',text:'Draw two lines from the ground up. The trunk is wider at the bottom and thinner at the top.',tip:'press a little softer at the top',shapes:trunk},
+    {title:'The branches',text:'From the top of the trunk, draw the big branches going out to the left and right. Then draw two small branches on top.',tip:'branches get thinner as they go out',shapes:[...br,...sub]},
+    {title:'The crown',text:'Draw the round shape of the crown. Then add small loopy strokes inside it for leaves.',tip:'loops, not circles: you can go over the edge a little',shapes:[...crown,...leaves]},
+    {title:'Hatch the shade',text:'Shade the lower right of the crown with short diagonal lines. Add shade on the right side of the trunk too.',tip:'one direction, close together',shapes:[...shade,...shadeT]},
+    {title:'The rock',text:'Draw a rock on the right, with a flat bottom. Hatch the shadow side with diagonal lines.',tip:'the light comes from the top left',shapes:[...rock,...rockH]},
+    {title:'Grass',text:'Draw small grass strokes along the ground line. Keep them short and bunched up.',tip:'the grass sits on the line',shapes:grass}
+  ]}
+function face(){
+  const arc=(cx,cy,rx,ry,a0,a1,N=18)=>{const o=[];let pr=null;for(let k=0;k<=N;k++){const t=a0+(a1-a0)*k/N,q=[cx+rx*Math.cos(t),cy+ry*Math.sin(t)];if(pr)o.push(L(pr,q));pr=q}return o};
+  const PI=Math.PI,cx=200,cy=150;
+  const head=[...arc(cx,cy,70,88,0,2*PI,40)];
+  const guides=[G([cx,40],[cx,262]),G([120,cy-10],[280,cy-10]),Th([cx-36,cy+40],[cx+36,cy+40])];
+  const eyes=[...arc(168,cy-10,15,13,0,2*PI,16),...arc(232,cy-10,15,13,0,2*PI,16)];
+  const pupils=[...arc(172,cy-9,5,5,0,2*PI,8),...arc(228,cy-9,5,5,0,2*PI,8)];
+  const brows=[...arc(168,cy-26,17,9,PI*1.1,PI*1.9,8),...arc(232,cy-26,17,9,PI*1.1,PI*1.9,8)];
+  const nose=[L([cx,cy-2],[cx-6,cy+22]),L([cx-6,cy+22],[cx+3,cy+24])];
+  const mouth=[...arc(cx,cy+42,22,11,PI*.1,PI*.9,10)];
+  const ears=[...arc(131,cy,10,18,PI*.5,PI*1.5,8),...arc(269,cy,10,18,-PI*.5,PI*.5,8)];
+  const hair=[...arc(cx,cy-12,76,86,PI*1.02,PI*1.98,22),L([cx-70,cy-30],[cx-50,cy-60]),L([cx-50,cy-60],[cx-10,cy-74]),L([cx-10,cy-74],[cx+30,cy-76]),L([cx+30,cy-76],[cx+68,cy-52]),L([cx+68,cy-52],[cx+74,cy-24])];
+  const bangs=[L([cx-60,cy-44],[cx-34,cy-60]),L([cx-34,cy-60],[cx-4,cy-52]),L([cx-4,cy-52],[cx+40,cy-62]),L([cx+40,cy-62],[cx+62,cy-40])];
+  const cheeks=[L([140,cy+22],[150,cy+16]),L([146,cy+26],[156,cy+20]),L([250,cy+16],[260,cy+22]),L([244,cy+20],[254,cy+26])];
+  const glasses=[...arc(168,cy-10,22,18,0,2*PI,20),...arc(232,cy-10,22,18,0,2*PI,20),L([190,cy-10],[210,cy-10])];
+  return [
+    {title:'Head and guide lines',text:'Draw an oval for the head. Then draw a soft line down the middle, a soft line across the middle for the eyes, and a small line lower for the mouth.',tip:'the eyes sit in the middle of the head, not near the top',shapes:[...head,...guides]},
+    {title:'The eyes',text:'Draw two round eyes on the middle line, with one eye of space between them.',tip:'eyes are about one eye apart',shapes:eyes},
+    {title:'Pupils and brows',text:'Add a pupil in each eye. Then draw the eyebrows above, a little higher than the eyes. The brows change the mood.',tip:'raise the brows for surprise, lower them for grumpy',shapes:[...pupils,...brows]},
+    {title:'Nose and mouth',text:'Draw a small nose between the eyes and mouth. Then draw the mouth on the lower guide line.',tip:'a curve up is a smile, a curve down is sad',shapes:[...nose,...mouth]},
+    {title:'The ears',text:'Draw the ears on each side, from the eyebrow height down to the nose height.',tip:'ears start at brow level and end at nose level',shapes:ears},
+    {title:'The hair',text:'Draw the hair line around the top of the head, then add the shape of the hair. Try bangs across the forehead.',tip:'hair goes a little outside the head, it has volume',shapes:[...hair,...bangs]},
+    {title:'Extras',text:'Add cheek marks and glasses. Small details give your character personality.',tip:'try other shapes of glasses, freckles, a beard',shapes:[...cheeks,...glasses]}
+  ]}
 const LIB=[
+  {id:'face',lib:'fun',unit:1,title:'Build a face',mins:7,added:'2026-12-08',steps:face()},
+  {id:'tree',lib:'fun',unit:1,title:'Hatching and a tree',mins:8,added:'2026-12-08',steps:tree()},
   {id:'bookshelf',lib:'place',unit:2,lv:2,title:'Bookshelf with books',mins:8,added:'2026-11-12',steps:bookshelf()},
   {id:'bedroom',lib:'place',unit:3,lv:2,title:'Cozy bedroom',mins:12,added:'2026-11-10',steps:bedroom()},
   {id:'dog',lib:'fun',unit:1,title:'Box dog',mins:9,added:'2026-12-07',steps:dog()},
@@ -2264,6 +2333,8 @@ const KL=[
   {id:'kblock',unit:2,title:'Toy block',mins:4,nows:true,added:'2026-11-10',steps:kblock()},
   {id:'kbus',unit:2,title:'School bus',mins:6,pro:true,nows:true,added:'2026-11-10',steps:kbus()}
 ];
+KIDS.tree={title:'Hatching and a tree',steps:[['Hatching practice','Copy the four small boxes. Lines in one direction make a flat shadow.','tap the boxes to practise'],['More hatch styles','Now try wavy lines, scales, crossed lines, zigzags, arcs, dots, stipples and herringbone.','same rule: even spacing'],['The ground line','Draw one long line across the bottom. The tree stands on it.',''],['The trunk','Draw two lines from the ground up. Wider at the bottom.',''],['The branches','Draw the big branches out to the left and right, then two small ones on top.',''],['The crown','Draw the round crown, then loopy strokes inside for leaves.',''],['Hatch the shade','Shade the lower right with short diagonal lines.',''],['The rock','Draw a rock on the right and hatch its shadow side.',''],['Grass','Draw short grass strokes along the ground line.','']]};
+KIDS.face={title:'Build a face',steps:[['Head and guide lines','Draw an oval for the head and soft lines down and across the middle.','eyes sit in the middle'],['The eyes','Draw two round eyes on the middle line.',''],['Pupils and brows','Add pupils and eyebrows. Brows change the mood!',''],['Nose and mouth','Draw a nose and a mouth. A curve up is a smile.',''],['The ears','Draw an ear on each side.',''],['The hair','Draw the hair and some bangs.',''],['Extras','Add cheeks and glasses.','']]};
 KL.forEach(l=>{KIDS[l.id]={title:l.title,steps:l.steps.map(s=>[s.title,s.text,s.tip])}});
 const KPUNITS=[{n:1,cls:'u1',title:'One magic dot',soon:[]},{n:2,cls:'u2',title:'Two magic dots',soon:['Toy train']}];
 const PATH=()=>isKid()?KL:LESSONS,PUNITS=()=>isKid()?KPUNITS:UNITS;
@@ -3026,7 +3097,14 @@ function talkJoin(){
 
 /* ---------- v35: draw on screen (trace mode) + color step + score/streak/next screens ---------- */
 const TR_COLS=['#12283E','#FF5D4F','#2D5BFF','#1FA6A0','#E8438A','#FFB627'];
+const WASH={'wc-blue':{c:['#8ED0F5','#4E7BD8','#8E6FD6'],hex:'#5E8FD8'},'wc-rose':{c:['#F7B3CB','#E8617F','#F7C6A8'],hex:'#EC7F9E'},'wc-sun':{c:['#FFE58F','#FFB627','#F59A4A'],hex:'#FFB627'},'wc-sea':{c:['#8BE6D8','#1FA6A0','#A6DCF2'],hex:'#3EB8B0'},'wc-moss':{c:['#CDE897','#7FC27A','#4E9A5B'],hex:'#6FB06A'}};
+const isWash=c=>!!(c&&WASH[c]);
+const hexOf=c=>isWash(c)?WASH[c].hex:c;
+const bgOf=c=>isWash(c)?`linear-gradient(135deg,${WASH[c].c.join(',')})`:c;
+const washDefs=()=>Object.entries(WASH).map(([k,w])=>`<linearGradient id="g-${k}" x1="0" y1="0" x2="1" y2="1">${w.c.map((col,i)=>`<stop offset="${(i/(w.c.length-1)).toFixed(2)}" stop-color="${col}"/>`).join('')}</linearGradient>`).join('')+`<filter id="fx-wc" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" result="d"/><feGaussianBlur in="d" stdDeviation=".6" result="b"/><feComponentTransfer in="b"><feFuncA type="table" tableValues="0 .5 .8 .85"/></feComponentTransfer></filter>`;
+const washPath=st=>`<path d="${trPath(st)}" stroke="url(#g-${st.c})" stroke-width="${(st.w*2.6).toFixed(1)}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".9" filter="url(#fx-wc)"/>`;
 const TR_FILL=['#7FC27A','#4E9A5B','#FFB627','#FF5D4F','#1FA6A0','#2D5BFF','#E8438A','#B79AE3','#D3DF3E','#E8A48E','#F4E3D8'];
+const TR_CYCLE=[...TR_FILL,...Object.keys(WASH)];
 const TR_TOL=7;
 let tr=null;
 const trN=()=>tr.l.steps.length+(tr.reg&&tr.reg.count?1:0);
@@ -3107,14 +3185,14 @@ function trTexDefs(){const k='stroke="#12283E" stroke-width=".6" fill="none" str
    +`<symbol id="sp-t6" viewBox="-50 -50 100 100" overflow="visible">${disc}<path d="${star}" ${ink} stroke-width="1.6"/><circle r="44" ${ink}/></symbol>`
    +`<symbol id="sp-t7" viewBox="-50 -50 100 100" overflow="visible">${bush.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" opacity=".9"/>`).join('')}${bush.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" ${ink} stroke-width="1.8"/>`).join('')}</symbol>`;
   return d}
-function trTexPanel(){return `<div class="tr-tex" id="trtex" hidden><p>Textures ${proLock('tex')}</p><div class="tx-grid">${TEX.map(([id,n])=>`<button class="tx-b${(tr.tool==='pen'&&(tr.tex||'solid')===id)?' on':''}" data-act="trtex" data-t="${id}" aria-label="${n}"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${tr.color}"/>${id==='solid'?'':`<rect width="40" height="40" rx="6" fill="url(#tx-${id})"/>`}</svg></button>`).join('')}</div>
+function trTexPanel(){return `<div class="tr-tex" id="trtex" hidden><p>Textures ${proLock('tex')}</p><div class="tx-grid">${TEX.map(([id,n])=>`<button class="tx-b${(tr.tool==='pen'&&(tr.tex||'solid')===id)?' on':''}" data-act="trtex" data-t="${id}" aria-label="${n}"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${hexOf(tr.color)}"/>${id==='solid'?'':`<rect width="40" height="40" rx="6" fill="url(#tx-${id})"/>`}</svg></button>`).join('')}</div>
   <p>Trees and bushes (tap to place) ${proLock('tex')}</p><div class="tx-grid">${STAMPS.map(([id,n])=>`<button class="tx-b${tr.tool==='stamp'&&tr.stampId===id?' on':''}" data-act="trstamp" data-t="${id}" aria-label="${n}"><svg viewBox="-52 -52 104 104" style="color:#7FC27A"><use href="#sp-${id}" x="-50" y="-50" width="100" height="100"/></svg></button>`).join('')}</div></div>`}
 
 const trFix=h=>h.replace('<svg ',`<svg x="0" y="0" width="${W}" height="${H}" `);
 function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   const IC={ruler:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>',erase:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg>',eye:'<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',redo:'<svg class="ico" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></svg>',menu:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',rot:'<svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M20 8a8 8 0 0 1-3 10M4 16A8 8 0 0 1 7 6"/></svg>',info:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'};
   const tools=`<div class="tr-rail">
-    <button class="tr-col" data-act="trcol" aria-label="Change color" style="background:${tr.color}"></button>
+    <button class="tr-col" data-act="trcol" aria-label="Change color" style="background:${bgOf(tr.color)}"></button>
     <label class="tr-size" aria-label="Brush size"><input type="range" id="trsize" min="${col?4:1}" max="${col?18:6}" step=".5" value="${tr.size}"></label>
     <button class="tr-tool${tr.tool==='pen'?' on':''}" data-act="trtool" data-t="pen" aria-label="Pen">${I.pencil}</button>
     ${col?'':`<button class="tr-tool tr-brb" data-act="trbropen" aria-label="Line style"><svg class="ico" viewBox="0 0 24 24"><path d="M3 18c4-6 8 2 12-4s4-6 6-7"/><path d="M3 21h4" opacity=".5"/></svg></button>`}
@@ -3152,7 +3230,7 @@ function trPaint(){const g=document.getElementById('trink');if(!g)return;const c
   const stp=st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`};
   const sg=document.getElementById('trstamp');if(sg)sg.innerHTML=tr.strokes.filter(st=>st.stamp&&!st.clip).map(st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`}).join('');
   const clipSt=col?tr.strokes.filter(st=>st.stamp&&st.clip).map(stp).join(''):'';
-  g.innerHTML=ord.map(st=>(st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+(!col&&!st.bad&&!st.g&&st.br&&st.br!=='pen'?`<path d="${trPath(st)}" ${brushAttr(st)} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"${st.br==='pencil'||st.br==='charcoal'?' filter="url(#fx-pencil)"':''}`:''}/>`)).join('')+clipSt;
+  g.innerHTML=ord.map(st=>col&&isWash(st.c)?washPath(st):((st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+(!col&&!st.bad&&!st.g&&st.br&&st.br!=='pen'?`<path d="${trPath(st)}" ${brushAttr(st)} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"${st.br==='pencil'||st.br==='charcoal'?' filter="url(#fx-pencil)"':''}`:''}/>`))).join('')+clipSt;
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
   const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
@@ -3337,7 +3415,7 @@ function vFirst(){const st=view.step||0,kid=isKid();
 
 /* v52: brush styles for line drawing */
 const BRUSH=[['pencil','Pencil'],['pen','Fine pen'],['ink','Ink brush'],['marker','Marker'],['charcoal','Charcoal']];
-const trFxDefs=()=>`<filter id="fx-pencil" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>
+const trFxDefs=()=>`${washDefs()}<filter id="fx-pencil" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>
 <filter id="fx-ink" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8"/></filter>
 <filter id="fx-char" filterUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="340"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 2" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>`;
 function brushAttr(st){const b=st.br||'pen',c=st.c,w=st.w;
@@ -3427,7 +3505,7 @@ document.addEventListener('click',e=>{
   if(a==='trclose'){const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
   if(a==='trredo'){if(tr&&tr.redo.length){tr.undo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.redo.pop());trPaint()}return}
-  if(a==='trcol'){const P=trIsColor()?TR_FILL:TR_COLS;tr.color=P[(P.indexOf(tr.color)+1)%P.length];tr.tool='pen';el.style.background=tr.color;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));return}
+  if(a==='trcol'){const P=trIsColor()?TR_CYCLE:TR_COLS;tr.color=P[(P.indexOf(tr.color)+1)%P.length];tr.tool='pen';el.style.background=bgOf(tr.color);document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='pen'));return}
   if(a==='trtool'){tr.tool=el.dataset.t;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.toggle('on',b===el));return}
   if(a==='trruler'){tr.ruler=!tr.ruler;el.classList.toggle('on',tr.ruler);const h=document.querySelector('.tr-hint');if(h)h.textContent=tr.ruler?'Ruler is on: drag from start to end for a straight line.':'Draw freehand over the dashed lines.';return}
   if(a==='trnext'){if(!tr)return;if(!tr.pass){toast(isKid()?'Finish this part first!':'Finish this step first.');const b=document.querySelector('.tr-bar');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}return}sfx('swoosh');if(tr.s<trN()-1)trGo(tr.s+1);else trFinish();return}
