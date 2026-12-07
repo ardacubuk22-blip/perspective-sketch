@@ -173,6 +173,8 @@ body.kid #tab-talk{display:none}
 .s3bar{display:flex;align-items:center;justify-content:center;gap:16px;padding:4px 12px}.s3bar .s3off{flex-direction:row;gap:8px;font-size:13px}.s3bar .s3off input{width:min(34vw,200px)}.s3dot{width:12px;height:12px;border-radius:4px}.s3 .ps-hint{padding-top:2px}
 .s3brb{display:flex;flex-direction:column;align-items:center;justify-content:center}.s3brb small{font-size:9px;font-weight:800;line-height:1}@media (max-width:640px){.s3bar{flex-wrap:wrap;gap:6px 12px}.s3bar .s3off input{width:30vw}}
 .s3selbar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;background:#12283E;border-radius:999px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.2)}.s3selbar button{border:0;background:transparent;color:#fff;font:700 13px var(--body);padding:7px 11px;border-radius:999px}.s3selbar button:hover{background:rgba(255,255,255,.15)}.s3lay{position:absolute;left:8px;top:8px;right:auto;bottom:auto;width:200px;z-index:5}.s3l{display:flex;align-items:center;gap:4px;border-radius:10px;padding:2px}.s3l.on{background:#EEF1F5}.s3l-n{flex:1;text-align:left;border:0;background:transparent;font:700 14px var(--body);padding:8px;color:#12283E}.s3l-e{border:0;background:transparent;font-size:14px;width:30px;height:30px}
+.s3les{position:absolute;right:8px;top:8px;width:min(300px,70%);background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(18,40,62,.18);padding:10px 12px;z-index:4}.s3les-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}.s3les-x{border:0;background:transparent;font-size:15px}.s3les p{margin:4px 0 8px;font-size:13px;line-height:1.35;color:#3A4A5E}.s3les-bar{height:6px;background:#EEF1F5;border-radius:3px;overflow:hidden;margin-bottom:8px}.s3les-bar i{display:block;height:100%;background:#5BD13B;transition:width .3s}.s3les-next{width:100%;opacity:.45}.s3les-next.ready{opacity:1}.s3lesb{background:linear-gradient(135deg,#FFE58F,#FFB627)}
+@media (orientation:portrait){.s3 .tr-board{flex-direction:column;justify-content:flex-start;gap:6px}.s3les{position:static;width:auto;align-self:stretch;padding:8px 10px}.s3les p{margin:2px 0 6px}.s3 .tr-board svg{flex:1;min-height:0}}
 </style>
 <title>Perspective Sketch App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3187,7 +3189,7 @@ function s3StrokeSvg(st,P,w,sel){const d=`M${P.map(p=>p[0].toFixed(1)+' '+p[1].t
     else h=`<path d="${dd}" ${st.br&&st.br!=='pen'?brushAttr({br:st.br,c:st.c,w:+w.toFixed(2)}):`stroke="${st.c}" stroke-width="${w.toFixed(2)}"`} ${cap}/>`}
   return sel?`<path d="${d}${st.f?'Z':''}" stroke="#2D9CFF" stroke-width="${(w+5).toFixed(1)}" fill="${st.f?'#2D9CFF':'none'}" fill-opacity=".15" opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>`+h:h}
 function s3Paint(){const g=document.getElementById('s3g'),k=document.getElementById('s3ink');if(!g||!k)return;
-  g.innerHTML=s3.grid?['floor','front','side'].filter(p=>p!==s3.plane).map(p=>s3Grid(p,false)).join('')+s3Grid(s3.plane,true)+s3Axes()+(s3.mirror?s3MirGuide():''):'';
+  g.innerHTML=s3.grid?['floor','front','side'].filter(p=>p!==s3.plane).map(p=>s3Grid(p,false)).join('')+s3Grid(s3.plane,true)+s3Axes()+(s3.mirror?s3MirGuide():''):'';if(s3.les)g.innerHTML+=s3LesGhost();
   const segs=[];s3.strokes.forEach((st,i)=>{if(!s3Vis(st))return;const P=st.p.map(s3Proj).filter(Boolean);if(!P.length||(st.f&&P.length<3))return;const z=P.reduce((a,b)=>a+b[2],0)/P.length,w=st.w*s3.dist/z;segs.push({z:st.f?z+.5:z,h:s3StrokeSvg(st,P,w,s3.sel.includes(i))})});
   segs.sort((a,b)=>b.z-a.z);k.innerHTML=segs.map(s=>s.h).join('');const sb=document.getElementById('s3selbar');if(sb)sb.hidden=!s3.sel.length}
 function s3MirGuide(){const c=[[0,-120,-120],[0,120,-120],[0,120,120],[0,-120,120]].map(s3Proj);return c.every(Boolean)?`<polygon points="${c.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="none" stroke="#FFB627" stroke-width="1.2" stroke-dasharray="5 4" opacity=".8"/>`:''}
@@ -3200,6 +3202,7 @@ function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data
   <div class="tr-top"><button class="iconbtn" data-act="s3close" aria-label="Close">${I.x}</button>
     <button class="iconbtn" data-act="s3undo" aria-label="Undo">${I.replay}</button>
     <div class="ps-chips">${pb('front')}${pb('side')}${pb('floor')}</div>
+    <button class="iconbtn ps-ex s3lesb" data-act="s3lesson" aria-label="Guided lesson"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3z"/><path d="M7 8v5c0 1.5 2.5 3 5 3s5-1.5 5-3V8"/></svg><small>LESSON</small></button>
     <button class="iconbtn ps-ex" data-act="s3spin" aria-label="Spin"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><small>${s3.spin?'STOP':'SPIN'}</small></button>
     <button class="iconbtn ps-ex" data-act="s3vid" aria-label="Save spin video"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg><small>VIDEO</small></button>
     <button class="iconbtn ps-ex" data-act="s3png" aria-label="Save image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>PNG</small></button></div>
@@ -3221,7 +3224,7 @@ function vS3(){const pb=p=>`<button class="ps-chip${s3.plane===p?' on':''}" data
     <button class="tr-tool" data-act="s3view" aria-label="Reset the view"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     <div class="tr-board" style="position:relative"><svg id="s3svg" viewBox="0 0 400 300" aria-label="3D drawing space"><defs>${trFxDefs()}<filter id="fx-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter></defs><rect width="400" height="300" fill="#fff"/><g id="s3g"></g><g id="s3ink"></g><rect id="s3band" fill="#2D9CFF" fill-opacity=".1" stroke="#2D9CFF" stroke-dasharray="4 3" visibility="hidden"/></svg>
-      <div class="s3selbar" id="s3selbar"${s3.sel.length?'':' hidden'}><button data-act="s3smove">Move</button><button data-act="s3scopy">Copy</button><button data-act="s3smir">Mirror</button><button data-act="s3sdel">Delete</button><button data-act="s3sdone">Done</button></div>${s3LayerPanel()}</div></div>
+      <div class="s3selbar" id="s3selbar"${s3.sel.length?'':' hidden'}><button data-act="s3smove">Move</button><button data-act="s3scopy">Copy</button><button data-act="s3smir">Mirror</button><button data-act="s3sdel">Delete</button><button data-act="s3sdone">Done</button></div>${s3LayerPanel()}${s3LesPanel()}</div></div>
   <div class="s3bar"><span class="s3dot" style="background:${S3C[s3.plane]}"></span><label class="s3off" aria-label="Move the drawing plane">Move<input type="range" id="s3off" min="-100" max="100" step="2" value="${s3.off[s3.plane]}"></label><label class="s3off" aria-label="Turn the drawing plane">Turn<input type="range" id="s3ang" min="-75" max="75" step="5" value="${s3.ang[s3.plane]}"></label><label class="s3off" aria-label="Bend the drawing plane">Bend<input type="range" id="s3bend" min="-100" max="100" step="5" value="${s3.bend[s3.plane]}"></label></div>
   <p class="ps-hint">${s3.mirror?'Mirror is on: every line is copied to the other side. ':''}${hints[s3.tool]||hints.pen}</p></div>`}
 function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
@@ -3251,11 +3254,29 @@ function s3Init(){const sv=document.getElementById('s3svg');if(!sv)return;
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pin){if(ptrs.size<2)pin=null;return}orb=null;
     if(band){if(band.w>3&&band.h>3){const x0=band.x2,y0=band.y2,x1=x0+band.w,y1=y0+band.h;s3.sel=[];s3.strokes.forEach((st,i)=>{if(s3Vis(st)&&st.p.some(p=>{const q=s3Proj(p);return q&&q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1}))s3.sel.push(i)});toast(s3.sel.length?s3.sel.length+' selected':'Nothing selected')}else s3.sel=[];band=null;if(bandEl)bandEl.setAttribute('visibility','hidden');s3Paint();return}
     if(mv){mv=null;s3Save();return}
-    if(cur&&!cur.erase){if(cur.sh&&cur.p.length<3){s3.strokes.pop();s3.undo.pop()}else{delete cur.sh;delete cur.a;delete cur.pl;if(s3.mirror)s3.strokes.push(s3Mir(cur))}s3Paint();s3Save()}
+    if(cur&&!cur.erase){if(cur.sh&&cur.p.length<3){s3.strokes.pop();s3.undo.pop()}else{delete cur.sh;delete cur.a;delete cur.pl;if(s3.mirror)s3.strokes.push(s3Mir(cur))}s3Paint();s3Save();s3LesCheck()}
     else if(cur&&cur.erase)s3Save();cur=null};
   const sz=document.getElementById('s3size');if(sz)sz.oninput=()=>{s3.size=+sz.value};
   const of=document.getElementById('s3off');if(of)of.oninput=()=>{s3.off[s3.plane]=+of.value;s3Paint()};const ag=document.getElementById('s3ang');if(ag)ag.oninput=()=>{s3.ang[s3.plane]=+ag.value;s3Paint()};const bd=document.getElementById('s3bend');if(bd)bd.oninput=()=>{s3.bend[s3.plane]=+bd.value;s3Paint()};
   s3Paint()}
+/* ---------- v70: guided 3D lesson (Car in 3D) ---------- */
+function s3Poly(pts){const o=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/4));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,a[2]+(b[2]-a[2])*k/n])}o.push(pts[pts.length-1]);return o}
+function s3Circ(f,N=40){const o=[];for(let i=0;i<=N;i++)o.push(f(i/N*2*Math.PI));return o}
+const S3LES={title:'Car in 3D',steps:[
+  {t:'The side of the car',x:'Mirror is on: whatever you draw on this side is copied to the other side. Trace the orange outline on the Side plane. The Line tool helps with the straight parts.',set:{plane:'side',off:30,tool:'line',mirror:true},g:()=>[s3Poly([[-60,-50],[60,-50],[60,-25],[30,-22],[15,0],[-25,0],[-42,-22],[-60,-25],[-60,-50]].map(([z,y])=>[30,y,z]))]},
+  {t:'The wheels',x:'Use the Circle tool. Drag from the centre of each orange circle outwards.',set:{plane:'side',off:30,tool:'ellipse',mirror:true},g:()=>[-35,35].map(zc=>s3Circ(t=>[30,-50+13*Math.sin(t),zc+13*Math.cos(t)]))},
+  {t:'The front',x:'Now the Front plane sits at the nose of the car. Draw the front face with the Rectangle tool.',set:{plane:'front',off:60,tool:'rect',mirror:false},g:()=>[s3Poly([[-30,-50,60],[30,-50,60],[30,-25,60],[-30,-25,60],[-30,-50,60]])]},
+  {t:'The back',x:'Move the Front plane to the back of the car and draw the back face the same way.',set:{plane:'front',off:-60,tool:'rect',mirror:false},g:()=>[s3Poly([[-30,-50,-60],[30,-50,-60],[30,-25,-60],[-30,-25,-60],[-30,-50,-60]])]},
+  {t:'The roof',x:'The Floor plane is lifted to the top of the car. Draw the roof as a rectangle.',set:{plane:'floor',off:0,tool:'rect',mirror:false},g:()=>[s3Poly([[-30,0,-25],[30,0,-25],[30,0,15],[-30,0,15],[-30,0,-25]])]},
+  {t:'The bonnet',x:'Lower the Floor plane to the bonnet height and draw the bonnet between the windscreen and the nose.',set:{plane:'floor',off:-25,tool:'rect',mirror:false},g:()=>[s3Poly([[-30,-25,30],[30,-25,30],[30,-25,60],[-30,-25,60],[-30,-25,30]])]},
+  {t:'Colour and spin',x:'Pick the Fill tool and colour the sides, the roof and the bonnet. Then tap SPIN and watch your car turn. Done!',set:{tool:'fill'},g:()=>[],free:true}]};
+function s3LesStart(){s3.layers.forEach(l=>l.vis=false);const id=Math.max(...s3.layers.map(l=>l.id))+1;s3.layers.push({id,name:'Car lesson',vis:true});s3.layer=id;s3.les={i:0,lay:id,pass:false};s3.yaw=-1.05;s3.pitch=.3;s3.dist=330;s3LesApply();track('s3d/lesson/start')}
+function s3LesApply(){const st=S3LES.steps[s3.les.i],z=st.set;if(z.plane){s3.plane=z.plane;s3.off[z.plane]=z.off;s3.ang[z.plane]=0;s3.bend[z.plane]=0}if(z.tool)s3.tool=z.tool;if(z.mirror!=null)s3.mirror=z.mirror;s3.les.pass=!!st.free;s3.sel=[];render()}
+function s3LesCheck(){if(!s3.les)return;const st=S3LES.steps[s3.les.i];if(st.free){s3.les.pass=true;return}
+  const mine=s3.strokes.filter(x=>x.L===s3.les.lay).flatMap(x=>x.f?[]:x.p);let tot=0,hit=0;st.g().forEach(pl=>pl.forEach(q=>{tot++;if(mine.some(m=>Math.hypot(m[0]-q[0],m[1]-q[1],m[2]-q[2])<8))hit++}));
+  const was=s3.les.pass;s3.les.pass=tot?hit/tot>=.75:true;s3.les.cov=tot?hit/tot:1;const b=document.getElementById('s3lnext');if(b){b.classList.toggle('ready',s3.les.pass)}const m=document.getElementById('s3lcov');if(m)m.style.width=Math.round(100*s3.les.cov)+'%';if(s3.les.pass&&!was){sfx&&sfx('step');toast('Great! Tap Next.')}}
+function s3LesGhost(){if(!s3.les)return '';return S3LES.steps[s3.les.i].g().map(pl=>{const P=pl.map(s3Proj).filter(Boolean);return P.length>1?`<path d="M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}" fill="none" stroke="#FF8A00" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity=".9"/>`:''}).join('')}
+function s3LesPanel(){if(!s3.les)return '';const st=S3LES.steps[s3.les.i],n=S3LES.steps.length;return `<div class="s3les"><div class="s3les-top"><b>${s3.les.i+1}/${n} · ${esc(st.t)}</b><button class="s3les-x" data-act="s3lesx" aria-label="Leave lesson">✕</button></div><p>${esc(st.x)}</p><div class="s3les-bar"><i id="s3lcov" style="width:${Math.round(100*(s3.les.cov||0))}%"></i></div><button class="btn primary small s3les-next${s3.les.pass?' ready':''}" id="s3lnext" data-act="s3lesnext">${s3.les.i===n-1?'Finish':'Next'}</button></div>`}
 function s3SpinTick(){if(!s3||!s3.spin||view.name!=='s3d')return;s3.yaw+=.012;s3Paint();requestAnimationFrame(s3SpinTick)}
 async function s3Video(){if(!window.MediaRecorder){toast('Video is not supported in this browser');return}if(s3.rec)return;
   const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}});if(!mt){toast('Video is not supported here');return}
@@ -3822,6 +3843,9 @@ document.addEventListener('click',e=>{
   if(a==='s3spin'){s3.spin=!s3.spin;render();if(s3.spin)s3SpinTick();return}
   if(a==='s3png'){s3PNG();return}
   if(a==='s3br'){const L3=S3BR.map(b=>b[0]);s3.br=L3[(L3.indexOf(s3.br)+1)%L3.length];render();toast((S3BR.find(b=>b[0]===s3.br)||['','Pen'])[1]);return}
+  if(a==='s3lesson'){s3LesStart();return}
+  if(a==='s3lesx'){s3.les=null;s3.layers.forEach(l=>l.vis=true);render();return}
+  if(a==='s3lesnext'){if(!s3.les)return;if(!s3.les.pass){toast('Trace the orange lines first');return}sfx&&sfx('swoosh');if(s3.les.i<S3LES.steps.length-1){s3.les.i++;s3.les.cov=0;s3LesApply()}else{track('s3d/lesson/done');s3.les=null;s3.spin=true;render();s3SpinTick();if(window.sfx)sfx('cheer');toast('Lesson complete! Your car is spinning.')}return}
   if(a==='s3mirror'){s3.mirror=!s3.mirror;render();toast(s3.mirror?'Mirror on: lines are copied to the other side':'Mirror off');return}
   if(a==='s3grid'){s3.grid=!s3.grid;render();return}
   if(a==='s3layers'){const p=document.getElementById('s3lay');if(p)p.hidden=!p.hidden;return}
