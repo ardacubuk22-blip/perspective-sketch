@@ -3102,8 +3102,10 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
   </div></div>`}
 function trPaint(){const g=document.getElementById('trink');if(!g)return;const col=trIsColor();
   const ord=col?tr.strokes.filter(st=>st.cs&&!st.stamp):tr.strokes.filter(st=>!st.cs);
-  const sg=document.getElementById('trstamp');if(sg)sg.innerHTML=tr.strokes.filter(st=>st.stamp).map(st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`}).join('');
-  g.innerHTML=ord.map(st=>(st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"`:''}/>`).join('');
+  const stp=st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`};
+  const sg=document.getElementById('trstamp');if(sg)sg.innerHTML=tr.strokes.filter(st=>st.stamp&&!st.clip).map(st=>{const r=st.w/2,[x,y]=st.pts[0];return `<use href="#sp-${st.stamp}" x="${(x-r).toFixed(1)}" y="${(y-r).toFixed(1)}" width="${(2*r).toFixed(1)}" height="${(2*r).toFixed(1)}" style="color:${st.c}"/>`}).join('');
+  const clipSt=col?tr.strokes.filter(st=>st.stamp&&st.clip).map(stp).join(''):'';
+  g.innerHTML=ord.map(st=>(st.tx?`<path d="${trPath(st)}" stroke="${st.c}" stroke-width="${st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')+`<path d="${trPath(st)}" stroke="${st.bad?'#FF4B3E':st.tx?`url(#tx-${st.tx})`:st.g?'#7FA8DC':st.c}" stroke-width="${st.g&&!st.bad?Math.max(1.1,st.w*.45):st.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${st.bad?' opacity=".75"':st.g?` opacity="${st.step<tr.s?.45:.85}"`:''}/>`).join('')+clipSt;
   const sc=trScore(),rw=Math.round(sc.cov*100*Math.min(1,sc.off*1.5)),gw=Math.max(0,Math.round(sc.cov*100)-rw);
   const G=document.getElementById('trg'),R=document.getElementById('trr');if(G){G.style.width=gw+'%';R.style.width=rw+'%'}
   const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
@@ -3145,7 +3147,7 @@ function trInit(){const sv=document.getElementById('trsvg');if(!sv)return;const 
   sv.addEventListener('gesturestart',e=>e.preventDefault());
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock)return;if(!HT&&ptrs.size>=2){startPinch();return}if(HT&&ptrs.size>=2){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}}cur=null;trPaint();return}if(pinch)return;try{sv.setPointerCapture(e.pointerId)}catch(_){}tr.undo.push(JSON.stringify(tr.strokes));tr.redo=[];const p=pt(e);
     if(tr.tool==='erase'){cur={erase:true};eraseAt(p);return}
-    if(col&&tr.tool==='stamp'){tr.strokes.push({stamp:tr.stampId,c:tr.color,w:Math.max(24,+tr.size*4),pts:[p],cs:true});cur=null;trPaint();return}
+    if(col&&tr.tool==='stamp'){const zs=(tr.vb?tr.vb[2]:W)/W,inr=!!(tr.reg&&tr.reg.mask[Math.round(p[1])*W+Math.round(p[0])]);tr.strokes.push({stamp:tr.stampId,c:tr.color,w:Math.max(8,+tr.size*1.8*zs),pts:[p],cs:true,clip:inr});cur=null;trPaint();return}
     cur={c:tr.color,w:+tr.size,pts:[p],cs:col};if(col&&tr.tex&&tr.tex!=='solid')cur.tx=tr.tex;tr.strokes.push(cur);trPaint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tlock||(HT&&ptrs.size>=2)){if(cur&&!cur.erase){const i=tr.strokes.indexOf(cur);if(i>=0){tr.strokes.splice(i,1);tr.undo.pop()}cur=null;trPaint()}return}if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(pinch.mx,pinch.my,pinch.d/d,pinch.vb,(a.x+b.x)/2,(a.y+b.y)/2);return}if(!cur)return;const p=pt(e);if(cur.erase){eraseAt(p);return}
     if(tr.ruler&&!col){cur.pts=[cur.pts[0],p]}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.pts.push(p)}trPaint()};
@@ -3295,7 +3297,7 @@ document.addEventListener('click',e=>{
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
   if(a==='trtexopen'){const p=document.getElementById('trtex');if(p)p.hidden=!p.hidden;return}
   if(a==='trtex'){tr.tex=el.dataset.t==='solid'?null:el.dataset.t;tr.tool='pen';if(tr.tex)tr.size=Math.max(tr.size,10);trGo(tr.s);return}
-  if(a==='trstamp'){tr.tool='stamp';tr.stampId=el.dataset.t;if(TR_FILL.indexOf(tr.color)<3)tr.color='#7FC27A';tr.size=Math.max(tr.size,12);trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
+  if(a==='trstamp'){tr.tool='stamp';tr.stampId=el.dataset.t;tr.size=13;trGo(tr.s);toast(isKid()?'Tap to plant a tree!':'Tap the drawing to place it. Use the size slider to change its size.');return}
   if(a==='v3'){v3open(el.dataset.id);return}
   if(a==='v3close'){const o=document.getElementById('v3');if(o)o.remove();v3=null;return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
