@@ -1,0 +1,16 @@
+{
+  "name": "Perspective Sketch",
+  "short_name": "Perspective",
+  "description": "Learn perspective drawing step by step, on screen or on real paper.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7EFE2",
+  "theme_color": "#12283E",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
