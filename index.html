@@ -3069,7 +3069,9 @@ function vpScene(q,solved=false){
   }
   return `<svg class="vp-board" viewBox="0 0 360 240" role="img" aria-label="${scene}. Receding lines converge toward one of three labeled points."><rect width="360" height="240" rx="10" fill="#faf8f2"/>${q.horizon||solved?`<path d="M0 ${y}H360" stroke="#a84d36" stroke-dasharray="5 5" opacity=".55"/>`:""}<g fill="none" stroke="#526577" stroke-width="1.2" stroke-linejoin="round">${lines.map(d=>`<path d="${d}"/>`).join("")}</g>${q.points.map(([px,py],i)=>`<g><circle cx="${px}" cy="${py}" r="13" fill="${solved&&i===q.correct?"#216b50":"#fff"}" stroke="#12283e" stroke-width="1.4"/><text x="${px}" y="${py+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${solved&&i===q.correct?"#fff":"#12283e"}">${"ABC"[i]}</text></g>`).join("")}</svg>`;
 }
-function vpNew(){return {i:0,score:0,attempts:0,wrong:[],solved:false,finished:false}}
+function vpShuffle(items){const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function vpRound(){return vpQuestions().map(q=>{const points=vpShuffle(q.points);return {...q,points,correct:points.findIndex(p=>p[0]===q.x&&p[1]===q.y)}})}
+function vpNew(){return {i:0,score:0,attempts:0,wrong:[],solved:false,finished:false,questions:vpRound()}}
 function vpPick(g,q,n){
   if(g.finished||g.solved||!Number.isInteger(n)||n<0||n>2||g.wrong.includes(n))return false;
   g.attempts++;
@@ -3088,7 +3090,7 @@ function vpRecord(g){
   S.spatialGames[key]={best:Math.max(old.best||0,g.score),sessions:(old.sessions||0)+1,last:g.score};save();return true;
 }
 function vGames(){
-  const key=isKid()?"kid":"adult",stats=(S.spatialGames||{})[key]||{best:0,sessions:0},qs=vpQuestions(),g=view.game;
+  const key=isKid()?"kid":"adult",stats=(S.spatialGames||{})[key]||{best:0,sessions:0},g=view.game,qs=g?g.questions:vpQuestions();
   if(!g)return header()+`<section class="vp-intro"><p class="eyebrow">Perspective Games / 01</p><h1>${isKid()?"Find the magic dot":"Find the vanishing point"}</h1><p>Train your eye to see how lines converge in space. Ten short puzzles, no timer.</p>${vpScene(qs[0])}<div class="vp-stats"><span>Best: <b>${stats.best}/10</b></span><span>Rounds: <b>${stats.sessions}</b></span></div><button class="btn primary wide" data-act="vpstart">Start game</button><button class="btn ghost wide" data-act="tab" data-tab="challenge">30-day drawing challenge</button><p class="fine2">Free practice · progress saved on this device.</p></section>`;
   if(g.finished)return header()+`<section class="vp-intro vp-result"><p class="eyebrow">Round complete</p><h1 tabindex="-1" id="vp-focus">${g.score===10?"Perfect observation!":"Every line is a lesson."}</h1><div class="vp-score">${g.score}<small>/10</small></div><p>Correct on your first try. You solved all ten puzzles, and used ${g.attempts} attempts in total.</p><p>Personal best: ${stats.best}/10</p><button class="btn primary wide" data-act="vpstart">Play again</button><button class="btn ghost wide" data-act="tab" data-tab="challenge">Back to challenges</button></section>`;
   const q=qs[g.i],progress=(g.i+(g.solved?1:0))/qs.length*100;
@@ -3194,7 +3196,7 @@ function render(scrollTop,quiet){
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
-  setTabs(name==='mine'?'profile':name);if(name==='first')document.getElementById('tabs').hidden=true;
+  setTabs(name==='mine'?'profile':isKid()&&name==='games'?'challenge':name);if(name==='first')document.getElementById('tabs').hidden=true;
   app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
@@ -4226,8 +4228,8 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act;
   if(a==='closesheet'){if(el.classList.contains('scrim')&&e.target!==el)return;closePaywall();return}
   if(a==='vpstart'){view={name:'games',game:vpNew()};render(true);document.getElementById('vp-focus')?.focus();return}
-  if(a==='vppick'&&view.name==='games'&&view.game){const g=view.game;if(vpPick(g,vpQuestions()[g.i],+el.dataset.i)){render(false,true);if(g.solved)document.querySelector('[data-act="vpnext"]')?.focus();else document.querySelector('.vp-choice:not(:disabled)')?.focus()}return}
-  if(a==='vpnext'&&view.name==='games'&&view.game){const g=view.game;if(vpAdvance(g,vpQuestions())){if(g.finished)vpRecord(g);render(true,true);document.getElementById('vp-focus')?.focus()}return}
+  if(a==='vppick'&&view.name==='games'&&view.game){const g=view.game;if(vpPick(g,g.questions[g.i],+el.dataset.i)){render(false,true);if(g.solved)document.querySelector('[data-act="vpnext"]')?.focus();else document.querySelector('.vp-choice:not(:disabled)')?.focus()}return}
+  if(a==='vpnext'&&view.name==='games'&&view.game){const g=view.game;if(vpAdvance(g,g.questions)){if(g.finished)vpRecord(g);render(true,true);document.getElementById('vp-focus')?.focus()}return}
   if(a==='tab'){view={name:el.dataset.tab};resetArm=false;render(true);return}
   if(a==='open'){openLesson(+el.dataset.i);return}
   if(a==='node'){const i=+el.dataset.i,l=PATH()[i];
@@ -4377,7 +4379,7 @@ document.addEventListener('click',e=>{
   if(a==='gopro'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('pro/waitlist/'+(pl?pl.textContent:'plan'));S.waitlist=Date.now();save();closePaywall();toast('Pro interest saved on this device.');if(window.sfx)sfx('chime');return}
   if(a==='reset'){if(!resetArm){resetArm=true;render();return}S=Object.assign(blank(),{trialEnd:S.trialEnd,trialCode:S.trialCode,myCode:S.myCode,gemsInit:true});save();resetArm=false;selDay=null;toast('Progress erased');render();return}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closePaywall();if(e.key==='Enter'&&e.target&&e.target.id==='codein'){e.preventDefault();doApply()}});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target?.matches?.('[role="button"][data-act]')&&e.target.tagName!=='BUTTON'){e.preventDefault();e.target.click();return}if(e.key==='Escape'&&!sheet.hidden)closePaywall();if(e.key==='Enter'&&e.target&&e.target.id==='codein'){e.preventDefault();doApply()}});
 document.addEventListener('change',e=>{
   if(e.target.id!=='photo')return;const file=e.target.files&&e.target.files[0];if(!file)return;
   const r=new FileReader();r.onload=()=>{const before=earned();photoURL=r.result;view.sent=false;S.photos++;save();render();badgeToast(newBadges(before))};r.readAsDataURL(file);
