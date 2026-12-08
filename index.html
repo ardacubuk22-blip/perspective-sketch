@@ -1611,6 +1611,25 @@ body.route-shell .game-cover .vp-board,body.game-active .game-art .vp-board{filt
 body.route-shell .codelink{color:#53564F}body.route-shell .course-reveal{background:#fff;border:1px solid #D9DAD4;padding:12px}body.route-shell .course-reveal .lunit{border:0!important;padding-inline:0;box-shadow:none!important}
 body.route-shell .ps-card{box-shadow:none;background:#fff}body[data-screen="pstudio"] .ps .tr-rail{background:#F0F1ED;border-radius:12px;gap:6px;box-shadow:none}body[data-screen="pstudio"] .ps .tr-top{background:#fff}body[data-screen="pstudio"] .ps-chip.on{background:#C5EE55;color:#222;border-color:#222}
 @media(max-width:999px){body.route-shell:not(.game-active) .app{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}}
+</style>
+<style>
+html body[data-screen="foundation"]{--bg:#F4F4F0;--surface:#FFF;--ink:#222;--muted:#60635D;--line:#D9DAD4;--accent:#C5EE55;--accent-ink:#222;--display:system-ui,sans-serif;--body:system-ui,sans-serif;background:#F4F4F0!important;color:#222;color-scheme:light}
+html body[data-screen="foundation"] .app{margin:0 auto!important;max-width:580px!important;padding:12px 14px 24px!important;gap:0;box-sizing:border-box}
+.fd-world{display:grid;gap:14px;width:100%;max-width:560px;margin:0 auto;font-family:system-ui,sans-serif;color:#222}
+.fd-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#60635D;font-size:11px;letter-spacing:.07em}.fd-top b{font-weight:650}.fd-top span{font-size:13px;font-weight:700;color:#222}
+.fd-quiet{display:grid;place-items:center;background:#fff;color:#222;border:1px solid #D9DAD4;border-radius:50%;width:44px;height:44px;font:23px system-ui;cursor:pointer}
+.fd-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;position:relative}.fd-map:before{content:"";position:absolute;left:10%;right:10%;height:1px;background:#C4C6BE;top:24px}
+.fd-node{display:grid;gap:4px;justify-items:center;z-index:1;min-width:0;color:#60635D}.fd-node-art{position:relative;display:grid;place-items:center;width:46px;height:46px;border:1px solid #D9DAD4;border-radius:12px;background:#fff;color:#222}.fd-node-art svg{width:32px;height:32px}.fd-node small{font:600 11px system-ui}.fd-node.current .fd-node-art{background:#C5EE55;border-color:#222}.fd-node.current small{color:#222;font-weight:800}.fd-node.done .fd-node-art i{position:absolute;right:-4px;top:-4px;width:17px;height:17px;display:grid;place-items:center;border-radius:50%;background:#222;color:white;font:10px system-ui}
+.fd-title{display:grid;gap:4px}.fd-title small,.fd-entry-head small{font:600 10px system-ui;color:#60635D;letter-spacing:.12em}.fd-title h1,.fd-finish h1{color:#222;font:700 clamp(27px,7vw,42px)/1.05 system-ui!important;letter-spacing:-.045em;margin:0}.fd-title p,.fd-feedback{font:500 13px/1.4 system-ui;color:#60635D;margin:0}
+.fd-art{overflow:hidden;background:#F4F4F0;border:1px solid #D9DAD4;border-radius:15px;padding:5px}.fd-board{display:block;width:100%;height:auto;max-height:48svh;user-select:none;-webkit-user-select:none}.fd-board.traceable{touch-action:none;cursor:crosshair}
+.fd-demo-rays path{stroke-dasharray:210;animation:fd-travel 2s ease-in-out infinite}.fd-start{animation:fd-pulse 1.6s ease-in-out infinite}
+@keyframes fd-travel{0%{stroke-dashoffset:210}70%,100%{stroke-dashoffset:0}}@keyframes fd-pulse{50%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){.fd-demo-rays path,.fd-start{animation:none}}
+.fd-primary,.fd-secondary,.fd-picks button{font:700 16px system-ui;min-height:50px;border:1px solid #D9DAD4;border-radius:12px;background:#fff;color:#222;cursor:pointer;padding:10px 14px}
+.fd-primary{display:flex;justify-content:space-between;align-items:center;background:#C5EE55;border-color:#C5EE55;width:100%;box-shadow:none}.fd-primary span{font-size:22px}.fd-secondary{font-size:13px;font-weight:600}.fd-primary:focus-visible,.fd-secondary:focus-visible,.fd-picks button:focus-visible{outline:2px solid #222;outline-offset:3px}
+.fd-feedback{text-align:center;min-height:18px}.fd-line-count{display:flex;gap:5px;justify-content:center}.fd-line-count i{width:30px;height:5px;background:#D9DAD4;border-radius:5px}.fd-line-count i.current{background:#B6BAAE}.fd-line-count i.done{background:#91B72C}.fd-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fd-picks button.done{background:#C5EE55;color:#222;border-color:#222}.fd-picks button:disabled{cursor:default}
+.fd-finish{text-align:center;display:grid;gap:14px;padding:22px 0}.fd-finish>span{display:grid;place-items:center;background:#C5EE55;width:90px;height:90px;font:60px system-ui;border-radius:50%;margin:auto}.fd-finish p{margin:0;color:#60635D}
+.fd-entry{padding:13px;display:grid;gap:12px;border:1px solid #D9DAD4;background:white;color:#222;border-radius:14px;font-family:system-ui,sans-serif}.fd-entry-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.fd-entry-head h2{font:700 23px/1.1 system-ui!important;color:#222!important;margin:4px 0 0;letter-spacing:-.035em}.fd-entry-head b{font-size:14px;color:#60635D}.fd-entry .fd-node-art{width:38px;height:38px}.fd-entry .fd-node-art svg{width:28px;height:28px}.fd-entry .fd-map:before{top:19px}
 </style></head>
 <body>
 
@@ -2991,11 +3010,115 @@ function kidMap(){
       return `<div class="kn ${st}" style="left:${x}%;top:${y}px">${st==='current'?`<button class="kstart" data-act="node" data-i="${i}" tabindex="-1" aria-hidden="true">${pro?'Unlock':'Start'}</button>`:''}<button class="kn-b paper" data-act="node" data-i="${i}" aria-label="${esc(LT(l))}: ${st==='current'?(pro?'unlock with Pro':'start'):st}">${th}</button>${badge}<span class="kn-st" aria-hidden="true">${KST[l.id]||'⭐'}</span><span class="kn-t">${esc(LT(l))}${isKid()?`<small class="kn-n"> · ${l.steps.length} steps</small>`:''}</span></div>`}).join('');
     return `<section class="kworld"><div class="kw-head"><h2>World ${u.n}: ${esc(u.title)}</h2><span class="kw-c">${ud}/${list.length}</span></div><div class="kmap" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="kp1"/><path d="${d}" class="kp2"/></svg>${nodes}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}Have a code? Ask a grown-up</button>`:'';
-  return header()+warn+banner+missionTile(P,ni,q)+worlds+code;
+  return header()+warn+fdCard()+banner+missionTile(P,ni,q)+worlds+code;
 }
 function todayStrip(){const n=S.streak,doneToday=S.last===today(),rl=restLeftN();
   const msg=doneToday?'You drew today. See you tomorrow!':(n?`Draw one lesson to make it ${n+1} days`:'Draw one lesson today to start your streak');
   return `<section class="today${doneToday?' tdone':''}"><div class="td-flame">${I.flame}<b>${n}</b><small>day${n===1?'':'s'}</small></div><div class="td-txt"><p class="eyebrow">${doneToday?'Done for today':"Today's goal"}</p><h2>${msg}</h2><p class="td-rest">${rl} rest day${rl===1?'':'s'} left this week</p></div></section>`}
+
+/* Foundation 01 — teach visually, then practise. All coordinates use a 360×240 artboard. */
+const FD_STEPS=[
+ {title:'See depth',short:'See',kind:'demo'},
+ {title:'Draw two lines',short:'Lines',kind:'trace',lines:[[32,224,180,91],[328,224,180,91]]},
+ {title:'Find the point',short:'Point',kind:'point'},
+ {title:'Build a box',short:'Box',kind:'trace',lines:[[45,70,141.75,57.4],[130,70,188.5,57.4],[130,155,188.5,104.15]]},
+ {title:'Draw a room',short:'Room',kind:'trace',lines:[[110,78,12,16.4],[250,78,348,16.4],[110,166,12,227.6],[250,166,348,227.6]]}
+];
+function fdKey(){return isKid()?'kid':'adult'}
+function fdSaved(){const v=(S.foundation||{})[fdKey()];return Number.isInteger(v)?Math.max(0,Math.min(5,v)):0}
+function fdStart(replay=false){view={name:'foundation',step:replay?0:fdSaved(),line:0,solved:false,wrong:false,alternate:false}}
+function fdLine(a,attr=''){return '<path d="M'+a[0]+' '+a[1]+'L'+a[2]+' '+a[3]+'" '+attr+'/>'}
+function fdIcon(i){
+ const paths=['M2 30L20 12L38 30M2 12H38','M3 32L20 12L37 32M20 12V3','M3 30L20 12L37 30M3 3L20 12L37 3','M4 12H23V31H4ZM4 12L14 3H33V22L23 31M23 12L33 3','M9 8H31V27H9ZM9 8L1 1M31 8L39 1M9 27L1 35M31 27L39 35'];
+ return '<svg viewBox="0 0 40 36" aria-hidden="true"><path d="'+paths[i]+'" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function fdMap(step=fdSaved(),mini=false){
+ const done=fdSaved();
+ return '<div class="fd-map'+(mini?' mini':'')+'" aria-label="Foundation progress">'+FD_STEPS.map((q,i)=>'<div class="fd-node '+(i===step?'current ':'')+(i<done?'done':'')+'" '+(i===step?'aria-current="step"':'')+'><span class="fd-node-art">'+fdIcon(i)+(i<done?'<i>✓</i>':'')+'</span><small>'+q.short+'</small></div>').join('')+'</div>';
+}
+function fdCard(){
+ const n=fdSaved();
+ return '<section class="fd-entry"><div class="fd-entry-head"><div><small>WORLD 01 · FOUNDATION</small><h2>See in perspective.</h2></div><b>'+n+'/5</b></div>'+fdMap(n,true)+'<button class="fd-primary" data-act="'+(n===5?'fdreplay':'fdstart')+'">'+(n===5?'Practise again':n?'Continue drawing':'Start drawing')+' <span>→</span></button></section>';
+}
+function fdAdvance(){
+ const v=view;if(v.name!=='foundation'||v.step>=5||!v.solved)return false;
+ if(!S.foundation||typeof S.foundation!=='object')S.foundation={};
+ S.foundation[fdKey()]=Math.max(fdSaved(),v.step+1);save();view={name:'foundation',step:v.step+1,line:0,solved:false,wrong:false,alternate:false};return true;
+}
+function fdAcceptLine(){
+ if(view.name!=='foundation'||view.step>=5||view.solved)return false;
+ const q=FD_STEPS[view.step];if(q.kind!=='trace'||view.line>=q.lines.length)return false;
+ view.line++;view.wrong=false;view.alternate=false;if(view.line===q.lines.length)view.solved=true;return true;
+}
+function fdPick(i){
+ if(view.name!=='foundation'||view.step!==2||view.solved)return false;
+ view.solved=i===1;view.wrong=!view.solved;return true;
+}
+function fdCheckTrace(points,line){
+ if(!Array.isArray(points)||points.length<4)return false;
+ const [x,y,X,Y]=line,dx=X-x,dy=Y-y,L=Math.hypot(dx,dy);
+ if(Math.hypot(points[0][0]-x,points[0][1]-y)>23||Math.hypot(points[points.length-1][0]-X,points[points.length-1][1]-Y)>23)return false;
+ let close=0,furthest=0,earliest=1,prev=0,maxBack=0;
+ for(const [px,py] of points){
+  const raw=((px-x)*dx+(py-y)*dy)/(L*L),t=Math.max(0,Math.min(1,raw)),dist=Math.hypot(px-x-t*dx,py-y-t*dy);
+  if(dist<=16)close++;furthest=Math.max(furthest,t);earliest=Math.min(earliest,t);maxBack=Math.max(maxBack,prev-t);prev=Math.max(prev,t);
+ }
+ return close/points.length>=.85&&earliest<=.12&&furthest>=.88&&maxBack<=.28;
+}
+function fdRoad(){
+ let trees='';
+ for(const side of [-1,1])for(const t of [.32,.52,.78]){
+  const x=180+side*165*t,y=91+112*t,h=62*t;
+  trees+='<path d="M'+x+' '+y+'v-'+h+'" stroke="#747771" stroke-width="1.1"/><ellipse cx="'+x+'" cy="'+(y-h)+'" rx="'+(12*t)+'" ry="'+(21*t)+'" fill="#D9DAD4" stroke="#747771" stroke-width=".8"/>';
+ }
+ return '<path d="M0 91H360" stroke="#A8ABA2" stroke-dasharray="4 4"/><circle cx="180" cy="72" r="23" fill="#E5E7DE"/><g>'+trees+'</g><path d="M180 91L0 224M180 91L360 224" stroke="#B9BBB3" fill="none" stroke-width="1"/>';
+}
+function fdBoard(v){
+ const step=v.step,q=FD_STEPS[step],solid='stroke="#222" stroke-width="2.2" fill="none" stroke-linecap="round"',guide='stroke="#A3A69D" stroke-width="2.5" stroke-dasharray="5 5" fill="none" stroke-linecap="round"';
+ let art='',active='';
+ if(step<=2){
+  art=fdRoad();
+  if(step===0||step===2){
+   art+='<path d="M32 224L180 91L328 224Z" fill="#E2E4DD" stroke="none"/><g '+solid+'>'+fdLine([32,224,180,91])+fdLine([328,224,180,91])+'</g>';
+   for(const t of [.2,.35,.55,.82])art+='<path d="M'+(180-148*t)+' '+(91+133*t)+'H'+(180+148*t)+'" stroke="#B9BBB3" stroke-width=".8"/>';
+   if(step===0)art+='<g class="fd-demo-rays" stroke="#91B72C" stroke-width="3.5" fill="none">'+fdLine([32,224,180,91])+fdLine([328,224,180,91])+'</g><circle cx="180" cy="91" r="6" fill="#C5EE55" stroke="#222"/>';
+   else art+='<circle cx="180" cy="46" r="11" fill="#fff" stroke="#222"/><text x="180" y="50" text-anchor="middle" font-size="11" font-weight="700">A</text><circle cx="180" cy="91" r="11" fill="'+(v.solved?'#C5EE55':'#fff')+'" stroke="#222"/><text x="180" y="95" text-anchor="middle" font-size="11" font-weight="700">B</text>';
+  }else if(v.solved){art+='<path d="M32 224L180 91L328 224Z" fill="#E2E4DD"/><path d="M180 112V121M180 137V153M180 179V205" stroke="#fff" stroke-width="3"/>'}
+ }else if(step===3){
+  art='<path d="M45 70H130V155H45Z" fill="#FFF" stroke="#222" stroke-width="2"/><path d="M0 42H360" stroke="#B9BBB3" stroke-dasharray="4 4"/><circle cx="260" cy="42" r="5" fill="#C5EE55" stroke="#222"/>';
+  if(v.solved)art+='<path d="M45 70L141.75 57.4H188.5L130 70Z" fill="#E9EAE5" stroke="#222" stroke-width="1.4"/><path d="M130 70L188.5 57.4V104.15L130 155Z" fill="#D9DAD4" stroke="#222" stroke-width="1.4"/>';
+ }else if(step===4){
+  art='<rect x="110" y="78" width="140" height="88" fill="#fff" stroke="#222" stroke-width="2"/><path d="M0 122H360" stroke="#B9BBB3" stroke-dasharray="4 4"/><circle cx="180" cy="122" r="5" fill="#C5EE55" stroke="#222"/>';
+  if(v.solved)art+='<path d="M110 166H250L348 227.6H12Z" fill="#E5E7DE" stroke="none"/><path d="M135 166L72 228M165 166L146 228M195 166L214 228M225 166L288 228M76 187H284M44 208H316" stroke="#B6B9AE" fill="none"/><path d="M128 95H166V130H128ZM147 95V130M128 112H166M210 99H238V166H210Z" fill="none" stroke="#747771"/>';
+ }
+ if(q.kind==='trace'){
+  art+=q.lines.map((l,i)=>i<v.line?fdLine(l,solid):fdLine(l,guide)).join('');
+  if(!v.solved){
+   const l=q.lines[v.line];active=fdLine(l,'stroke="#777C6D" stroke-width="3" stroke-dasharray="5 6" fill="none"')+'<circle class="fd-start" cx="'+l[0]+'" cy="'+l[1]+'" r="9" fill="#C5EE55" stroke="#222"/><circle cx="'+l[2]+'" cy="'+l[3]+'" r="8" fill="#fff" stroke="#222" stroke-width="1.6"/><path id="fd-ink" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+ }
+ return '<svg id="fd-board" class="fd-board'+(q.kind==='trace'&&!v.solved?' traceable':'')+'" viewBox="0 0 360 240" aria-label="'+q.title+'. '+(q.kind==='trace'?'Trace from the filled circle to the open circle.':'Perspective illustration.')+'" role="img"><rect width="360" height="240" fill="#F4F4F0"/>'+art+active+'</svg>';
+}
+function vFoundation(){
+ const v=view,n=v.step,q=FD_STEPS[n];
+ if(n===5)return '<section class="fd-world"><div class="fd-top"><button class="fd-quiet" data-act="tab" data-tab="learn" aria-label="Back">←</button><b>FOUNDATION</b><span>5/5</span></div>'+fdMap(5)+'<div class="fd-finish"><span>✓</span><h1 id="fd-title" tabindex="-1">You created depth.</h1><p>One-point perspective · 5/5</p></div><button class="fd-primary" data-act="tab" data-tab="learn">Continue learning <span>→</span></button><button class="fd-secondary" data-act="vpstart">Practise finding the point</button><button class="fd-secondary" data-act="fdreplay">Replay foundation</button></section>';
+ const trace=q.kind==='trace',prompt=n===0?'Watch the lines meet.':trace?'Trace the line.':'Where do the lines meet?';
+ const feedback=v.solved?(n===2?'The vanishing point!':'✓ Nice work.'):v.wrong?(trace?'Start at the filled circle and follow the dotted line.':'Follow the lines. Try again.'):trace?'● → ○':n===0?'Farther = smaller.':'A or B?';
+ const ready=n===0||v.solved;
+ return '<section class="fd-world"><div class="fd-top"><button class="fd-quiet" data-act="tab" data-tab="learn" aria-label="Back to learning">←</button><b>WORLD 01 · FOUNDATION</b><span>'+(n+1)+'/5</span></div>'+fdMap(n)+'<div class="fd-title"><small>ONE-POINT PERSPECTIVE</small><h1 id="fd-title" tabindex="-1">'+q.title+'.</h1><p>'+prompt+'</p></div><div class="fd-art">'+fdBoard(v)+'</div>'+(trace?'<div class="fd-line-count" aria-label="'+v.line+' of '+q.lines.length+' lines complete">'+q.lines.map((_,i)=>'<i class="'+(i<v.line?'done':i===v.line?'current':'')+'"></i>').join('')+'</div>':'')+(n===2?'<div class="fd-picks"><button data-act="fdpick" data-i="0" '+(v.solved?'disabled':'')+'>A</button><button data-act="fdpick" data-i="1" '+(v.solved?'disabled class="done"':'')+'>B</button></div>':'')+'<p class="fd-feedback" role="status">'+feedback+'</p>'+(ready?'<button class="fd-primary" data-act="'+(n===0?'fdobserve':'fdnext')+'">'+(n===4?'Finish world':'Next')+' <span>→</span></button>':trace?'<button class="fd-secondary" data-act="fdguide">'+(v.alternate?'Connect the points (guided)':'Show me / guided mode')+'</button>':'')+'</section>';
+}
+function fdInit(){
+ const svg=document.getElementById('fd-board');if(!svg||!svg.classList.contains('traceable'))return;
+ const line=FD_STEPS[view.step].lines[view.line],ink=document.getElementById('fd-ink');
+ let id=null,points=[];
+ const pos=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=svg.getScreenCTM();if(!m)return null;const a=p.matrixTransform(m.inverse());return [a.x,a.y]};
+ const add=e=>{const p=pos(e);if(!p)return;points.push(p);if(points.length>1500)points=points.filter((_,i)=>i===0||i%2===0||i===points.length-1);ink.setAttribute('d',points.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '))};
+ svg.addEventListener('pointerdown',e=>{if(id!==null||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();const p=pos(e);if(!p)return;if(Math.hypot(p[0]-line[0],p[1]-line[1])>26){view.wrong=true;render(false,true);return}id=e.pointerId;points=[];try{svg.setPointerCapture(id)}catch(_){}add(e)});
+ svg.addEventListener('pointermove',e=>{if(e.pointerId===id){e.preventDefault();add(e)}});
+ svg.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;add(e);id=null;if(fdCheckTrace(points,line)){fdAcceptLine();if(S.sfx!==false)sfx('step')}else view.wrong=true;render(false,true)});
+ svg.addEventListener('pointercancel',e=>{if(e.pointerId===id){id=null;points=[];ink.setAttribute('d','')}});
+}
+
 function vLearn(){
   if(isKid())return kidMap();
   const ni=nextIdx(),q=quest(),P=PATH();
@@ -3015,7 +3138,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}${isKid()?'Have a code? Ask a grown-up':'Have a code from Instagram?'}</button>`:'';
-  const fresh=!Object.keys(S.done||{}).length;return header()+warn+`<div class="journey-head"><h1>Your journey.</h1><button data-act="setupopen" class="journey-switch">Change path ↗</button></div>`+hero+studioCard()+`<button class="game-link" data-act="tab" data-tab="games">Play a quick visual challenge →</button><details class="course-reveal" ${view.courseOpen?'open':''}><summary>Explore the learning path <span>↓</span></summary>${units}</details>`+(fresh?'':todayStrip()+mission+photoCard()+installCard())+code;
+  const fresh=!Object.keys(S.done||{}).length;return header()+warn+`<div class="journey-head"><h1>Your journey.</h1><button data-act="setupopen" class="journey-switch">Change path ↗</button></div>`+fdCard()+hero+studioCard()+`<button class="game-link" data-act="tab" data-tab="games">Play a quick visual challenge →</button><details class="course-reveal" ${view.courseOpen?'open':''}><summary>Explore the learning path <span>↓</span></summary>${units}</details>`+(fresh?'':todayStrip()+mission+photoCard()+installCard())+code;
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
 function levelOf(l){if(l.id==='fishcity')return {k:3,t:'Advanced',kt:'Hard',p:'5-point'};const n=vpCount(l);if(l.lv===2&&n<2)return {k:2,t:'Intermediate',kt:'Medium',p:n+'-point'};return n>=3?{k:3,t:'Advanced',kt:'Hard',p:'3-point'}:n===2?{k:2,t:'Intermediate',kt:'Medium',p:'2-point'}:{k:1,t:'Beginner',kt:'Easy',p:'1-point'}}
@@ -3061,13 +3184,13 @@ function vOnboard(){
   <div class="setup-heading"><span>0${d.step+1} / 03</span><h1 id="setup-title" tabindex="-1">${titles[d.step]}</h1></div>
   ${onTrial()?'<p class="setup-note">Your Pro trial is active.</p>':''}
   <div class="setup-options" role="group" aria-labelledby="setup-title">${options.map(([id,label,sub,kind])=>`<button class="setup-choice${d[key]===id?' selected':''}" data-act="setupselect" data-value="${id}" aria-pressed="${d[key]===id}"><span class="setup-visual">${setupArt(kind)}</span><span class="setup-copy"><strong>${label}</strong><small>${sub}</small></span><span class="setup-tick" aria-hidden="true">${d[key]===id?'✓':''}</span></button>`).join('')}</div>
-  <button class="setup-next" data-act="setupnext" ${d[key]?'':'disabled'}>${d.step===2?'Start playing':'Continue'} <span>→</span></button>
+  <button class="setup-next" data-act="setupnext" ${d[key]?'':'disabled'}>${d.step===2?'Start drawing':'Continue'} <span>→</span></button>
   ${d.step?'<button class="setup-back" data-act="setupback">← Back</button>':'<p class="setup-note">Your journey. Your pace.</p>'}</div>`;
 }
 function setupApply(d){
   if(!d.path||!d.goal||!d.level)return false;
   S.mode=d.path==='kid'?'kid':'adult';S.learningPath=d.path;S.learningGoal=d.goal;S.skillLevel=d.level;S.firstDone=true;save();
-  view={name:'games',game:d.goal==='vehicle'||(d.path==='adventure'&&d.level==='advanced')?cubeNew(d.level):vpNew(d.level)};
+  fdStart();
   setupDraft={step:0,path:null,goal:null,level:null};return true;
 }
 function vLesson(){
@@ -3299,8 +3422,9 @@ function render(scrollTop,quiet){
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
-  setTabs(name==='mine'?'profile':isKid()&&name==='games'?'challenge':name);const inGame=name==='games'&&!!view.game;document.body.classList.toggle('game-active',inGame);if(name==='first'||inGame)document.getElementById('tabs').hidden=true;
-  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  setTabs(name==='mine'?'profile':isKid()&&name==='games'?'challenge':name);const inGame=name==='games'&&!!view.game;document.body.classList.toggle('game-active',inGame);if(name==='first'||name==='foundation'||inGame)document.getElementById('tabs').hidden=true;
+  app.innerHTML=name==='onboard'?vOnboard():name==='foundation'?vFoundation():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  if(name==='foundation')fdInit();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
@@ -4334,7 +4458,12 @@ document.addEventListener('click',e=>{
   if(a==='setupcancel'){view={name:'learn'};render(true);return}
   if(a==='setupselect'){const d=setupDraft,key=['path','goal','level'][d.step],value=el.dataset.value;if(setupChoices(d).some(o=>o[0]===value)){if(d[key]!==value){d[key]=value;if(d.step===0){d.goal=null;d.level=null}if(d.step===1)d.level=null}render(false,true);document.querySelector('.setup-choice.selected')?.focus()}return}
   if(a==='setupback'){setupDraft.step=Math.max(0,setupDraft.step-1);render(true);document.getElementById('setup-title')?.focus();return}
-  if(a==='setupnext'){const d=setupDraft,key=['path','goal','level'][d.step];if(!d[key])return;if(d.step<2){d.step++;render(true);document.getElementById('setup-title')?.focus();return}if(setupApply(d)){try{const u=new URL(location.href);u.searchParams.delete('setup');history.replaceState(null,'',u.href)}catch(e){}render(true);document.getElementById('vp-focus')?.focus()}return}
+  if(a==='setupnext'){const d=setupDraft,key=['path','goal','level'][d.step];if(!d[key])return;if(d.step<2){d.step++;render(true);document.getElementById('setup-title')?.focus();return}if(setupApply(d)){try{const u=new URL(location.href);u.searchParams.delete('setup');history.replaceState(null,'',u.href)}catch(e){}render(true);document.getElementById('fd-title')?.focus()}return}
+  if(a==='fdstart'||a==='fdreplay'){fdStart(a==='fdreplay');render(true);document.getElementById('fd-title')?.focus();return}
+  if(a==='fdobserve'&&view.name==='foundation'&&view.step===0){view.solved=true;fdAdvance();render(true);document.getElementById('fd-title')?.focus();return}
+  if(a==='fdnext'){if(fdAdvance()){render(true);document.getElementById('fd-title')?.focus()}return}
+  if(a==='fdpick'){if(fdPick(+el.dataset.i))render(false,true);return}
+  if(a==='fdguide'&&view.name==='foundation'&&view.step<5&&FD_STEPS[view.step].kind==='trace'&&!view.solved){if(!view.alternate)view.alternate=true;else fdAcceptLine();render(false,true);return}
   if(a==='gamesound'){S.gameSound=S.gameSound===false;save();render(false,true);return}
   if(a==='cubestart'){view={name:'games',game:cubeNew()};render(true);document.getElementById('vp-focus')?.focus();return}
   if(a==='vpstart'){view={name:'games',game:vpNew()};render(true);document.getElementById('vp-focus')?.focus();return}
@@ -4353,7 +4482,7 @@ document.addEventListener('click',e=>{
   if(a==='soon'){toast('Coming soon');return}
   if(a==='lib'){openLesson(+el.dataset.i,true);return}
   if(a==='close'||a==='home'){hush();view={name:'learn'};render(true);return}
-  if(a==='mode'){S.mode=el.dataset.mode;save();if(view.name==='profile'){render();return}if(!S.firstDone&&!Object.keys(S.done||{}).length){S.firstDone=true;save();view={name:'games',game:vpNew()};render(true);document.getElementById('vp-focus')?.focus();return}view={name:'learn'};render(true);
+  if(a==='mode'){S.mode=el.dataset.mode;save();if(view.name==='profile'){render();return}if(!S.firstDone&&!Object.keys(S.done||{}).length){S.firstDone=true;save();fdStart();render(true);document.getElementById('vp-focus')?.focus();return}view={name:'learn'};render(true);
     toast(isKid()?'Kids mode: simple words and a fun voice':'Welcome! Start with lesson 1');return}
   if(a==='voice'){S.voice=!S.voice;save();if(!S.voice)hush();render(false,!S.voice);return}
   if(a==='testvoice'){play(isKid()?'k-test':'a-test',true);return}
