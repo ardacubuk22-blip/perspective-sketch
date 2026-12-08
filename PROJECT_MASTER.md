@@ -73,3 +73,15 @@ Open the beta in a fresh private tab (avoid clearing the user's existing progres
 - Development changes go to a review branch, then a pinned beta deployment; main stays untouched until approved release. A deployment success is not proof of usability.
 - Do not add unrequested features. Keep changes small, reversible and independently verifiable.
 - Open non-development tasks: Arda to resolve the unsaved Supabase editor tab after checking its contents; competitor reporting schedule and photo-color transfer are unapproved. No automatic actions without authorization.
+
+
+## Mobile QA evidence — 2026-12-09, Xiaomi / Mi Browser (01:25–01:27 local)
+Arda supplied ten screenshots of the deployed Game First beta. Confirmed visually: beta banner and app header render; Learn, Play, Create, challenge and Profile routes display; Play has two side-by-side visual game cards; Find the point displays a stored Best 9/10; first lesson card is more compact than previous screenshots. These screenshots are from an existing session, not a verified fresh onboarding session. Best 9/10 is a displayed record, not independent verification of all puzzle interactions.
+Findings:
+- Create remains text-heavy; large welcome panel and three explanatory cards push actual drawings below the fold. Simplify in a later approved design pass.
+- Profile is very long and presents progress, badges, plans, invites, paper styles and settings in a single scrolling page. Group secondary functions under compact sections in a later pass.
+- Profile shows Ask Arda and email worksheet submission controls despite beta's online-services-disabled banner. Do not submit real information; replace/disable these misleading controls in beta before recruiting volunteers.
+- Fisheye city (5-point) card displays Advanced · 3-point; verify metadata and correct the contradictory classification before release.
+- Fixed bottom navigation visually overlaps some content while scrolling; verify adequate scroll-end clearance and usable tap targets.
+- Game hub still displays a mostly empty lower area and secondary navigation. Visual identity improvements remain pending; avoid adding unrelated functionality.
+Pending acceptance checks: fresh private-tab Adult Studio entry, actual in-round UI, choice progression 2/3/4, wrong/right feedback, sound toggle, child path, Cube Master, studio touch/export. Do not reset existing progress. No production changes or code fixes in this QA record.
