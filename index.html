@@ -1505,6 +1505,48 @@ body.kid .fr{font-family:"Baloo 2",var(--body)}
 .tier-card.selected .tier-action{background:var(--accent,#2d5bff);color:var(--accent-ink,#fff)}
 @media(max-width:480px){.tier-overview{grid-template-columns:1fr}.tier-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}.tier-card b{text-align:right}.tier-card p{grid-column:1/-1}.tier-action{grid-column:1/-1}}
 </style>
+<style>
+/* Atelier system v2: quiet surfaces, simple routes, original lesson art */
+body.route-shell{background:var(--bg);background-attachment:initial;--c-coral:#a84d36;--accent:#a84d36;--accent-deep:#803724;--accent-soft:#f5e6df}
+body.route-shell .brand svg,body.route-shell .chip{box-shadow:none}
+body.route-shell .chip{border:1px solid var(--line);background:var(--surface)}
+body.route-shell .hero-next,body.route-shell .studio{border-radius:18px;box-shadow:none;border:1px solid #263b50}
+body.route-shell .hero-next::before,body.route-shell .hero-next::after,body.route-shell .studio::before,body.route-shell .studio::after{display:none}
+body.route-shell .hn-art{transform:none;box-shadow:none;border:1px solid #e4ded4;border-radius:12px}
+body.route-shell .hn-body h1{text-shadow:none}
+body.route-shell .btn.primary,body.route-shell .hero-next .btn.primary{box-shadow:none;border-radius:10px}
+body.route-shell .lunit,body.route-shell .lunit.u2,body.route-shell .lunit.u3{--uc:#687d8c;--ut:var(--surface);border:1px solid var(--line);border-radius:16px}
+body.route-shell .lunit .lu-head h2::before{box-shadow:none}
+body.route-shell .lt-art,body.route-shell .dcard{box-shadow:none;border:1px solid var(--line);border-radius:12px}
+body.route-shell .ltile.current .lt-art{box-shadow:0 0 0 2px #a84d36;border-color:#a84d36}
+body.route-shell .ltile:hover .lt-art{transform:none;box-shadow:0 0 0 2px #687d8c}
+body.route-shell .libsec:nth-of-type(odd) .dcard,body.route-shell .libsec:nth-of-type(even) .dcard{background:var(--surface);border-color:var(--line)}
+body.route-shell .ps-card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+body.route-shell .route-profile{display:grid;place-items:center;min-width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);cursor:pointer}
+body.route-shell .tabs{background:#12283e;border:1px solid #31475b;border-radius:16px;box-shadow:0 4px 18px #12283e25;padding:8px}
+body.route-shell .tabs #adult-paths{display:flex;flex-direction:column;gap:5px;max-width:none}
+body.route-shell .tabs .route-main,body.route-shell .tabs .route-sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:none;width:100%;margin:0}
+body.route-shell .tabs .route-sub{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #ffffff24;padding-top:5px}
+body.route-shell .tabs .route-primary,body.route-shell .tabs .route-secondary{display:block;min-height:40px;text-align:center;border-radius:8px;font-size:13px;padding:8px 4px}
+body.route-shell .tabs .route-secondary{font-size:11px;min-height:34px}
+body.route-shell .tabs .route-primary[aria-current="page"]{background:#fff;color:#12283e}
+body.route-shell .tabs .route-secondary[aria-pressed="true"]{background:#ffffff18;color:#fff}
+body.route-shell .tabs button:focus-visible,body.route-shell .route-profile:focus-visible{outline:2px solid #e8b96d;outline-offset:2px}
+@media(max-width:999px){body.route-shell .app{padding-bottom:calc(145px + env(safe-area-inset-bottom,0px))}}
+@media(min-width:1000px){body.route-shell .tabs{left:12px;top:12px;bottom:auto;width:204px;right:auto;transform:none}body.route-shell .tabs .route-main,body.route-shell .tabs .route-sub{grid-template-columns:1fr}body.route-shell .tabs .route-primary,body.route-shell .tabs .route-secondary{text-align:left;padding-left:12px}}
+body[data-screen="onboard"]{background:var(--bg)}
+body[data-screen="onboard"] .app{margin-inline:auto!important;max-width:800px;padding-bottom:30px}
+.onb2 .entry-kicker{font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--muted);margin:0}
+.onb2 .onb2-hero h1{font-size:clamp(30px,6vw,52px);font-weight:700;line-height:1.12}
+.onb2 .onb2-hero h1 .big{font-size:1em;font-weight:700;line-height:1.12}
+.onb2 .onb2-hero h1 .big::after,.onb2 .onb2-q::before,.onb2 .onb2-q::after,.onb2 .onb2-sub::before,.onb2 .onb2-sub::after{display:none}
+.onb2 .onb2-q{font-size:18px;font-weight:600}
+.onb2 .whocard{box-shadow:none;border-radius:14px}
+.onb2 .whocard b{font-size:clamp(17px,4vw,23px)}
+.onb2 .whocard small{font-size:13px}
+.onb2 .whocard .go{width:32px;height:32px}
+@media(max-width:360px){.onb2 .whocard .wt{padding:8px;gap:4px}.onb2 .whocard .go{width:26px;height:26px}}
+</style>
 </head>
 <body>
 
@@ -1519,13 +1561,14 @@ body.kid .fr{font-family:"Baloo 2",var(--body)}
 
 <main id="app" class="app" aria-live="polite"></main>
 <nav class="tabs" id="tabs" aria-label="Main">
-  <div>
+  <div id="legacy-paths">
     <button id="tab-learn" data-act="tab" data-tab="learn"><svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Learn</button>
     <button id="tab-draw" data-act="tab" data-tab="draw"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>Draw</button>
     <button id="tab-challenge" data-act="tab" data-tab="challenge"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>30 days</button>
     <button id="tab-talk" data-act="tab" data-tab="talk"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>Club</button>
     <button id="tab-profile" data-act="tab" data-tab="profile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
   </div>
+  <div id="adult-paths" hidden></div>
 </nav>
 <div id="sheetwrap" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -2837,9 +2880,11 @@ const curL=()=>(view.lib?LIB:PATH())[view.i];
 function nextIdx(){return PATH().findIndex(l=>!S.done[l.id])}
 function header(){
   return `<header class="top"><div class="brand">${LOGO}<div>Perspective Sketch<small>by @perspective.sketch</small></div></div>
-  <div class="stats"><span class="chip flame" title="Day streak">${I.flame}${S.streak}</span><span class="chip gemc" title="Gems">${I.gem}${S.gems}</span>${onTrial()?`<span class="chip pro" title="Pro trial days left">PRO ${daysLeft()}d</span>`:''}</div></header>`;
+  <div class="stats"><span class="chip flame" title="Day streak">${I.flame}${S.streak}</span><span class="chip gemc" title="Gems">${I.gem}${S.gems}</span>${onTrial()?`<span class="chip pro" title="Pro trial days left">PRO ${daysLeft()}d</span>`:'' }${!isKid()?`<button class="route-profile" data-act="tab" data-tab="profile" aria-label="My profile" title="My profile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>`:""}</div></header>`;
 }
 function setTabs(name){
+  const legacy=document.getElementById("legacy-paths"),adult=document.getElementById("adult-paths");legacy.hidden=!isKid();adult.hidden=isKid();
+  if(!isKid()){const group=name==="challenge"||name==="talk"?"play":name==="draw"?"create":"learn";const main=(g,t,d)=>`<button class="route-primary" data-act="tab" data-tab="${d}" ${name!=="profile"&&group===g?'aria-current="page"':""}>${t}</button>`;const sub=(t,d,a="tab")=>`<button class="route-secondary" data-act="${a}" data-tab="${d}" aria-pressed="${name===d}">${t}</button>`;adult.innerHTML=`<div class="route-main">${main("learn","Learn","learn")}${main("play","Play","challenge")}${main("create","Create","draw")}</div>${group==="play"&&name!=="profile"?`<div class="route-sub">${sub("30-day challenge","challenge")}${sub("Pencil Club","talk")}</div>`:group==="create"?`<div class="route-sub">${sub("Drawing library","draw")}${sub("Perspective Studio","pstudio","pstudio")}</div>`:""}`}
   document.getElementById('tabs').hidden=!['learn','draw','challenge','talk','profile'].includes(name);
   for(const t of ['learn','draw','challenge','talk','profile']){const b=document.getElementById('tab-'+t);if(t===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
 }
@@ -2931,12 +2976,12 @@ const ONB_IMG={street:'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
 function vOnboard(){
   return `<div class="onb onb2"><div class="brand">${LOGO}<div>Perspective Sketch<small>by @perspective.sketch</small></div></div>
   ${onTrial()?`<section class="banner gift"><p><b>Code ${esc(S.trialCode)} applied.</b> You have 15 days of Pro, free.</p></section>`:''}
-  <section class="onb2-hero"><h1>Learn to draw in <span class="big">perspective</span></h1><p class="onb2-sub">On real paper, one line at a time.</p>
+  <section class="onb2-hero"><p class="entry-kicker">THE ART OF SEEING</p><h1>Learn to see.<span class="big">Learn to draw.</span></h1><p class="onb2-sub">Master perspective, one line at a time.</p>
   <img class="onb2-street" src="${ONB_IMG.street}" alt="Pencil sketch of a street drawn in one-point perspective" width="1100" height="180"></section>
-  <h2 class="onb2-q">Who is drawing?</h2>
+  <h2 class="onb2-q">Choose your learning path</h2>
   <div class="who2">
-    <button class="whocard" data-act="mode" data-mode="adult" aria-label="Me, for adults"><img src="${ONB_IMG.adult}" alt="" width="520" height="251"><span class="wt"><b>Me</b><small>For adults</small><i class="go"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></span></button>
-    <button class="whocard kid" data-act="mode" data-mode="kid" aria-label="My child, 7 to 12, for kids"><img src="${ONB_IMG.kid}" alt="" width="480" height="268"><span class="wt"><b>My child <em>(7–12)</em></b><small>For kids</small><i class="go"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></span></button>
+    <button class="whocard" data-act="mode" data-mode="adult" aria-label="Me, for adults"><img src="${ONB_IMG.adult}" alt="" width="520" height="251"><span class="wt"><b>Adult studio</b><small>Learn, practise and create</small><i class="go"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></span></button>
+    <button class="whocard kid" data-act="mode" data-mode="kid" aria-label="My child, 7 to 12, for kids"><img src="${ONB_IMG.kid}" alt="" width="480" height="268"><span class="wt"><b>Kids studio <em>(7–12)</em></b><small>Discover drawing through play</small><i class="go"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></span></button>
   </div>
   <p class="foot-note">You can change this later in Profile.</p></div>`;
 }
@@ -3071,7 +3116,7 @@ function render(scrollTop,quiet){
   if(S.mode&&view.name==='talk'&&isKid())view={name:'learn'};
   if(view.name!=='talk')talkStop();
   document.body.classList.toggle('kid',isKid());document.body.dataset.paper=S.paper||'grid';
-  const name=S.mode?view.name:'onboard';
+  const name=S.mode?view.name:'onboard';document.body.dataset.screen=name;document.body.classList.toggle("route-shell",!isKid()&&["learn","draw","challenge","talk","profile","mine"].includes(name));
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
