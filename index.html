@@ -164,7 +164,8 @@ body.kid #tab-talk{display:none}
 .tavb span{font-size:12px;font-weight:700}.tavb.on{border-color:#1D2B4F;background:#FFE066;box-shadow:0 3px 0 #1D2B4F}
 .tav-grid .tav{width:56px;height:56px}
 .pl{display:inline-flex;vertical-align:middle;margin-left:4px;width:18px;height:18px;border-radius:50%;background:#FFB627;align-items:center;justify-content:center}.pl-ico{width:11px;height:11px;fill:none;stroke:#12283E;stroke-width:2.6;stroke-linecap:round}.br-b{position:relative}.br-b .pl{position:absolute;top:6px;right:6px;margin:0}.pw-ok{background:#E8F8E4;color:#1F7A2E;font-weight:700;border-radius:14px;padding:12px;text-align:center}
-.ps .tr-main{display:flex;flex-direction:column;gap:8px;padding:8px 10px}.ps .tr-rail{flex-direction:row;flex-wrap:wrap;justify-content:center;align-self:stretch;padding:8px;gap:10px}.ps .tr-board{flex:1;min-height:0}@media (orientation:landscape){.ps .tr-main{flex-direction:row}.ps .tr-rail{flex-direction:column;flex-wrap:nowrap;align-self:flex-start}}.ps-chips{flex:1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.ps-chip{border:1.5px solid #D5DCE6;background:#fff;border-radius:999px;padding:7px 12px;font:700 14px var(--body);color:#12283E;display:inline-flex;align-items:center}.ps-chip.on{background:#12283E;color:#fff;border-color:#12283E}.ps-hint{margin:0;padding:6px 14px 12px;text-align:center;font-size:13px;color:#5B6B80}.ps-vp{cursor:grab}.ps-card{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#F3EEFF,#E6FAF7);border-radius:20px;padding:14px;margin:12px 0;cursor:pointer;border:1.5px solid #E0D6FA}.ps-card h3{margin:2px 0;font-size:17px}.ps-card .fine2{margin:0}.ps-card-art{flex:none;width:110px;height:64px;border-radius:12px;overflow:hidden;background:#fff}.ps-card-art svg{width:100%;height:100%}
+.ps .tr-main{display:flex;flex-direction:column;gap:8px;padding:8px 10px}.ps .tr-rail{flex-direction:row;flex-wrap:wrap;justify-content:center;align-self:stretch;padding:8px;gap:10px}.ps .tr-board{flex:1;min-height:0}@media (orientation:landscape){.ps .tr-main{flex-direction:row}.ps .tr-rail{flex-direction:column;flex-wrap:nowrap;align-self:flex-start}}.ps-chips{flex:1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.ps-chip{border:1.5px solid #D5DCE6;background:#fff;border-radius:999px;padding:7px 12px;font:700 14px var(--body);color:#12283E;display:inline-flex;align-items:center}.ps-chip.on{background:#12283E;color:#fff;border-color:#12283E}.ps-phbar{padding:6px 10px 0;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font:700 13px var(--body);color:#12283E}.ps-phbar .ps-chip{flex:none;font-size:13px;padding:5px 12px}.ps-phbar input{width:80px;vertical-align:middle}.ps-phbar .iconbtn{width:34px;height:34px}
+.ps-hint{margin:0;padding:6px 14px 12px;text-align:center;font-size:13px;color:#5B6B80}.ps-vp{cursor:grab}.ps-card{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#F3EEFF,#E6FAF7);border-radius:20px;padding:14px;margin:12px 0;cursor:pointer;border:1.5px solid #E0D6FA}.ps-card h3{margin:2px 0;font-size:17px}.ps-card .fine2{margin:0}.ps-card-art{flex:none;width:110px;height:64px;border-radius:12px;overflow:hidden;background:#fff}.ps-card-art svg{width:100%;height:100%}
 .tre-share{display:flex;align-items:center;gap:8px;border:0;background:#FF5D4F;color:#fff;border-radius:999px;padding:12px 22px;font-weight:800;font-size:17px;box-shadow:0 4px 0 #C9372B;margin-top:10px}
 .ps-chip{padding:6px 10px;font-size:13px;position:relative}.ps-sp{margin-left:4px;font-size:9px;font-weight:800;background:linear-gradient(135deg,#7B4FD6,#1FA6A0);color:#fff;border-radius:6px;padding:2px 4px;letter-spacing:.04em}.ps-ex{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}.ps-ex small{font-size:9px;font-weight:800;line-height:1}@media (min-width:900px){.ps .tr-board svg{max-width:none}.ps-chip{font-size:15px;padding:8px 14px}}
 @media (max-width:640px){.ps .tr-top{flex-wrap:wrap;gap:6px;justify-content:space-between}.ps-chips{order:5;flex-basis:100%;flex-wrap:nowrap;justify-content:space-between;gap:4px}.ps-chip{flex:1;justify-content:center;padding:6px 2px;font-size:12.5px}.ps-sp{display:none}.ps-chip.psst::after{content:'';position:absolute;top:-3px;right:-2px;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#7B4FD6,#1FA6A0)}}
@@ -2875,7 +2876,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}${isKid()?'Have a code? Ask a grown-up':'Have a code from Instagram?'}</button>`:'';
-  const fresh=!Object.keys(S.done||{}).length;return header()+warn+(fresh?'':todayStrip()+studioCard()+installCard())+hero+(fresh?'':mission)+units+code;
+  const fresh=!Object.keys(S.done||{}).length;return header()+warn+(fresh?'':todayStrip()+studioCard()+photoCard()+installCard())+hero+(fresh?'':mission)+units+code;
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
 function levelOf(l){const n=vpCount(l);if(l.lv===2&&n<2)return {k:2,t:'Intermediate',kt:'Medium',p:n+'-point'};return n>=3?{k:3,t:'Advanced',kt:'Hard',p:'3-point'}:n===2?{k:2,t:'Intermediate',kt:'Medium',p:'2-point'}:{k:1,t:'Beginner',kt:'Easy',p:'1-point'}}
@@ -3074,9 +3075,9 @@ function psFamily(A,B,col,n){const o=[],mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,dx=B[0
   o.push(`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${col}" stroke-width=".6" opacity=".5"/>`);
   for(let k=1;k<=n;k++)for(const sg of [1,-1]){const t=sg*k*Math.PI/(2*(n+1)),d=h/Math.tan(t),r=Math.abs(h/Math.sin(t));o.push(`<circle cx="${(mx+ux*d).toFixed(1)}" cy="${(my+uy*d).toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${col}" stroke-width=".6" opacity=".45"/>`)}
   return o.join('')}
-function psRadial(v,col,n){const o=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI;o.push(`<line x1="${v[0]}" y1="${v[1]}" x2="${(v[0]+1500*Math.cos(a)).toFixed(1)}" y2="${(v[1]+1500*Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width=".6" opacity=".45"/>`)}return o.join('')}
-function psGuides(){if(!ps.guides)return '';const o=[`<line x1="-2000" y1="${ps.hz}" x2="2000" y2="${ps.hz}" stroke="#E8438A" stroke-width=".9" opacity=".7"/>`],v=ps.vps;
-  if(ps.mode<=3){v.forEach((p,k)=>o.push(psRadial(p,PS_VC[k],ps.dens)));if(ps.mode<3)for(let x=20;x<400;x+=40)o.push(`<line x1="${x}" y1="-2000" x2="${x}" y2="2000" stroke="#9AA6B8" stroke-width=".4" opacity=".35" stroke-dasharray="2 4"/>`)}
+function psRadial(v,col,n){if(ps&&ps.photo){const bw=psBW(),bh=psBH();if(v[0]<0||v[0]>bw||v[1]<0||v[1]>bh){const c0=Math.atan2(bh/2-v[1],bw/2-v[0]);let lo=0,hi=0,R=0;[[0,0],[bw,0],[0,bh],[bw,bh]].forEach(([x,y])=>{let a=Math.atan2(y-v[1],x-v[0])-c0;while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;lo=Math.min(lo,a);hi=Math.max(hi,a);R=Math.max(R,Math.hypot(x-v[0],y-v[1]))});const o=[];for(let i=0;i<=n;i++){const a=c0+lo+(hi-lo)*i/n;o.push(`<line x1="${v[0]}" y1="${v[1]}" x2="${(v[0]+(R+60)*Math.cos(a)).toFixed(1)}" y2="${(v[1]+(R+60)*Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width=".6" opacity=".55"/>`)}return o.join('')}}const o=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI;o.push(`<line x1="${v[0]}" y1="${v[1]}" x2="${(v[0]+1500*Math.cos(a)).toFixed(1)}" y2="${(v[1]+1500*Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width=".6" opacity=".45"/>`)}return o.join('')}
+function psGuides(){if(!ps.guides)return '';const o=[`<line x1="-6000" y1="${ps.hz}" x2="6000" y2="${ps.hz}" stroke="#E8438A" stroke-width="${ps.photo?1.4:.9}" opacity="${ps.photo?.95:.7}"/>`],v=ps.vps;
+  if(ps.mode<=3){v.forEach((p,k)=>o.push(psRadial(p,PS_VC[k],ps.dens)));if(ps.mode<3)for(let x=20;x<psBW();x+=40)o.push(`<line x1="${x}" y1="-2000" x2="${x}" y2="2000" stroke="#9AA6B8" stroke-width=".4" opacity=".35" stroke-dasharray="2 4"/>`)}
   else{o.push(psFamily(v[0],v[1],PS_VC[0],Math.round(ps.dens/2)),psFamily(v[2],v[3],PS_VC[2],Math.round(ps.dens/2)));if(ps.mode===5)o.push(psRadial(v[4],PS_VC[4],ps.dens))}
   return o.join('')}
 function psHandles(){const z=ps.vb[2]/480;return ps.vps.map(([x,y],k)=>{const hc=ps.mode>=4?(k<2?PS_VC[0]:k<4?PS_VC[2]:PS_VC[4]):PS_VC[k];return `<g class="ps-vp"><circle cx="${x}" cy="${y}" r="${11*z}" fill="${hc}" opacity=".18"/><circle cx="${x}" cy="${y}" r="${5*z}" fill="${hc}"/><text x="${x+8*z}" y="${y-8*z}" font-size="${9*z}" font-weight="700" fill="${hc}">VP${k+1}</text></g>`}).join('')}
@@ -3088,6 +3089,7 @@ function vPS(){const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}$
     <div class="ps-chips">${chip(1,'1-pt')}${chip(2,'2-pt')}${chip(3,'3-pt')}${chip(4,'4-pt')}${chip(5,'5-pt')}<button class="ps-chip s3chip${!studioOK()?' psst':''}" data-act="s3open">3D</button></div>
     <button class="iconbtn ps-ex" data-act="psexport" aria-label="Save as PNG image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>PNG</small></button>
     <button class="iconbtn ps-ex" data-act="pssvg" aria-label="Save as SVG vector"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>SVG</small></button></div>
+  ${ps.photo?`<div class="ps-phbar"><label>Photo <input type="range" id="psop" min="0" max="1" step=".05" value="${ps.photo.op}" aria-label="Photo strength"></label><button class="ps-chip${ps.photo.show?' on':''}" data-act="psphlines">Lines</button><button class="ps-chip" data-act="psphoto">New photo</button><button class="iconbtn" data-act="psphoff" aria-label="Remove photo">${I.x}</button></div>`:''}
   <div class="tr-main"><div class="tr-rail">
     <button class="tr-col" data-act="pscol" aria-label="Change color" style="background:${ps.color}"></button>
     <label class="tr-size" aria-label="Brush size"><input type="range" id="pssize" min="1" max="6" step=".5" value="${ps.size}"></label>
@@ -3096,11 +3098,12 @@ function vPS(){const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}$
     <button class="tr-tool${ps.tool==='erase'?' on':''}" data-act="pstool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button>
     <button class="tr-tool${ps.guides?' on':''}" data-act="psguides" aria-label="Show guide lines"><svg class="ico" viewBox="0 0 24 24"><path d="M12 12L2 6M12 12L2 18M12 12l10-6M12 12l10 6M2 12h20"/></svg></button>
     <button class="tr-tool${ps.vpEdit?' on':''}" data-act="psvp" aria-label="${ps.vpEdit?'Lock vanishing points':'Move vanishing points'}">${ps.vpEdit?'<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>':'<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'}</button>
+    <button class="tr-tool${ps.photo?' on':''}" data-act="psphoto" aria-label="Find perspective in a photo">${I.cam}</button>
     <button class="tr-tool" data-act="psfit" aria-label="Fit the whole page"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
     <div class="tr-board"><svg id="pssvg" viewBox="${ps.vb.join(' ')}" aria-label="Perspective drawing board"><defs>${trFxDefs()}</defs>
-      <rect x="0" y="0" width="400" height="300" fill="#fff" stroke="#D5DCE6"/>
+      <rect x="0" y="0" width="${psBW()}" height="${psBH()}" fill="#fff" stroke="#D5DCE6"/><g id="psph">${psPhotoSvg()}</g>
       <g id="psg">${psGuides()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div></div>
-  <p class="ps-hint">${ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
+  <p class="ps-hint">${ps.photo&&!ps.vpEdit&&ps.tool==='snap'?esc(psPhotoHint()):ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
 function psPaint(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('');const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
 function psArc(c,p0,q){const a0=Math.atan2(p0[1]-c[1],p0[0]-c[0]);let a1=Math.atan2(q[1]-c[1],q[0]-c[0]),sw=a1-a0;while(sw>Math.PI)sw-=2*Math.PI;while(sw<-Math.PI)sw+=2*Math.PI;
   const n=Math.max(2,Math.ceil(Math.abs(sw)*c[2]/3)),o=[];for(let i=0;i<=n;i++){const t=a0+sw*i/n;o.push([c[0]+c[2]*Math.cos(t),c[1]+c[2]*Math.sin(t)])}return o}
@@ -3144,14 +3147,166 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
     if(cur.snap){cur.pts=psSnap(cur.a,p,cur)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480)cur.pts.push(p)}psPaint()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}if(cur&&cur.snap&&cur.pts.length<2)ps.strokes.pop();if(cur){delete cur.a;delete cur.fam}cur=null;psPaint()};
   const sz=document.getElementById('pssize');if(sz)sz.oninput=()=>{ps.size=+sz.value};
+  const op=document.getElementById('psop');if(op)op.oninput=()=>{ps.photo.op=+op.value;const im=document.getElementById('psphimg');if(im)im.setAttribute('opacity',ps.photo.op)};
   psPaint()}
-function psSvgText(w,h){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="${w}" height="${h}"><defs>${trFxDefs()}</defs><rect width="400" height="300" fill="#fff"/>${ps.guides?`<g opacity=".8">${psGuides()}</g>`:''}${ps.strokes.map(psStrokeSvg).join('')}</svg>`}
+function psSvgText(w,h){const bw=psBW(),bh=psBH();return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bw} ${bh}" width="${w}" height="${h}"><defs>${trFxDefs()}<clipPath id="psclip"><rect width="${bw}" height="${bh}"/></clipPath></defs><rect width="${bw}" height="${bh}" fill="#fff"/><g clip-path="url(#psclip)">${psPhotoSvg(true)}</g>${ps.guides?`<g opacity=".8">${psGuides()}</g>`:''}${ps.strokes.map(psStrokeSvg).join('')}</svg>`}
 function psDownload(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
-function psExport(){const big=studioOK()||PG_OK.has('ps4k'),w=big?4000:1600,h=w*.75;
+function psExport(){const big=studioOK()||PG_OK.has('ps4k'),w=big?4000:1600,h=Math.round(w*psBH()/psBW());
   const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>{psDownload(b,'perspective-studio.png');toast(big?'4K image saved':'Image saved')},'image/png')};
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(psSvgText(w,h));track('studio/export')}
-function psExportSVG(){psDownload(new Blob([psSvgText(1600,1200)],{type:'image/svg+xml'}),'perspective-studio.svg');toast('Vector SVG saved');track('studio/svg')}
+function psExportSVG(){psDownload(new Blob([psSvgText(1600,Math.round(1600*psBH()/psBW()))],{type:'image/svg+xml'}),'perspective-studio.svg');toast('Vector SVG saved');track('studio/svg')}
 function studioCard(){return `<section class="ps-card" data-act="pstudio" role="button" tabindex="0"><div class="ps-card-art"><svg viewBox="0 0 120 70" aria-hidden="true">${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=i/12*2*Math.PI;return `<line x1="20" y1="34" x2="${(20+140*Math.cos(a)).toFixed(0)}" y2="${(34+140*Math.sin(a)).toFixed(0)}" stroke="#7B4FD6" stroke-width=".7" opacity=".5"/><line x1="100" y1="34" x2="${(100+140*Math.cos(a)).toFixed(0)}" y2="${(34+140*Math.sin(a)).toFixed(0)}" stroke="#1FA6A0" stroke-width=".7" opacity=".5"/>`}).join('')}<path d="M60 22v34M60 22L36 28M60 22l22 7M60 56L36 48M60 56l22-8M36 28v20M82 29v19" stroke="#12283E" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div><div><p class="eyebrow">New · Perspective Studio</p><h3>Draw anything with a perspective grid</h3><p class="fine2">1 to 5 point grids. Every line snaps the right way.</p></div></section>`}
+/* Photo perspective detector: line segments -> vanishing points -> horizon + mode.
+   pvDetect(gray Float32Array, w, h) -> {segs, vps:[{x,y,z,inl,score,kind}], mode, hz, roll} in image pixel coords */
+function pvSegments(g,w,h){
+  const N=w*h,b0=new Float32Array(N),b=new Float32Array(N),gx=new Float32Array(N),gy=new Float32Array(N),mag=new Float32Array(N);
+  const blur=(src,dst)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,k=0;for(let j=-1;j<=1;j++){const yy=Math.min(h-1,Math.max(0,y+j));for(let i=-1;i<=1;i++){const xx=Math.min(w-1,Math.max(0,x+i)),wt=(i?1:2)*(j?1:2);s+=src[yy*w+xx]*wt;k+=wt}}dst[y*w+x]=s/k}};blur(g,b0);blur(b0,b);
+  let mmax=0;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
+    const a=b[i-w-1],c=b[i-w+1],d=b[i+w-1],e=b[i+w+1];
+    const X=(c+2*b[i+1]+e)-(a+2*b[i-1]+d),Y=(d+2*b[i+w]+e)-(a+2*b[i-w]+c);
+    gx[i]=X;gy[i]=Y;const m=Math.hypot(X,Y);mag[i]=m;if(m>mmax)mmax=m}
+  /* threshold: LSD-like fixed gradient floor plus relative floor */
+  const thr=Math.max(20,mmax*0.06);
+  const NB=1024,buckets=[];for(let k=0;k<NB;k++)buckets.push([]);
+  for(let i=0;i<N;i++)if(mag[i]>thr)buckets[Math.min(NB-1,Math.floor(mag[i]/mmax*NB))].push(i);
+  const used=new Uint8Array(N),tau=Math.PI/8,ct=Math.cos(tau),segs=[],minLen=Math.max(10,Math.hypot(w,h)*0.025);
+  const reg=[];
+  for(let k=NB-1;k>=0;k--)for(const s of buckets[k]){if(used[s])continue;
+    reg.length=0;reg.push(s);used[s]=1;let ux=gx[s]/mag[s],uy=gy[s]/mag[s],sx=ux,sy=uy;
+    for(let q=0;q<reg.length;q++){const p=reg[q],px=p%w,py=(p/w)|0;
+      for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(!i&&!j)continue;const xx=px+i,yy=py+j;if(xx<1||yy<1||xx>=w-1||yy>=h-1)continue;const n=yy*w+xx;
+        if(used[n]||mag[n]<=thr)continue;if((gx[n]*ux+gy[n]*uy)/mag[n]<ct)continue;
+        used[n]=1;reg.push(n);sx+=gx[n]/mag[n];sy+=gy[n]/mag[n];const l=Math.hypot(sx,sy);ux=sx/l;uy=sy/l}}
+    if(reg.length<minLen*0.8)continue;
+    /* weighted PCA */
+    let W=0,mx=0,my=0;for(const p of reg){const m=mag[p];W+=m;mx+=m*(p%w);my+=m*((p/w)|0)}mx/=W;my/=W;
+    let cxx=0,cyy=0,cxy=0;for(const p of reg){const m=mag[p],dx=(p%w)-mx,dy=((p/w)|0)-my;cxx+=m*dx*dx;cyy+=m*dy*dy;cxy+=m*dx*dy}
+    const th=0.5*Math.atan2(2*cxy,cxx-cyy),dx=Math.cos(th),dy=Math.sin(th);
+    /* segment direction should be perpendicular to gradient */
+    if(Math.abs(dx*ux+dy*uy)>0.4)continue;
+    let lo=1e9,hi=-1e9,wl=1e9,wh=-1e9;for(const p of reg){const ax=(p%w)-mx,ay=((p/w)|0)-my,t=ax*dx+ay*dy,n=-ax*dy+ay*dx;if(t<lo)lo=t;if(t>hi)hi=t;if(n<wl)wl=n;if(n>wh)wh=n}
+    const len=hi-lo,wid=wh-wl+1;
+    if(len<minLen||len/wid<4||reg.length/(len*wid)<0.45)continue;
+    segs.push({x1:mx+dx*lo,y1:my+dy*lo,x2:mx+dx*hi,y2:my+dy*hi,len,fam:-1})}
+  return segs}
+function pvEig3min(M){/* smallest eigenvector of symmetric 3x3 via Jacobi */
+  const A=[[M[0],M[1],M[2]],[M[1],M[3],M[4]],[M[2],M[4],M[5]]],V=[[1,0,0],[0,1,0],[0,0,1]];
+  for(let it=0;it<30;it++){let p=0,q=1;if(Math.abs(A[0][2])>Math.abs(A[p][q])){p=0;q=2}if(Math.abs(A[1][2])>Math.abs(A[p][q])){p=1;q=2}
+    if(Math.abs(A[p][q])<1e-14)break;const t=(A[q][q]-A[p][p])/(2*A[p][q]),tt=Math.sign(t||1)/(Math.abs(t)+Math.sqrt(t*t+1)),c=1/Math.sqrt(tt*tt+1),s=tt*c;
+    for(let k=0;k<3;k++){const a=A[k][p],b=A[k][q];A[k][p]=c*a-s*b;A[k][q]=s*a+c*b}
+    for(let k=0;k<3;k++){const a=A[p][k],b=A[q][k];A[p][k]=c*a-s*b;A[q][k]=s*a+c*b}
+    for(let k=0;k<3;k++){const a=V[k][p],b=V[k][q];V[k][p]=c*a-s*b;V[k][q]=s*a+c*b}}
+  let m=0;for(let k=1;k<3;k++)if(A[k][k]<A[m][m])m=k;return [V[0][m],V[1][m],V[2][m]]}
+function pvDetect(g,w,h,seed){
+  const segs=pvSegments(g,w,h),cx=w/2,cy=h/2,S=Math.max(w,h)/2;
+  let rs=seed||12345;const rnd=()=>{rs=(rs*1103515245+12345)&0x7fffffff;return rs/0x7fffffff};
+  /* normalized lines */
+  const L=segs.map(s=>{const a=[(s.x1-cx)/S,(s.y1-cy)/S,1],b=[(s.x2-cx)/S,(s.y2-cy)/S,1];
+    let l=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];const n=Math.hypot(l[0],l[1])||1;l=l.map(v=>v/n);
+    return {l,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2,dx:(b[0]-a[0]),dy:(b[1]-a[1]),w:s.len,s}});
+  const TOL=2.2*Math.PI/180;
+  const err=(v,k)=>{const ddx=v[0]-k.mx*v[2],ddy=v[1]-k.my*v[2],dl=Math.hypot(ddx,ddy),sl=Math.hypot(k.dx,k.dy);if(dl<1e-9)return 0;const c=Math.min(1,Math.abs(ddx*k.dx+ddy*k.dy)/(dl*sl));return Math.acos(c)};
+  const vps=[];let pool=L.slice();
+  const total=L.reduce((a,k)=>a+k.w,0)||1;
+  for(let round=0;round<3&&pool.length>=2;round++){
+    const top=pool.slice().sort((a,b)=>b.w-a.w).slice(0,160),cum=[];let acc=0;for(const k of top){acc+=k.w;cum.push(acc)}
+    const pick=()=>{const r=rnd()*acc;let i=0;while(cum[i]<r)i++;return top[i]};
+    let best=null,bs=0;
+    for(let it=0;it<1200;it++){const A=pick(),B=pick();if(A===B)continue;
+      let v=[A.l[1]*B.l[2]-A.l[2]*B.l[1],A.l[2]*B.l[0]-A.l[0]*B.l[2],A.l[0]*B.l[1]-A.l[1]*B.l[0]];const n=Math.hypot(...v);if(n<1e-12)continue;v=v.map(x=>x/n);
+      /* reject a VP lying inside its own generating segments' span (not a vanishing point) */
+      let sc=0;for(const k of pool){const e=err(v,k);if(e<TOL)sc+=k.w*(1-e/TOL)}
+      if(sc>bs){bs=sc;best=v}}
+    if(!best)break;
+    /* refine by least squares on inliers, twice */
+    let v=best,inl=[];
+    for(let r=0;r<3;r++){inl=pool.filter(k=>err(v,k)<TOL*1.3);if(inl.length<2)break;const M=[0,0,0,0,0,0];
+      for(const k of inl){const l=k.l,wt=k.w;M[0]+=wt*l[0]*l[0];M[1]+=wt*l[0]*l[1];M[2]+=wt*l[0]*l[2];M[3]+=wt*l[1]*l[1];M[4]+=wt*l[1]*l[2];M[5]+=wt*l[2]*l[2]}
+      const nv=pvEig3min(M);if(nv.every(Number.isFinite))v=nv}
+    inl=pool.filter(k=>err(v,k)<TOL*1.3);
+    const sc=inl.reduce((a,k)=>a+k.w,0);
+    if(inl.length<3||sc<total*0.04)break;
+    /* mean orientation of inliers: vertical family? */
+    let vs=0;for(const k of inl){const a=Math.abs(Math.atan2(k.dy,k.dx));const fromV=Math.abs(Math.PI/2-a);vs+=k.w*(fromV<Math.PI/9?1:0)}
+    const vert=vs/sc>0.6;
+    const fam=vps.length;inl.forEach(k=>k.s.fam=fam);
+    const z=v[2],fin=Math.abs(z)>1e-6;
+    vps.push({fam,x:fin?v[0]/z*S+cx:null,y:fin?v[1]/z*S+cy:null,dir:[v[0],v[1]],fin,dist:fin?Math.hypot(v[0]/z,v[1]/z):Infinity,score:sc/total,n:inl.length,vert});
+    pool=pool.filter(k=>!inl.includes(k))}
+  /* classify */
+  const hor=vps.filter(v=>!v.vert),ver=vps.find(v=>v.vert)||null;
+  const FAR=9;/* in half-image units */
+  const usable=hor.filter(v=>v.fin&&v.dist<FAR);
+  let mode=0,H=[];
+  if(usable.length>=2){H=usable.slice(0,2).sort((a,b)=>a.x-b.x);mode=2}
+  else if(usable.length===1){H=usable;mode=1}
+  let est=false;
+  /* one VP found but it sits outside the frame: it is really 2-point; estimate the partner VP with a typical phone lens (f ~ 0.6 x diagonal) */
+  if(mode===1&&Math.abs(H[0].x-cx)>0.9*w/2){
+    let ux=1,uy=0;if(ver){const a=Math.atan2(ver.dir[1],ver.dir[0])-Math.PI/2;ux=Math.cos(a);uy=Math.sin(a)}
+    const f=0.6*Math.hypot(w,h),ax=H[0].x-cx,ay=H[0].y-cy,a=ax*ux+ay*uy,px=ax-a*ux,py=ay-a*uy,d2=px*px+py*py;
+    if(Math.abs(a)>1){const b=-(f*f+d2)/a;const v2={x:cx+px+b*ux,y:cy+py+b*uy,fin:true,est:true,dist:0,score:0,n:0,vert:false};H=[H[0],v2].sort((p,q)=>p.x-q.x);mode=2;est=true}}
+  if(mode===2&&ver&&ver.fin&&ver.dist<6)mode=3;
+  /* roll from horizon line (2-pt) or from vertical family (else) */
+  let roll=0;
+  if(mode>=2){roll=Math.atan2(H[1].y-H[0].y,H[1].x-H[0].x)}
+  else if(ver){const d=ver.dir;let a=Math.atan2(d[1],d[0]);/* vertical direction angle -> roll */roll=a-Math.PI/2;while(roll>Math.PI/2)roll-=Math.PI;while(roll<-Math.PI/2)roll+=Math.PI}
+  else{const f=hor.find(v=>!v.fin||v.dist>=FAR);if(f){let a=Math.atan2(f.dir[1],f.dir[0]);while(a>Math.PI/2)a-=Math.PI;while(a<-Math.PI/2)a+=Math.PI;roll=a}}
+  if(Math.abs(roll)>12*Math.PI/180)roll=0;
+  const hz=H.length?H.reduce((a,v)=>a+v.y,0)/H.length:null;
+  return {segs,vps,H,ver,mode,hz,roll,est}}
+/* ---------- v75: Photo Guide — find the horizon and vanishing points in a photo ---------- */
+function psBW(){return ps&&ps.photo?ps.photo.bw:400}
+function psBH(){return ps&&ps.photo?ps.photo.bh:300}
+function psFitVB(){return [-40,-40,psBW()+80,psBH()+80]}
+function psPickPhoto(){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.style.display='none';document.body.appendChild(inp);
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f)psLoadPhoto(f)};inp.click()}
+function psPhotoHint(){const p=ps.photo;if(!p)return '';return p.msg}
+async function psLoadPhoto(file){
+  if(!ps)return;toast('Looking for the horizon and vanishing points…');
+  let url0=null;
+  try{
+    url0=URL.createObjectURL(file);
+    const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url0});
+    const W0=img.naturalWidth,H0=img.naturalHeight;if(!W0||!H0)throw 0;
+    const A=Math.min(1,640/Math.max(W0,H0)),aw=Math.max(8,Math.round(W0*A)),ah=Math.max(8,Math.round(H0*A));
+    const c=document.createElement('canvas');c.width=aw;c.height=ah;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,aw,ah);
+    const d=cx.getImageData(0,0,aw,ah).data,g=new Float32Array(aw*ah);for(let i=0;i<g.length;i++)g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];
+    await new Promise(r=>setTimeout(r,40));
+    const r=pvDetect(g,aw,ah);
+    /* straighten: turn the photo so the horizon is level */
+    const D=Math.min(1,1400/Math.max(W0,H0)),dw=Math.round(W0*D),dh=Math.round(H0*D),th=-r.roll,ct=Math.cos(th),st=Math.sin(th),
+      sc=Math.abs(th)>1e-4?Math.max(Math.abs(ct)+Math.abs(st)*dh/dw,Math.abs(ct)+Math.abs(st)*dw/dh):1;
+    const dc=document.createElement('canvas');dc.width=dw;dc.height=dh;const dx=dc.getContext('2d');dx.fillStyle='#fff';dx.fillRect(0,0,dw,dh);
+    dx.translate(dw/2,dh/2);dx.rotate(th);dx.scale(sc,sc);dx.drawImage(img,-dw/2,-dh/2,dw,dh);
+    let bw=400,bh=400*dh/dw;if(bh>600){bh=600;bw=600*dw/dh}const k=bw/dw;
+    const toB=(px,py)=>{const X=(px-aw/2)*dw/aw,Y=(py-ah/2)*dh/ah;return [(sc*(X*ct-Y*st)+dw/2)*k,(sc*(X*st+Y*ct)+dh/2)*k]};
+    const blob=await new Promise(res=>dc.toBlob(res,'image/jpeg',.86));
+    if(!ps)return;
+    if(ps.photo&&ps.photo.url)URL.revokeObjectURL(ps.photo.url);
+    const famIx={};r.H.forEach((v,i)=>{if(v.fam!=null)famIx[v.fam]=i});if(r.mode===3&&r.ver)famIx[r.ver.fam]=2;
+    const lines=r.segs.filter(s=>s.fam>=0).map(s=>{const a=toB(s.x1,s.y1),b=toB(s.x2,s.y2);return {a,b,k:famIx[s.fam]==null?-1:famIx[s.fam]}});
+    ps.photo={url:URL.createObjectURL(blob),data:dc.toDataURL('image/jpeg',.86),bw:+bw.toFixed(2),bh:+bh.toFixed(2),op:.8,show:true,lines,roll:r.roll};
+    const keep=ps.strokes;let msg;
+    if(!r.mode){Object.assign(ps,{mode:1,hz:bh*.45,vps:[[bw/2,bh*.45]]});msg='No clear straight edges here. Tap the lock and drag the VP to where the lines meet.'}
+    else{const H=r.H.map(v=>toB(v.x,v.y)),hz=H.reduce((s,p)=>s+p[1],0)/H.length;ps.mode=r.mode;ps.hz=hz;ps.vps=H.map(p=>[p[0],hz]);
+      if(r.mode===3)ps.vps.push(toB(r.ver.x,r.ver.y));
+      const nm=r.mode===1?'1-point':r.mode===2?'2-point':'3-point';
+      msg=`${nm} perspective found${r.est?' (one VP is an estimate)':''}. Pink = horizon. Colored edges show their VP. Draw with the ruler to continue the picture.`;
+      if(Math.abs(r.roll)>.3*Math.PI/180)msg+=` Photo leveled by ${Math.abs(r.roll*180/Math.PI).toFixed(1)}°.`}
+    ps.photo.msg=msg;ps.strokes=keep;ps.undo=[];ps.tool='snap';ps.vpEdit=false;ps.guides=true;
+    /* view: the whole photo, plus the VPs when they are not too far away */
+    let [x0,y0,x1,y1]=[-30,-30,bw+30,bh+30];ps.vps.forEach(([x,y])=>{if(x>-bw*.8&&x<bw*1.8&&y>-bh*.8&&y<bh*1.8){x0=Math.min(x0,x-30);x1=Math.max(x1,x+30);y0=Math.min(y0,y-30);y1=Math.max(y1,y+30)}});
+    ps.vb=[x0,y0,x1-x0,y1-y0];
+    track('studio/photo/'+(r.mode||0));render();toast(r.mode?(r.mode+'-point perspective found'):'Place the vanishing point by hand');
+  }catch(e){toast('Could not read this photo. Try a JPG or PNG.')}
+  finally{if(url0)URL.revokeObjectURL(url0)}}
+function psPhotoSvg(forExport){const p=ps&&ps.photo;if(!p)return '';
+  const im=`<image ${forExport?'':'id="psphimg" '}href="${forExport?p.data:p.url}" x="0" y="0" width="${p.bw}" height="${p.bh}" opacity="${p.op}" preserveAspectRatio="none"/>`;
+  const ln=!forExport&&p.show&&ps.guides?`<g opacity=".95">${p.lines.map(l=>`<line x1="${l.a[0].toFixed(1)}" y1="${l.a[1].toFixed(1)}" x2="${l.b[0].toFixed(1)}" y2="${l.b[1].toFixed(1)}" stroke="${l.k>=0?PS_VC[l.k]:'#9AA6B8'}" stroke-width="${l.k>=0?1.6:1}" stroke-linecap="round"/>`).join('')}</g>`:'';
+  return im+ln}
+function photoCard(){return `<section class="ps-card" data-act="psphotostart" role="button" tabindex="0"><div class="ps-card-art"><svg viewBox="0 0 120 70" aria-hidden="true"><rect width="120" height="70" fill="#DCE8F5"/><rect y="40" width="120" height="30" fill="#C9D4C0"/><path d="M30 16v38l34 -6V22z" fill="#F4E3CF" stroke="#12283E" stroke-width="1.4"/><path d="M64 22l26 6v20l-26 0z" fill="#E7CFB3" stroke="#12283E" stroke-width="1.4"/><line x1="-10" y1="34" x2="130" y2="34" stroke="#E8438A" stroke-width="1.2"/><path d="M30 16L120 34M30 54L120 34M64 22L-10 34M64 48L-10 34" stroke="#7B4FD6" stroke-width=".8" opacity=".8"/></svg></div><div><p class="eyebrow">New · Photo Guide</p><h3>Find the vanishing points in your photo</h3><p class="fine2">Add a photo. We draw the horizon and vanishing points, then you keep drawing.</p></div></section>`}
 /* ---------- v66: 3D Sketch (draw on planes in space, orbit view) ---------- */
 let s3=null;
 const S3P={floor:'Floor',front:'Front',side:'Side'},S3C={floor:'#1FA6A0',front:'#7B4FD6',side:'#E8438A'};
@@ -3938,9 +4093,13 @@ document.addEventListener('click',e=>{
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
   if(a==='pstudio'){psOpen();return}
-  if(a==='psclose'){ps=null;view={name:'learn'};render(true);return}
+  if(a==='psphotostart'){psOpen();if(proGate('psphoto','Perspective from a photo'))psPickPhoto();return}
+  if(a==='psphoto'){if(!ps||!proGate('psphoto','Perspective from a photo'))return;psPickPhoto();return}
+  if(a==='psphlines'){ps.photo.show=!ps.photo.show;render();return}
+  if(a==='psphoff'){URL.revokeObjectURL(ps.photo.url);ps.photo=null;Object.assign(ps,psDefaults(ps.mode));ps.vb=PS_VB.slice();render();return}
+  if(a==='psclose'){if(ps&&ps.photo)URL.revokeObjectURL(ps.photo.url);ps=null;view={name:'learn'};render(true);return}
   if(a==='psundo'){if(ps&&ps.undo.length){ps.strokes=JSON.parse(ps.undo.pop());psPaint()}return}
-  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
+  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.photo){const fx=psBW()/400,fy=psBH()/300;ps.hz*=fy;ps.vps=ps.vps.map(([x,y])=>[x*fx,y*fy])}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
   if(a==='pstool'){ps.tool=el.dataset.t;render();return}
   if(a==='psguides'){ps.guides=!ps.guides;render();return}
   if(a==='pscol'){ps.color=TR_COLS[(TR_COLS.indexOf(ps.color)+1)%TR_COLS.length];el.style.background=ps.color;return}
@@ -3984,7 +4143,7 @@ document.addEventListener('click',e=>{
   if(a==='s3sdone'){s3.sel=[];if(s3.tool==='move')s3.tool='select';render();return}
   if(a==='s3vid'){s3Video();return}
   if(a==='psvp'){ps.vpEdit=!ps.vpEdit;render();toast(ps.vpEdit?'Vanishing points unlocked: drag to move':'Vanishing points locked');return}
-  if(a==='psfit'){psSetVB(PS_VB.slice());return}
+  if(a==='psfit'){psSetVB(psFitVB());return}
   if(a==='gostudio'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('studio/waitlist/'+(pl?pl.textContent:'plan'));S.studioWait=Date.now();save();closePaywall();toast('Thanks! You are on the Studio Pro list.');if(window.sfx)sfx('chime');return}
   if(a==='trshopen'){const p=document.getElementById('trsh');if(p)p.hidden=!p.hidden;const q=document.getElementById('trbr');if(q)q.hidden=true;return}
   if(a==='trshape'){tr.tool=el.dataset.t;const p=document.getElementById('trsh');if(p)p.hidden=true;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.remove('on'));const sb=document.querySelector('[data-act=trshopen]');if(sb)sb.classList.add('on');toast('Drag from one corner to the opposite corner');return}
