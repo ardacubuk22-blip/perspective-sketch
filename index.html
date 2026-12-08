@@ -1547,6 +1547,25 @@ body[data-screen="onboard"] .app{margin-inline:auto!important;max-width:800px;pa
 .onb2 .whocard .go{width:32px;height:32px}
 @media(max-width:360px){.onb2 .whocard .wt{padding:8px;gap:4px}.onb2 .whocard .go{width:26px;height:26px}}
 </style>
+<style>
+.vp-intro{display:flex;flex-direction:column;gap:12px;padding:clamp(15px,4vw,28px);background:var(--surface);border:1px solid var(--line);border-radius:18px;max-width:680px;width:100%;margin-inline:auto}
+.vp-intro h1{font-size:clamp(24px,5vw,35px);line-height:1.15;margin:0;color:var(--ink)}
+.vp-intro p{margin:0;color:var(--muted);line-height:1.5}
+.vp-meta,.vp-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.vp-meta span,.vp-stats{font-size:13px;color:var(--muted)}
+.vp-board{display:block;width:100%;max-height:360px;aspect-ratio:3/2;border:1px solid #ddd9cf;border-radius:12px}
+.vp-progress{height:5px;border-radius:5px;background:var(--line);overflow:hidden}.vp-progress span{display:block;height:100%;background:#688b7a}
+.vp-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vp-choice{min-height:48px;font:700 18px var(--body);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.vp-choice.correct{background:#216b50;color:#fff;border-color:#216b50}.vp-choice.incorrect{border-color:#a84d36;color:var(--ink)}
+.vp-choice:disabled{cursor:default}.vp-choice:focus-visible{outline:3px solid #a84d36;outline-offset:2px}
+.vp-feedback{min-height:44px;font-size:14px;line-height:1.5;color:var(--ink)}
+.vp-score{font-size:64px;line-height:1;font-weight:700;color:var(--ink)}.vp-score small{font-size:24px;color:var(--muted)}
+.vp-result{text-align:center}.vp-result .btn{margin-top:4px}
+body.route-shell .tabs .route-sub{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.route-shell .tabs .route-sub:has(button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:1000px){body.route-shell .tabs .route-sub,body.route-shell .tabs .route-sub:has(button:nth-child(2):last-child){grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 
@@ -2884,8 +2903,8 @@ function header(){
 }
 function setTabs(name){
   const legacy=document.getElementById("legacy-paths"),adult=document.getElementById("adult-paths");legacy.hidden=!isKid();adult.hidden=isKid();
-  if(!isKid()){const group=name==="challenge"||name==="talk"?"play":name==="draw"?"create":"learn";const main=(g,t,d)=>`<button class="route-primary" data-act="tab" data-tab="${d}" ${name!=="profile"&&group===g?'aria-current="page"':""}>${t}</button>`;const sub=(t,d,a="tab")=>`<button class="route-secondary" data-act="${a}" data-tab="${d}" aria-pressed="${name===d}">${t}</button>`;adult.innerHTML=`<div class="route-main">${main("learn","Learn","learn")}${main("play","Play","challenge")}${main("create","Create","draw")}</div>${group==="play"&&name!=="profile"?`<div class="route-sub">${sub("30-day challenge","challenge")}${sub("Pencil Club","talk")}</div>`:group==="create"?`<div class="route-sub">${sub("Drawing library","draw")}${sub("Perspective Studio","pstudio","pstudio")}</div>`:""}`}
-  document.getElementById('tabs').hidden=!['learn','draw','challenge','talk','profile'].includes(name);
+  if(!isKid()){const group=name==="challenge"||name==="talk"||name==="games"?"play":name==="draw"?"create":"learn";const main=(g,t,d)=>`<button class="route-primary" data-act="tab" data-tab="${d}" ${name!=="profile"&&group===g?'aria-current="page"':""}>${t}</button>`;const sub=(t,d,a="tab")=>`<button class="route-secondary" data-act="${a}" data-tab="${d}" aria-pressed="${name===d}">${t}</button>`;adult.innerHTML=`<div class="route-main">${main("learn","Learn","learn")}${main("play","Play","games")}${main("create","Create","draw")}</div>${group==="play"&&name!=="profile"?`<div class="route-sub">${sub("Games","games")}${sub("30-day challenge","challenge")}${sub("Pencil Club","talk")}</div>`:group==="create"?`<div class="route-sub">${sub("Drawing library","draw")}${sub("Perspective Studio","pstudio","pstudio")}</div>`:""}`}
+  document.getElementById('tabs').hidden=!['learn','draw','challenge','talk','profile','games'].includes(name);
   for(const t of ['learn','draw','challenge','talk','profile']){const b=document.getElementById('tab-'+t);if(t===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
 }
 
@@ -3021,6 +3040,60 @@ const dayLevel=d=>d<=7?{k:1,t:'Beginner',kt:'Easy'}:d<=19?{k:2,t:'Intermediate',
 const MILES=[7,14,21,30];
 function weekDots(){const t=today(),mon=weekKey(t),log=new Set(S.log||[]);const names=['M','T','W','T','F','S','S'];
   return names.map((n,k)=>{const d=dayShift(mon,k);const on=log.has(d),isT=d===t,fut=d>t;return `<span class="wd${on?' on':''}${isT?' today':''}${fut?' fut':''}" aria-label="${d}${on?', drew':''}"><i>${on?I.check:''}</i>${n}</span>`}).join('')}
+function vpQuestions(){
+  return [[180,100,"Hallway"],[130,112,"Street"],[225,90,"Railway"],[100,122,"Hallway"],[250,75,"Street"],[155,140,"Railway"],[220,125,"Hallway"],[120,80,"Street"],[245,135,"Railway"],[185,65,"Street"]].map(([x,y,scene],i)=>{
+    const correct=i%3,otherX=x<180?x+85:x-85,otherY=y<120?y+65:y-65;
+    const points=[[otherX,y],[x,otherY]];points.splice(correct,0,[x,y]);
+    return {x,y,scene,correct,points,horizon:i<3};
+  });
+}
+function vpScene(q,solved=false){
+  const {x,y,scene}=q,lerp=(a,b,t)=>a+(b-a)*t,ray=(a,b)=>`M${a} ${b}L${x} ${y}`;
+  const lines=[];
+  if(scene==="Railway"){
+    const a=[65,225],b=[295,225];lines.push(ray(...a),ray(...b),ray(15,225),ray(345,225));
+    for(const t of [.12,.24,.38,.55,.75,.95]){const yy=lerp(y,225,t);lines.push(`M${lerp(x,a[0]-20,t)} ${yy}H${lerp(x,b[0]+20,t)}`)}
+    for(const t of [.3,.55,.85]){const xx=lerp(x,25,t),yy=lerp(y,225,t);lines.push(`M${xx} ${yy}V${lerp(y,25,t)}`)}
+  }else{
+    const corners=[[10,12],[350,12],[10,225],[350,225]];
+    lines.push(...corners.map(p=>ray(...p)));
+    for(const t of [.25,.48,.75,1]){
+      for(const end of [10,350]){
+        const xx=lerp(x,end,t),top=lerp(y,12,t),bottom=lerp(y,225,t);
+        lines.push(`M${xx} ${top}V${bottom}`);
+      }
+      if(scene==="Hallway"){const yy=lerp(y,225,t);lines.push(`M${lerp(x,10,t)} ${yy}H${lerp(x,350,t)}`)}
+    }
+    if(scene==="Street"){lines.push(ray(10,75),ray(350,75),ray(10,160),ray(350,160),ray(105,225),ray(255,225))}
+    else {lines.push(ray(10,65),ray(350,65),ray(10,178),ray(350,178))}
+  }
+  return `<svg class="vp-board" viewBox="0 0 360 240" role="img" aria-label="${scene}. Receding lines converge toward one of three labeled points."><rect width="360" height="240" rx="10" fill="#faf8f2"/>${q.horizon||solved?`<path d="M0 ${y}H360" stroke="#a84d36" stroke-dasharray="5 5" opacity=".55"/>`:""}<g fill="none" stroke="#526577" stroke-width="1.2" stroke-linejoin="round">${lines.map(d=>`<path d="${d}"/>`).join("")}</g>${q.points.map(([px,py],i)=>`<g><circle cx="${px}" cy="${py}" r="13" fill="${solved&&i===q.correct?"#216b50":"#fff"}" stroke="#12283e" stroke-width="1.4"/><text x="${px}" y="${py+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${solved&&i===q.correct?"#fff":"#12283e"}">${"ABC"[i]}</text></g>`).join("")}</svg>`;
+}
+function vpNew(){return {i:0,score:0,attempts:0,wrong:[],solved:false,finished:false}}
+function vpPick(g,q,n){
+  if(g.finished||g.solved||!Number.isInteger(n)||n<0||n>2||g.wrong.includes(n))return false;
+  g.attempts++;
+  if(n===q.correct){g.solved=true;if(!g.wrong.length)g.score++;return true}
+  g.wrong.push(n);return true;
+}
+function vpAdvance(g,qs){
+  if(g.finished||!g.solved)return false;
+  if(g.i===qs.length-1){g.finished=true;return true}
+  g.i++;g.wrong=[];g.solved=false;return true;
+}
+function vpRecord(g){
+  if(!g.finished)return false;
+  const key=isKid()?"kid":"adult";if(!S.spatialGames||typeof S.spatialGames!=="object")S.spatialGames={};
+  const old=S.spatialGames[key]||{best:0,sessions:0};
+  S.spatialGames[key]={best:Math.max(old.best||0,g.score),sessions:(old.sessions||0)+1,last:g.score};save();return true;
+}
+function vGames(){
+  const key=isKid()?"kid":"adult",stats=(S.spatialGames||{})[key]||{best:0,sessions:0},qs=vpQuestions(),g=view.game;
+  if(!g)return header()+`<section class="vp-intro"><p class="eyebrow">Perspective Games / 01</p><h1>${isKid()?"Find the magic dot":"Find the vanishing point"}</h1><p>Train your eye to see how lines converge in space. Ten short puzzles, no timer.</p>${vpScene(qs[0])}<div class="vp-stats"><span>Best: <b>${stats.best}/10</b></span><span>Rounds: <b>${stats.sessions}</b></span></div><button class="btn primary wide" data-act="vpstart">Start game</button><button class="btn ghost wide" data-act="tab" data-tab="challenge">30-day drawing challenge</button><p class="fine2">Free practice · progress saved on this device.</p></section>`;
+  if(g.finished)return header()+`<section class="vp-intro vp-result"><p class="eyebrow">Round complete</p><h1 tabindex="-1" id="vp-focus">${g.score===10?"Perfect observation!":"Every line is a lesson."}</h1><div class="vp-score">${g.score}<small>/10</small></div><p>Correct on your first try. You solved all ten puzzles, and used ${g.attempts} attempts in total.</p><p>Personal best: ${stats.best}/10</p><button class="btn primary wide" data-act="vpstart">Play again</button><button class="btn ghost wide" data-act="tab" data-tab="challenge">Back to challenges</button></section>`;
+  const q=qs[g.i],progress=(g.i+(g.solved?1:0))/qs.length*100;
+  return header()+`<section class="vp-intro"><div class="vp-meta"><p class="eyebrow">Observation / ${q.scene}</p><span>${g.i+1} / ${qs.length}</span></div><div class="vp-progress" role="progressbar" aria-label="Puzzles solved" aria-valuemin="0" aria-valuemax="10" aria-valuenow="${g.i+(g.solved?1:0)}"><span style="width:${progress}%"></span></div><h1 id="vp-focus" tabindex="-1">${isKid()?"Where do the lines meet?":"Where is the vanishing point?"}</h1><p>Follow the lines going away from you.</p>${vpScene(q,g.solved)}<div class="vp-choices" role="group" aria-label="Choose point">${q.points.map((p,i)=>`<button class="vp-choice ${g.solved&&i===q.correct?"correct":g.wrong.includes(i)?"incorrect":""}" data-act="vppick" data-i="${i}" ${g.solved||g.wrong.includes(i)?"disabled":""} aria-label="Point ${"ABC"[i]}${g.solved&&i===q.correct?", correct":g.wrong.includes(i)?", incorrect":""}">${"ABC"[i]}${g.solved&&i===q.correct?" ✓":g.wrong.includes(i)?" ×":""}</button>`).join("")}</div><div class="vp-feedback" role="status">${g.solved?"Correct. Lines that are parallel in depth appear to meet at this point.":g.wrong.length?"Not quite. Imagine extending the receding lines until they meet.":"Take your time. Look at the direction of the lines."}</div>${g.solved?`<button class="btn primary wide" data-act="vpnext">${g.i===9?"See results":"Next puzzle"} →</button>`:""}<button class="btn ghost wide" data-act="tab" data-tab="games">Exit round</button></section>`;
+}
 function vChallenge(){
   const doneN=S.days.length,next=doneN+1;if(selDay===null)selDay=Math.min(next,30);
   const allDone=doneN>=30;
@@ -3042,6 +3115,7 @@ function vChallenge(){
   <div class="chbar"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="${doneN}" aria-label="${doneN} of 30 days"><span style="width:${doneN/30*100}%"></span></div><div class="miles" aria-hidden="true">${mileHtml}</div></div>
   <div class="chstats"><div><b>${doneN}</b><span>done</span></div><div><b>${30-doneN}</b><span>to go</span></div><div><b>${S.streak}</b><span>day streak</span></div>${nextMile?`<div><b>${nextMile-doneN}</b><span>to day ${nextMile}</span></div>`:''}</div>
   ${!allDone?`<button class="btn primary wide" data-act="day" data-d="${Math.min(next,30)}" data-scroll="1">${I.pencil}${isKid()?"Today's drawing":"Start today's challenge"}</button>`:''}</section>
+  <section class="panel vp-invite"><h3>Perspective Games</h3><p class="fine2">Find the vanishing point in ten quick puzzles.</p><button class="btn ghost wide" data-act="tab" data-tab="games">Play free</button></section>
   <section class="panel weekp"><div class="wk-top"><h3>${isKid()?'This week':'This week'}</h3><span class="fine2">${restLeftN()?`${restLeftN()} rest day${restLeftN()>1?'s':''} left this week`:'Rest days used this week'}</span></div><div class="wdots">${weekDots()}</div></section>
   <section class="panel daypanel" id="daypanel"><div class="dp-top"><p class="eyebrow">Day ${d}${isNext?(isKid()?' · today':' · today'):''}</p><span class="dlevel"><span class="lvdots lv${lv.k}" aria-hidden="true"><i></i><i></i><i></i></span>${isKid()?lv.kt:lv.t} · about 10 min</span></div>
   <p class="prompt">${esc(PROMPTS[d-1])}</p><p class="fine2">${isKid()?'You need a pencil, a ruler and any paper.':'Pencil, ruler and any paper. Draw it on paper, then mark it done.'}</p>${action}${helpBtn}</section>
@@ -3116,12 +3190,12 @@ function render(scrollTop,quiet){
   if(S.mode&&view.name==='talk'&&isKid())view={name:'learn'};
   if(view.name!=='talk')talkStop();
   document.body.classList.toggle('kid',isKid());document.body.dataset.paper=S.paper||'grid';
-  const name=S.mode?view.name:'onboard';document.body.dataset.screen=name;document.body.classList.toggle("route-shell",!isKid()&&["learn","draw","challenge","talk","profile","mine"].includes(name));
+  const name=S.mode?view.name:'onboard';document.body.dataset.screen=name;document.body.classList.toggle("route-shell",!isKid()&&["learn","draw","challenge","talk","profile","mine","games"].includes(name));
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
   setTabs(name==='mine'?'profile':name);if(name==='first')document.getElementById('tabs').hidden=true;
-  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  app.innerHTML=name==='onboard'?vOnboard():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
   if(name==='talk')talkInit();
@@ -4151,6 +4225,9 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
   if(a==='closesheet'){if(el.classList.contains('scrim')&&e.target!==el)return;closePaywall();return}
+  if(a==='vpstart'){view={name:'games',game:vpNew()};render(true);document.getElementById('vp-focus')?.focus();return}
+  if(a==='vppick'&&view.name==='games'&&view.game){const g=view.game;if(vpPick(g,vpQuestions()[g.i],+el.dataset.i)){render(false,true);if(g.solved)document.querySelector('[data-act="vpnext"]')?.focus();else document.querySelector('.vp-choice:not(:disabled)')?.focus()}return}
+  if(a==='vpnext'&&view.name==='games'&&view.game){const g=view.game;if(vpAdvance(g,vpQuestions())){if(g.finished)vpRecord(g);render(true,true);document.getElementById('vp-focus')?.focus()}return}
   if(a==='tab'){view={name:el.dataset.tab};resetArm=false;render(true);return}
   if(a==='open'){openLesson(+el.dataset.i);return}
   if(a==='node'){const i=+el.dataset.i,l=PATH()[i];
