@@ -1476,6 +1476,22 @@ body.kid .fr{font-family:"Baloo 2",var(--body)}
 .br-b{display:flex;align-items:center;gap:10px;border:2px solid #E3E8EF;background:#fff;border-radius:12px;padding:6px 10px;color:#12283E;font-weight:700;font-size:14px}
 .br-b.on{border-color:#FF5D4F;background:#FFF4F2}.br-b svg{width:110px;height:24px;flex:none}
 </style>
+<style>
+/* Studio navigation: compact, responsive tool families */
+.ps .tr-top{flex-wrap:wrap;justify-content:center;gap:6px 10px}
+.ps .ps-path{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px}
+.ps .ps-path-options,.ps .ps-mode-options{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;max-width:100%}
+.ps .ps-path-options{border:1px solid #d8dce2;background:#f4f5f6;border-radius:12px;padding:3px}
+.ps .ps-path-btn{appearance:none;border:1px solid transparent;border-radius:8px;background:transparent;color:#263749;padding:7px 12px;font:600 13px var(--body);min-height:36px;white-space:nowrap;cursor:pointer}
+.ps .ps-path-btn.on{background:#fff;border-color:#d8dce2;color:#12283e;box-shadow:0 1px 2px #12283e12}
+.ps .ps-mode-options .ps-chip{flex:none;min-height:36px;font-size:12px;padding:5px 9px;white-space:nowrap}
+.ps .ps-mode-options .ps-sp{display:inline-block;font-size:9px}
+.ps .ps-mode-options .ps-chip.psst::after{display:none}
+.ps .ps-current{font-size:11px;color:#5b6b80;white-space:nowrap}
+.ps .ps-path-btn:focus-visible,.ps .ps-mode-options .ps-chip:focus-visible{outline:2px solid #2d5bff;outline-offset:2px}
+@media(max-width:640px){.ps .ps-path{flex:1 0 100%;order:5}.ps .ps-path-btn{padding:6px 10px}.ps .ps-mode-options .ps-chip{padding:5px 7px}}
+@media(max-height:450px) and (orientation:landscape){.ps .ps-path{flex-direction:row;flex-wrap:wrap;justify-content:center}.ps .ps-path-btn,.ps .ps-mode-options .ps-chip{min-height:30px;padding-block:3px}}
+</style>
 </head>
 <body>
 
@@ -2876,7 +2892,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const code=!S.pro&&!S.trialCode?`<button class="codelink" data-act="paywall" data-focus="code">${I.gem}${isKid()?'Have a code? Ask a grown-up':'Have a code from Instagram?'}</button>`:'';
-  const fresh=!Object.keys(S.done||{}).length;return header()+warn+(fresh?'':todayStrip()+studioCard()+photoCard()+installCard())+hero+(fresh?'':mission)+units+code;
+  const fresh=!Object.keys(S.done||{}).length;return header()+warn+(fresh?'':todayStrip()+photoCard()+installCard())+hero+studioCard()+(fresh?'':mission)+units+code;
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
 function levelOf(l){const n=vpCount(l);if(l.lv===2&&n<2)return {k:2,t:'Intermediate',kt:'Medium',p:n+'-point'};return n>=3?{k:3,t:'Advanced',kt:'Hard',p:'3-point'}:n===2?{k:2,t:'Intermediate',kt:'Medium',p:'2-point'}:{k:1,t:'Beginner',kt:'Easy',p:'1-point'}}
@@ -3082,11 +3098,11 @@ function psGuides(){if(!ps.guides)return '';const o=[`<line x1="-6000" y1="${ps.
   return o.join('')}
 function psHandles(){const z=ps.vb[2]/480;return ps.vps.map(([x,y],k)=>{const hc=ps.mode>=4?(k<2?PS_VC[0]:k<4?PS_VC[2]:PS_VC[4]):PS_VC[k];return `<g class="ps-vp"><circle cx="${x}" cy="${y}" r="${11*z}" fill="${hc}" opacity=".18"/><circle cx="${x}" cy="${y}" r="${5*z}" fill="${hc}"/><text x="${x+8*z}" y="${y-8*z}" font-size="${9*z}" font-weight="700" fill="${hc}">VP${k+1}</text></g>`}).join('')}
 function psStrokeSvg(st){return `<path d="${trPath(st)}" ${brushAttr({br:st.br,c:st.c,w:st.w})} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}
-function vPS(){const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}${m>=4&&!studioOK()?' psst':''}" data-act="psmode" data-m="${m}">${t}${m>1&&m<4?proLock('ps'+m):''}${m>=4&&!studioOK()?'<span class="ps-sp">STUDIO</span>':''}</button>`;
+function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}${m>=4&&!studioOK()?' psst':''}" data-act="psmode" data-m="${m}" aria-pressed="${ps.mode===m}">${t}${m>1&&m<4?proLock('ps'+m):''}${m>=4&&!studioOK()?'<span class="ps-sp">STUDIO</span>':''}</button>`;
   return `<div class="tr ps" id="ps">
   <div class="tr-top"><button class="iconbtn" data-act="psclose" aria-label="Close">${I.x}</button>
     <button class="iconbtn" data-act="psundo" aria-label="Undo">${I.replay}</button>
-    <div class="ps-chips">${chip(1,'1-pt')}${chip(2,'2-pt')}${chip(3,'3-pt')}${chip(4,'4-pt')}${chip(5,'5-pt')}<button class="ps-chip s3chip${!studioOK()?' psst':''}" data-act="s3open">3D</button></div>
+    <div class="ps-path" aria-label="Perspective tools"><div class="ps-path-options" role="group" aria-label="Choose a tool family"><button class="ps-path-btn${group==='basic'?' on':''}" data-act="psgroup" data-g="basic" aria-pressed="${group==='basic'}">Basic</button><button class="ps-path-btn${group==='curved'?' on':''}" data-act="psgroup" data-g="curved" aria-pressed="${group==='curved'}">Curved</button><button class="ps-path-btn" data-act="s3open">3D Sketch</button></div><div class="ps-mode-options" role="group" aria-label="Choose vanishing points">${group==='curved'?chip(4,'4-point')+chip(5,'5-point'):chip(1,'1-point')+chip(2,'2-point')+chip(3,'3-point')}<span class="ps-current" aria-live="polite">Active: ${ps.mode}-point</span></div></div>
     <button class="iconbtn ps-ex" data-act="psexport" aria-label="Save as PNG image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>PNG</small></button>
     <button class="iconbtn ps-ex" data-act="pssvg" aria-label="Save as SVG vector"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>SVG</small></button></div>
   ${ps.photo?`<div class="ps-phbar"><label>Photo <input type="range" id="psop" min="0" max="1" step=".05" value="${ps.photo.op}" aria-label="Photo strength"></label><button class="ps-chip${ps.photo.show?' on':''}" data-act="psphlines">Lines</button><button class="ps-chip" data-act="psphoto">New photo</button><button class="iconbtn" data-act="psphoff" aria-label="Remove photo">${I.x}</button></div>`:''}
@@ -4099,6 +4115,7 @@ document.addEventListener('click',e=>{
   if(a==='psphoff'){URL.revokeObjectURL(ps.photo.url);ps.photo=null;Object.assign(ps,psDefaults(ps.mode));ps.vb=PS_VB.slice();render();return}
   if(a==='psclose'){if(ps&&ps.photo)URL.revokeObjectURL(ps.photo.url);ps=null;view={name:'learn'};render(true);return}
   if(a==='psundo'){if(ps&&ps.undo.length){ps.strokes=JSON.parse(ps.undo.pop());psPaint()}return}
+  if(a==='psgroup'){if(!ps||!['basic','curved'].includes(el.dataset.g))return;ps.group=el.dataset.g;render(false,true);return}
   if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.photo){const fx=psBW()/400,fy=psBH()/300;ps.hz*=fy;ps.vps=ps.vps.map(([x,y])=>[x*fx,y*fy])}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
   if(a==='pstool'){ps.tool=el.dataset.t;render();return}
   if(a==='psguides'){ps.guides=!ps.guides;render();return}
