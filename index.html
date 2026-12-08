@@ -1492,6 +1492,19 @@ body.kid .fr{font-family:"Baloo 2",var(--body)}
 @media(max-width:640px){.ps .ps-path{flex:1 0 100%;order:5}.ps .ps-path-btn{padding:6px 10px}.ps .ps-mode-options .ps-chip{padding:5px 7px}}
 @media(max-height:450px) and (orientation:landscape){.ps .ps-path{flex-direction:row;flex-wrap:wrap;justify-content:center}.ps .ps-path-btn,.ps .ps-mode-options .ps-chip{min-height:30px;padding-block:3px}}
 </style>
+<style>
+/* Membership comparison: consistent pricing and honest prelaunch state */
+.tier-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.tier-card{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line,#d8dce2);border-radius:12px;padding:12px;min-width:0;background:var(--surface,#fff)}
+.tier-card.selected{border-color:var(--accent,#2d5bff);box-shadow:inset 0 0 0 1px var(--accent,#2d5bff)}
+.tier-card small{font-weight:700;color:var(--ink,#12283e);font-size:12px}
+.tier-card b{font-size:23px;line-height:1.1;color:var(--ink,#12283e)}
+.tier-card b em{font-size:11px;font-style:normal;font-weight:500}
+.tier-card span,.tier-card p{font-size:11.5px;line-height:1.35;color:var(--muted,#5b6573);margin:0}
+.tier-action{margin-top:auto;padding:8px 6px;min-height:40px;border:1px solid var(--line,#d8dce2);border-radius:8px;background:transparent;color:var(--ink,#12283e);font:600 12px var(--body);cursor:pointer}
+.tier-card.selected .tier-action{background:var(--accent,#2d5bff);color:var(--accent-ink,#fff)}
+@media(max-width:480px){.tier-overview{grid-template-columns:1fr}.tier-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}.tier-card b{text-align:right}.tier-card p{grid-column:1/-1}.tier-action{grid-column:1/-1}}
+</style>
 </head>
 <body>
 
@@ -3035,15 +3048,21 @@ function vProfile(){
   <button class="btn ghost" data-act="reset">${resetArm?'Tap again to erase all progress':'Reset progress'}</button></section>`;
 }
 const PW_WHY={ps2:'Unlock 2-point perspective',ps3:'Unlock 3-point perspective',psx:'Save your drawings as images','br-ink':'Unlock the Ink brush','br-marker':'Unlock the Marker','br-charcoal':'Unlock Charcoal',tex:'Unlock textures and trees','3d':'Paint your drawing in 3D'};
+function planOverview(active){return `<div class="tier-overview" aria-label="Compare membership plans">
+  <section class="tier-card"><small>Free</small><b>$0</b><span>No subscription</span><p>Start learning, practice daily and try the basic studio.</p><button class="tier-action" data-act="closesheet">Continue free</button></section>
+  <section class="tier-card${active==='pro'?' selected':''}"><small>Pro · Learning</small><b>$4.99 <em>/mo</em></b><span>$29.99 billed yearly available</span><p>Full learning path, challenges, PDF practice and Pro drawing tools.</p><button class="tier-action" data-act="compareplan" data-tier="pro" aria-pressed="${active==='pro'}">View Pro</button></section>
+  <section class="tier-card${active==='studio'?' selected':''}"><small>Studio Pro · Creating</small><b>$79 <em>/yr</em></b><span>$9.99 billed monthly available</span><p>Advanced curved grids, 3D Sketch and professional exports.</p><button class="tier-action" data-act="compareplan" data-tier="studio" aria-pressed="${active==='studio'}">View Studio Pro</button></section>
+  </div>`}
 function paywall(why){
   return `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pw-title" data-stop="1">
   <div class="sheet-top"><div><p class="eyebrow">Perspective Pro</p><h2 id="pw-title">${PW_WHY[why]||'Draw anything in perspective'}</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">${I.x}</button></div>
+  ${planOverview("pro")}
   <div class="cmp"><div class="cmp-col"><p class="eyebrow">Free</p><ul><li>${PATH().filter(l=>!l.pro).length} lessons${isKid()?'':' (Unit 1 + the two-point box)'}</li><li>${LIB.filter(l=>!l.pro).length} studio drawings</li><li>Challenge days 1–7</li><li>Daily mission and badges</li><li>Send drawings to Arda</li></ul></div>
   <div class="cmp-col pro"><p class="eyebrow">Pro adds</p><ul><li>All ${PATH().length} lessons${isKid()?'':', up to three-point'}</li><li>All ${LIB.length} studio drawings</li><li>All 30 challenge days</li><li>New lessons every week</li><li>Printable practice sheets (PDF)</li><li>Pro brushes: ink, marker, charcoal</li><li>Textures and trees for coloring</li><li>Paint your drawing in 3D</li><li>Perspective Studio: 2- and 3-point grids, save as image</li></ul></div></div>
   <div class="plans"><button class="planopt" aria-pressed="true" data-act="plan"><span class="save">Save 50%</span><small>Yearly</small><b>$29.99</b><small>$2.50 / month</small></button><button class="planopt" aria-pressed="false" data-act="plan"><small>Monthly</small><b>$4.99</b><small>billed monthly</small></button></div>
-  ${S.waitlist?`<p class="pw-ok">You are on the list. We will tell you first when Pro opens.</p>`:`<button class="btn primary wide" data-act="gopro">Get Pro</button>`}
+  ${S.waitlist?`<p class="pw-ok">Your interest in Pro is saved on this device.</p>`:`<button class="btn primary wide" data-act="gopro">Register interest in Pro</button>`}
   ${!S.trialCode&&!S.pro?`<div style="display:flex;flex-direction:column;gap:8px"><p style="font-size:14px;font-weight:600">Have a code? Get 15 days free</p>${codeBox()}</div>`:''}
-  <p class="fine">Pro is opening soon. Tap Get Pro to save your spot. No payment is taken today.</p></div></div>`;
+  <p class="fine">Pro is not yet available for purchase. Prices are planned; no payment or subscription starts today. Interest is saved on this device.</p></div></div>`;
 }
 
 /* ---------- render ---------- */
@@ -3080,10 +3099,11 @@ function studioGate(key,label){if(studioOK()||PG_OK.has(key))return true;S.tried
 function openStudioPaywall(why){sheet.innerHTML=`<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sp-title" data-stop="1">
   <div class="sheet-top"><div><p class="eyebrow">Perspective Studio Pro</p><h2 id="sp-title">${esc(why||'A real perspective tool for designers')}</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">${I.x}</button></div>
   <p class="fine2">Made for architects, interior and product designers, illustrators and students.</p>
+  ${planOverview("studio")}
   <div class="cmp"><div class="cmp-col pro" style="flex:1;grid-column:1/-1"><p class="eyebrow">Studio Pro adds</p><ul><li>4-point and 5-point (curvilinear / fisheye) grids</li><li>Lines that snap to the curved guides</li><li>Zoom in for fine detail</li><li>Export 4K PNG and SVG (vector, opens in Illustrator, Inkscape, Figma)</li><li>3D Sketch: draw on planes in space and turn it around</li><li>Everything in Pro</li></ul></div></div>
   <div class="plans"><button class="planopt" aria-pressed="true" data-act="plan"><span class="save">Best value</span><small>Yearly</small><b>$79</b><small>$6.60 / month</small></button><button class="planopt" aria-pressed="false" data-act="plan"><small>Monthly</small><b>$9.99</b><small>billed monthly</small></button></div>
-  ${S.studioWait?`<p class="pw-ok">You are on the Studio Pro list. We will tell you first.</p>`:`<button class="btn primary wide" data-act="gostudio">Get Studio Pro</button>`}
-  <p class="fine">Studio Pro is opening soon. Tap to save your spot. No payment is taken today.</p></div></div>`;sheet.hidden=false}
+  ${S.studioWait?`<p class="pw-ok">Your interest in Studio Pro is saved on this device.</p>`:`<button class="btn primary wide" data-act="gostudio">Register interest in Studio Pro</button>`}
+  <p class="fine">Studio Pro is not yet available for purchase. Prices are planned; no payment or subscription starts today. Interest is saved on this device.</p></div></div>`;sheet.hidden=false}
 function psOpen(){let m=S.psMode||1;if(m>=4&&!studioOK())m=1;if(m>1&&m<4&&!isPro())m=1;ps={mode:m,...psDefaults(m),strokes:[],undo:[],color:TR_COLS[0],size:2.5,tool:'snap',guides:true,dens:16,vb:PS_VB.slice()};track('studio/open');view={name:'pstudio'};render(true)}
 function circ3(a,b,c){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-6)return null;
   const A=a[0]*a[0]+a[1]*a[1],B=b[0]*b[0]+b[1]*b[1],C=c[0]*c[0]+c[1]*c[1];const x=(A*(b[1]-c[1])+B*(c[1]-a[1])+C*(a[1]-b[1]))/d,y=(A*(c[0]-b[0])+B*(a[0]-c[0])+C*(b[0]-a[0]))/d;return [x,y,Math.hypot(a[0]-x,a[1]-y)]}
@@ -3573,7 +3593,7 @@ function s3PNG(){const sv=document.getElementById('s3svg');if(!sv)return;if(s3.g
 let toastT;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)}
 const sheet=document.getElementById('sheetwrap');
-function openPaywall(focusCode,why){sheet.innerHTML=paywall(why);sheet.hidden=false;const ci=sheet.querySelector('#codein');(focusCode&&ci?ci:sheet.querySelector('[data-act="gopro"]')).focus()}
+function openPaywall(focusCode,why){sheet.innerHTML=paywall(why);sheet.hidden=false;const ci=sheet.querySelector('#codein');(focusCode&&ci?ci:sheet.querySelector('[data-act="gopro"]')||sheet.querySelector('.sheet-top button'))?.focus()}
 const OWNER_H='c8d21dba1d0c2d77e978c80e10fde7430e360b037f22b24f229a7150857cf620';
 async function ownerTry(code){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(code||'').trim().toUpperCase()));const h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
   if(h!==OWNER_H)return false;S.pro=true;S.studioPro=true;S.owner=true;save();try{localStorage.setItem('skipgc','t')}catch(e){}return true}catch(e){return false}}
@@ -4161,7 +4181,7 @@ document.addEventListener('click',e=>{
   if(a==='s3vid'){s3Video();return}
   if(a==='psvp'){ps.vpEdit=!ps.vpEdit;render();toast(ps.vpEdit?'Vanishing points unlocked: drag to move':'Vanishing points locked');return}
   if(a==='psfit'){psSetVB(psFitVB());return}
-  if(a==='gostudio'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('studio/waitlist/'+(pl?pl.textContent:'plan'));S.studioWait=Date.now();save();closePaywall();toast('Thanks! You are on the Studio Pro list.');if(window.sfx)sfx('chime');return}
+  if(a==='gostudio'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('studio/waitlist/'+(pl?pl.textContent:'plan'));S.studioWait=Date.now();save();closePaywall();toast('Studio Pro interest saved on this device.');if(window.sfx)sfx('chime');return}
   if(a==='trshopen'){const p=document.getElementById('trsh');if(p)p.hidden=!p.hidden;const q=document.getElementById('trbr');if(q)q.hidden=true;return}
   if(a==='trshape'){tr.tool=el.dataset.t;const p=document.getElementById('trsh');if(p)p.hidden=true;document.querySelectorAll('.tr-tool[data-t]').forEach(b=>b.classList.remove('on'));const sb=document.querySelector('[data-act=trshopen]');if(sb)sb.classList.add('on');toast('Drag from one corner to the opposite corner');return}
   if(a==='share'){shareDrawing();return}
@@ -4225,13 +4245,14 @@ document.addEventListener('click',e=>{
   if(a==='cclear'){const cv=document.getElementById('cc');if(!cv)return;if(el.dataset.arm!=='1'){el.dataset.arm='1';el.textContent=isKid()?'Tap again to clear':'Tap again to clear all';clearTimeout(el._tm);el._tm=setTimeout(()=>{el.dataset.arm='';el.textContent='Clear'},3000);return}
     el.dataset.arm='';el.textContent='Clear';pushUndo();cv.getContext('2d').clearRect(0,0,800,600);colorAutosave();toast('Cleared · Undo brings it back');return}
   if(a==='csave'){colorSave();return}
+  if(a==='compareplan'){if(el.dataset.tier==='studio'){openStudioPaywall();sheet.querySelector('[data-tier="studio"]')?.focus()}else{openPaywall(false);sheet.querySelector('[data-tier="pro"]')?.focus()}return}
   if(a==='paywall'){openPaywall(el.dataset.focus==='code');return}
   if(a==='applycode'){doApply();return}
   if(a==='copyinvite'){const txt=document.getElementById('invtext').textContent;
     const fb=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('invtext'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Copy it from here.')};
     try{navigator.clipboard.writeText(txt).then(()=>toast('Invite link copied'),fb)}catch(err){fb()}return}
   if(a==='plan'){sheet.querySelectorAll('.planopt').forEach(b=>b.setAttribute('aria-pressed',b===el?'true':'false'));return}
-  if(a==='gopro'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('pro/waitlist/'+(pl?pl.textContent:'plan'));S.waitlist=Date.now();save();closePaywall();toast('Thanks! You are on the Pro list.');if(window.sfx)sfx('chime');return}
+  if(a==='gopro'){const pl=document.querySelector('.planopt[aria-pressed="true"] small');track('pro/waitlist/'+(pl?pl.textContent:'plan'));S.waitlist=Date.now();save();closePaywall();toast('Pro interest saved on this device.');if(window.sfx)sfx('chime');return}
   if(a==='reset'){if(!resetArm){resetArm=true;render();return}S=Object.assign(blank(),{trialEnd:S.trialEnd,trialCode:S.trialCode,myCode:S.myCode,gemsInit:true});save();resetArm=false;selDay=null;toast('Progress erased');render();return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closePaywall();if(e.key==='Enter'&&e.target&&e.target.id==='codein'){e.preventDefault();doApply()}});
