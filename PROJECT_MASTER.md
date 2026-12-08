@@ -1,0 +1,75 @@
+# Perspective Sketch — Project Master
+
+Last reviewed: 2026-12-09 (Europe/Istanbul)
+Product owner: Arda
+Status: public beta; release approval pending.
+Canonical working record: this document on the development branch until reviewed and merged.
+
+## Product principles
+- Teach observation, spatial reasoning and drawing through practice, with original artwork and calm, minimal interfaces.
+- Visual first; game first; one clear next action; reveal choices and complexity gradually.
+- Adults and children have distinct learning experiences. Feedback should support mastery rather than pressure or compulsive play.
+- Conversation with Arda in Persian; current site labels and lessons in English.
+- Preserve existing lessons, drawings, audio, studio features and user progress. Obtain permission before deleting files.
+- Never publish credentials, tokens, owner codes, hashes of secrets, personal customer data or private local paths.
+
+## Environments and verified baselines
+| Environment | Location | Verified baseline |
+|---|---|---|
+| Production | https://perspective-sketch.com/ | main: bc392287b4042531f363fdf9256013eef4ced554 |
+| Development | https://github.com/ardacubuk22-blip/perspective-sketch/tree/studio-navigation-step-1 | application snapshot 5d129736facb7faf5b65990873872e051047c985 |
+| Beta | https://ardacubuk22-blip.github.io/perspective-sketch-beta/ | workflow run 48174118399 succeeded; pinned to the application snapshot above |
+| Review | https://github.com/ardacubuk22-blip/perspective-sketch/pull/1 | draft; do not merge without approval and testing |
+
+Claude's handoff labels the previous live version v74. GitHub main version.txt contains 2026-12-08T13:17:16Z. The exact live version label has not been independently verified. Use commits and blob IDs, not old version labels or stale local files.
+
+Before adding this document, both branches had 479 source files; only index.html and sw.js differed, and no source file was deleted. This document adds one file to development. The separate beta workflow deploys a pinned commit, omits production domain configuration and review page from the deployed artifact, adds noindex, restricts online connections and separates main progress and service-worker cache namespaces. Beta is public, not a proven security boundary. Never submit real customer data there.
+
+## Architecture and handoff
+Verified in source, not necessarily at runtime:
+- Single HTML app with embedded CSS and JavaScript; main index.html about 636k characters, development about 664k before this document.
+- Local browser state, separate adult/child routes, lessons, original artwork, audio, worksheets, practice challenges and studio.
+- Perspective Studio supports 1–5 point modes; development groups Basic / Curved / 3D.
+- 3D Sketch references three.js r128, GLTFExporter, MediaRecorder, Car in 3D, Smooth and cloud project RPCs.
+- Pro gates and owner-mode logic exist client-side; server authorization must be independently verified before paid launch.
+- Prices are proposals, not live checkout: Free; Pro $4.99/month or $29.99/year; Studio Pro $9.99/month or $79/year.
+
+Claude-reported, not independently re-tested:
+- 3D planes, layers, transforms, mirror/copy, shapes, brush styles, fill, GLB/PNG, rotation video, gallery and cloud backup.
+- Cloud storage with RLS and owner-scoped RPCs; previous save/list/delete tests reported. Verify security and isolation before production.
+- Test rotation, line thickness, existing drawings, stylus pressure and Smooth on real devices; new lesson audio is incomplete; WebGL fallback needs review.
+- Local Claude artifacts and deployment scripts are not accessible from this chat. Do not overwrite newer GitHub work with old local copies.
+
+## Change record
+| Change | Commit | Evidence |
+|---|---|---|
+| Studio discovery and grouped tools | 85c4260d56095a32687de329684f6d339b2fd910 | source; mobile screenshot |
+| Three membership tiers | a912bb3cd84af6ff691959d363bd4ba48b93f6e0 | source; simulated render |
+| Atelier V2 and Learn / Play / Create | 8a26520f859a0c2ad83df559ae54266d52113075 | source; mobile screenshot |
+| Find the Vanishing Point | a61039a967bf9ff8f8a1938ab8f55c4ef84e215f | game logic tests |
+| Offline cache separation | f0591a8e2fb405248927aba8cc9558f763b2a832 | four simulated tests |
+| Randomized answers, keyboard and child routes | 0e45b3ffa0e521361b5d374c592a019ef2cf218b | 50 simulated rounds |
+| Cube Master | c61dcd40b79102c7acf439687456ffe0d7fc1f07 | 30 simulated rounds; mobile game entry screenshot |
+| Game First: direct practice, visual cards, 2/3/4 choices, distraction-free rounds, compact lessons | 5d129736facb7faf5b65990873872e051047c985 | 50 simulated rounds; successful beta deployment; real-device retest pending |
+
+No browser-based visual or full end-to-end QA has been completed by ChatGPT. Latest Game First deployment success is verified; actual appearance and interaction on devices remain unverified.
+
+## Roadmap (one step at a time)
+1. [x] Establish this shared project record.
+2. [ ] Verify Game First beta on a real Xiaomi phone, then tablet and laptop. Freeze new features until critical issues are resolved.
+3. [ ] Run structured user testing with 20–50 consenting Instagram volunteers, initially adults; record first action, first puzzle completion, confusion, return intent and device issues. Do not collect unnecessary personal data; handle child testing separately with appropriate consent.
+4. [ ] Refine original visual identity, onboarding, game feedback and lesson flow based on evidence. Actual animated cube rotation and progressive world discovery are still proposals, not shipped capabilities.
+5. [ ] Audit lesson quality, complete missing audio and expand content only with owner approval.
+6. [ ] Incrementally modularize code; add regression checks, measure performance, verify touch/stylus and WebGL fallback.
+7. [ ] Audit accounts, cloud permissions, data handling and subscription authorization. Connect real payments only after approval and appropriate testing.
+8. [ ] Review release candidate, obtain Arda's approval, merge and publish. Android/Google Play follows a stable web release.
+
+## Next action: mobile acceptance test
+Open the beta in a fresh private tab (avoid clearing the user's existing progress). Select adult entry, verify first interactive puzzle starts directly, answer correctly and incorrectly, confirm 2 -> 3 -> 4 choices and score behavior, then open the game hub and Cube Master. Verify navigation, sound toggle, readable visuals and no clipping or horizontal scrolling. Repeat the child entry separately, then test existing studio tools and drawings in a safe test session. Capture screenshots and exact reproduction steps. Do not test production cloud writes or submit real personal information in beta.
+
+## Working agreement for Claude and ChatGPT
+- Read this document and fetch the latest branch before editing. Check current commit, review concurrent changes and never silently overwrite another assistant's work.
+- Record each approved change, commit, verification method and unresolved blocker here. Separate simulated tests, real-device evidence and assumptions.
+- Development changes go to a review branch, then a pinned beta deployment; main stays untouched until approved release. A deployment success is not proof of usability.
+- Do not add unrequested features. Keep changes small, reversible and independently verifiable.
+- Open non-development tasks: Arda to resolve the unsaved Supabase editor tab after checking its contents; competitor reporting schedule and photo-color transfer are unapproved. No automatic actions without authorization.
