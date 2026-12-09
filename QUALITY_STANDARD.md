@@ -15,3 +15,6 @@ Visual design, usability, original art direction, educational accuracy and funct
 
 ## V39 gate
 Public reference descriptions reviewed; no direct hands-on side-by-side or independent ratings. Native WebGL 3D prototype, same local district data, orbit/zoom, static directional face shading, day/evening palettes, low-power context, capped pixel ratio, draw-on-demand and 2.5D fallback. No shadow maps, physically based materials, interiors, direct 3D editing or free 3D movement. Visual parity, FPS, accessibility and device/browser gates OPEN. Prototype only, not production release.
+
+## V40 quality iteration
+Owner prefers full-screen, elegant minimal interface. Benchmark sources rechecked: Tiny Glade and Townscaper official Steam listings, New Art City toolkit https://info.newart.city/toolkit-features , MDN https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices . Automated Chromium portrait and desktop viewport checks required before beta deployment; artifacts for visual review. Emulation is not physical-device evidence. No claiming parity without review; V40 gate remains open.

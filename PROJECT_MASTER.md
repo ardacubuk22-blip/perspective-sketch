@@ -165,3 +165,7 @@ Premium isometric renderer for Creative District: warm shading, stone paving, vi
 
 ## V39 — 3D Lab + Global Quality Gate, 2026-12-10
 Owner directed top-three quality target and research before each feature. QUALITY_STANDARD.md records references and measurable acceptance gates. Experimental native WebGL 3D preview for saved district or separate sample, orbit/zoom and day/evening colors; no external dependency, read-only, preserves existing 2.5D editor. JS parsed and 156 pure mesh/camera assertions passed. Real shader compilation, rendering, browser performance and visual parity remain untested; gate OPEN. Main untouched.
+
+
+## V40 — Full-screen visual quality pass, 2026-12-10
+Owner supplied preference for full-screen, elegant minimal graphics. Benchmarked Tiny Glade (procedural detail), Townscaper (minimal interaction), New Art City (browser 3D); MDN WebGL best practices. Full viewport real WebGL canvas with minimal floating controls, hide/show UI, responsive portrait camera, pinch/wheel/keyboard, explicit failure fallback, softer ground-contact shading. Existing geometry, data and 2.5D editor retained. 484 pure mesh/camera checks and inline JS parse passed. Added Playwright desktop/mobile-viewport browser smoke test and screenshot capture for beta CI. No real phone FPS or hands-on competitor visual parity; acceptance gate OPEN. Local direct network unavailable; CI is the browser evidence path. Production untouched.
