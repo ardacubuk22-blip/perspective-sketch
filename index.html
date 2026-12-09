@@ -4385,7 +4385,7 @@ function trAllTargets(l,s){let o=[];for(let i=0;i<=Math.min(s,l.steps.length-1);
 function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=a[0]+t*dx-p[0],y=a[1]+t*dy-p[1];return Math.sqrt(x*x+y*y)}
 const trDense=st=>{if(st.pts.length!==2)return st.pts;const [a,b]=st.pts,n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4)),r=[];for(let k=0;k<=n;k++)r.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return r};
 /* closed areas of the finished drawing, found on a 400x300 bitmap */
-function trGuideGray(on){return on?232:248}
+function trGuideDot(x,y){const dx=(x%16)-8,dy=(y%16)-8;return dx*dx+dy*dy<=3.1*3.1?210:0}
 function trGuideCutouts(strokes){return strokes.filter(st=>st.cs&&st.pts?.length).map(st=>{const w=Math.max(1,+st.w||1);if(st.stamp){const [x,y]=st.pts[0];return '<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+(w*.65).toFixed(2)+'" fill="black"/>'}const factor=st.paint==='wash'||st.paint==='wet'||isWash(st.c)?2.6:1;return '<path d="'+trPath(st)+'" stroke="black" stroke-width="'+(w*factor+3).toFixed(2)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'}).join('')}
 function trRegions(l){return new Promise(res=>{try{
   const d=document.createElement('div');d.innerHTML=art(l,l.steps.length-1,'color');const sv=d.querySelector('svg');if(!sv)return res(null);
@@ -4403,7 +4403,7 @@ function trRegions(l){return new Promise(res=>{try{
     if(!good.length)return res(null);
     const mask=new Uint8Array(N);let count=0;good.forEach(r=>r.px.forEach(j=>{mask[j]=1;count++}));
     const o=document.createElement('canvas');o.width=W*2;o.height=H*2;const ox=o.getContext('2d'),od=ox.createImageData(W*2,H*2);
-    for(let j=0;j<N;j++){if(!mask[j])continue;const xx=j%W,yy=(j/W)|0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const X=xx*2+a,Y=yy*2+b,q=(Y*W*2+X)*4,on=((X>>3)+(Y>>3))%2;const gray=trGuideGray(on);od.data[q]=gray;od.data[q+1]=gray;od.data[q+2]=gray;od.data[q+3]=255}}
+    for(let j=0;j<N;j++){if(!mask[j])continue;const xx=j%W,yy=(j/W)|0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const X=xx*2+a,Y=yy*2+b,q=(Y*W*2+X)*4,opacity=trGuideDot(X,Y);od.data[q]=190;od.data[q+1]=190;od.data[q+2]=190;od.data[q+3]=opacity}}
     ox.putImageData(od,0,0);
     const mk=document.createElement('canvas');mk.width=W;mk.height=H;const mx=mk.getContext('2d'),md=mx.createImageData(W,H);
     for(let j=0;j<N;j++){let on=mask[j];if(!on){const xx=j%W;on=(xx>0&&mask[j-1])||(xx<W-1&&mask[j+1])||(j>=W&&mask[j-W])||(j<N-W&&mask[j+W])}const v=on?255:0;md.data[j*4]=v;md.data[j*4+1]=v;md.data[j*4+2]=v;md.data[j*4+3]=255}
@@ -4422,7 +4422,7 @@ function trScore(){if(trIsColor()){return {cov:trColorCov(),off:0}}
   lineSt.forEach(st=>trDense(st).forEach(p=>{ink++;if(!all.some(([a,b])=>segDist(p,a,b)<=TR_TOL*1.6))off++}));
   return {cov:tot?hit/tot:1,off:ink?off/ink:0}}
 function trPath(st){return st.pts.length===1?`M${st.pts[0][0].toFixed(1)} ${st.pts[0][1].toFixed(1)}l0.01 0`:'M'+st.pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}
-const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Paint the lightly marked areas with any colors you like.':'Paint the lightly marked areas. The guide disappears as you paint. Pick colors from the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
+const trTxt=()=>trIsColor()?{title:isKid()?'Color it!':'Color it',text:isKid()?'Paint the dotted areas with any colors you like.':'Paint the dotted areas on white paper. The dots disappear as you paint. Pick colors from the toolbar.',tip:'stay inside your lines'}:ST(tr.l,tr.s);
 /* v43: texture brushes + tree/bush stamps for the colour step; curves switch the ruler off */
 const trHasCurve=(l,s)=>{const st=l.steps[s];if(!st)return false;if(st.shapes.some(z=>z.t==='e'&&z.k!=='erase'))return true;
   const ls=st.shapes.filter(z=>z.t==='l'&&z.k!=='erase');let ch=0;for(let i=1;i<ls.length;i++){const a=ls[i-1],b=ls[i];if(Math.hypot(a.b[0]-b.a[0],a.b[1]-b.a[1])<.5&&Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])<30)ch++}return ch>=5};
@@ -4472,7 +4472,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <button class="tr-tool${tr.tool==='erase'?' on':''}" data-act="trtool" data-t="erase" aria-label="Eraser">${IC.erase}</button>
     ${col?`<button class="tr-tool tr-texb${tr.tex||tr.tool==='stamp'?' on':''}" data-act="trtexopen" aria-label="Textures and trees"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9l6-6M3 15L15 3M3 21L21 3M9 21l12-12M15 21l6-6"/></svg></button>`:''}
     <button class="tr-tool tr-fit" data-act="trfit" aria-label="Zoom out to the whole page"${tr.vb?'':' hidden'}><svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M7 10h6"/></svg></button></div>`;
-  const board=col?`<defs>${trFxDefs()}${trTexDefs()}<mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask><mask id="trguide-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="white"/><g id="trguide-cutouts">${trGuideCutouts(tr.strokes)}</g></mask></defs><rect width="${W}" height="${H}" fill="white"/><image id="trguide" href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}" mask="url(#trguide-mask)" pointer-events="none"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g><g id="trstamp"></g>`
+  const board=col?`<defs>${trFxDefs()}${trTexDefs()}<mask id="trmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${tr.reg.mimg}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></mask><mask id="trguide-mask" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="white"/><g id="trguide-cutouts">${trGuideCutouts(tr.strokes)}</g></mask></defs><rect width="${W}" height="${H}" fill="white"/><image id="trguide" href="${tr.reg.img}" x="0" y="0" width="${W}" height="${H}" mask="url(#trguide-mask)" opacity="${tr.hideColorGuide?0:1}" pointer-events="none"/><g id="trink" mask="url(#trmask)"></g><g class="tr-lines">${trFix(art(l,l.steps.length-1,'color'))}</g><g id="trstamp"></g>`
    :`<defs>${trFxDefs()}</defs><g class="tr-ref">${tr.s>0?trFix(art(l,tr.s-1,'thumb')):''}</g>
       <g class="tr-tg">${trTargets(l,tr.s).map(([a,b,k])=>`<line class="${k==='g'?'tg-g':'tg-i'}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`).join('')}${l.steps[tr.s].shapes.filter(z=>z.t==='l'&&z.k!=='erase'&&Math.hypot(z.b[0]-z.a[0],z.b[1]-z.a[1])>=24).map(z=>`<circle cx="${z.a[0].toFixed(1)}" cy="${z.a[1].toFixed(1)}" r="3.2"/>`).join('')}</g>
       <g class="tr-dots">${l.steps.slice(0,tr.s+1).flatMap(x=>x.shapes).filter(z=>z.t==='d').map(z=>`<circle cx="${z.p[0].toFixed(1)}" cy="${z.p[1].toFixed(1)}" r="3.6"/>`).join('')}</g>
@@ -4484,7 +4484,7 @@ function vTrace(){const l=curL(),n=trN(),st=trTxt(),col=trIsColor();
     <div class="tr-bar" aria-label="Progress"><i class="g" id="trg"></i><i class="r" id="trr"></i><b class="tr-ok" aria-hidden="true">${I.check}</b></div>
     <span class="tr-n">${tr.s+1}/${n}</span>
     <button class="tbtn" data-act="trmenu" aria-label="More options">${IC.menu}</button>
-    <div class="tr-menu" id="trmenu" hidden><button data-act="trpaper">Draw on my own paper</button><button data-act="trgoal2">Show the finished drawing</button><button data-act="trsound">${S.voice===false?'Turn voice on':'Turn voice off'}</button><button data-act="trsfx">${S.sfx===false?'Turn sound effects on':'Turn sound effects off'}</button></div></div>
+    <div class="tr-menu" id="trmenu" hidden><button data-act="trpaper">Draw on my own paper</button><button data-act="trgoal2">Show the finished drawing</button>${col?`<button data-act="trguidetoggle" aria-pressed="${!!tr.hideColorGuide}">${tr.hideColorGuide?'Show coloring guide':'Hide coloring guide'}</button>`:''}<button data-act="trsound">${S.voice===false?'Turn voice on':'Turn voice off'}</button><button data-act="trsfx">${S.sfx===false?'Turn sound effects on':'Turn sound effects off'}</button></div></div>
   <div class="tr-main">
     <div class="tr-board"><svg id="trsvg" viewBox="${tr.vb?tr.vb.join(' '):`0 0 ${W} ${H}`}" aria-label="Drawing board">${board}</svg></div>
     <div class="tr-card${tr.info?' open':''}"><button class="tr-cardh" data-act="trinfo" aria-expanded="${tr.info?'true':'false'}"><b>${esc(st.title)}</b>${IC.info}</button>
@@ -4509,7 +4509,7 @@ function trPaint(){const g=document.getElementById('trink');if(!g)return;const c
   const none=!col&&!trTargets(tr.l,tr.s).length,pass=none||(col?sc.cov>=.75:(sc.cov>=.8&&sc.off<=.2));tr.pass=pass;
   const F=document.querySelector('.tr-flag'),M=document.getElementById('trmsg'),T=document.getElementById('tr');
   if(F){F.classList.toggle('ready',pass);F.setAttribute('aria-disabled',pass?'false':'true')}
-  if(M){M.className='tr-msg '+(pass?'ok':sc.off>.2?'bad':'');M.textContent=pass?(none?'Nothing to draw here. Tap the flag.':'Great! Tap the flag for the next step.'):col?(sc.cov>0?`Keep coloring: ${Math.round(sc.cov*100)}% filled`:'Paint the lightly marked areas.'):sc.off>.2?'Some lines are off the path. Undo or erase the red ones.':(sc.cov>0?'Good, keep tracing the dashed lines.':'Trace the dashed lines.')}
+  if(M){M.className='tr-msg '+(pass?'ok':sc.off>.2?'bad':'');M.textContent=pass?(none?'Nothing to draw here. Tap the flag.':'Great! Tap the flag for the next step.'):col?(sc.cov>0?`Keep coloring: ${Math.round(sc.cov*100)}% filled`:(tr.hideColorGuide?'Color the white areas. Show the guide from the menu if needed.':'Paint the dotted areas.')):sc.off>.2?'Some lines are off the path. Undo or erase the red ones.':(sc.cov>0?'Good, keep tracing the dashed lines.':'Trace the dashed lines.')}
   if(pass&&!tr.stepDone){tr.stepDone=true;sfx('step');tr.acc[tr.s]=col?Math.min(1,sc.cov):1-sc.off;if(tr.clean)tr.first[tr.s]=1;if(T)T.classList.add('ok');if(!none)toast(TR_PRAISE[tr.s%TR_PRAISE.length])}
   if(!pass&&tr.stepDone){tr.stepDone=false;delete tr.acc[tr.s];delete tr.first[tr.s];if(T)T.classList.remove('ok')}}
 const TR_PRAISE=['Nice line!','Great, keep going','Clean!','Looking good','Steady hand!'];
@@ -4888,6 +4888,7 @@ document.addEventListener('click',e=>{
   if(a==='frmode'){S.drawMode=el.dataset.m;S.firstDone=true;save();track('first/'+el.dataset.m);const i=view.pick!=null?view.pick:0;view={name:'learn'};openLesson(i);return}
   if(a==='frskip'){S.firstDone=true;save();view={name:'learn'};render(true);return}
   if(a==='trmenu'){const m=document.getElementById('trmenu');if(m)m.hidden=!m.hidden;return}
+  if(a==='trguidetoggle'){if(!tr||!trIsColor())return;tr.hideColorGuide=!tr.hideColorGuide;const guide=document.getElementById('trguide');if(guide)guide.setAttribute('opacity',tr.hideColorGuide?'0':'1');el.textContent=tr.hideColorGuide?'Show coloring guide':'Hide coloring guide';el.setAttribute('aria-pressed',String(tr.hideColorGuide));return}
   if(a==='trgoal2'){const g=document.querySelector('.tr-goal');if(g)g.classList.add('big');document.getElementById('trmenu').hidden=true;return}
   if(a==='trsfx'){S.sfx=S.sfx===false?true:false;save();el.textContent=S.sfx===false?'Turn sound effects on':'Turn sound effects off';return}
   if(a==='trsound'){S.voice=S.voice===false?true:false;save();if(S.voice===false&&trAud)try{trAud.pause()}catch(e){}hush&&!S.voice&&hush();el.textContent=S.voice===false?'Turn voice on':'Turn voice off';return}
