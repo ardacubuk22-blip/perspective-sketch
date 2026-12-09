@@ -1,0 +1,17 @@
+# Perspective Sketch — Global Quality Gate
+Owner direction, 2026-12-10: target a top-three product in the relevant domain. This is an aspiration, not a verified rank.
+
+## Before each feature
+Research at least three relevant leading reference products or standards. Document links, current observations, strengths, gaps and original design decisions. Select benchmarks based on the actual feature (not a popularity ranking). No copying proprietary artwork or UI. Do not expand scope if a core workflow fails.
+
+## Reference set for V39
+- Tiny Glade — visual atmosphere and procedural architecture: https://store.steampowered.com/app/2198150/Tiny_Glade/
+- Townscaper — joyful, immediate construction: https://store.steampowered.com/app/1291340/Townscaper/
+- New Art City — browser-based 3D art exhibition: https://www.newart.city/
+- DrawDojo — interactive drawing feedback: https://www.drawdojo.com/
+
+## Acceptance targets, not measured outcomes
+Visual design, usability, original art direction, educational accuracy and functional completeness: aim for 9/10 with side-by-side review and representative user tasks; report rubric and evidence. Test on mobile and desktop, including a low-spec Android device. Target sustained 30 FPS during interaction on a named reference mobile device, record frame times and hardware. Web Vitals p75 (mobile and desktop): LCP <=2.5s, INP <=200ms, CLS <=0.1; https://web.dev/articles/vitals . Aim for WCAG 2.2 AA, keyboard alternatives and 44px touch controls where feasible; https://www.w3.org/TR/WCAG22/ . Test persistence, failure recovery, reduced motion, and regression of existing projects. No unsupported global-rank or quality claims. A failed or unmeasured gate remains open; iterate in beta, no production promotion without owner approval and evidence. Record benchmark and results in PROJECT_MASTER.md.
+
+## V39 gate
+Public reference descriptions reviewed; no direct hands-on side-by-side or independent ratings. Native WebGL 3D prototype, same local district data, orbit/zoom, static directional face shading, day/evening palettes, low-power context, capped pixel ratio, draw-on-demand and 2.5D fallback. No shadow maps, physically based materials, interiors, direct 3D editing or free 3D movement. Visual parity, FPS, accessibility and device/browser gates OPEN. Prototype only, not production release.

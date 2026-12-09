@@ -161,3 +161,7 @@ Owner approved free-layout city expansion. Added connected Creative District wit
 
 ## V38 — Architectural detail and walking, 2026-12-10
 Premium isometric renderer for Creative District: warm shading, stone paving, visible wall depth, window frames and sills, striped shop awnings, roof ridges/chimneys, automatic balconies on taller buildings, terrace roof planters, same-color adjacent building footprints connect. Optional example district only on empty grid, undoable. Day/evening preview and road-constrained animated walk mode. No photo background, true 3D lighting, navigable bridges, or shared interiors. 30 pure checks passed, inline script parsed; actual browser/device screenshots and performance unverified. Production main unchanged.
+
+
+## V39 — 3D Lab + Global Quality Gate, 2026-12-10
+Owner directed top-three quality target and research before each feature. QUALITY_STANDARD.md records references and measurable acceptance gates. Experimental native WebGL 3D preview for saved district or separate sample, orbit/zoom and day/evening colors; no external dependency, read-only, preserves existing 2.5D editor. JS parsed and 156 pure mesh/camera assertions passed. Real shader compilation, rendering, browser performance and visual parity remain untested; gate OPEN. Main untouched.
