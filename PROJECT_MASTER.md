@@ -125,3 +125,7 @@ Follow-up: corrected side-face visibility; reuse the artwork thumbnail during sl
 
 ## Walkable city prototype — 2026-12-10
 Owner mobile screenshots showed World as identical building cards, not a navigable metaverse. Replaced adult and child World entry with one lightweight isometric SVG city, connected street grid, plaza/fountain, differentiated architecture, empty build plot, building geometry reflected after construction, local animated player marker, destination selection, directional controls, walk-to-destination and explicit entry to existing app routes. Child palette and copy differ. No online players, full 3D camera, collision simulation, or public city; marker location is session-only. JavaScript parsed and 784 route/scene assertions passed in simulation; mobile touch and visual QA remain pending. Source main untouched.
+
+
+## V30 — World building entrances, 2026-12-10
+Owner screenshot showed Enter leading directly to Learn (Academy route), contrary to immersive experience. Removed implicit destination selection, explicit named entry; six active venues now open distinct illustrated local interiors or empty personal plot before launching existing activities. My Place offers direct Interior Studio after unlock. Back to city preserves session location. Gallery preview uses first available private exhibit. Static SVG scenes and station buttons, not freely navigable indoor 3D. Source main untouched. Inline JS parsed; 28 simulated selection/entry/activity/back checks passed with mocked scene dependencies; browser/mobile untested.
