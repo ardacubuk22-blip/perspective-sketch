@@ -157,3 +157,7 @@ Owner explicitly requested real city growth. Added two physically connected sout
 
 ## V37 — Advanced City Builder, 2026-12-10
 Owner approved free-layout city expansion. Added connected Creative District with 6×6 editable tile grid, fixed gateway, road connectivity and frontage validation, House/Studio/Gallery/Shop/Tower (1–5 floors), roof and facade options, parks/plazas, erase and session undo. Free local creative construction after Gardens unlock; main city depicts saved grid via shared isometric projection and clickable district. Existing lots and routes unchanged. Not a seamless walkable simulation inside the custom district; editing is a separate view, adjacent buildings remain separate structures, no interiors for custom tiles. JS parsed; 28 simulated layout, save-normalization and SVG checks passed. Browser/mobile visual QA pending. Production main untouched.
+
+
+## V38 — Architectural detail and walking, 2026-12-10
+Premium isometric renderer for Creative District: warm shading, stone paving, visible wall depth, window frames and sills, striped shop awnings, roof ridges/chimneys, automatic balconies on taller buildings, terrace roof planters, same-color adjacent building footprints connect. Optional example district only on empty grid, undoable. Day/evening preview and road-constrained animated walk mode. No photo background, true 3D lighting, navigable bridges, or shared interiors. 30 pure checks passed, inline script parsed; actual browser/device screenshots and performance unverified. Production main unchanged.
