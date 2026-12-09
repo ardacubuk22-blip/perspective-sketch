@@ -173,3 +173,7 @@ Owner supplied preference for full-screen, elegant minimal graphics. Benchmarked
 
 ## V41 — Dilara Atelier, 2026-12-10
 Owner approved Dilara likeness and reported her consent. Creative Mentor prototype: custom responsive SVG one-point-inspired art room, scripted art guidance, rotating daily Academy study with completion recorded atomically with existing geometric practice history, studio/gallery links, city shortcut and Gardens Form Pavilion renamed Dilara Atelier (shape study remains in daily rotation). The approved portrait crop remains a separate local asset; optional browser-only file picker; no source personal photos committed. No live AI, voice, animated face, actual 3D atelier, or music. 59 pure daily progression/markup assertions passed, inline JS parsed. Browser test added below, production unchanged; visual parity gate OPEN.
+
+
+## V42 — Dilara Alive: interactive mentor, 2026-12-10
+V41 browser gate succeeded (run 48427156726). Added four room hotspots, daylight/evening visual tint, optional reduced-motion-compatible interface animations, welcome based on saved daily history, score-specific mentor coaching inside the Academy and last completed study result. Existing 90-day daily history backward compatible. Portrait remains local optional file; no face animation, voice, live AI or real 3D room. 15 focused checks passed; inline JS and updated browser test parsed. New browser gate pending. Production unchanged; quality gate remains open.

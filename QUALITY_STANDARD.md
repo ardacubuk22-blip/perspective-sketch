@@ -21,3 +21,6 @@ Owner prefers full-screen, elegant minimal interface. Benchmark sources rechecke
 
 ## V41 mentor benchmark
 DrawDojo https://www.drawdojo.com/ (guided practice); Passpartout 2 https://www.flamebaitgames.com/presskit/sheet.php?p=Passpartout+2 (artist studio and progression); New Art City https://info.newart.city/about/ (online art exhibition). Original atelier art, calm readable interface, clear distinction between scripted art guidance and therapy. Browser acceptance: enter atelier, topic change, start daily exercise, back to atelier, no errors. Full lesson completion also covered in smoke test. No claimed top-three rank. Portrait likeness approved by owner, not yet bundled; physical device and visual gates remain open.
+
+## V42 benchmark and gate
+DrawDojo https://www.drawdojo.com/ guided practice; Passpartout 2 https://store.steampowered.com/app/1571100/ artistic studio interaction; Animal Crossing https://play.nintendo.com/news-tips/tips-tricks/animal-crossing-new-horizons-neighbors-tips/ character interaction. Score-based coaching, no fake facial motion. CI checks room controls, mission completion, recorded score, existing 3D smoke path. Visual parity and physical phone measurements still open.
