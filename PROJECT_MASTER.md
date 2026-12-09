@@ -137,3 +137,7 @@ Owner approved original art-city direction inspired by Passpartout 2's artist li
 
 ## V32 — Artist Life, 2026-12-10
 Approved follow-up. Three local building-study missions using actual existing two-point projection for highlighted edges, three questions then linked Studio drawing; visible stroke minimum (activity only, not grading), 15 gems once per mission through existing state save; private one-artwork Central Plaza easel uses saved thumbnail. Existing project storage and city routes retained. No external services, real sales, public exhibition or multiplayer. Inline JS parse passed; 19 mocked pure-state/eligibility assertions passed. Real browser, mobile and integration storage not verified. Production main untouched.
+
+
+## V33 — East Art District, 2026-12-10
+Owner approved city expansion. Three connected eastern plots, local one-time costs 15/20/25 gems, eligibility first place plus completed art mission, four building presets, width/depth/floors/roof/color editing with true two-point preview, relocation only to another empty owned plot. Original personal house/interior and exhibitions retained. Expansion structures are architectural models, not individually furnished or public buildings. Map widened and street routing extended. Inline JS parsed; 41 simulation assertions on purchase, relocation, routing and SVG (mocked model normalization) passed. Browser/mobile QA still needed. Main untouched.
