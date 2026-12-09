@@ -18,3 +18,6 @@ Public reference descriptions reviewed; no direct hands-on side-by-side or indep
 
 ## V40 quality iteration
 Owner prefers full-screen, elegant minimal interface. Benchmark sources rechecked: Tiny Glade and Townscaper official Steam listings, New Art City toolkit https://info.newart.city/toolkit-features , MDN https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices . Automated Chromium portrait and desktop viewport checks required before beta deployment; artifacts for visual review. Emulation is not physical-device evidence. No claiming parity without review; V40 gate remains open.
+
+## V41 mentor benchmark
+DrawDojo https://www.drawdojo.com/ (guided practice); Passpartout 2 https://www.flamebaitgames.com/presskit/sheet.php?p=Passpartout+2 (artist studio and progression); New Art City https://info.newart.city/about/ (online art exhibition). Original atelier art, calm readable interface, clear distinction between scripted art guidance and therapy. Browser acceptance: enter atelier, topic change, start daily exercise, back to atelier, no errors. Full lesson completion also covered in smoke test. No claimed top-three rank. Portrait likeness approved by owner, not yet bundled; physical device and visual gates remain open.
