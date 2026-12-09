@@ -3650,7 +3650,51 @@ function psArtSamples(st){
  for(let i=0;i<=n;i++){const d=len*i/n;while(j<P.length-1&&D[j]<d)j++;const a=P[j-1],b=P[j],t=(d-D[j-1])/(D[j]-D[j-1]||1),p=st.pressure||[];out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(p[j-1]??.5)*(1-t)+(p[j]??.5)*t])}
  return out;
 }
+/* Expressive brush v2: deterministic layered pigment, bounded vector complexity. */
+function psPigmentInk(st){
+ const c=/^#[0-9a-f]{6}$/i.test(st.c)?st.c:'#222222',w=Math.max(.1,Math.min(80,+st.w||1)),o=Math.max(.15,Math.min(1,(st.op??65)/100)),b=st.br;
+ const P=psArtSamples(st);if(!P.length)return '';
+ const f=n=>n.toFixed(2),alpha=n=>Math.max(0,Math.min(1,n)).toFixed(3);
+ const noise=(i,k)=>{const n=Math.sin(i*12.9898+k*78.233+P[0][0]*.173+P[0][1]*.317)*43758.5453;return n-Math.floor(n)};
+ const pressure=p=>st.snap?1:.58+.84*Math.max(0,Math.min(1,p));
+ const dot=(x,y,r)=>'M'+f(x-r)+' '+f(y)+'a'+f(r)+' '+f(r)+' 0 1 0 '+f(2*r)+' 0a'+f(r)+' '+f(r)+' 0 1 0 '+f(-2*r)+' 0Z';
+ const fill=(d,a)=>d?'<path d="'+d+'" fill="'+c+'" opacity="'+alpha(a)+'"/>':'';
+ const outline=(scale,rough,offset=0)=>{
+  if(P.length===1)return dot(P[0][0],P[0][1],Math.max(.03,w*scale*.5*pressure(P[0][2])));
+  const L=[],R=[];
+  P.forEach(([x,y,p],i)=>{const a=P[Math.max(0,i-1)],z=P[Math.min(P.length-1,i+1)],dx=z[0]-a[0],dy=z[1]-a[1],l=Math.hypot(dx,dy)||1;
+   const nx=-dy/l,ny=dx/l,t=i/(P.length-1),taper=st.snap?1:.73+.27*Math.min(1,Math.min(t,1-t)*8);
+   const radius=w*scale*.5*pressure(p)*taper*(1+rough*(Math.sin(i*.81)*.13+Math.sin(i*2.31)*.09));
+   L.push([x+nx*(radius+offset*w),y+ny*(radius+offset*w)]);R.push([x+nx*(-radius+offset*w),y+ny*(-radius+offset*w)]);
+  });
+  return 'M'+L.concat(R.reverse()).map(p=>p.map(f).join(' ')).join('L')+'Z';
+ };
+ const grain=(density,spread,radius,a)=>{
+  let d='';for(let i=0;i<P.length;i+=2){const [x,y,p]=P[i];for(let k=0;k<density;k++){const angle=noise(i,k+1)*Math.PI*2,r=w*spread*Math.sqrt(noise(i,k+10))*pressure(p),rr=Math.max(.035,w*radius*(.35+.65*noise(i,k+20)));d+=dot(x+Math.cos(angle)*r,y+Math.sin(angle)*r,rr)}}
+  return fill(d,a);
+ };
+ if(b==='wash'){
+  const outer=outline(1.32,.9),inner=outline(.91,.64,-.035),pool=outline(.55,.95,.12);
+  return fill(outer,o*.22)+fill(inner,o*.23)+fill(pool,o*.13)+
+   '<path d="'+outer+'" fill="none" stroke="'+c+'" stroke-width="'+f(Math.max(.08,w*.035))+'" stroke-linejoin="round" opacity="'+alpha(o*.24)+'"/>'+
+   grain(2,.46,.055,o*.18);
+ }
+ if(b==='pencil'||b==='dry'){
+  const pencil=b==='pencil';let fibers='';
+  for(let i=1;i<P.length;i+=2){const a=P[i-1],z=P[i];for(let k=0;k<3;k++){
+    if(noise(i,k+30)<(pencil?.18:.40))continue;
+    const dx=z[0]-a[0],dy=z[1]-a[1],l=Math.hypot(dx,dy)||1,off=(noise(i,k+40)-.5)*w*(pencil?.58:.95),nx=-dy/l*off,ny=dx/l*off;
+    fibers+='M'+f(a[0]+nx)+' '+f(a[1]+ny)+'L'+f(z[0]+nx)+' '+f(z[1]+ny);
+  }}
+  return fill(outline(pencil?.55:.78,.85),o*(pencil?.32:.16))+
+   (fibers?'<path d="'+fibers+'" fill="none" stroke="'+c+'" stroke-width="'+f(Math.max(.06,w*(pencil?.075:.10)))+'" stroke-linecap="round" opacity="'+alpha(o*(pencil?.65:.48))+'"/>':'')+
+   grain(2,pencil?.34:.48,pencil?.055:.075,o*(pencil?.43:.32));
+ }
+ if(b==='marker')return fill(outline(1.65,.13),o*.66);
+ return '';
+}
 function psArtInk(st){
+ if(st.engine===2&&['wash','pencil','dry','marker'].includes(st.br))return psPigmentInk(st);
  const c=/^#[0-9a-f]{6}$/i.test(st.c)?st.c:'#222222',w=Math.max(.1,Math.min(80,+st.w||1)),b=st.br||'pen',o=Math.max(.15,Math.min(1,(st.op??65)/100)),d=psArtPath(st);
  const path=(width,alpha)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+width.toFixed(2)+'" opacity="'+alpha.toFixed(3)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
  if(b==='pen'&&(st.snap||!st.pressure))return path(w,1);
@@ -3681,14 +3725,14 @@ function psArtInk(st){
 function psArtPanel(){
  const p=Object.hasOwn(ART_PALETTES,ps.artPalette)?ps.artPalette:'Watercolor',b=psArtStyle(),recent=(ps.artRecent||[]).filter(c=>/^#[0-9a-f]{6}$/i.test(c)).slice(0,8);
  const swatches=colors=>colors.map(c=>'<button data-act="psartcolor" data-t="'+c+'" aria-label="'+c+'" style="background:'+c+'" aria-pressed="'+(ps.color===c)+'"></button>').join('');
- const sample=psArtInk({c:ps.color,br:b,op:psArtOpacity(),w:b==='wash'||b==='dry'?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]});
- return '<div class="artist-panel ps-artist" id="psartist" hidden><div class="artist-head"><b>Artist tools</b><button data-act="pscol" aria-label="Close artist tools">×</button></div><svg viewBox="0 0 144 42" class="ps-art-preview" aria-label="Brush preview">'+sample+'</svg><div class="artist-styles">'+PS_ART_BRUSHES.map(([id,n])=>'<button data-act="psartbrush" data-t="'+id+'" aria-pressed="'+(b===id)+'">'+n+'</button>').join('')+'</div><div class="artist-styles">'+Object.keys(ART_PALETTES).map(k=>'<button data-act="psartpalette" data-t="'+k+'" aria-pressed="'+(p===k)+'">'+k+'</button>').join('')+'</div><div class="artist-swatches">'+swatches(ART_PALETTES[p])+'</div>'+(recent.length?'<small>Recent colors</small><div class="artist-swatches">'+swatches(recent)+'</div>':'')+'<label>Custom color <input id="psartcustom" type="color" value="'+(/^#[0-9a-f]{6}$/i.test(ps.color)?ps.color:'#222222')+'"></label><label>Opacity <input id="psartopacity" type="range" min="15" max="100" value="'+psArtOpacity()+'" '+(b==='pen'?'disabled':'')+'></label><button class="ps-art-done" data-act="pscol">Done</button></div>';
+ const sample=psArtInk({engine:2,c:ps.color,br:b,op:psArtOpacity(),w:b==='wash'||b==='dry'?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]});
+ return '<div class="artist-panel ps-artist" id="psartist" hidden><div class="artist-head"><b>Artist tools · Pigment</b><button data-act="pscol" aria-label="Close artist tools">×</button></div><svg viewBox="0 0 144 42" class="ps-art-preview" aria-label="Brush preview">'+sample+'</svg><div class="artist-styles">'+PS_ART_BRUSHES.map(([id,n])=>'<button data-act="psartbrush" data-t="'+id+'" aria-pressed="'+(b===id)+'">'+n+'</button>').join('')+'</div><div class="artist-styles">'+Object.keys(ART_PALETTES).map(k=>'<button data-act="psartpalette" data-t="'+k+'" aria-pressed="'+(p===k)+'">'+k+'</button>').join('')+'</div><div class="artist-swatches">'+swatches(ART_PALETTES[p])+'</div>'+(recent.length?'<small>Recent colors</small><div class="artist-swatches">'+swatches(recent)+'</div>':'')+'<label>Custom color <input id="psartcustom" type="color" value="'+(/^#[0-9a-f]{6}$/i.test(ps.color)?ps.color:'#222222')+'"></label><label>Opacity <input id="psartopacity" type="range" min="15" max="100" value="'+psArtOpacity()+'" '+(b==='pen'?'disabled':'')+'></label><button class="ps-art-done" data-act="pscol">Done</button></div>';
 }
 function psArtColor(c){if(!/^#[0-9a-f]{6}$/i.test(c))return;ps.color=c;ps.artRecent=[c,...(ps.artRecent||[]).filter(x=>x!==c)].slice(0,8);const el=document.querySelector('#ps .tr-col');if(el)el.style.background=c}
 function psArtBind(){
  const c=document.getElementById('psartcustom'),o=document.getElementById('psartopacity');
  if(c)c.onchange=()=>{psArtColor(c.value);psArtRefresh()};
- if(o){o.oninput=()=>{ps.artOpacity=+o.value;const prev=document.querySelector('.ps-art-preview');if(prev)prev.innerHTML=psArtInk({c:ps.color,br:psArtStyle(),op:psArtOpacity(),w:['wash','dry'].includes(psArtStyle())?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]})}}
+ if(o){o.oninput=()=>{ps.artOpacity=+o.value;const prev=document.querySelector('.ps-art-preview');if(prev)prev.innerHTML=psArtInk({engine:2,c:ps.color,br:psArtStyle(),op:psArtOpacity(),w:['wash','dry'].includes(psArtStyle())?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]})}}
 }
 function psArtRefresh(){const el=document.getElementById('psartist');if(!el)return;const y=el.scrollTop;el.outerHTML=psArtPanel();const p=document.getElementById('psartist');p.hidden=false;p.scrollTop=y;psArtBind();const size=document.getElementById('pssize');if(size){size.max=['wash','dry','marker'].includes(psArtStyle())?36:8;ps.size=Math.min(+size.max,ps.size);size.value=ps.size}psDraftSave()}
 
@@ -3717,7 +3761,7 @@ function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m
       <g id="psg">${psGuides()}</g><g id="pssmart">${sgLayer()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div>${psArtPanel()}</div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 10px;flex:none"><span id="psdraft-status" role="status" style="font:600 11px system-ui;color:#60635D">${psDraftStatus()}</span><button class="ps-chip" data-act="psnewdraft" style="min-height:36px">New drawing</button></div>
   <p class="ps-hint">${ps.photo&&!ps.vpEdit&&ps.tool==='snap'?esc(psPhotoHint()):ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
-function psPaintInk(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('')}
+function psPaintInk(active){const g=document.getElementById('psink');if(!g)return;if(active&&ps.strokes[ps.strokes.length-1]===active&&g.children.length===ps.strokes.length&&g.lastElementChild){g.lastElementChild.innerHTML=psStrokeSvg(active);return}g.innerHTML=ps.strokes.map(st=>'<g>'+psStrokeSvg(st)+'</g>').join('')}
 function psPaint(){psPaintInk();const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const smart=document.getElementById('pssmart');if(smart)smart.innerHTML=sgLayer();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
 function psArc(c,p0,q){const a0=Math.atan2(p0[1]-c[1],p0[0]-c[0]);let a1=Math.atan2(q[1]-c[1],q[0]-c[0]),sw=a1-a0;while(sw>Math.PI)sw-=2*Math.PI;while(sw<-Math.PI)sw+=2*Math.PI;
   const n=Math.max(2,Math.ceil(Math.abs(sw)*c[2]/3)),o=[];for(let i=0;i<=n;i++){const t=a0+sw*i/n;o.push([c[0]+c[2]*Math.cos(t),c[1]+c[2]*Math.sin(t)])}return o}
@@ -3749,7 +3793,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
     if(ps.tool==='snap'){const near=ps.vps.find(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<9*z);if(near)p=near.slice()}
     ps.undo.push(JSON.stringify(ps.strokes));if(ps.undo.length>80)ps.undo.shift();
     if(ps.tool==='erase'){cur={erase:true};eraseAt(p);return}
-    cur={c:ps.color,w:+(ps.size*Math.min(1,z)).toFixed(2),pts:[p],a:p,br:psArtStyle(),op:psArtOpacity(),pressure:[psArtPressure(e)],snap:ps.tool==='snap'};ps.strokes.push(cur);psPaint()};
+    cur={engine:2,c:ps.color,w:+(ps.size*Math.min(1,z)).toFixed(2),pts:[p],a:p,br:psArtStyle(),op:psArtOpacity(),pressure:[psArtPressure(e)],snap:ps.tool==='snap'};ps.strokes.push(cur);psPaint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,f=pinch.d/d;const [x,y,w,h]=pinch.vb,nw=Math.max(60,Math.min(1600,w*f)),k=nw/w;
       const r=sv.getBoundingClientRect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sx=nw/r.width,sy=nw*(h/w)/r.height,s2=Math.max(sx,sy);
@@ -3760,7 +3804,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
       else{const V=ps.vps;if(cur.vp<2){ps.hz=v[1];V[0][1]=V[1][1]=ps.hz;if(V[4])V[4][1]=ps.hz}else if(cur.vp<4){V[2][0]=V[3][0]=v[0];if(V[4])V[4][0]=v[0]}else{ps.hz=v[1];V[0][1]=V[1][1]=v[1];V[2][0]=V[3][0]=v[0]}}
       psPaint();return}
     if(cur.erase){eraseAt(p);return}
-    if(cur.snap){cur.pts=psSnap(cur.a,p,cur)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480){cur.pts.push([q[0]*.18+p[0]*.82,q[1]*.18+p[1]*.82]);cur.pressure.push(psArtPressure(e))}}psPaintInk()};
+    if(cur.snap){cur.pts=psSnap(cur.a,p,cur)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480){cur.pts.push([q[0]*.18+p[0]*.82,q[1]*.18+p[1]*.82]);cur.pressure.push(psArtPressure(e))}}psPaintInk(cur)};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}if(cur&&cur.snap&&cur.pts.length<2)ps.strokes.pop();if(cur){delete cur.a;delete cur.fam}cur=null;psPaint();psDraftSave()};
   const sz=document.getElementById('pssize');if(sz){sz.oninput=()=>{ps.size=+sz.value};sz.onchange=()=>psDraftSave()}
   const op=document.getElementById('psop');if(op){op.oninput=()=>{ps.photo.op=+op.value;const im=document.getElementById('psphimg');if(im)im.setAttribute('opacity',ps.photo.op)};op.onchange=()=>psDraftSave()}
