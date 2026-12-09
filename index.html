@@ -1650,7 +1650,7 @@ body.route-shell .tabs .route-primary{display:flex;flex-direction:column;align-i
 body.route-shell .tabs .route-primary[aria-current="page"]{background:#EFF7D7;color:#222}body.route-shell .tabs .route-primary[aria-current="page"] .r-icon{background:#C5EE55;border-radius:5px;box-sizing:content-box;padding:2px 6px}
 @media(max-width:999px){body.route-shell:not(.game-active) .app{padding-bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}}
 @media(min-width:1000px){body.route-shell .tabs .route-primary{flex-direction:row;justify-content:flex-start;gap:10px;padding:9px 12px;font-size:13px}}
-</style><style>.artist-panel{position:absolute;z-index:40;right:65px;top:8px;width:min(310px,calc(100% - 78px));max-height:85%;overflow:auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0002}.artist-panel[hidden]{display:none}.artist-head{display:flex;justify-content:space-between;align-items:center}.artist-panel button{border:1px solid #ddd;background:white;color:#222;border-radius:9px;padding:8px;font:inherit;font-size:12px}.artist-styles{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}.artist-panel button[aria-pressed=true]{outline:2px solid #222;outline-offset:1px}.artist-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.artist-swatches button{aspect-ratio:1;border-radius:50%;padding:0}.artist-panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin:10px 0}.artist-panel input[type=range]{width:55%}</style></head>
+</style><style>.artist-panel{position:absolute;z-index:40;right:65px;top:8px;width:min(310px,calc(100% - 78px));max-height:85%;overflow:auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0002}.artist-panel[hidden]{display:none}.artist-head{display:flex;justify-content:space-between;align-items:center}.artist-panel button{border:1px solid #ddd;background:white;color:#222;border-radius:9px;padding:8px;font:inherit;font-size:12px}.artist-styles{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}.artist-panel button[aria-pressed=true]{outline:2px solid #222;outline-offset:1px}.artist-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.artist-swatches button{aspect-ratio:1;border-radius:50%;padding:0}.artist-panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin:10px 0}.artist-panel input[type=range]{width:55%}</style><style>.ps .ps-artist{right:10px;top:8px;width:min(330px,calc(100% - 20px));max-height:90%;overscroll-behavior:contain}.ps-art-preview{width:100%;height:70px;background:#faf9f5;border:1px solid #e1e2db;border-radius:10px;margin-top:8px}.ps-artist .artist-swatches{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.ps-artist .artist-swatches button{min-height:32px}.ps-artist .ps-art-done{background:#C5EE55;width:100%;min-height:44px;font-weight:700}.ps-artist small{color:#60635D}.ps-artist .artist-styles button{min-height:36px}</style></head>
 <body>
 
 <svg class="defs" aria-hidden="true">
@@ -3590,7 +3590,68 @@ function psGuides(){if(!ps.guides)return '';const o=[ps.photo&&ps.mode<=3?psHori
   else{o.push(psFamily(v[0],v[1],PS_VC[0],Math.round(ps.dens/2)),psFamily(v[2],v[3],PS_VC[2],Math.round(ps.dens/2)));if(ps.mode===5)o.push(psRadial(v[4],PS_VC[4],ps.dens))}
   return o.join('')}
 function psHandles(){const z=ps.vb[2]/480;return ps.vps.map(([x,y],k)=>{const hc=ps.mode>=4?(k<2?PS_VC[0]:k<4?PS_VC[2]:PS_VC[4]):PS_VC[k];return `<g class="ps-vp"><circle cx="${x}" cy="${y}" r="${sgState().armed?18*z:11*z}" fill="${sgState().armed?"#C5EE55":hc}" opacity="${sgState().armed?.8:.18}"/><circle cx="${x}" cy="${y}" r="${5*z}" fill="${hc}"/><text x="${x+8*z}" y="${y-8*z}" font-size="${9*z}" font-weight="700" fill="${hc}">VP${k+1}</text></g>`}).join('')}
-function psStrokeSvg(st){return `<path d="${trPath(st)}" ${brushAttr({br:st.br,c:st.c,w:st.w})} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}
+
+const PS_ART_BRUSHES=[['pen','Clean ink'],['pencil','Sketch pencil'],['marker','Soft marker'],['wash','Watercolor'],['dry','Dry brush']];
+function psArtStyle(){return PS_ART_BRUSHES.some(b=>b[0]===ps.artBrush)?ps.artBrush:'pen'}
+function psArtOpacity(){return Number.isFinite(ps.artOpacity)?Math.max(15,Math.min(100,ps.artOpacity)):65}
+function psArtPressure(e){return e.pointerType==='pen'&&e.pressure>0?Math.max(.12,Math.min(1,e.pressure)):.5}
+function psArtPath(st){
+ const P=st.pts;if(st.snap||P.length<3)return trPath(st);
+ const p=a=>a.map(x=>x.toFixed(2)).join(' ');let d='M'+p(P[0]);
+ for(let i=1;i<P.length-1;i++){const a=P[i],b=P[i+1];d+='Q'+p(a)+' '+p([(a[0]+b[0])/2,(a[1]+b[1])/2])}
+ return d+'L'+p(P[P.length-1]);
+}
+function psArtSamples(st){
+ const P=st.pts;if(!P.length)return [];
+ let len=0;const D=[0];for(let i=1;i<P.length;i++){len+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);D.push(len)}
+ if(len<.001)return [[P[0][0],P[0][1],.5]];
+ const n=Math.min(180,Math.max(2,Math.ceil(len/Math.max(1.2,st.w*.22)))),out=[];let j=1;
+ for(let i=0;i<=n;i++){const d=len*i/n;while(j<P.length-1&&D[j]<d)j++;const a=P[j-1],b=P[j],t=(d-D[j-1])/(D[j]-D[j-1]||1),p=st.pressure||[];out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(p[j-1]??.5)*(1-t)+(p[j]??.5)*t])}
+ return out;
+}
+function psArtInk(st){
+ const c=/^#[0-9a-f]{6}$/i.test(st.c)?st.c:'#222222',w=Math.max(.1,Math.min(80,+st.w||1)),b=st.br||'pen',o=Math.max(.15,Math.min(1,(st.op??65)/100)),d=psArtPath(st);
+ const path=(width,alpha)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+width.toFixed(2)+'" opacity="'+alpha.toFixed(3)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+ if(b==='pen'&&(st.snap||!st.pressure))return path(w,1);
+ if(!['pen','pencil','marker','wash','dry'].includes(b))return path(w,1);
+ const P=psArtSamples(st);if(!P.length)return '';
+ const f=x=>x.toFixed(2),circ=(x,y,r,alpha)=>'<circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(Math.max(.03,r))+'" fill="'+c+'" opacity="'+alpha.toFixed(3)+'"/>';
+ const ribbon=(scale,alpha,rough)=>{
+  if(P.length===1)return circ(P[0][0],P[0][1],w*scale/2,alpha);
+  const L=[],R=[];let r0=0,r1=0;
+  P.forEach(([x,y,p],i)=>{const a=P[Math.max(0,i-1)],z=P[Math.min(P.length-1,i+1)],dx=z[0]-a[0],dy=z[1]-a[1],l=Math.hypot(dx,dy)||1;
+   const radius=w*scale*.5*(st.snap?1:.7+.6*p)*(1+rough*Math.sin(i*1.83)*.16+rough*Math.cos(i*.71)*.12);
+   if(!i)r0=radius;if(i===P.length-1)r1=radius;
+   L.push([x-dy/l*radius,y+dx/l*radius]);R.push([x+dy/l*radius,y-dx/l*radius]);
+  });
+  const pts=L.concat(R.reverse()),shape='<path d="M'+pts.map(p=>p.map(f).join(' ')).join('L')+'Z" fill="'+c+'"/>';
+  return '<g opacity="'+alpha.toFixed(3)+'">'+shape+circ(P[0][0],P[0][1],r0,1)+circ(P[P.length-1][0],P[P.length-1][1],r1,1)+'</g>';
+ };
+ if(b==='pen')return ribbon(1,1,0);
+ if(b==='marker')return path(w*1.65,o*.65);
+ if(b==='pencil'||b==='dry'){
+  let grain='';const count=b==='pencil'?2:3;
+  for(let i=0;i<P.length;i+=2){const [x,y]=P[i];for(let k=0;k<count;k++){const a=i*2.17+k*2.41,r=w*(.12+.35*(.5+.5*Math.sin(i*1.9+k)));grain+=circ(x+Math.cos(a)*r,y+Math.sin(a)*r,w*(b==='pencil'?.045:.08),o*(b==='pencil'?.38:.25))}}
+  return path(w*(b==='pencil'?.68:.8),o*(b==='pencil'?.75:.34))+grain;
+ }
+ let gran='';for(let i=0;i<P.length;i+=3){const [x,y]=P[i],a=i*2.39;gran+=circ(x+Math.cos(a)*w*.34,y+Math.sin(a)*w*.34,w*.055,o*.12)}
+ return ribbon(1.14,o*.30,1)+ribbon(.96,o*.20,.8)+ribbon(.72,o*.16,.5)+gran;
+}
+function psArtPanel(){
+ const p=Object.hasOwn(ART_PALETTES,ps.artPalette)?ps.artPalette:'Watercolor',b=psArtStyle(),recent=(ps.artRecent||[]).filter(c=>/^#[0-9a-f]{6}$/i.test(c)).slice(0,8);
+ const swatches=colors=>colors.map(c=>'<button data-act="psartcolor" data-t="'+c+'" aria-label="'+c+'" style="background:'+c+'" aria-pressed="'+(ps.color===c)+'"></button>').join('');
+ const sample=psArtInk({c:ps.color,br:b,op:psArtOpacity(),w:b==='wash'||b==='dry'?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]});
+ return '<div class="artist-panel ps-artist" id="psartist" hidden><div class="artist-head"><b>Artist tools</b><button data-act="pscol" aria-label="Close artist tools">×</button></div><svg viewBox="0 0 144 42" class="ps-art-preview" aria-label="Brush preview">'+sample+'</svg><div class="artist-styles">'+PS_ART_BRUSHES.map(([id,n])=>'<button data-act="psartbrush" data-t="'+id+'" aria-pressed="'+(b===id)+'">'+n+'</button>').join('')+'</div><div class="artist-styles">'+Object.keys(ART_PALETTES).map(k=>'<button data-act="psartpalette" data-t="'+k+'" aria-pressed="'+(p===k)+'">'+k+'</button>').join('')+'</div><div class="artist-swatches">'+swatches(ART_PALETTES[p])+'</div>'+(recent.length?'<small>Recent colors</small><div class="artist-swatches">'+swatches(recent)+'</div>':'')+'<label>Custom color <input id="psartcustom" type="color" value="'+(/^#[0-9a-f]{6}$/i.test(ps.color)?ps.color:'#222222')+'"></label><label>Opacity <input id="psartopacity" type="range" min="15" max="100" value="'+psArtOpacity()+'" '+(b==='pen'?'disabled':'')+'></label><button class="ps-art-done" data-act="pscol">Done</button></div>';
+}
+function psArtColor(c){if(!/^#[0-9a-f]{6}$/i.test(c))return;ps.color=c;ps.artRecent=[c,...(ps.artRecent||[]).filter(x=>x!==c)].slice(0,8);const el=document.querySelector('#ps .tr-col');if(el)el.style.background=c}
+function psArtBind(){
+ const c=document.getElementById('psartcustom'),o=document.getElementById('psartopacity');
+ if(c)c.onchange=()=>{psArtColor(c.value);psArtRefresh()};
+ if(o){o.oninput=()=>{ps.artOpacity=+o.value;const prev=document.querySelector('.ps-art-preview');if(prev)prev.innerHTML=psArtInk({c:ps.color,br:psArtStyle(),op:psArtOpacity(),w:['wash','dry'].includes(psArtStyle())?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]})}}
+}
+function psArtRefresh(){const el=document.getElementById('psartist');if(!el)return;const y=el.scrollTop;el.outerHTML=psArtPanel();const p=document.getElementById('psartist');p.hidden=false;p.scrollTop=y;psArtBind();const size=document.getElementById('pssize');if(size){size.max=['wash','dry','marker'].includes(psArtStyle())?36:8;ps.size=Math.min(+size.max,ps.size);size.value=ps.size}}
+
+function psStrokeSvg(st){return psArtInk(st)}
 function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}${m>=4&&!studioOK()?' psst':''}" data-act="psmode" data-m="${m}" aria-pressed="${ps.mode===m}">${t}${m>1&&m<4?proLock('ps'+m):''}${m>=4&&!studioOK()?'<span class="ps-sp">STUDIO</span>':''}</button>`;
   return `<div class="tr ps" id="ps">
   <div class="tr-top"><button class="iconbtn" data-act="psclose" aria-label="Close">${I.x}</button>
@@ -3602,7 +3663,7 @@ function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m
   ${ps.photo?`<div class="ps-phbar"><label>Photo <input type="range" id="psop" min="0" max="1" step=".05" value="${ps.photo.op}" aria-label="Photo strength"></label><button class="ps-chip${ps.photo.show?' on':''}" data-act="psphlines">Edges</button><button class="ps-chip${ps.vpEdit?' on':''}" data-act="psvp">${ps.vpEdit?'Lock VP':'Adjust VP'}</button><button class="ps-chip" data-act="psphoto">New photo</button><button class="iconbtn" data-act="psphoff" aria-label="Remove photo">${I.x}</button>${psPhotoStatus()}</div>`:''}
   <div class="tr-main"><div class="tr-rail">
     <button class="tr-col" data-act="pscol" aria-label="Change color" style="background:${ps.color}"></button>
-    <label class="tr-size" aria-label="Brush size"><input type="range" id="pssize" min="1" max="6" step=".5" value="${ps.size}"></label>
+    <label class="tr-size" aria-label="Brush size"><input type="range" id="pssize" min="1" max="${['wash','dry','marker'].includes(psArtStyle())?36:8}" step=".5" value="${ps.size}"></label>
     <button class="tr-tool${ps.tool==='snap'?' on':''}" data-act="pstool" data-t="snap" aria-label="Perspective ruler"><svg class="ico" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
     <button class="tr-tool${ps.tool==='pen'?' on':''}" data-act="pstool" data-t="pen" aria-label="Freehand">${I.pencil}</button>
     <button class="tr-tool${ps.tool==='erase'?' on':''}" data-act="pstool" data-t="erase" aria-label="Eraser"><svg class="ico" viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/></svg></button>
@@ -3612,9 +3673,10 @@ function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m
     <button class="tr-tool" data-act="psfit" aria-label="Fit the whole page"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
     <div class="tr-board"><svg id="pssvg" viewBox="${ps.vb.join(' ')}" aria-label="Perspective drawing board"><defs>${trFxDefs()}</defs>
       <rect x="0" y="0" width="${psBW()}" height="${psBH()}" fill="#fff" stroke="#D5DCE6"/><g id="psph">${psPhotoSvg()}</g>
-      <g id="psg">${psGuides()}</g><g id="pssmart">${sgLayer()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div></div>
+      <g id="psg">${psGuides()}</g><g id="pssmart">${sgLayer()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div>${psArtPanel()}</div>
   <p class="ps-hint">${ps.photo&&!ps.vpEdit&&ps.tool==='snap'?esc(psPhotoHint()):ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
-function psPaint(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('');const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const smart=document.getElementById('pssmart');if(smart)smart.innerHTML=sgLayer();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
+function psPaintInk(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('')}
+function psPaint(){psPaintInk();const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const smart=document.getElementById('pssmart');if(smart)smart.innerHTML=sgLayer();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
 function psArc(c,p0,q){const a0=Math.atan2(p0[1]-c[1],p0[0]-c[0]);let a1=Math.atan2(q[1]-c[1],q[0]-c[0]),sw=a1-a0;while(sw>Math.PI)sw-=2*Math.PI;while(sw<-Math.PI)sw+=2*Math.PI;
   const n=Math.max(2,Math.ceil(Math.abs(sw)*c[2]/3)),o=[];for(let i=0;i<=n;i++){const t=a0+sw*i/n;o.push([c[0]+c[2]*Math.cos(t),c[1]+c[2]*Math.sin(t)])}return o}
 function psSnap(a,p,cur){const dx=p[0]-a[0],dy=p[1]-a[1],len=Math.hypot(dx,dy);if(len<4)return [a,p];let best=cur&&cur.fam;if(!best){
@@ -3645,7 +3707,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
     if(ps.tool==='snap'){const near=ps.vps.find(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<9*z);if(near)p=near.slice()}
     ps.undo.push(JSON.stringify(ps.strokes));if(ps.undo.length>80)ps.undo.shift();
     if(ps.tool==='erase'){cur={erase:true};eraseAt(p);return}
-    cur={c:ps.color,w:+(ps.size*Math.min(1,z)).toFixed(2),pts:[p],a:p,br:'pen',snap:ps.tool==='snap'};ps.strokes.push(cur);psPaint()};
+    cur={c:ps.color,w:+(ps.size*Math.min(1,z)).toFixed(2),pts:[p],a:p,br:psArtStyle(),op:psArtOpacity(),pressure:[psArtPressure(e)],snap:ps.tool==='snap'};ps.strokes.push(cur);psPaint()};
   sv.onpointermove=e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,f=pinch.d/d;const [x,y,w,h]=pinch.vb,nw=Math.max(60,Math.min(1600,w*f)),k=nw/w;
       const r=sv.getBoundingClientRect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sx=nw/r.width,sy=nw*(h/w)/r.height,s2=Math.max(sx,sy);
@@ -3656,7 +3718,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
       else{const V=ps.vps;if(cur.vp<2){ps.hz=v[1];V[0][1]=V[1][1]=ps.hz;if(V[4])V[4][1]=ps.hz}else if(cur.vp<4){V[2][0]=V[3][0]=v[0];if(V[4])V[4][0]=v[0]}else{ps.hz=v[1];V[0][1]=V[1][1]=v[1];V[2][0]=V[3][0]=v[0]}}
       psPaint();return}
     if(cur.erase){eraseAt(p);return}
-    if(cur.snap){cur.pts=psSnap(cur.a,p,cur)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480)cur.pts.push(p)}psPaint()};
+    if(cur.snap){cur.pts=psSnap(cur.a,p,cur)}else{const q=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2*ps.vb[2]/480){cur.pts.push([q[0]*.18+p[0]*.82,q[1]*.18+p[1]*.82]);cur.pressure.push(psArtPressure(e))}}psPaintInk()};
   sv.onpointerup=sv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}if(cur&&cur.snap&&cur.pts.length<2)ps.strokes.pop();if(cur){delete cur.a;delete cur.fam}cur=null;psPaint()};
   const sz=document.getElementById('pssize');if(sz)sz.oninput=()=>{ps.size=+sz.value};
   const op=document.getElementById('psop');if(op)op.oninput=()=>{ps.photo.op=+op.value;const im=document.getElementById('psphimg');if(im)im.setAttribute('opacity',ps.photo.op)};
@@ -4632,7 +4694,10 @@ document.addEventListener('click',e=>{
   if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.smart){ps.smart.armed=false;ps.smart.visible=false;ps.smart.vp=-1}if(ps.photo){ps.photo.manual=true;ps.photo.roll=0;ps.photo.show=false;const fx=psBW()/400,fy=psBH()/300;ps.hz*=fy;ps.vps=ps.vps.map(([x,y])=>[x*fx,y*fy])}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
   if(a==='pstool'){ps.tool=el.dataset.t;render();return}
   if(a==='psguides'){ps.guides=!ps.guides;render();return}
-  if(a==='pscol'){ps.color=TR_COLS[(TR_COLS.indexOf(ps.color)+1)%TR_COLS.length];el.style.background=ps.color;return}
+  if(a==='pscol'){const p=document.getElementById('psartist');if(p){p.hidden=!p.hidden;psArtBind()}return}
+  if(a==='psartpalette'&&Object.hasOwn(ART_PALETTES,el.dataset.t)){ps.artPalette=el.dataset.t;psArtRefresh();return}
+  if(a==='psartbrush'&&PS_ART_BRUSHES.some(b=>b[0]===el.dataset.t)){ps.artBrush=el.dataset.t;if(['wash','dry','marker'].includes(ps.artBrush)&&ps.size<6)ps.size=12;psArtRefresh();return}
+  if(a==='psartcolor'){psArtColor(el.dataset.t);psArtRefresh();return}
   if(a==='psexport'){if(!proGate('psx','Save as image'))return;psExport();return}
   if(a==='pssvg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG();return}
   if(a==='s3open'){s3Gallery();return}
