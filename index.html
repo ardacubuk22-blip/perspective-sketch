@@ -1632,6 +1632,8 @@ html body[data-screen="foundation"] .app{margin:0 auto!important;max-width:580px
 .fd-entry{padding:13px;display:grid;gap:12px;border:1px solid #D9DAD4;background:white;color:#222;border-radius:14px;font-family:system-ui,sans-serif}.fd-entry-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.fd-entry-head h2{font:700 23px/1.1 system-ui!important;color:#222!important;margin:4px 0 0;letter-spacing:-.035em}.fd-entry-head b{font-size:14px;color:#60635D}.fd-entry .fd-node-art{width:38px;height:38px}.fd-entry .fd-node-art svg{width:28px;height:28px}.fd-entry .fd-map:before{top:19px}
 </style><style>
 .fd-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fd-tool{display:flex;align-items:center;justify-content:center;gap:4px;flex:1 1 auto;min-height:44px;border:1px solid #D9DAD4;border-radius:9px;background:#fff;color:#222;padding:5px 8px;font:600 11px system-ui;cursor:pointer}.fd-tool[aria-pressed="true"]{background:#C5EE55;border-color:#222}.fd-lang{min-height:44px;max-width:80px;border:1px solid #D9DAD4;border-radius:9px;background:#fff;color:#222;font:600 12px system-ui;padding:4px}.fd-title h1[dir="auto"]{text-align:start}.fd-board.traceable{touch-action:none}.fd-secondary[data-act="fdguide"]{border:0;background:transparent;text-decoration:underline;font-weight:500}
+</style><style>
+.sg-wrap{padding:4px 10px 2px;flex:none;font-family:system-ui,sans-serif;color:#222}.sg-bar{display:flex;gap:6px;align-items:center;justify-content:center}.sg-main,.sg-chip,.sg-action{min-height:36px;padding:6px 11px;border:1px solid #D9DAD4;border-radius:8px;background:#fff;color:#222;font:600 12px system-ui;cursor:pointer}.sg-main{display:flex;align-items:center;gap:7px;background:#F4F4F0}.sg-main[aria-expanded="true"],.sg-chip[aria-pressed="true"]{border-color:#222;background:#C5EE55}.sg-panel{display:grid;gap:7px;padding:10px;margin:6px 0;border:1px solid #D9DAD4;border-radius:10px;background:#F4F4F0;max-height:38vh;overflow:auto}.sg-panel p,.sg-hint{font:500 11px/1.35 system-ui;color:#53564F;text-align:center;margin:4px 0}.sg-label{font:650 12px system-ui}.sg-choices{display:flex;gap:5px;flex-wrap:wrap}.sg-action{background:#C5EE55;border-color:#222;width:100%;min-height:40px}.sg-chip{min-height:34px}.sg-main:focus-visible,.sg-chip:focus-visible,.sg-action:focus-visible{outline:2px solid #222;outline-offset:2px}@media(orientation:landscape) and (max-height:500px){.sg-panel{max-height:32vh}.sg-hint{display:none}}
 </style></head>
 <body>
 
@@ -3505,11 +3507,48 @@ function psFamily(A,B,col,n){const o=[],mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,dx=B[0
   for(let k=1;k<=n;k++)for(const sg of [1,-1]){const t=sg*k*Math.PI/(2*(n+1)),d=h/Math.tan(t),r=Math.abs(h/Math.sin(t));o.push(`<circle cx="${(mx+ux*d).toFixed(1)}" cy="${(my+uy*d).toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${col}" stroke-width=".6" opacity=".45"/>`)}
   return o.join('')}
 function psRadial(v,col,n){if(ps&&ps.photo){const bw=psBW(),bh=psBH();if(v[0]<0||v[0]>bw||v[1]<0||v[1]>bh){const c0=Math.atan2(bh/2-v[1],bw/2-v[0]);let lo=0,hi=0,R=0;[[0,0],[bw,0],[0,bh],[bw,bh]].forEach(([x,y])=>{let a=Math.atan2(y-v[1],x-v[0])-c0;while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;lo=Math.min(lo,a);hi=Math.max(hi,a);R=Math.max(R,Math.hypot(x-v[0],y-v[1]))});const o=[];for(let i=0;i<=n;i++){const a=c0+lo+(hi-lo)*i/n;o.push(`<line x1="${v[0]}" y1="${v[1]}" x2="${(v[0]+(R+60)*Math.cos(a)).toFixed(1)}" y2="${(v[1]+(R+60)*Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width=".6" opacity=".55"/>`)}return o.join('')}}const o=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI;o.push(`<line x1="${v[0]}" y1="${v[1]}" x2="${(v[0]+1500*Math.cos(a)).toFixed(1)}" y2="${(v[1]+1500*Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width=".6" opacity=".45"/>`)}return o.join('')}
+
+/* Smart guides: construction overlay only, never added to ink or undo history. */
+const SG_SUBJECTS={free:'Free sketch',room:'Room',road:'Road',box:'Box',stairs:'Stairs',building:'Building'};
+function sgState(){return ps.smart||(ps.smart={open:false,armed:false,visible:false,subject:'free',count:10,type:'fan',template:true,vp:-1})}
+function sgRays(v,w,h,n,type){
+ const [x,y]=v,inside=x>=0&&x<=w&&y>=0&&y<=h,R=Math.hypot(w,h)+Math.max(...[[0,0],[w,0],[w,h],[0,h]].map(p=>Math.hypot(p[0]-x,p[1]-y)));
+ if(type==='floor')return Array.from({length:n},(_,i)=>[x,y,w*(i+.5)/n,h]);
+ let a0=0,span=2*Math.PI,den=n;
+ if(!inside){const mid=Math.atan2(h/2-y,w/2-x),angles=[[0,0],[w,0],[w,h],[0,h]].map(p=>{let a=Math.atan2(p[1]-y,p[0]-x)-mid;while(a>Math.PI)a-=2*Math.PI;while(a< -Math.PI)a+=2*Math.PI;return a});a0=mid+Math.min(...angles);span=Math.max(...angles)-Math.min(...angles);den=n-1}
+ return Array.from({length:n},(_,i)=>{const a=a0+span*i/den;return [x,y,x+R*Math.cos(a),y+R*Math.sin(a)]});
+}
+function sgTemplate(v,w,h,subject){
+ if(subject==='free')return [];
+ const [x,y]=v;if(x<w*.12||x>w*.88||y<h*.12||y>h*.88)return [];
+ const segs=[],L=(a,b)=>segs.push([a[0],a[1],b[0],b[1]]),toward=(a,t)=>[a[0]+(x-a[0])*t,a[1]+(y-a[1])*t],poly=p=>p.forEach((a,i)=>L(a,p[(i+1)%p.length]));
+ if(subject==='road'){const A=[w*.12,h*.94],B=[w*.88,h*.94];L(v,A);L(v,B);for(const t of [.18,.35,.58,.82])L(toward(A,t),toward(B,t));for(const t of [.2,.45,.65]){const a=toward(A,t),b=toward(B,t);L(a,[a[0],a[1]-h*.18*(1-t)]);L(b,[b[0],b[1]-h*.18*(1-t)])}return segs}
+ if(subject==='room'){const a=[x-w*.15,y-h*.18],b=[x+w*.15,y-h*.18],c=[x+w*.15,y+h*.18],d=[x-w*.15,y+h*.18];poly([a,b,c,d]);for(const p of [a,b,c,d]){const dx=p[0]-x,dy=p[1]-y,t=Math.min(dx>0?(w-x)/dx:-x/dx,dy>0?(h-y)/dy:-y/dy);L(p,[x+dx*t,y+dy*t])}for(const f of [.2,.45,.7]){const yy=d[1]+(h-d[1])*f,scale=(yy-y)/(d[1]-y);L([x+(d[0]-x)*scale,yy],[x+(c[0]-x)*scale,yy])}return segs}
+ if(subject==='stairs'){const x0=w*.12,y0=h*.82,dx=w*.09,dy=h*.1;let p=[[x0,y0],[x0,y0-dy]];for(let i=0;i<3;i++){p.push([x0+dx*(i+1),y0-dy*(i+1)]);if(i<2)p.push([x0+dx*(i+1),y0-dy*(i+2)])}p.push([x0+dx*3,y0]);const q=p.map(a=>toward(a,.36));poly(p);poly(q);p.forEach((a,i)=>L(a,q[i]));return segs}
+ const left=w*.12,right=w*(subject==='building'?.32:.39),top=h*(subject==='building'?.16:.45),bottom=h*.82;
+ const p=[[left,top],[right,top],[right,bottom],[left,bottom]],q=p.map(a=>toward(a,.42));poly(p);poly(q);p.forEach((a,i)=>L(a,q[i]));
+ if(subject==='building'){for(const f of [.24,.48,.72]){const a=[left,top+(bottom-top)*f],b=[right,a[1]];L(a,b);L(b,toward(b,.42))}}
+ return segs;
+}
+function sgGenerate(k){const g=sgState();if(ps.mode>3||!Number.isInteger(k)||!ps.vps[k])return false;g.vp=k;g.visible=true;g.armed=false;g.open=false;ps.guides=false;return true}
+function sgLayer(){
+ const g=sgState();if(!g.visible||ps.mode>3||!ps.vps[g.vp])return '';
+ const v=ps.vps[g.vp],w=psBW(),h=psBH(),line=a=>'<line x1="'+a[0].toFixed(2)+'" y1="'+a[1].toFixed(2)+'" x2="'+a[2].toFixed(2)+'" y2="'+a[3].toFixed(2)+'"/>';
+ return '<defs><clipPath id="sg-clip"><rect width="'+w+'" height="'+h+'"/></clipPath></defs><g clip-path="url(#sg-clip)" pointer-events="none"><g fill="none" stroke="#777D6D" stroke-width=".85" opacity=".65">'+sgRays(v,w,h,g.count,g.type).map(line).join('')+'</g>'+(g.template&&ps.mode===1?'<g stroke="#555B50" stroke-width="1.3" stroke-dasharray="4 3" opacity=".75" fill="none">'+sgTemplate(v,w,h,g.subject).map(line).join('')+'</g>':'')+'</g>';
+}
+function sgHint(){const g=sgState();if(ps.mode>3)return 'Smart Guides: switch to Basic for straight rays.';if(g.armed)return 'Tap a vanishing point (VP) to build guides.';if(g.visible)return SG_SUBJECTS[g.subject]+' · '+g.count+' rays from VP'+(g.vp+1)+' · draw over the guides.';return 'Choose Smart Guides to start with a subject and helper lines.'}
+function sgUI(){
+ const g=sgState();
+ const chip=(act,key,value,label,sel)=>'<button class="sg-chip" data-act="'+act+'" data-'+key+'="'+value+'" aria-pressed="'+sel+'">'+label+'</button>';
+ return '<div class="sg-wrap"><div class="sg-bar"><button class="sg-main" data-act="sgopen" aria-expanded="'+g.open+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2"/><path d="M12 2V8M12 16V22M2 12H8M16 12H22M4 4L9 9M15 15L20 20M4 20L9 15M15 9L20 4"/></svg> Smart Guides '+(g.open?'−':'+')+'</button>'+(g.visible?'<button class="sg-chip" data-act="sghide">Hide</button>':'')+(g.armed?'<button class="sg-chip" data-act="sgcancel">Cancel</button>':'')+'</div>'+
+ (g.open?'<div class="sg-panel">'+(ps.mode>3?'<p>Smart Guides currently supports Basic 1–3 point grids.</p>':'<div class="sg-label">What do you want to draw?</div><div class="sg-choices">'+Object.entries(SG_SUBJECTS).map(([k,v])=>chip('sgsubject','s',k,v,g.subject===k)).join('')+'</div><div class="sg-label">Guide lines</div><div class="sg-choices">'+[6,10,16,20].map(n=>chip('sgcount','n',n,n,g.count===n)).join('')+'</div><div class="sg-choices">'+chip('sgtype','t','fan','Full fan',g.type==='fan')+chip('sgtype','t','floor','Floor',g.type==='floor')+(ps.mode===1?chip('sgtemplate','t','toggle','Template '+(g.template?'on':'off'),g.template):'')+'</div><button class="sg-action" data-act="sgarm">Tap VP to generate →</button><div class="sg-choices">'+ps.vps.map((v,i)=>chip('sggenerate','i',i,'VP'+(i+1),false)).join('')+'</div><p>Guides are separate from your drawing. '+(ps.mode===1?'Templates are optional.':'Subject templates are available in 1-point mode.')+'</p>')+'</div>':'')+'<p class="sg-hint" role="status">'+sgHint()+'</p></div>';
+}
+
 function psGuides(){if(!ps.guides)return '';const o=[`<line x1="-6000" y1="${ps.hz}" x2="6000" y2="${ps.hz}" stroke="#E8438A" stroke-width="${ps.photo?1.4:.9}" opacity="${ps.photo?.95:.7}"/>`],v=ps.vps;
   if(ps.mode<=3){v.forEach((p,k)=>o.push(psRadial(p,PS_VC[k],ps.dens)));if(ps.mode<3)for(let x=20;x<psBW();x+=40)o.push(`<line x1="${x}" y1="-2000" x2="${x}" y2="2000" stroke="#9AA6B8" stroke-width=".4" opacity=".35" stroke-dasharray="2 4"/>`)}
   else{o.push(psFamily(v[0],v[1],PS_VC[0],Math.round(ps.dens/2)),psFamily(v[2],v[3],PS_VC[2],Math.round(ps.dens/2)));if(ps.mode===5)o.push(psRadial(v[4],PS_VC[4],ps.dens))}
   return o.join('')}
-function psHandles(){const z=ps.vb[2]/480;return ps.vps.map(([x,y],k)=>{const hc=ps.mode>=4?(k<2?PS_VC[0]:k<4?PS_VC[2]:PS_VC[4]):PS_VC[k];return `<g class="ps-vp"><circle cx="${x}" cy="${y}" r="${11*z}" fill="${hc}" opacity=".18"/><circle cx="${x}" cy="${y}" r="${5*z}" fill="${hc}"/><text x="${x+8*z}" y="${y-8*z}" font-size="${9*z}" font-weight="700" fill="${hc}">VP${k+1}</text></g>`}).join('')}
+function psHandles(){const z=ps.vb[2]/480;return ps.vps.map(([x,y],k)=>{const hc=ps.mode>=4?(k<2?PS_VC[0]:k<4?PS_VC[2]:PS_VC[4]):PS_VC[k];return `<g class="ps-vp"><circle cx="${x}" cy="${y}" r="${sgState().armed?18*z:11*z}" fill="${sgState().armed?"#C5EE55":hc}" opacity="${sgState().armed?.8:.18}"/><circle cx="${x}" cy="${y}" r="${5*z}" fill="${hc}"/><text x="${x+8*z}" y="${y-8*z}" font-size="${9*z}" font-weight="700" fill="${hc}">VP${k+1}</text></g>`}).join('')}
 function psStrokeSvg(st){return `<path d="${trPath(st)}" ${brushAttr({br:st.br,c:st.c,w:st.w})} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}
 function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m,t)=>`<button class="ps-chip${ps.mode===m?' on':''}${m>=4&&!studioOK()?' psst':''}" data-act="psmode" data-m="${m}" aria-pressed="${ps.mode===m}">${t}${m>1&&m<4?proLock('ps'+m):''}${m>=4&&!studioOK()?'<span class="ps-sp">STUDIO</span>':''}</button>`;
   return `<div class="tr ps" id="ps">
@@ -3518,6 +3557,7 @@ function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m
     <div class="ps-path" aria-label="Perspective tools"><div class="ps-path-options" role="group" aria-label="Choose a tool family"><button class="ps-path-btn${group==='basic'?' on':''}" data-act="psgroup" data-g="basic" aria-pressed="${group==='basic'}">Basic</button><button class="ps-path-btn${group==='curved'?' on':''}" data-act="psgroup" data-g="curved" aria-pressed="${group==='curved'}">Curved</button><button class="ps-path-btn" data-act="s3open">3D Sketch</button></div><div class="ps-mode-options" role="group" aria-label="Choose vanishing points">${group==='curved'?chip(4,'4-point')+chip(5,'5-point'):chip(1,'1-point')+chip(2,'2-point')+chip(3,'3-point')}<span class="ps-current" aria-live="polite">Active: ${ps.mode}-point</span></div></div>
     <button class="iconbtn ps-ex" data-act="psexport" aria-label="Save as PNG image"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>PNG</small></button>
     <button class="iconbtn ps-ex" data-act="pssvg" aria-label="Save as SVG vector"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><small>SVG</small></button></div>
+  ${sgUI()}
   ${ps.photo?`<div class="ps-phbar"><label>Photo <input type="range" id="psop" min="0" max="1" step=".05" value="${ps.photo.op}" aria-label="Photo strength"></label><button class="ps-chip${ps.photo.show?' on':''}" data-act="psphlines">Lines</button><button class="ps-chip" data-act="psphoto">New photo</button><button class="iconbtn" data-act="psphoff" aria-label="Remove photo">${I.x}</button></div>`:''}
   <div class="tr-main"><div class="tr-rail">
     <button class="tr-col" data-act="pscol" aria-label="Change color" style="background:${ps.color}"></button>
@@ -3531,9 +3571,9 @@ function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m
     <button class="tr-tool" data-act="psfit" aria-label="Fit the whole page"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
     <div class="tr-board"><svg id="pssvg" viewBox="${ps.vb.join(' ')}" aria-label="Perspective drawing board"><defs>${trFxDefs()}</defs>
       <rect x="0" y="0" width="${psBW()}" height="${psBH()}" fill="#fff" stroke="#D5DCE6"/><g id="psph">${psPhotoSvg()}</g>
-      <g id="psg">${psGuides()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div></div>
+      <g id="psg">${psGuides()}</g><g id="pssmart">${sgLayer()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div></div>
   <p class="ps-hint">${ps.photo&&!ps.vpEdit&&ps.tool==='snap'?esc(psPhotoHint()):ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
-function psPaint(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('');const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
+function psPaint(){const g=document.getElementById('psink');if(g)g.innerHTML=ps.strokes.map(psStrokeSvg).join('');const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const smart=document.getElementById('pssmart');if(smart)smart.innerHTML=sgLayer();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
 function psArc(c,p0,q){const a0=Math.atan2(p0[1]-c[1],p0[0]-c[0]);let a1=Math.atan2(q[1]-c[1],q[0]-c[0]),sw=a1-a0;while(sw>Math.PI)sw-=2*Math.PI;while(sw<-Math.PI)sw+=2*Math.PI;
   const n=Math.max(2,Math.ceil(Math.abs(sw)*c[2]/3)),o=[];for(let i=0;i<=n;i++){const t=a0+sw*i/n;o.push([c[0]+c[2]*Math.cos(t),c[1]+c[2]*Math.sin(t)])}return o}
 function psSnap(a,p,cur){const dx=p[0]-a[0],dy=p[1]-a[1],len=Math.hypot(dx,dy);if(len<4)return [a,p];let best=cur&&cur.fam;if(!best){
@@ -3557,9 +3597,11 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
   sv.onwheel=e=>{e.preventDefault();const [ux,uy]=pt(e);psZoom(e.deltaY>0?1.12:1/1.12,ux,uy)};
   sv.onpointerdown=e=>{e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size>=2){dropCur();const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,m:toU((a.x+b.x)/2,(a.y+b.y)/2),vb:ps.vb.slice()};return}
-    try{sv.setPointerCapture(e.pointerId)}catch(_){}const p=pt(e),z=ps.vb[2]/480;
+    try{sv.setPointerCapture(e.pointerId)}catch(_){}let p=pt(e),z=ps.vb[2]/480;
+    const smart=sgState();if(smart.armed){const k=ps.vps.findIndex(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<24*z);ptrs.delete(e.pointerId);if(k>=0&&sgGenerate(k)){render(false,true);return}toast('Tap the VP dot or choose VP1 in Smart Guides');return}
     const k=ps.vpEdit?ps.vps.findIndex(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<18*z):-1;
     if(k>=0){cur={vp:k};return}
+    if(ps.tool==='snap'){const near=ps.vps.find(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<9*z);if(near)p=near.slice()}
     ps.undo.push(JSON.stringify(ps.strokes));if(ps.undo.length>80)ps.undo.shift();
     if(ps.tool==='erase'){cur={erase:true};eraseAt(p);return}
     cur={c:ps.color,w:+(ps.size*Math.min(1,z)).toFixed(2),pts:[p],a:p,br:'pen',snap:ps.tool==='snap'};ps.strokes.push(cur);psPaint()};
@@ -4546,7 +4588,8 @@ document.addEventListener('click',e=>{
   if(a==='psclose'){if(ps&&ps.photo)URL.revokeObjectURL(ps.photo.url);ps=null;view={name:'learn'};render(true);return}
   if(a==='psundo'){if(ps&&ps.undo.length){ps.strokes=JSON.parse(ps.undo.pop());psPaint()}return}
   if(a==='psgroup'){if(!ps||!['basic','curved'].includes(el.dataset.g))return;ps.group=el.dataset.g;render(false,true);return}
-  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.photo){const fx=psBW()/400,fy=psBH()/300;ps.hz*=fy;ps.vps=ps.vps.map(([x,y])=>[x*fx,y*fy])}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
+  if(a.startsWith('sg')&&view.name==='pstudio'&&ps){const g=sgState();if(a==='sgopen'){g.open=!g.open;if(g.open)g.armed=false}else if(a==='sgcancel'){g.armed=false}else if(a==='sghide'){g.visible=false;g.armed=false}else if(a==='sgsubject'&&Object.hasOwn(SG_SUBJECTS,el.dataset.s)){g.subject=el.dataset.s;g.type=g.subject==='road'?'floor':'fan'}else if(a==='sgcount'&&[6,10,16,20].includes(+el.dataset.n))g.count=+el.dataset.n;else if(a==='sgtype'&&['fan','floor'].includes(el.dataset.t))g.type=el.dataset.t;else if(a==='sgtemplate')g.template=!g.template;else if(a==='sgarm'&&ps.mode<=3){g.open=false;g.armed=true;ps.vpEdit=false}else if(a==='sggenerate')sgGenerate(+el.dataset.i);render(false,true);return}
+  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.smart){ps.smart.armed=false;ps.smart.visible=false;ps.smart.vp=-1}if(ps.photo){const fx=psBW()/400,fy=psBH()/300;ps.hz*=fy;ps.vps=ps.vps.map(([x,y])=>[x*fx,y*fy])}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
   if(a==='pstool'){ps.tool=el.dataset.t;render();return}
   if(a==='psguides'){ps.guides=!ps.guides;render();return}
   if(a==='pscol'){ps.color=TR_COLS[(TR_COLS.indexOf(ps.color)+1)%TR_COLS.length];el.style.background=ps.color;return}
