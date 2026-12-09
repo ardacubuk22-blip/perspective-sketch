@@ -3527,6 +3527,10 @@ function render(scrollTop,quiet){
 }
 /* ---------- v62: Perspective Studio (1–5 point, zoom, pro export) ---------- */
 let ps=null;
+function psHasArtwork(){return !!(ps&&ps.strokes&&ps.strokes.length)}
+function psCanLeave(){return !psHasArtwork()||window.confirm('Leave this drawing? Your editable artwork will be lost. Export a copy first if you want to keep it.')}
+function psDiscard(){if(ps&&ps.photo&&ps.photo.url)URL.revokeObjectURL(ps.photo.url);ps=null}
+window.addEventListener('beforeunload',e=>{if(view.name==='pstudio'&&psHasArtwork()){e.preventDefault();e.returnValue=''}});
 const PS_VC=['#7B4FD6','#1FA6A0','#2D5BFF','#E8438A','#FF8A00'];
 const PS_VB=[-40,-40,480,380];
 function psDefaults(m){const hz=150;return m===1?{hz,vps:[[200,hz]]}:m===2?{hz,vps:[[30,hz],[370,hz]]}:m===3?{hz:110,vps:[[10,110],[390,110],[200,420]]}:m===4?{hz,vps:[[-10,hz],[410,hz],[200,-25],[200,325]]}:{hz,vps:[[-10,hz],[410,hz],[200,-25],[200,325],[200,hz]]}}
@@ -4698,7 +4702,7 @@ document.addEventListener('click',e=>{
   if(a==='vpstart'){view={name:'games',game:vpNew()};render(true);document.getElementById('vp-focus')?.focus();return}
   if(a==='vppick'&&view.name==='games'&&view.game){const g=view.game;if(vpPick(g,g.questions[g.i],+el.dataset.i)){if(g.solved&&S.gameSound!==false)sfx('step');render(false,true);if(g.solved)document.querySelector('[data-act="vpnext"]')?.focus();else document.querySelector('.vp-choice:not(:disabled)')?.focus()}return}
   if(a==='vpnext'&&view.name==='games'&&view.game){const g=view.game;if(vpAdvance(g,g.questions)){if(g.finished)vpRecord(g);render(true,true);document.getElementById('vp-focus')?.focus()}return}
-  if(a==='tab'){view={name:el.dataset.tab};resetArm=false;render(true);return}
+  if(a==='tab'){if(view.name==='pstudio'&&el.dataset.tab!=='pstudio'){if(!psCanLeave())return;psDiscard()}view={name:el.dataset.tab};resetArm=false;render(true);return}
   if(a==='open'){openLesson(+el.dataset.i);return}
   if(a==='node'){const i=+el.dataset.i,l=PATH()[i];
     if(S.done[l.id]||i===nextIdx())openLesson(i);
@@ -4710,7 +4714,7 @@ document.addEventListener('click',e=>{
   if(a==='tleave'){talk.me=null;talkStop();try{localStorage.removeItem(TKEY)}catch(e){};render(true);return}
   if(a==='soon'){toast('Coming soon');return}
   if(a==='lib'){openLesson(+el.dataset.i,true);return}
-  if(a==='close'||a==='home'){hush();view={name:'learn'};render(true);return}
+  if(a==='close'||a==='home'){if(view.name==='pstudio'){if(!psCanLeave())return;psDiscard()}hush();view={name:'learn'};render(true);return}
   if(a==='mode'){S.mode=el.dataset.mode;save();if(view.name==='profile'){render();return}if(!S.firstDone&&!Object.keys(S.done||{}).length){S.firstDone=true;save();fdStart();render(true);document.getElementById('vp-focus')?.focus();return}view={name:'learn'};render(true);
     toast(isKid()?'Kids mode: simple words and a fun voice':'Welcome! Start with lesson 1');return}
   if(a==='voice'){S.voice=!S.voice;save();if(!S.voice)hush();render(false,!S.voice);return}
@@ -4725,7 +4729,7 @@ document.addEventListener('click',e=>{
   if(a==='psphoto'){if(!ps||!proGate('psphoto','Perspective from a photo'))return;psPickPhoto();return}
   if(a==='psphlines'){ps.photo.show=!ps.photo.show;render();return}
   if(a==='psphoff'){URL.revokeObjectURL(ps.photo.url);ps.photo=null;Object.assign(ps,psDefaults(ps.mode));ps.vb=PS_VB.slice();render();return}
-  if(a==='psclose'){if(ps&&ps.photo)URL.revokeObjectURL(ps.photo.url);ps=null;view={name:'learn'};render(true);return}
+  if(a==='psclose'){if(!psCanLeave())return;psDiscard();view={name:'learn'};render(true);return}
   if(a==='psundo'){if(ps&&ps.undo.length){ps.strokes=JSON.parse(ps.undo.pop());psPaint()}return}
   if(a==='psgroup'){if(!ps||!['basic','curved'].includes(el.dataset.g))return;ps.group=el.dataset.g;render(false,true);return}
   if(a.startsWith('sg')&&view.name==='pstudio'&&ps){const g=sgState();if(a==='sgopen'){g.open=!g.open;if(g.open)g.armed=false}else if(a==='sgcancel'){g.armed=false}else if(a==='sghide'){g.visible=false;g.armed=false}else if(a==='sgsubject'&&Object.hasOwn(SG_SUBJECTS,el.dataset.s)){g.subject=el.dataset.s;g.type=g.subject==='road'?'floor':'fan'}else if(a==='sgcount'&&[6,10,16,20].includes(+el.dataset.n))g.count=+el.dataset.n;else if(a==='sgtype'&&['fan','floor'].includes(el.dataset.t))g.type=el.dataset.t;else if(a==='sgtemplate')g.template=!g.template;else if(a==='sgarm'&&ps.mode<=3){g.open=false;g.armed=true;ps.vpEdit=false}else if(a==='sggenerate')sgGenerate(+el.dataset.i);render(false,true);return}
@@ -4742,7 +4746,7 @@ document.addEventListener('click',e=>{
   if(ps&&view.name==='pstudio'&&a==='psoutguides'){psExportPrefs().guides=!psExportPrefs().guides;psExportOpen(ps.exportKind);return}
   if(ps&&view.name==='pstudio'&&a==='psoutphoto'){psExportPrefs().photo=!psExportPrefs().photo;psExportOpen(ps.exportKind);return}
   if(ps&&view.name==='pstudio'&&a==='psoutsave'){if(el.disabled)return;if(ps.exportKind==='svg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG()}else{if(!proGate('psx','Save as image'))return;psExport()}return}
-  if(a==='s3open'){s3Gallery();return}
+  if(a==='s3open'){const leaving=view.name==='pstudio';if(leaving&&!psCanLeave())return;s3Gallery();if(leaving&&view.name==='s3gal')psDiscard();return}
   if(a==='s3close'){if(s3){s3.spin=false;s3Save();s3SaveProj(s3Thumb());s3GLDispose()}s3=null;s3Gallery();return}
   if(a==='s3galx'){s3=null;psOpen();return}
   if(a==='s3new'){s3OpenProj(null,false);return}
