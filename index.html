@@ -3530,7 +3530,7 @@ let ps=null;
 const PS_DRAFT_KEY=KEY+'-studio-draft-v1';
 function psHasArtwork(){return !!(ps&&(ps.strokes?.length||ps.photo))}
 function psDraftStatus(){return !ps?'':ps.draftError?'Not saved · storage unavailable':ps.draftActive?'Saved on this device':'Auto Save ready'}
-function psDraftBadge(){const el=document.getElementById('psdraft-status');if(el)el.textContent=psDraftStatus()}
+function psDraftBadge(){const el=document.getElementById('psdraft-status');if(el)el.textContent=psDraftStatus()+(ps.canvas?' · '+ps.canvas.width+' × '+ps.canvas.height:'')}
 /* Editable paint layers, bottom-to-top; paper and reference remain fixed beneath ink. */
 function psLayerName(v){return String(v||'Layer').trim().slice(0,50)||'Layer'}
 function psLayerInit(p){
@@ -3583,7 +3583,7 @@ function psLayerAction(a,el){
  psLayerRefresh();
 }
 function psDraftPack(p){
- const keys=['mode','hz','vps','strokes','color','size','tool','guides','dens','vb','group','artBrush','artOpacity','artPalette','artRecent','exportPrefs','smart','vpEdit','paperType','layers','activeLayer','photoHidden'];
+ const keys=['mode','hz','vps','strokes','color','size','tool','guides','dens','vb','group','artBrush','artOpacity','artPalette','artRecent','exportPrefs','smart','vpEdit','paperType','layers','activeLayer','photoHidden','canvas'];
  const d={};for(const k of keys)if(p[k]!==undefined)d[k]=p[k];
  d.strokes=p.strokes.map(({a,fam,...st})=>st);
  if(p.photo){const {url,...photo}=p.photo;d.photo=photo}
@@ -3596,7 +3596,8 @@ function psDecodeDraft(data){
  try{const d=data?.drawing?JSON.parse(JSON.stringify(data.drawing)):null;
   const pt=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
   if(data.version!==1||!d||![1,2,3,4,5].includes(d.mode)||!Array.isArray(d.strokes)||!d.strokes.every(st=>st&&Array.isArray(st.pts)&&st.pts.length&&st.pts.every(pt)&&Number.isFinite(st.w))||!Array.isArray(d.vps)||d.vps.length!==d.mode||!d.vps.every(pt)||!Array.isArray(d.vb)||d.vb.length!==4||!d.vb.every(Number.isFinite)||d.vb[2]<=0||d.vb[3]<=0)return null;
-  if(d.photo){if(!/^data:image\/(jpeg|png|webp);base64,/.test(d.photo.data||'')||!(d.photo.bw>0&&d.photo.bh>0)||!Array.isArray(d.photo.lines))return null;d.photo.url=d.photo.data}
+  if(d.canvas&&!psCanvasSize(d))return null;
+  if(d.photo){if(!/^data:image\/(jpeg|png|webp);base64,/.test(d.photo.data||'')||!(d.photo.bw>0&&d.photo.bh>0)||!Array.isArray(d.photo.lines))return null;if(d.photo.imageRect){const f=d.photo.imageRect;if(![f.x,f.y,f.w,f.h].every(Number.isFinite)||f.w<=0||f.h<=0)return null}d.photo.url=d.photo.data}
   return psLayerInit({...d,undo:[],draftActive:true,draftError:false,photoRequest:0});
  }catch(e){return null}
 }
@@ -3633,12 +3634,35 @@ function psGallery(){
  if(ps&&!psDraftSave()){toast('Could not save this project. Export a copy before leaving.');return}
  psDiscard();view={name:'psprojects'};render(true);
 }
-function psNewDrawing(free=false){
+/* Fixed project canvas: actual pixel dimensions, normalized drawing coordinates. */
+const PS_CANVAS_PRESETS=[['classic','Classic · 4:3',1600,1200],['a4p','A4 · Portrait',2480,3508],['a4l','A4 · Landscape',3508,2480],['square','Square · 1:1',1080,1080],['portrait','Portrait · 4:5',1080,1350],['landscape','Landscape · 16:9',1920,1080],['story','Story · 9:16',1080,1920],['custom','Custom size',1600,1200]];
+function psCanvasSpec(w,h){
+ w=Number(w);h=Number(h);if(!Number.isInteger(w)||!Number.isInteger(h)||w<128||h<128||w>4000||h>4000||Math.max(w,h)/Math.min(w,h)>8)return null;
+ const scale=400/Math.max(w,h);return {width:w,height:h,bw:w*scale,bh:h*scale};
+}
+function psCanvasSize(p){return p?.canvas?psCanvasSpec(p.canvas.width,p.canvas.height):null}
+function psCanvasDefaults(m,w,h){const d=psDefaults(m);return {hz:d.hz*h/300,vps:d.vps.map(([x,y])=>[x*w/400,y*h/300])}}
+function psPhotoFit(w,h,iw,ih){const k=Math.min(w/iw,h/ih);return {x:(w-iw*k)/2,y:(h-ih*k)/2,w:iw*k,h:ih*k,k}}
+function psCanvasDialog(free=false){
+ const choices=PS_CANVAS_PRESETS.map(([id,label,w,h])=>'<option value="'+id+'">'+label+(id==='custom'?'':' — '+w+' × '+h+' px')+'</option>').join('');
+ sheet.innerHTML='<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pscanvas-title" data-stop="1"><div class="sheet-top"><div><p class="eyebrow">CREATE / NEW PROJECT</p><h2 id="pscanvas-title">Choose your canvas.</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">'+I.x+'</button></div><div style="display:grid;gap:12px"><label>Project name<input id="pscanvas-name" maxlength="70" value="Untitled drawing" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label><label>Canvas preset<select id="pscanvas-preset" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px">'+choices+'</select></label><div style="display:flex;gap:10px"><label style="flex:1;min-width:0">Width (px)<input id="pscanvas-w" type="number" min="128" max="4000" step="1" value="1600" readonly style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label><label style="flex:1;min-width:0">Height (px)<input id="pscanvas-h" type="number" min="128" max="4000" step="1" value="1200" readonly style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></div><div id="pscanvas-preview" style="height:112px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:10px"></div><p id="pscanvas-note" class="fine2" role="status"></p><button id="pscanvas-create" class="btn primary wide" data-act="pscanvascreate" data-free="'+(free?'1':'0')+'">Create project</button></div></div></div>';
+ sheet.hidden=false;
+ const preset=document.getElementById('pscanvas-preset'),w=document.getElementById('pscanvas-w'),h=document.getElementById('pscanvas-h');
+ const refresh=()=>{const c=psCanvasSpec(w.value,h.value),preview=document.getElementById('pscanvas-preview'),note=document.getElementById('pscanvas-note'),btn=document.getElementById('pscanvas-create');btn.disabled=!c;
+  preview.innerHTML=c?'<div style="width:'+Math.round(c.bw*.24)+'px;height:'+Math.round(c.bh*.24)+'px;background:white;border:1px solid #aaa;box-shadow:0 2px 8px #0002"></div>':'';
+  note.textContent=c?c.width+' × '+c.height+' px · Original export up to 1600 px on the free plan; Studio Pro up to 4000 px.':'Enter whole numbers from 128 to 4000, with a maximum aspect ratio of 8:1.'};
+ preset.onchange=()=>{const p=PS_CANVAS_PRESETS.find(x=>x[0]===preset.value);if(!p)return;w.readOnly=h.readOnly=p[0]!=='custom';if(p[0]!=='custom'){w.value=p[2];h.value=p[3]}refresh()};w.oninput=h.oninput=refresh;refresh();
+}
+function psCanvasCreate(free){
+ const c=psCanvasSpec(document.getElementById('pscanvas-w')?.value,document.getElementById('pscanvas-h')?.value);if(!c)return;
+ const title=psProjectTitle(document.getElementById('pscanvas-name')?.value);closePaywall();psNewDrawing(free,{title,canvas:{width:c.width,height:c.height}});
+}
+function psNewDrawing(free=false,options=null){
+ if(!options){psCanvasDialog(free);return}
  if(ps&&!psDraftSave()){toast('Storage is unavailable. Export this drawing before starting another.');return}
- const name=window.prompt('Name your new project','Untitled drawing');if(name===null)return;
- const title=psProjectTitle(name);let lib;try{lib=psReadLibrary()}catch(e){toast('Project storage is unavailable. Your existing work has not been changed.');return}
+ const title=psProjectTitle(options.title);let lib;try{lib=psReadLibrary()}catch(e){toast('Project storage is unavailable. Your existing work has not been changed.');return}
  const previous=ps;const previousView=view;ps=null;
- try{psOpen(false,null,{title,free});if(ps.draftError)throw Error('Storage full')}
+ try{psOpen(false,null,{title,free,canvas:options.canvas});if(ps.draftError)throw Error('Storage full')}
  catch(e){ps=previous;view=previousView;render(true);toast('Could not create project. Your previous work is safe.');return}
  if(previous?.photo?.url?.startsWith('blob:'))URL.revokeObjectURL(previous.photo.url);
 }
@@ -3654,13 +3678,13 @@ function psProjectDelete(id){
 }
 function psProjectThumb(p){
  const d=psDecodeDraft(p.draft);if(!d)return '<div style="padding:20px">Preview unavailable</div>';
- const w=d.photo?.bw||400,h=d.photo?.bh||300;
+ const canvas=psCanvasSize(d),w=canvas?.bw||d.photo?.bw||400,h=canvas?.bh||d.photo?.bh||300;
  const last=new Set(d.strokes.slice(-80));const strokes=psLayerRender(d,st=>{if(!last.has(st))return '';const pts=st.pts.filter((_,i)=>i%Math.max(1,Math.ceil(st.pts.length/80))===0||i===st.pts.length-1);const path='M'+pts.map(v=>v.map(n=>n.toFixed(1)).join(' ')).join('L')+(pts.length===1?'l.01 0':'');const c=/^#[0-9a-f]{6}$/i.test(st.c)?st.c:'#222222';return '<path d="'+path+'" stroke="'+c+'" stroke-width="'+Math.max(.2,Math.min(80,st.w))+'" fill="none" opacity="'+(st.br==='wash'?.5:.85)+'" stroke-linecap="round" stroke-linejoin="round"/>'});
  return '<svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true" style="width:100%;height:112px;background:'+artPaper(d.paperType).bg+'">'+strokes+'</svg>';
 }
 function vPSProjects(){
  let lib,error=false;try{lib=psReadLibrary()}catch(e){lib={projects:[]};error=true}
- const cards=lib.projects.slice().sort((a,b)=>b.updated-a.updated).map(p=>'<article style="border:1px solid #DADDD5;border-radius:14px;overflow:hidden;background:var(--card,#fff)"><button data-act="psprojectopen" data-id="'+esc(p.id)+'" style="border:0;background:transparent;width:100%;padding:0;text-align:left;color:inherit">'+psProjectThumb(p)+'<div style="padding:9px 12px"><b>'+esc(p.title)+'</b><div class="fine2">'+new Date(p.updated).toLocaleDateString()+' · '+(p.draft.drawing?.strokes?.length||0)+' strokes</div></div></button><div style="display:flex;gap:6px;padding:0 8px 8px"><button class="ps-chip" data-act="psprojectrename" data-id="'+esc(p.id)+'">Rename</button><button class="ps-chip" data-act="psprojectdelete" data-id="'+esc(p.id)+'">Delete</button></div></article>').join('');
+ const cards=lib.projects.slice().sort((a,b)=>b.updated-a.updated).map(p=>'<article style="border:1px solid #DADDD5;border-radius:14px;overflow:hidden;background:var(--card,#fff)"><button data-act="psprojectopen" data-id="'+esc(p.id)+'" style="border:0;background:transparent;width:100%;padding:0;text-align:left;color:inherit">'+psProjectThumb(p)+'<div style="padding:9px 12px"><b>'+esc(p.title)+'</b><div class="fine2">'+new Date(p.updated).toLocaleDateString()+' · '+(p.draft.drawing?.strokes?.length||0)+' strokes'+(psCanvasSize(p.draft.drawing)?' · '+p.draft.drawing.canvas.width+' × '+p.draft.drawing.canvas.height:'')+'</div></div></button><div style="display:flex;gap:6px;padding:0 8px 8px"><button class="ps-chip" data-act="psprojectrename" data-id="'+esc(p.id)+'">Rename</button><button class="ps-chip" data-act="psprojectdelete" data-id="'+esc(p.id)+'">Delete</button></div></article>').join('');
  return header()+'<section style="padding:18px 14px;max-width:800px;margin:auto"><div class="r-page-head"><div><small>CREATE / YOUR WORKSPACE</small><h1>My Projects</h1></div><button class="ps-chip" data-act="tab" data-tab="draw">Back</button></div><p class="fine2">Your own drawings, outside the lessons. Saved locally on this device.</p><div style="display:grid;gap:8px;margin:14px 0"><button class="btn primary wide" data-act="psprojectnew" data-free="1">+ New free drawing</button><button class="btn ghost wide" data-act="psprojectnew">+ New perspective project</button></div>'+(error?'<p class="fine2" role="alert">Project storage could not be opened. Existing data was not changed.</p>':'<p class="fine2">'+lib.projects.length+' saved projects</p>')+(error&&psDecodeDraft(psLegacyRead())?'<button class="btn ghost wide" data-act="pslegacyopen">Open previous draft for export</button>':'')+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px">'+cards+'</div>'+(!error&&!cards?'<p class="fine2" style="text-align:center;padding:24px 0">Your first blank canvas is ready. Create a project to begin.</p>':'')+'</section>';
 }
 window.addEventListener('beforeunload',e=>{if(view.name==='pstudio'&&!psDraftSave()){e.preventDefault();e.returnValue=''}});
@@ -3681,7 +3705,7 @@ function openStudioPaywall(why){sheet.innerHTML=`<div class="scrim" data-act="cl
   <div class="plans"><button class="planopt" aria-pressed="true" data-act="plan"><span class="save">Best value</span><small>Yearly</small><b>$79</b><small>$6.60 / month</small></button><button class="planopt" aria-pressed="false" data-act="plan"><small>Monthly</small><b>$9.99</b><small>billed monthly</small></button></div>
   ${S.studioWait?`<p class="pw-ok">Your interest in Studio Pro is saved on this device.</p>`:`<button class="btn primary wide" data-act="gostudio">Register interest in Studio Pro</button>`}
   <p class="fine">Studio Pro is not yet available for purchase. Prices are planned; no payment or subscription starts today. Interest is saved on this device.</p></div></div>`;sheet.hidden=false}
-function psOpen(restore=true,id=null,options=null){let m=S.psMode||1;if(m>=4&&!studioOK())m=1;if(m>1&&m<4&&!isPro())m=1;ps={mode:m,...psDefaults(m),strokes:[],undo:[],color:TR_COLS[0],size:2.5,tool:'snap',guides:true,dens:16,vb:PS_VB.slice()};const draft=restore?psDraftRead(id):null;if(id&&!draft){ps=null;toast('This project could not be opened.');return}if(draft)ps={...ps,...draft};if(options){ps.projectId=psProjectId();ps.projectTitle=options.title;ps.projectNew=true;ps.draftActive=true;if(options.free){ps.tool='pen';ps.guides=false;ps.mode=1;Object.assign(ps,psDefaults(1))}}psLayerInit(ps);track('studio/open');view={name:'pstudio'};render(true);if(draft)toast('Project opened.')}
+function psOpen(restore=true,id=null,options=null){let m=S.psMode||1;if(m>=4&&!studioOK())m=1;if(m>1&&m<4&&!isPro())m=1;ps={mode:m,...psDefaults(m),strokes:[],undo:[],color:TR_COLS[0],size:2.5,tool:'snap',guides:true,dens:16,vb:PS_VB.slice()};const draft=restore?psDraftRead(id):null;if(id&&!draft){ps=null;toast('This project could not be opened.');return}if(draft)ps={...ps,...draft};if(options){ps.projectId=psProjectId();ps.projectTitle=options.title;ps.projectNew=true;ps.draftActive=true;if(options.free){ps.tool='pen';ps.guides=false;ps.mode=1;Object.assign(ps,psDefaults(1))}const c=psCanvasSize(options);if(c){ps.canvas={width:c.width,height:c.height};Object.assign(ps,psCanvasDefaults(ps.mode,c.bw,c.bh));ps.vb=[-40,-40,c.bw+80,c.bh+80]}}psLayerInit(ps);track('studio/open');view={name:'pstudio'};render(true);if(draft)toast('Project opened.')}
 function circ3(a,b,c){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-6)return null;
   const A=a[0]*a[0]+a[1]*a[1],B=b[0]*b[0]+b[1]*b[1],C=c[0]*c[0]+c[1]*c[1];const x=(A*(b[1]-c[1])+B*(c[1]-a[1])+C*(a[1]-b[1]))/d,y=(A*(c[0]-b[0])+B*(a[0]-c[0])+C*(b[0]-a[0]))/d;return [x,y,Math.hypot(a[0]-x,a[1]-y)]}
 function psFamily(A,B,col,n){const o=[],mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,dx=B[0]-A[0],dy=B[1]-A[1],h=Math.hypot(dx,dy)/2,ux=-dy/(2*h),uy=dx/(2*h);
@@ -3887,7 +3911,7 @@ function vPS(){const group=ps.group||(ps.mode>=4?'curved':'basic');const chip=(m
     <div class="tr-board"><svg id="pssvg" viewBox="${ps.vb.join(' ')}" aria-label="Perspective drawing board"><defs>${trFxDefs()}${artPaperDefs()}</defs>
       <rect id="pspaper-bg" x="0" y="0" width="${psBW()}" height="${psBH()}" fill="${artPaperFill(ps.paperType)}" stroke="#D5DCE6"/><g id="psph" display="${ps.photoHidden?'none':'inline'}">${psPhotoSvg()}</g>
       <g id="psg">${psGuides()}</g><g id="pssmart">${sgLayer()}</g><g id="psink"></g><g id="psh">${psHandles()}</g></svg></div>${psArtPanel()}${psLayerPanel()}</div>
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 10px;flex:none"><div style="min-width:0"><b style="font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px">${esc(ps.projectTitle||'Untitled drawing')}</b><span id="psdraft-status" role="status" style="font:600 11px system-ui;color:#60635D">${psDraftStatus()}</span></div><button class="ps-chip" data-act="pslayerpanel" aria-expanded="${!!ps.layersOpen}" style="min-height:36px">Layers</button><button class="ps-chip" data-act="psprojects" style="min-height:36px">My Projects</button><button class="ps-chip" data-act="psnewdraft" style="min-height:36px">New</button></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 10px;flex:none"><div style="min-width:0"><b style="font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px">${esc(ps.projectTitle||'Untitled drawing')}</b><span id="psdraft-status" role="status" style="font:600 11px system-ui;color:#60635D">${psDraftStatus()}${ps.canvas?' · '+ps.canvas.width+' × '+ps.canvas.height:''}</span></div><button class="ps-chip" data-act="pslayerpanel" aria-expanded="${!!ps.layersOpen}" style="min-height:36px">Layers</button><button class="ps-chip" data-act="psprojects" style="min-height:36px">My Projects</button><button class="ps-chip" data-act="psnewdraft" style="min-height:36px">New</button></div>
   <p class="ps-hint">${ps.photo&&!ps.vpEdit&&ps.tool==='snap'?esc(psPhotoHint()):ps.vpEdit?'Move mode: drag a VP dot to move it. Tap the lock when you are done.':ps.tool==='snap'?(ps.mode>=4?'Curved grid: lines bend along the guides. Tap the lock to move the VPs. Pinch or scroll to zoom.':'Drag to draw. Lines snap toward the vanishing points. Tap the lock to move the VPs. Pinch or scroll to zoom.'):ps.tool==='pen'?'Freehand: draw anything. Switch to the ruler for guided lines.':'Rub over a line to erase it.'}</p></div>`}
 function psPaintInk(active){const g=document.getElementById('psink');if(!g)return;if(active&&ps.strokes[ps.strokes.length-1]===active){const layer=g.querySelector('[data-layer="'+active.layer+'"]');if(layer&&layer.lastElementChild&&layer.children.length===ps.strokes.filter(st=>st.layer===active.layer).length){layer.lastElementChild.innerHTML=psStrokeSvg(active);return}}g.innerHTML=psLayerRender(ps,psStrokeSvg,true)}
 function psPaint(){psPaintInk();const G=document.getElementById('psg');if(G)G.innerHTML=psGuides();const smart=document.getElementById('pssmart');if(smart)smart.innerHTML=sgLayer();const h=document.getElementById('psh');if(h)h.innerHTML=psHandles()}
@@ -3919,6 +3943,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
     const k=ps.vpEdit?ps.vps.findIndex(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<18*z):-1;
     if(k>=0){cur={vp:k};return}
     if(ps.tool==='snap'){const near=ps.vps.find(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<9*z);if(near)p=near.slice()}
+    if(ps.canvas&&(p[0]<0||p[1]<0||p[0]>psBW()||p[1]>psBH())){ptrs.delete(e.pointerId);return}
     if(!psLayerWritable(ps)){toast('Select a visible, unlocked layer to draw.');ptrs.delete(e.pointerId);return}
     psPushUndo();
     if(ps.tool==='erase'){cur={erase:true};eraseAt(p);return}
@@ -3945,6 +3970,7 @@ function psExportPrefs(){return ps.exportPrefs||(ps.exportPrefs={format:'origina
 function psExportSize(format,bw,bh,big=false){
  const fixed={square:[1080,1080],portrait:[1080,1350],story:[1080,1920]};
  if(Object.hasOwn(fixed,format))return fixed[format].slice();
+ const c=psCanvasSize(typeof ps==='undefined'?null:ps);if(c){const k=Math.min(1,(big?4000:1600)/Math.max(c.width,c.height));return [Math.round(c.width*k),Math.round(c.height*k)]}
  const long=big?4000:1600,f=long/Math.max(bw,bh);
  return [Math.max(1,Math.round(bw*f)),Math.max(1,Math.round(bh*f))];
 }
@@ -4075,8 +4101,8 @@ function pvClassify(segs,vps,w,h){
  return {segs,vps,H,ver,mode,hz,roll,est:false,support,partial};
 }
 /* ---------- v75: Photo Guide — find the horizon and vanishing points in a photo ---------- */
-function psBW(){return ps&&ps.photo?ps.photo.bw:400}
-function psBH(){return ps&&ps.photo?ps.photo.bh:300}
+function psBW(){return psCanvasSize(ps)?.bw||(ps&&ps.photo?ps.photo.bw:400)}
+function psBH(){return psCanvasSize(ps)?.bh||(ps&&ps.photo?ps.photo.bh:300)}
 function psFitVB(){return [-40,-40,psBW()+80,psBH()+80]}
 function psPickPhoto(){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.style.display='none';document.body.appendChild(inp);
   inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f)psLoadPhoto(f)};inp.click()}
@@ -4100,14 +4126,14 @@ async function psLoadPhoto(file){
     const D=Math.min(1,1400/Math.max(W0,H0)),dw=Math.round(W0*D),dh=Math.round(H0*D),th=0,ct=1,st=0,sc=1;
     const dc=document.createElement('canvas');dc.width=dw;dc.height=dh;const dx=dc.getContext('2d');dx.fillStyle='#fff';dx.fillRect(0,0,dw,dh);
     dx.translate(dw/2,dh/2);dx.rotate(th);dx.scale(sc,sc);dx.drawImage(img,-dw/2,-dh/2,dw,dh);
-    let bw=400,bh=400*dh/dw;if(bh>600){bh=600;bw=600*dw/dh}const k=bw/dw;
-    const toB=(px,py)=>{const X=(px-aw/2)*dw/aw,Y=(py-ah/2)*dh/ah;return [(sc*(X*ct-Y*st)+dw/2)*k,(sc*(X*st+Y*ct)+dh/2)*k]};
+    const canvas=psCanvasSize(owner);let bw=400,bh=400*dh/dw;if(bh>600){bh=600;bw=600*dw/dh}if(canvas){bw=canvas.bw;bh=canvas.bh}const fit=psPhotoFit(bw,bh,dw,dh),k=fit.k;
+    const toB=(px,py)=>{const X=(px-aw/2)*dw/aw,Y=(py-ah/2)*dh/ah;return [fit.x+(sc*(X*ct-Y*st)+dw/2)*k,fit.y+(sc*(X*st+Y*ct)+dh/2)*k]};
     const blob=await new Promise(res=>dc.toBlob(res,'image/jpeg',.86));
     if(ps!==owner||ps.photoRequest!==request||view.name!=='pstudio')return;
     if(ps.photo&&ps.photo.url)URL.revokeObjectURL(ps.photo.url);
     const famIx={};r.H.forEach((v,i)=>{if(v.fam!=null)famIx[v.fam]=i});if(r.mode===3&&r.ver)famIx[r.ver.fam]=2;
     const lines=r.segs.filter(s=>Object.hasOwn(famIx,s.fam)).map(s=>{const a=toB(s.x1,s.y1),b=toB(s.x2,s.y2);return {a,b,k:famIx[s.fam]==null?-1:famIx[s.fam]}});
-    ps.photo={url:URL.createObjectURL(blob),data:dc.toDataURL('image/jpeg',.86),bw:+bw.toFixed(2),bh:+bh.toFixed(2),op:.85,show:true,lines,roll:r.roll,support:r.support,partial:r.partial,manual:!r.mode};
+    ps.photo={url:URL.createObjectURL(blob),data:dc.toDataURL('image/jpeg',.86),bw:+bw.toFixed(2),bh:+bh.toFixed(2),imageRect:fit,op:.85,show:true,lines,roll:r.roll,support:r.support,partial:r.partial,manual:!r.mode};
     const keep=ps.strokes;let msg;
     if(!r.mode){Object.assign(ps,{mode:1,hz:bh*.45,vps:[[bw/2,bh*.45]]});msg='No clear straight edges here. Tap the lock and drag the VP to where the lines meet.'}
     else{const H=r.H.map(v=>toB(v.x,v.y)),hz=H.reduce((s,p)=>s+p[1],0)/H.length;ps.mode=r.mode;ps.hz=hz;ps.vps=H.map(p=>p.slice());
@@ -4122,7 +4148,7 @@ async function psLoadPhoto(file){
   }catch(e){toast('Could not read this photo. Try a JPG or PNG.')}
   finally{if(url0)URL.revokeObjectURL(url0)}}
 function psPhotoSvg(forExport){const p=ps&&ps.photo;if(!p)return '';
-  const im=`<image ${forExport?'':'id="psphimg" '}href="${forExport?p.data:p.url}" x="0" y="0" width="${p.bw}" height="${p.bh}" opacity="${p.op}" preserveAspectRatio="none"/>`;
+  const im=`<image ${forExport?'':'id="psphimg" '}href="${forExport?p.data:p.url}" x="${p.imageRect?.x??0}" y="${p.imageRect?.y??0}" width="${p.imageRect?.w??p.bw}" height="${p.imageRect?.h??p.bh}" opacity="${p.op}" preserveAspectRatio="none"/>`;
   const ln=!forExport&&p.show?`<g opacity=".95">${p.lines.map(l=>`<line x1="${l.a[0].toFixed(1)}" y1="${l.a[1].toFixed(1)}" x2="${l.b[0].toFixed(1)}" y2="${l.b[1].toFixed(1)}" stroke="${l.k>=0?PS_VC[l.k]:'#9AA6B8'}" stroke-width="${l.k>=0?1.6:1}" stroke-linecap="round"/>`).join('')}</g>`:'';
   return im+ln}
 function photoCard(){return `<section class="ps-card" data-act="psphotostart" role="button" tabindex="0"><div class="ps-card-art"><svg viewBox="0 0 120 70" aria-hidden="true"><rect width="120" height="70" fill="#DCE8F5"/><rect y="40" width="120" height="30" fill="#C9D4C0"/><path d="M30 16v38l34 -6V22z" fill="#F4E3CF" stroke="#12283E" stroke-width="1.4"/><path d="M64 22l26 6v20l-26 0z" fill="#E7CFB3" stroke="#12283E" stroke-width="1.4"/><line x1="-10" y1="34" x2="130" y2="34" stroke="#E8438A" stroke-width="1.2"/><path d="M30 16L120 34M30 54L120 34M64 22L-10 34M64 48L-10 34" stroke="#7B4FD6" stroke-width=".8" opacity=".8"/></svg></div><div><p class="eyebrow">New · Photo Guide</p><h3>Find the vanishing points in your photo</h3><p class="fine2">Add a photo. We draw the horizon and vanishing points, then you keep drawing.</p></div></section>`}
@@ -4976,6 +5002,7 @@ document.addEventListener('click',e=>{
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
   if(a==='psprojects'){psGallery();return}
+  if(a==='pscanvascreate'){psCanvasCreate(el.dataset.free==='1');return}
   if(a==='psprojectnew'){psNewDrawing(el.dataset.free==='1');return}
   if(a==='psprojectopen'){psOpen(true,el.dataset.id);return}
   if(a==='psprojectrename'){psProjectRename(el.dataset.id);return}
@@ -4985,14 +5012,14 @@ document.addEventListener('click',e=>{
   if(a==='psphotostart'){psOpen();if(psHasArtwork()&&!window.confirm('Open a new reference photo in your restored drawing?'))return;if(proGate('psphoto','Perspective from a photo'))psPickPhoto();return}
   if(a==='psphoto'){if(!ps||!proGate('psphoto','Perspective from a photo'))return;psPickPhoto();return}
   if(a==='psphlines'){ps.photo.show=!ps.photo.show;render();return}
-  if(a==='psphoff'){URL.revokeObjectURL(ps.photo.url);ps.photo=null;Object.assign(ps,psDefaults(ps.mode));ps.vb=PS_VB.slice();render();return}
+  if(a==='psphoff'){URL.revokeObjectURL(ps.photo.url);ps.photo=null;Object.assign(ps,psCanvasDefaults(ps.mode,psBW(),psBH()));ps.vb=psFitVB();render();return}
   if(a.startsWith('pslayer')&&view.name==='pstudio'&&ps){psLayerAction(a,el);return}
   if(a==='psnewdraft'){psNewDrawing();return}
   if(a==='psclose'){if(!psCanLeave())return;psDiscard();view={name:'psprojects'};render(true);return}
   if(a==='psundo'){if(ps&&ps.undo.length){psLayerRestore(ps,ps.undo.pop());psLayerRefresh();psPaint()}return}
   if(a==='psgroup'){if(!ps||!['basic','curved'].includes(el.dataset.g))return;ps.group=el.dataset.g;render(false,true);return}
   if(a.startsWith('sg')&&view.name==='pstudio'&&ps){const g=sgState();if(a==='sgopen'){g.open=!g.open;if(g.open)g.armed=false}else if(a==='sgcancel'){g.armed=false}else if(a==='sghide'){g.visible=false;g.armed=false}else if(a==='sgsubject'&&Object.hasOwn(SG_SUBJECTS,el.dataset.s)){g.subject=el.dataset.s;g.type=g.subject==='road'?'floor':'fan'}else if(a==='sgcount'&&[6,10,16,20].includes(+el.dataset.n))g.count=+el.dataset.n;else if(a==='sgtype'&&['fan','floor'].includes(el.dataset.t))g.type=el.dataset.t;else if(a==='sgtemplate')g.template=!g.template;else if(a==='sgarm'&&ps.mode<=3){g.open=false;g.armed=true;ps.vpEdit=false}else if(a==='sggenerate')sgGenerate(+el.dataset.i);render(false,true);return}
-  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.smart){ps.smart.armed=false;ps.smart.visible=false;ps.smart.vp=-1}if(ps.photo){ps.photo.manual=true;ps.photo.roll=0;ps.photo.show=false;const fx=psBW()/400,fy=psBH()/300;ps.hz*=fy;ps.vps=ps.vps.map(([x,y])=>[x*fx,y*fy])}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
+  if(a==='psmode'){const m=+el.dataset.m;if(m>1&&m<4&&!proGate('ps'+m,m+'-point perspective'))return;if(m>=4&&!studioGate('ps'+m,m+'-point curvilinear perspective'))return;const keep=ps.strokes;Object.assign(ps,{mode:m,...psDefaults(m)});if(ps.smart){ps.smart.armed=false;ps.smart.visible=false;ps.smart.vp=-1}if(ps.photo||ps.canvas){if(ps.photo){ps.photo.manual=true;ps.photo.roll=0;ps.photo.show=false}Object.assign(ps,psCanvasDefaults(m,psBW(),psBH()))}ps.strokes=keep;if(m===1||(m<4&&isPro())||(m>=4&&studioOK()))S.psMode=m;save();render();return}
   if(a==='pstool'){ps.tool=el.dataset.t;render();return}
   if(a==='psguides'){ps.guides=!ps.guides;render();return}
   if(a==='pscol'){const p=document.getElementById('psartist');if(p){p.hidden=!p.hidden;if(!p.hidden){ps.layersOpen=false;const lp=document.getElementById('pslayers');if(lp)lp.hidden=true}psArtBind()}return}
