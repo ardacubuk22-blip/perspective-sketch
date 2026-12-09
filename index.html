@@ -1757,6 +1757,11 @@ body:not(.kid) .pf-price-row{display:grid;grid-template-columns:1fr minmax(76px,
 body:not(.kid) .pf-price-row input,body:not(.kid) .pf-price-row select{width:100%;min-width:0}
 @media(max-width:520px){body:not(.kid) .pf-panel{margin:10px}body:not(.kid) .pf-grid:not(.pf-expanded){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body:not(.kid) .pf-art{padding:6px}body:not(.kid) .pf-card-info{padding:8px}body:not(.kid) .pf-card-info b{font-size:16px}body:not(.kid) .dl-spot-dot{width:28px;height:28px;font-size:18px}}
 </style>
+<style id="world-sound-v46">
+.ws-bar{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;margin:8px 12px;color:#34483c;background:#f8f5e9;border:1px solid #d2d6c5;border-radius:12px;font:13px system-ui;z-index:4}
+.ws-bar b{flex:1;min-width:120px;font-size:12px}.ws-bar small{display:block;font-weight:400;color:#59685b}.ws-bar button,.ws-bar select{font:inherit;color:inherit;background:#fffdf6;border:1px solid #b6c0af;border-radius:8px;padding:6px 9px;min-height:40px}.ws-bar button[aria-pressed=true]{background:#34483c;color:#fffdf6}.ws-bar input{width:70px;accent-color:#526b53}.ws-bar label{display:flex;align-items:center;gap:5px}.ws-bar button:focus-visible,.ws-bar select:focus-visible,.ws-bar input:focus-visible{outline:2px solid #526b53;outline-offset:2px}.dl-stage>.ws-bar{margin:8px 0}.dl-cinema .ws-bar{flex:none;max-width:100%}.ws-bar select{max-width:140px}
+body[data-screen=city3d] .ws-bar{position:fixed;left:12px;bottom:86px;z-index:40;max-width:calc(100vw - 48px);margin:0}
+</style>
 </head>
 <body>
 
@@ -4029,6 +4034,32 @@ function paywall(why){
 
 /* ---------- render ---------- */
 const app=document.getElementById('app');
+/* V46: original procedural ambient sketches; opt-in, no remote recordings. */
+const WS_THEMES={
+ atelier:{label:'Dilara · warm keys',notes:[57,60,64,67,69,72,64,60],bass:[45,48,43,45],beat:1.35,wave:'sine'},
+ gallery:{label:'Gallery · floating tones',notes:[60,67,71,74,76,71,67,62],bass:[48,43,45,43],beat:1.8,wave:'sine'},
+ city:{label:'City · soft pulse',notes:[55,62,64,67,69,64,62,57],bass:[43,43,45,40],beat:1.05,wave:'triangle'},
+ garden:{label:'Garden · airy bells',notes:[62,66,69,74,76,69,66,62],bass:[50,45,47,45],beat:1.55,wave:'sine'},
+ academy:{label:'Academy · focus',notes:[48,55,60,62,64,60,55,52],bass:[36,43,41,43],beat:1.7,wave:'sine'},
+ market:{label:'Art market · gentle rhythm',notes:[57,60,65,67,69,65,60,62],bass:[45,41,43,48],beat:.95,wave:'triangle'},
+ studio:{label:'Studio · calm texture',notes:[53,60,65,67,69,65,60,57],bass:[41,48,45,43],beat:1.55,wave:'sine'},
+ quiet:{label:'Quiet ambient',notes:[60,67,72,67],bass:[48,48,48,48],beat:2.4,wave:'sine'}
+};
+let wsCtx=null,wsMaster=null,wsBus=null,wsTimer=null,wsActive='',wsIndex=0,wsEnabled=false,wsScene=null,wsNodes=new Set();
+let wsPrefs={volume:.35,choices:{}};try{const p=JSON.parse(localStorage.getItem(KEY+'-world-sound-v1')||'null');if(p&&typeof p==='object'){if(Number.isFinite(p.volume))wsPrefs.volume=Math.max(0,Math.min(1,p.volume));if(p.choices&&typeof p.choices==='object')wsPrefs.choices=p.choices}}catch(e){}
+function wsSave(){try{localStorage.setItem(KEY+'-world-sound-v1',JSON.stringify(wsPrefs))}catch(e){}}
+function wsRoute(name,venue=''){const map={dilara:'atelier',pwgallery:'gallery',world:'city',city3d:'city',citybuilder:'city',academy:'academy',pwplace:'studio',pwinterior:'studio',psprojects:'studio',s3gal:'gallery',artistshop:'market',artistlife:'studio'};if(name==='ctvenue'||name==='cdvenue'){const k=String(venue).toLowerCase();return {id:name+':'+k,theme:/gallery|exhibit|terrace/.test(k)?'gallery':/market|shop/.test(k)?'market':/garden|park/.test(k)?'garden':/lab|academy|challenge/.test(k)?'academy':'studio'}}return map[name]?{id:name,theme:map[name]}:null}
+function wsChoice(){const v=wsScene&&wsPrefs.choices[wsScene.id];return ['default','quiet','off'].includes(v)?v:'default'}
+function wsStop(){if(wsTimer!==null){clearInterval(wsTimer);wsTimer=null}wsActive='';if(wsBus&&wsCtx){const old=wsBus,t=wsCtx.currentTime;try{old.gain.cancelScheduledValues(t);old.gain.setTargetAtTime(0,t,.10)}catch(e){}setTimeout(()=>{try{old.disconnect()}catch(e){}},550);wsBus=null}for(const n of wsNodes){try{n.stop(wsCtx.currentTime+.42)}catch(e){}}wsNodes.clear()}
+function wsTone(midi,amp,dur,wave){if(!wsCtx||!wsBus)return;const t=wsCtx.currentTime,o=wsCtx.createOscillator(),g=wsCtx.createGain();o.type=wave;o.frequency.value=440*Math.pow(2,(midi-69)/12);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(wsBus);wsNodes.add(o);o.onended=()=>{wsNodes.delete(o);try{o.disconnect();g.disconnect()}catch(e){}};o.start(t);o.stop(t+dur+.03)}
+function wsTick(theme){const t=WS_THEMES[theme],i=wsIndex++;wsTone(t.notes[i%t.notes.length],.12,t.beat*2.1,t.wave);if(i%4===0){wsTone(t.bass[Math.floor(i/4)%t.bass.length],.08,t.beat*4,'sine');wsTone(t.notes[(i+2)%t.notes.length]-12,.045,t.beat*3,'sine')}}
+function wsSync(){const choice=wsChoice(),theme=choice==='quiet'?'quiet':wsScene?.theme,key=wsScene?.id+':'+theme;if(!wsEnabled||!wsScene||choice==='off'||document.hidden||!wsCtx||wsCtx.state!=='running'){wsStop();return}if(wsActive===key)return;wsStop();wsBus=wsCtx.createGain();wsBus.gain.value=1;wsBus.connect(wsMaster);wsActive=key;wsIndex=0;wsTick(theme);wsTimer=setInterval(()=>wsTick(theme),WS_THEMES[theme].beat*1000)}
+async function wsToggle(){if(wsEnabled){wsEnabled=false;wsStop();wsMount();return}try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio unavailable');if(!wsCtx){wsCtx=new AC();wsMaster=wsCtx.createGain();wsMaster.gain.value=wsPrefs.volume;wsMaster.connect(wsCtx.destination)}await wsCtx.resume();if(wsCtx.state!=='running')throw Error('Audio unavailable');wsEnabled=true;if(wsChoice()==='off'&&wsScene){wsPrefs.choices[wsScene.id]='default';wsSave()}wsSync();wsMount()}catch(e){wsEnabled=false;wsStop();toast('Sound is unavailable on this browser.');wsMount()}}
+function wsMount(){document.getElementById('ws-bar')?.remove();if(!wsScene)return;const choice=wsChoice(),theme=choice==='quiet'?'quiet':wsScene.theme;const el=document.createElement('section');el.className='ws-bar';el.id='ws-bar';el.setAttribute('aria-label','Space soundtrack');el.innerHTML='<b>Soundscape<small>'+WS_THEMES[theme].label+'</small></b><button type="button" aria-pressed="'+(wsEnabled&&choice!=='off')+'">'+(wsEnabled?'Sound on':'Play sound')+'</button><select aria-label="Music for this space"><option value="default">Space theme</option><option value="quiet">Quiet ambient</option><option value="off">Silence</option></select><label>Volume <input type="range" aria-label="Music volume" min="0" max="100" value="'+Math.round(wsPrefs.volume*100)+'"></label>';const btn=el.querySelector('button'),select=el.querySelector('select'),vol=el.querySelector('input');if(wsEnabled&&choice==='off')btn.textContent='Sound off';btn.onclick=()=>{if(wsEnabled&&wsChoice()==='off'){wsPrefs.choices[wsScene.id]='default';wsSave();wsSync();wsMount()}else wsToggle()};select.value=choice;select.onchange=()=>{wsPrefs.choices[wsScene.id]=select.value;wsSave();wsSync();wsMount()};vol.oninput=()=>{wsPrefs.volume=Number(vol.value)/100;if(wsMaster&&wsCtx)wsMaster.gain.setTargetAtTime(wsPrefs.volume,wsCtx.currentTime,.04);wsSave()};const target=document.querySelector('.dl-stage')||app;target.prepend(el)}
+function wsNavigate(name){wsScene=wsRoute(name,view.venue);wsMount();wsSync()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)wsStop();else wsSync()});
+window.addEventListener('pagehide',wsStop);
+
 function render(scrollTop,quiet){
   pfRelease();c3Dispose();
   if(S.mode&&view.name==='talk'&&isKid())view={name:'learn'};
@@ -4041,6 +4072,7 @@ function render(scrollTop,quiet){
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
   setTabs(name);const inGame=name==='games'&&!!view.game;document.body.classList.toggle('game-active',inGame);if(name==='first'||name==='foundation'||inGame)document.getElementById('tabs').hidden=true;
   app.innerHTML=name==='onboard'?vOnboard():name==='foundation'?vFoundation():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='psprojects'?vPSProjects():name==='artistshop'?vArtistShop():name==='artistavatar'?vArtistAvatar():name==='world'?vPerspectiveWorld():name==='ctvenue'?vCTVenue():name==='artistlife'?vArtistLife():name==='ceplot'?ceView():name==='cdvenue'?cdVenueView():name==='citybuilder'?vCityBuilder():name==='city3d'?vC3():name==='dilara'?vDilara():name==='academy'?vAcademy():name==='acpractice'?vAcPractice():name==='pwplace'?vPWPlace():name==='pwbuild'?vPWBuild():name==='pwgallery'?vPWGallery():name==='pwinterior'?vPWInterior():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  wsNavigate(name);
   if(name==='profile'||name==='pwgallery')pfMount();
   if(name==='foundation')fdInit();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
