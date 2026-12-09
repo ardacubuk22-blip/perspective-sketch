@@ -24,3 +24,6 @@ DrawDojo https://www.drawdojo.com/ (guided practice); Passpartout 2 https://www.
 
 ## V42 benchmark and gate
 DrawDojo https://www.drawdojo.com/ guided practice; Passpartout 2 https://store.steampowered.com/app/1571100/ artistic studio interaction; Animal Crossing https://play.nintendo.com/news-tips/tips-tricks/animal-crossing-new-horizons-neighbors-tips/ character interaction. Score-based coaching, no fake facial motion. CI checks room controls, mission completion, recorded score, existing 3D smoke path. Visual parity and physical phone measurements still open.
+
+## V43 benchmark
+Animal Crossing official neighbor interactions https://play.nintendo.com/news-tips/tips-tricks/animal-crossing-new-horizons-neighbors-tips/ ; Passpartout 2 official press kit https://www.flamebaitgames.com/presskit/sheet.php?p=Passpartout+2 ; Apple motion guidance https://developer.apple.com/design/human-interface-guidelines/motion and game accessibility https://developer.apple.com/design/human-interface-guidelines/designing-for-games . Use purposeful motion and local fallback. V43 checks default image decoding, focus mode, expression selection and prior mission regression on portrait/desktop viewport. Physical device, cinematic quality and facial animation remain open.

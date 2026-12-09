@@ -177,3 +177,7 @@ Owner approved Dilara likeness and reported her consent. Creative Mentor prototy
 
 ## V42 — Dilara Alive: interactive mentor, 2026-12-10
 V41 browser gate succeeded (run 48427156726). Added four room hotspots, daylight/evening visual tint, optional reduced-motion-compatible interface animations, welcome based on saved daily history, score-specific mentor coaching inside the Academy and last completed study result. Existing 90-day daily history backward compatible. Portrait remains local optional file; no face animation, voice, live AI or real 3D room. 15 focused checks passed; inline JS and updated browser test parsed. New browser gate pending. Production unchanged; quality gate remains open.
+
+
+## V43 — Cinematic Dilara, 2026-12-10
+Three expression stills cropped from the owner-approved generated character design, bundled as an integrity-checked lightweight 288x100 JPEG strip. No private source photographs committed. Default character is now present in atelier and Academy coaching; local override remains supported. Scene focus mode fills viewport, exit remains visible, day/evening and interaction preserved. Expression selection based on topic and geometric score; no face rig, lip-sync, voice, video or full-body animation. 7 focused checks passed, inline JS and browser test parsed; asset transfer checksum matched. Browser gate pending; quality parity not established. Production untouched.
