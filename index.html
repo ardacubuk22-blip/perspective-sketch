@@ -3199,13 +3199,46 @@ function learnHeading(P){
 function learnFoundationDone(){
  return '<div class="r-foundation-done"><span class="r-done-icon">'+routeIcon('check')+'</span><span><b>Foundation complete</b><small>5 / 5 exercises</small></span><button data-act="fdreplay" class="r-text-btn">Replay</button></div>';
 }
+/* Virtual art supply shop: earned gems only, no real-money payments. */
+const ART_GOODS=[
+ {id:'pencil-h',kind:'brush',tool:'pencilh',name:'2H Graphite',cost:3,desc:'Fine, light construction lines.',color:'#91A3A6'},
+ {id:'pencil-2b',kind:'brush',tool:'pencil2b',name:'2B Graphite',cost:5,desc:'Soft everyday sketching.',color:'#8B765F'},
+ {id:'pencil-6b',kind:'brush',tool:'pencil6b',name:'6B Graphite',cost:8,desc:'Deep, broad graphite shadows.',color:'#50595A'},
+ {id:'paper-hot',kind:'paper',tool:'hotpress',name:'Hot-pressed paper',cost:5,desc:'Smooth surface for precise washes.',color:'#FFFDF6'},
+ {id:'paper-rough',kind:'paper',tool:'roughcotton',name:'Rough cotton paper',cost:8,desc:'Rich texture and pigment granulation.',color:'#F7F1E5'},
+ {id:'paper-toned',kind:'paper',tool:'toned',name:'Toned sketch paper',cost:6,desc:'Warm midtone for graphite.',color:'#DCC9AE'}
+];
+const ART_AV_COLORS={skin:['#F4D2B2','#DCA27D','#A96D4D','#704936'],hair:['#302A2A','#79513C','#C19A59','#B85E45'],shirt:['#76958A','#C58A73','#667FAD','#D9AC53']};
+function artAvatarState(p=S){const a=p.artistAvatar||{};const index=(k,n)=>Number.isInteger(a[k])&&a[k]>=0&&a[k]<n?a[k]:0;return {skin:index('skin',4),hair:index('hair',4),shirt:index('shirt',4),style:index('style',3),hat:index('hat',2)}}
+function artAvatarSvg(a,size=90){
+ const sk=ART_AV_COLORS.skin[a.skin],hr=ART_AV_COLORS.hair[a.hair],sh=ART_AV_COLORS.shirt[a.shirt];
+ const hair=['<path d="M23 48Q18 15 50 16Q79 15 77 48Q63 40 58 28Q45 43 23 48Z"/>','<path d="M19 59V36Q20 13 50 13Q81 13 81 38V64L69 58V36Q53 24 31 38V59Z"/>','<path d="M22 43Q18 17 49 18Q77 13 78 44L68 36L58 26L41 36Z"/><circle cx="68" cy="17" r="10"/>'][a.style];
+ return '<svg viewBox="0 0 100 100" width="'+size+'" height="'+size+'" role="img" aria-label="Artist avatar"><circle cx="50" cy="50" r="49" fill="#EDE9DD"/><path d="M12 96Q15 73 40 70H60Q85 73 88 96Z" fill="'+sh+'"/><path d="M40 70V86H60V70M45 81H55" stroke="#FAF5EA" stroke-width="2" fill="none"/><rect x="43" y="59" width="14" height="16" rx="5" fill="'+sk+'"/><ellipse cx="50" cy="46" rx="25" ry="27" fill="'+sk+'"/><g fill="'+hr+'">'+hair+'</g><circle cx="41" cy="47" r="2.6" fill="#272626"/><circle cx="59" cy="47" r="2.6" fill="#272626"/><path d="M45 58Q50 62 55 58" fill="none" stroke="#734E43" stroke-width="1.8" stroke-linecap="round"/>'+(a.hat?'<path d="M22 29Q15 13 42 9Q70 4 81 24L76 30Z" fill="'+sh+'"/><path d="M44 10L46 5" stroke="'+sh+'" stroke-width="3"/>':'')+'<path d="M76 81L84 63" stroke="#E2B760" stroke-width="4" stroke-linecap="round"/><path d="M84 63L86 59" stroke="#444" stroke-width="2"/></svg>';
+}
+function artOwn(p,id){return Array.isArray(p.artistOwned)&&p.artistOwned.includes(id)}
+function artToolAvailable(kind,tool,p=S){const g=ART_GOODS.find(x=>x.kind===kind&&x.tool===tool);return !g||artOwn(p,g.id)}
+function artPurchase(p,id){const g=ART_GOODS.find(x=>x.id===id);if(!g)return {ok:false,reason:'unknown'};if(artOwn(p,id))return {ok:false,reason:'owned'};if(!Number.isFinite(p.gems)||p.gems<g.cost)return {ok:false,reason:'funds'};return {ok:true,state:{...p,gems:p.gems-g.cost,artistOwned:[...(Array.isArray(p.artistOwned)?p.artistOwned:[]),id]}}}
+function artSaveState(next){try{localStorage.setItem(KEY,JSON.stringify(next));S=next;return true}catch(e){toast('Could not save. Your gems have not changed.');return false}}
+function artBuy(id){const g=ART_GOODS.find(x=>x.id===id),r=artPurchase(S,id);if(!g)return;if(!r.ok){toast(r.reason==='owned'?'Already in your kit.':'Earn '+Math.max(0,g.cost-(S.gems||0))+' more gems to unlock this.');return}if(!window.confirm('Spend '+g.cost+' earned gems on '+g.name+'?'))return;if(!artSaveState(r.state))return;render();toast('Congratulations! '+g.name+' is now in your artist kit.')}
+function artGoodsSvg(g){
+ return g.kind==='brush'?'<svg viewBox="0 0 120 70" width="100%" height="78" aria-hidden="true"><g transform="translate(13 47) rotate(-22)"><rect width="83" height="13" rx="2" fill="'+g.color+'"/><path d="M83 0L100 6.5L83 13Z" fill="#D6B18D"/><path d="M95 4.5L100 6.5L95 8.5Z" fill="#333"/><path d="M4 3H80" stroke="#fff" opacity=".6"/></g><text x="9" y="17" fill="#5B5A50" font-size="10" font-weight="600">'+g.name.split(' ')[0]+'</text></svg>':'<svg viewBox="0 0 120 70" width="100%" height="78" aria-hidden="true"><rect x="27" y="14" width="66" height="47" rx="2" fill="#D8D2C7"/><rect x="22" y="9" width="66" height="47" rx="2" fill="'+g.color+'" stroke="#B6AA9C"/><path d="M29 20H79M29 28H79M29 36H79M29 44H79" stroke="#A59B89" opacity=".27" stroke-width=".7"/></svg>';
+}
+function vArtistShop(){
+ const owned=ART_GOODS.filter(g=>artOwn(S,g.id)).length;
+ const shelf=(kind,title)=>'<section class="panel"><h3>'+title+'</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">'+ART_GOODS.filter(g=>g.kind===kind).map(g=>{const own=artOwn(S,g.id);return '<article style="padding:10px;border:1px solid #DADDD5;border-radius:12px;display:flex;flex-direction:column;gap:6px"><div style="background:#F3F0E8;border-radius:8px">'+artGoodsSvg(g)+'</div><b>'+g.name+'</b><small class="fine2">'+g.desc+'</small><button class="btn '+(own?'ghost':'primary')+' small" style="margin-top:auto;min-height:40px" data-act="artistbuy" data-id="'+g.id+'" '+(own?'disabled':'')+'>'+(own?'✓ In your kit':g.cost+' gems · Unlock')+'</button></article>'}).join('')+'</div></section>';
+ return header()+'<section style="margin:14px;padding:18px;background:#EDE9DD;color:#343A32;border-radius:18px"><div style="display:flex;align-items:center;gap:12px">'+artAvatarSvg(artAvatarState(),82)+'<div><p class="eyebrow">ARTIST SUPPLY SHOP</p><h1 style="font-size:25px;margin:4px 0">Welcome, artist.</h1><b>'+S.gems+' gems · '+owned+' / '+ART_GOODS.length+' supplies</b></div></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn ghost small" data-act="artistavatar">Customize avatar</button><button class="btn ghost small" data-act="tab" data-tab="draw">Back to Create</button></div></section><p class="fine2" style="margin:14px">Earn gems through lessons and challenges. Unlock digital supplies once and use them in your Studio projects. No real money.</p>'+shelf('brush','Graphite pencils')+shelf('paper','Specialty papers')+'<section class="panel"><h3>My artist kit</h3><p class="fine2">Starter brushes and papers are always free. Your unlocked supplies appear in Artist tools.</p><button class="btn primary wide" data-act="psprojects">Open My Projects</button></section>';
+}
+function vArtistAvatar(){
+ const a=artAvatarState(),choice=(key,labels)=>'<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">'+labels.map((v,i)=>'<button data-act="artistavset" data-k="'+key+'" data-i="'+i+'" class="ps-chip'+(a[key]===i?' on':'')+'" aria-pressed="'+(a[key]===i)+'" aria-label="'+key+' '+(i+1)+'" style="min-height:40px;min-width:40px;'+(v.startsWith('#')?'background:'+v+';border:2px solid '+(a[key]===i?'#222':'#aaa'):'')+'">'+(v.startsWith('#')?(a[key]===i?'✓':'&nbsp;'):v)+'</button>').join('')+'</div>';
+ return header()+'<section class="panel" style="text-align:center"><p class="eyebrow">YOUR ARTIST IDENTITY</p><h1>Design your avatar</h1>'+artAvatarSvg(a,150)+'</section><section class="panel"><h3>Skin tone</h3>'+choice('skin',ART_AV_COLORS.skin)+'<h3>Hair color</h3>'+choice('hair',ART_AV_COLORS.hair)+'<h3>Hair style</h3>'+choice('style',['Short','Long','Bun'])+'<h3>Apron color</h3>'+choice('shirt',ART_AV_COLORS.shirt)+'<h3>Artist beret</h3>'+choice('hat',['None','Beret'])+'<button class="btn primary wide" data-act="artistshop">Done · Artist shop</button></section>';
+}
 function createTools(){
- return '<section class="r-tools"><div class="r-section-head"><h2>Studio tools</h2><small>Choose a workspace</small></div><div class="r-rows">'+routeRow('create','My Projects','Create and manage your own drawings','psprojects')+routeRow('studio','Perspective Studio','1–5 point drawing grids','pstudio')+routeRow('photo','Photo Guide','Find guide points in a photo','psphotostart')+routeRow('cube','3D Sketch','Draw and rotate in space','s3open')+'</div></section>';
+ return '<section class="r-tools"><div class="r-section-head"><h2>Studio tools</h2><small>Choose a workspace</small></div><div class="r-rows">'+routeRow('create','My Projects','Create and manage your own drawings','psprojects')+routeRow('studio','Artist Shop','Spend earned gems on digital art supplies','artistshop')+routeRow('studio','Perspective Studio','1–5 point drawing grids','pstudio')+routeRow('photo','Photo Guide','Find guide points in a photo','psphotostart')+routeRow('cube','3D Sketch','Draw and rotate in space','s3open')+'</div></section>';
 }
 function playExtras(){
  const q=quest(),tx=questText(q),go=q.kind==='day'?'data-d="'+q.d+'"':'data-i="'+q.i+'"';
  const title=esc(tx.t),desc=q.done?'Completed today':('+'+QUEST_GEMS+' gems · Today'),act=q.kind==='day'?'questday':q.kind==='lib'?'lib':'open';
- return '<section class="r-play-extra"><div class="r-section-head"><h2>Daily practice</h2><small>'+S.streak+' day streak</small></div><div class="r-rows">'+(q.done?'<div class="r-foundation-done"><span class="r-done-icon">'+routeIcon('check')+'</span><span><b>Daily mission complete</b><small>Keep practising at your pace</small></span></div>':routeRow('calendar',title,desc,act,go))+routeRow('calendar','30-day challenge',S.days.length+' / 30 days completed','tab','data-tab="challenge"')+routeRow('club','Pencil Club','Community and drawing prompts','tab','data-tab="talk"')+'</div></section>';
+ return '<section class="r-play-extra"><div class="r-section-head"><h2>Daily practice</h2><small>'+S.streak+' day streak</small></div><div class="r-rows">'+(q.done?'<div class="r-foundation-done"><span class="r-done-icon">'+routeIcon('check')+'</span><span><b>Daily mission complete</b><small>Keep practising at your pace</small></span></div>':routeRow('calendar',title,desc,act,go))+routeRow('calendar','30-day challenge',S.days.length+' / 30 days completed','tab','data-tab="challenge"')+routeRow('club','Pencil Club','Community and drawing prompts','tab','data-tab="talk"')+routeRow('studio','Artist Shop','Visit the supply shop with your earned gems','artistshop')+'</div></section>';
 }
 
 function vLearn(){
@@ -3460,10 +3493,10 @@ function vProfile(){
   else if(mine.rows===null)gallery=`<p class="fine2">Loading your drawings…</p>`;
   else if(!mine.rows.length)gallery=`<div class="empty"><p>No drawings sent yet.</p></div>`;
   else gallery=`<div class="ggrid">${mine.rows.slice(0,6).map(r=>{const u=mine.urls[r.image_path];return `<button class="gitem" data-act="mine" aria-label="Open my drawings">${u?`<img src="${esc(u)}" alt="Your drawing" loading="lazy">`:'<span class="ph"></span>'}${r.score?`<span class="gscore">${I.star}${r.score}</span>`:r.status==='pending'?'<span class="gscore wait">…</span>':''}</button>`}).join('')}</div>`;
-  return header()+`<section class="studio-me"><div class="me-av" aria-hidden="true">${ini||I.pencil}</div><div class="me-txt"><p class="eyebrow">${isKid()?'Kids studio':'My studio'}</p><h1>${nm?esc(nm)+"'s studio":(isKid()?'My drawing studio':'My studio')}</h1>
+  return header()+`<section class="studio-me"><button class="me-av" data-act="artistavatar" aria-label="Customize artist avatar">${artAvatarSvg(artAvatarState(),64)}</button><div class="me-txt"><p class="eyebrow">${isKid()?'Kids studio':'My studio'}</p><h1>${nm?esc(nm)+"'s studio":(isKid()?'My drawing studio':'My studio')}</h1>
   <p class="fine2">${isPro()?(onTrial()?`Pro trial · ${daysLeft()} days left`:'Perspective Pro'):'Free plan'} · ${S.streak} day streak</p></div></section>
   <div class="grid4"><div class="stat"><b>${lessons}/${P.length}</b><span>Lessons</span></div><div class="stat"><b>${libs}/${LIB.length}</b><span>Drawings</span></div><div class="stat"><b>${S.days.length}/30</b><span>Challenge days</span></div><div class="stat"><b>${S.gems}</b><span>Gems</span></div></div>
-  <section class="panel"><div class="wk-top"><h3>This week</h3><span class="fine2">${(S.log||[]).filter(d=>d>=weekKey(today())).length} drawing day${(S.log||[]).filter(d=>d>=weekKey(today())).length===1?'':'s'}</span></div><div class="wdots">${weekDots()}</div></section>
+  <section class="panel"><h3>Artist supplies</h3><button class="btn ghost wide" data-act="artistshop">Visit Artist Shop · ${S.gems} gems</button></section><section class="panel"><div class="wk-top"><h3>This week</h3><span class="fine2">${(S.log||[]).filter(d=>d>=weekKey(today())).length} drawing day${(S.log||[]).filter(d=>d>=weekKey(today())).length===1?'':'s'}</span></div><div class="wdots">${weekDots()}</div></section>
   <section class="panel"><h3>Progress</h3><div class="pbars">${unitBars}</div></section>
   <section class="panel"><div class="wk-top"><h3>${isKid()?'My drawings so far':'My drawing journey'}</h3><span class="fine2">${doneList.length} finished</span></div>${journey}</section>
   <section class="panel"><div class="wk-top"><h3>${isKid()?'Sent to Arda':'Reviewed by Arda'}</h3>${sbGet()?`<button class="linkbtn" data-act="mine">See all</button>`:''}</div>${gallery}</section>
@@ -3508,12 +3541,12 @@ function render(scrollTop,quiet){
   if(view.name!=='talk')talkStop();
   if(view.name!=='foundation')fdStopVoice();
   document.body.classList.toggle('kid',isKid());document.body.dataset.paper=S.paper||'grid';
-  const name=view.name==='setup'?'onboard':S.mode?view.name:'onboard';document.body.dataset.screen=name;document.body.classList.toggle("route-shell",!isKid()&&["learn","draw","challenge","talk","profile","mine","games","psprojects"].includes(name));
+  const name=view.name==='setup'?'onboard':S.mode?view.name:'onboard';document.body.dataset.screen=name;document.body.classList.toggle("route-shell",!isKid()&&["learn","draw","challenge","talk","profile","mine","games","psprojects","artistshop","artistavatar"].includes(name));
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
-  setTabs(name==='psprojects'?'draw':name==='mine'?'profile':isKid()&&name==='games'?'challenge':name);const inGame=name==='games'&&!!view.game;document.body.classList.toggle('game-active',inGame);if(name==='first'||name==='foundation'||inGame)document.getElementById('tabs').hidden=true;
-  app.innerHTML=name==='onboard'?vOnboard():name==='foundation'?vFoundation():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='psprojects'?vPSProjects():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
+  setTabs(name==='psprojects'||name==='artistshop'||name==='artistavatar'?'draw':name==='mine'?'profile':isKid()&&name==='games'?'challenge':name);const inGame=name==='games'&&!!view.game;document.body.classList.toggle('game-active',inGame);if(name==='first'||name==='foundation'||inGame)document.getElementById('tabs').hidden=true;
+  app.innerHTML=name==='onboard'?vOnboard():name==='foundation'?vFoundation():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='psprojects'?vPSProjects():name==='artistshop'?vArtistShop():name==='artistavatar'?vArtistAvatar():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(name==='foundation')fdInit();
   if(name==='lesson'&&!quiet)narrate(curL(),view.s);
   if(name==='color')colorInit();
@@ -3583,7 +3616,7 @@ function psLayerAction(a,el){
  psLayerRefresh();
 }
 function psDraftPack(p){
- const keys=['mode','hz','vps','strokes','color','size','tool','guides','dens','vb','group','artBrush','artOpacity','artPalette','artRecent','exportPrefs','smart','vpEdit','paperType','layers','activeLayer','photoHidden','canvas'];
+ const keys=['mode','hz','vps','strokes','color','size','tool','guides','dens','vb','group','artBrush','artOpacity','artPalette','artRecent','exportPrefs','smart','vpEdit','paperType','layers','activeLayer','photoHidden','canvas','templateId'];
  const d={};for(const k of keys)if(p[k]!==undefined)d[k]=p[k];
  d.strokes=p.strokes.map(({a,fam,...st})=>st);
  if(p.photo){const {url,...photo}=p.photo;d.photo=photo}
@@ -3643,9 +3676,16 @@ function psCanvasSpec(w,h){
 function psCanvasSize(p){return p?.canvas?psCanvasSpec(p.canvas.width,p.canvas.height):null}
 function psCanvasDefaults(m,w,h){const d=psDefaults(m);return {hz:d.hz*h/300,vps:d.vps.map(([x,y])=>[x*w/400,y*h/300])}}
 function psPhotoFit(w,h,iw,ih){const k=Math.min(w/iw,h/ih);return {x:(w-iw*k)/2,y:(h-ih*k)/2,w:iw*k,h:ih*k,k}}
+const PS_PROJECT_TEMPLATES=[
+ ['blank','Blank canvas',[]],['architecture','Architecture',['Construction','Line art','Color','Shadows']],['interior','Interior design',['Room layout','Furniture','Materials','Light']],['city','Urban sketch',['Street layout','Buildings','Details','Watercolor']],['nature','Landscape & nature',['Composition','Foreground','Background','Color']],['product','Product design',['Construction','Silhouette','Materials','Highlights']]
+];
+function psTemplateInit(p,id){
+ const t=PS_PROJECT_TEMPLATES.find(x=>x[0]===id);if(!t||!t[2].length)return;
+ p.templateId=id;p.layers=t[2].map((name,i)=>({id:'template-'+i,name,visible:true,locked:false,opacity:100}));p.activeLayer=p.layers[0].id;
+}
 function psCanvasDialog(free=false){
  const choices=PS_CANVAS_PRESETS.map(([id,label,w,h])=>'<option value="'+id+'">'+label+(id==='custom'?'':' — '+w+' × '+h+' px')+'</option>').join('');
- sheet.innerHTML='<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pscanvas-title" data-stop="1"><div class="sheet-top"><div><p class="eyebrow">CREATE / NEW PROJECT</p><h2 id="pscanvas-title">Choose your canvas.</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">'+I.x+'</button></div><div style="display:grid;gap:12px"><label>Project name<input id="pscanvas-name" maxlength="70" value="Untitled drawing" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label><label>Canvas preset<select id="pscanvas-preset" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px">'+choices+'</select></label><div style="display:flex;gap:10px"><label style="flex:1;min-width:0">Width (px)<input id="pscanvas-w" type="number" min="128" max="4000" step="1" value="1600" readonly style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label><label style="flex:1;min-width:0">Height (px)<input id="pscanvas-h" type="number" min="128" max="4000" step="1" value="1200" readonly style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></div><div id="pscanvas-preview" style="height:112px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:10px"></div><p id="pscanvas-note" class="fine2" role="status"></p><button id="pscanvas-create" class="btn primary wide" data-act="pscanvascreate" data-free="'+(free?'1':'0')+'">Create project</button></div></div></div>';
+ sheet.innerHTML='<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pscanvas-title" data-stop="1"><div class="sheet-top"><div><p class="eyebrow">CREATE / NEW PROJECT</p><h2 id="pscanvas-title">Choose your canvas.</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">'+I.x+'</button></div><div style="display:grid;gap:12px"><label>Project name<input id="pscanvas-name" maxlength="70" value="Untitled drawing" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label><label>Project template<select id="pscanvas-template" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px">'+PS_PROJECT_TEMPLATES.map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')+'</select></label><label>Canvas preset<select id="pscanvas-preset" style="display:block;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px">'+choices+'</select></label><div style="display:flex;gap:10px"><label style="flex:1;min-width:0">Width (px)<input id="pscanvas-w" type="number" min="128" max="4000" step="1" value="1600" readonly style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label><label style="flex:1;min-width:0">Height (px)<input id="pscanvas-h" type="number" min="128" max="4000" step="1" value="1200" readonly style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></div><div id="pscanvas-preview" style="height:112px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:10px"></div><p id="pscanvas-note" class="fine2" role="status"></p><button id="pscanvas-create" class="btn primary wide" data-act="pscanvascreate" data-free="'+(free?'1':'0')+'">Create project</button></div></div></div>';
  sheet.hidden=false;
  const preset=document.getElementById('pscanvas-preset'),w=document.getElementById('pscanvas-w'),h=document.getElementById('pscanvas-h');
  const refresh=()=>{const c=psCanvasSpec(w.value,h.value),preview=document.getElementById('pscanvas-preview'),note=document.getElementById('pscanvas-note'),btn=document.getElementById('pscanvas-create');btn.disabled=!c;
@@ -3655,14 +3695,14 @@ function psCanvasDialog(free=false){
 }
 function psCanvasCreate(free){
  const c=psCanvasSpec(document.getElementById('pscanvas-w')?.value,document.getElementById('pscanvas-h')?.value);if(!c)return;
- const title=psProjectTitle(document.getElementById('pscanvas-name')?.value);closePaywall();psNewDrawing(free,{title,canvas:{width:c.width,height:c.height}});
+ const title=psProjectTitle(document.getElementById('pscanvas-name')?.value),template=document.getElementById('pscanvas-template')?.value;closePaywall();psNewDrawing(free,{title,template,canvas:{width:c.width,height:c.height}});
 }
 function psNewDrawing(free=false,options=null){
  if(!options){psCanvasDialog(free);return}
  if(ps&&!psDraftSave()){toast('Storage is unavailable. Export this drawing before starting another.');return}
  const title=psProjectTitle(options.title);let lib;try{lib=psReadLibrary()}catch(e){toast('Project storage is unavailable. Your existing work has not been changed.');return}
  const previous=ps;const previousView=view;ps=null;
- try{psOpen(false,null,{title,free,canvas:options.canvas});if(ps.draftError)throw Error('Storage full')}
+ try{psOpen(false,null,{title,free,canvas:options.canvas,template:options.template});if(ps.draftError)throw Error('Storage full')}
  catch(e){ps=previous;view=previousView;render(true);toast('Could not create project. Your previous work is safe.');return}
  if(previous?.photo?.url?.startsWith('blob:'))URL.revokeObjectURL(previous.photo.url);
 }
@@ -3705,7 +3745,7 @@ function openStudioPaywall(why){sheet.innerHTML=`<div class="scrim" data-act="cl
   <div class="plans"><button class="planopt" aria-pressed="true" data-act="plan"><span class="save">Best value</span><small>Yearly</small><b>$79</b><small>$6.60 / month</small></button><button class="planopt" aria-pressed="false" data-act="plan"><small>Monthly</small><b>$9.99</b><small>billed monthly</small></button></div>
   ${S.studioWait?`<p class="pw-ok">Your interest in Studio Pro is saved on this device.</p>`:`<button class="btn primary wide" data-act="gostudio">Register interest in Studio Pro</button>`}
   <p class="fine">Studio Pro is not yet available for purchase. Prices are planned; no payment or subscription starts today. Interest is saved on this device.</p></div></div>`;sheet.hidden=false}
-function psOpen(restore=true,id=null,options=null){let m=S.psMode||1;if(m>=4&&!studioOK())m=1;if(m>1&&m<4&&!isPro())m=1;ps={mode:m,...psDefaults(m),strokes:[],undo:[],color:TR_COLS[0],size:2.5,tool:'snap',guides:true,dens:16,vb:PS_VB.slice()};const draft=restore?psDraftRead(id):null;if(id&&!draft){ps=null;toast('This project could not be opened.');return}if(draft)ps={...ps,...draft};if(options){ps.projectId=psProjectId();ps.projectTitle=options.title;ps.projectNew=true;ps.draftActive=true;if(options.free){ps.tool='pen';ps.guides=false;ps.mode=1;Object.assign(ps,psDefaults(1))}const c=psCanvasSize(options);if(c){ps.canvas={width:c.width,height:c.height};Object.assign(ps,psCanvasDefaults(ps.mode,c.bw,c.bh));ps.vb=[-40,-40,c.bw+80,c.bh+80]}}psLayerInit(ps);track('studio/open');view={name:'pstudio'};render(true);if(draft)toast('Project opened.')}
+function psOpen(restore=true,id=null,options=null){let m=S.psMode||1;if(m>=4&&!studioOK())m=1;if(m>1&&m<4&&!isPro())m=1;ps={mode:m,...psDefaults(m),strokes:[],undo:[],color:TR_COLS[0],size:2.5,tool:'snap',guides:true,dens:16,vb:PS_VB.slice()};const draft=restore?psDraftRead(id):null;if(id&&!draft){ps=null;toast('This project could not be opened.');return}if(draft)ps={...ps,...draft};if(options){ps.projectId=psProjectId();ps.projectTitle=options.title;ps.projectNew=true;ps.draftActive=true;if(options.free){ps.tool='pen';ps.guides=false;ps.mode=1;Object.assign(ps,psDefaults(1))}const c=psCanvasSize(options);if(c){ps.canvas={width:c.width,height:c.height};Object.assign(ps,psCanvasDefaults(ps.mode,c.bw,c.bh));ps.vb=[-40,-40,c.bw+80,c.bh+80]}psTemplateInit(ps,options.template)}psLayerInit(ps);track('studio/open');view={name:'pstudio'};render(true);if(draft)toast('Project opened.')}
 function circ3(a,b,c){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-6)return null;
   const A=a[0]*a[0]+a[1]*a[1],B=b[0]*b[0]+b[1]*b[1],C=c[0]*c[0]+c[1]*c[1];const x=(A*(b[1]-c[1])+B*(c[1]-a[1])+C*(a[1]-b[1]))/d,y=(A*(c[0]-b[0])+B*(a[0]-c[0])+C*(b[0]-a[0]))/d;return [x,y,Math.hypot(a[0]-x,a[1]-y)]}
 function psFamily(A,B,col,n){const o=[],mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,dx=B[0]-A[0],dy=B[1]-A[1],h=Math.hypot(dx,dy)/2,ux=-dy/(2*h),uy=dx/(2*h);
@@ -3756,7 +3796,7 @@ function psGuides(){if(!ps.guides)return '';const o=[ps.photo&&ps.mode<=3?psHori
   return o.join('')}
 function psHandles(){const z=ps.vb[2]/480;return ps.vps.map(([x,y],k)=>{const hc=ps.mode>=4?(k<2?PS_VC[0]:k<4?PS_VC[2]:PS_VC[4]):PS_VC[k];return `<g class="ps-vp"><circle cx="${x}" cy="${y}" r="${sgState().armed?18*z:11*z}" fill="${sgState().armed?"#C5EE55":hc}" opacity="${sgState().armed?.8:.18}"/><circle cx="${x}" cy="${y}" r="${5*z}" fill="${hc}"/><text x="${x+8*z}" y="${y-8*z}" font-size="${9*z}" font-weight="700" fill="${hc}">VP${k+1}</text></g>`}).join('')}
 
-const PS_ART_BRUSHES=[['pen','Clean ink'],['pencil','Sketch pencil'],['marker','Soft marker'],['wash','Watercolor'],['dry','Dry brush']];
+const PS_ART_BRUSHES=[['pen','Clean ink'],['pencil','Sketch pencil'],['marker','Soft marker'],['wash','Watercolor'],['dry','Dry brush'],['pencilh','2H Graphite'],['pencil2b','2B Graphite'],['pencil6b','6B Graphite']];
 function psArtStyle(){return PS_ART_BRUSHES.some(b=>b[0]===ps.artBrush)?ps.artBrush:'pen'}
 function psArtOpacity(){return Number.isFinite(ps.artOpacity)?Math.max(15,Math.min(100,ps.artOpacity)):65}
 function psArtPressure(e){return e.pointerType==='pen'&&e.pressure>0?Math.max(.12,Math.min(1,e.pressure)):.5}
@@ -3779,7 +3819,10 @@ const ART_PAPERS={
  white:{label:'Smooth white',bg:'#FFFFFF',spread:1,grain:1,edge:1,tooth:1},
  watercolor:{label:'Watercolor paper',bg:'#FBF9F4',spread:1.13,grain:1.35,edge:.86,tooth:1.2},
  canvas:{label:'Canvas',bg:'#F7F4ED',spread:.86,grain:1.13,edge:1.13,tooth:1.45},
- sketch:{label:'Sketch paper',bg:'#FCFBF7',spread:.97,grain:1.18,edge:1.03,tooth:1.32}
+ sketch:{label:'Sketch paper',bg:'#FCFBF7',spread:.97,grain:1.18,edge:1.03,tooth:1.32},
+ hotpress:{label:'Hot-pressed paper',bg:'#FFFDF6',spread:.92,grain:.65,edge:1.12,tooth:.70},
+ roughcotton:{label:'Rough cotton paper',bg:'#F7F1E5',spread:1.2,grain:1.65,edge:.8,tooth:1.6},
+ toned:{label:'Toned sketch paper',bg:'#DCC9AE',spread:.9,grain:1.25,edge:1.05,tooth:1.4}
 };
 function artPaperId(id){return Object.hasOwn(ART_PAPERS,id)?id:'white'}
 function artPaper(id){return ART_PAPERS[artPaperId(id)]}
@@ -3788,11 +3831,11 @@ function artPaperDefs(prefix='ap'){
  return Object.entries(ART_PAPERS).filter(([id])=>id!=='white').map(([id,p])=>{
   let marks='';
   if(id==='canvas'){marks='<path d="M0 1H24M0 5H24M0 9H24M0 13H24M0 17H24M0 21H24" stroke="#B4AAA0" opacity=".16" stroke-width=".45"/><path d="M1 0V24M5 0V24M9 0V24M13 0V24M17 0V24M21 0V24" stroke="#AFA59A" opacity=".12" stroke-width=".55"/>'}
-  else {for(let i=0;i<(id==='watercolor'?48:64);i++){const x=((i*7.137)%23.4+.3).toFixed(2),y=((i*11.731)%23.4+.3).toFixed(2),r=(id==='watercolor'?.25+(i%5)*.12:.12+(i%4)*.075).toFixed(2);marks+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#A8A095" opacity="'+(id==='watercolor'?'.14':'.12')+'"/>'}}
+  else {for(let i=0;i<(id==='hotpress'?24:id==='roughcotton'?76:id==='watercolor'?48:64);i++){const x=((i*7.137)%23.4+.3).toFixed(2),y=((i*11.731)%23.4+.3).toFixed(2),r=(id==='roughcotton'?.35+(i%5)*.14:id==='watercolor'?.25+(i%5)*.12:.12+(i%4)*.075).toFixed(2);marks+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#A8A095" opacity="'+(id==='watercolor'?'.14':'.12')+'"/>'}}
   return '<pattern id="'+prefix+'-'+id+'" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="'+p.bg+'"/>'+marks+'</pattern>';
  }).join('');
 }
-function artPaperPicker(id,act){id=artPaperId(id);return '<small style="display:block;margin-top:10px">Paper surface</small><div class="artist-styles">'+Object.entries(ART_PAPERS).map(([k,p])=>'<button data-act="'+act+'" data-t="'+k+'" aria-pressed="'+(id===k)+'" style="min-height:36px;background:'+p.bg+'">'+p.label+'</button>').join('')+'</div>'}
+function artPaperPicker(id,act){id=artPaperId(id);return '<small style="display:block;margin-top:10px">Paper surface</small><div class="artist-styles">'+Object.entries(ART_PAPERS).filter(([k])=>artToolAvailable('paper',k)||k===id).map(([k,p])=>'<button data-act="'+act+'" data-t="'+k+'" aria-pressed="'+(id===k)+'" style="min-height:36px;background:'+p.bg+'">'+p.label+'</button>').join('')+'</div>'}
 function artPaperPreview(id,prefix,w=144,h=42){return '<defs>'+artPaperDefs(prefix)+'</defs><rect width="'+w+'" height="'+h+'" fill="'+artPaperFill(id,prefix)+'"/>'}
 /* Expressive brush v2: deterministic layered pigment, bounded vector complexity. */
 function psPigmentInk(st){
@@ -3846,6 +3889,7 @@ function psPigmentInk(st){
  return '';
 }
 function psArtInk(st){
+ const graphite={pencilh:[.65,.58],pencil2b:[1.05,.90],pencil6b:[1.65,1.35]};if(Object.hasOwn(graphite,st.br)){const [w,o]=graphite[st.br];return psPigmentInk({...st,br:'pencil',w:st.w*w,op:Math.min(100,(st.op??65)*o)})}
  if(st.engine===2&&['wash','pencil','dry','marker'].includes(st.br))return psPigmentInk(st);
  const c=/^#[0-9a-f]{6}$/i.test(st.c)?st.c:'#222222',w=Math.max(.1,Math.min(80,+st.w||1)),b=st.br||'pen',o=Math.max(.15,Math.min(1,(st.op??65)/100)),d=psArtPath(st);
  const path=(width,alpha)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+width.toFixed(2)+'" opacity="'+alpha.toFixed(3)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -3878,7 +3922,7 @@ function psArtPanel(){
  const p=Object.hasOwn(ART_PALETTES,ps.artPalette)?ps.artPalette:'Watercolor',b=psArtStyle(),recent=(ps.artRecent||[]).filter(c=>/^#[0-9a-f]{6}$/i.test(c)).slice(0,8);
  const swatches=colors=>colors.map(c=>'<button data-act="psartcolor" data-t="'+c+'" aria-label="'+c+'" style="background:'+c+'" aria-pressed="'+(ps.color===c)+'"></button>').join('');
  const sample=psArtInk({engine:2,paper:artPaperId(ps.paperType),c:ps.color,br:b,op:psArtOpacity(),w:b==='wash'||b==='dry'?12:4,pts:[[12,28],[35,18],[59,25],[83,14],[108,23],[132,18]],pressure:[.3,.5,.7,.7,.5,.3]});
- return '<div class="artist-panel ps-artist" id="psartist" hidden><div class="artist-head"><b>Artist tools · Pigment</b><button data-act="pscol" aria-label="Close artist tools">×</button></div><svg viewBox="0 0 144 42" class="ps-art-preview" aria-label="Brush preview">'+artPaperPreview(ps.paperType,'pspv')+sample+'</svg>'+artPaperPicker(ps.paperType,'pspaperstyle')+'<div class="artist-styles">'+PS_ART_BRUSHES.map(([id,n])=>'<button data-act="psartbrush" data-t="'+id+'" aria-pressed="'+(b===id)+'">'+n+'</button>').join('')+'</div><div class="artist-styles">'+Object.keys(ART_PALETTES).map(k=>'<button data-act="psartpalette" data-t="'+k+'" aria-pressed="'+(p===k)+'">'+k+'</button>').join('')+'</div><div class="artist-swatches">'+swatches(ART_PALETTES[p])+'</div>'+(recent.length?'<small>Recent colors</small><div class="artist-swatches">'+swatches(recent)+'</div>':'')+'<label>Custom color <input id="psartcustom" type="color" value="'+(/^#[0-9a-f]{6}$/i.test(ps.color)?ps.color:'#222222')+'"></label><label>Opacity <input id="psartopacity" type="range" min="15" max="100" value="'+psArtOpacity()+'" '+(b==='pen'?'disabled':'')+'></label><button class="ps-art-done" data-act="pscol">Done</button></div>';
+ return '<div class="artist-panel ps-artist" id="psartist" hidden><div class="artist-head"><b>Artist tools · Pigment</b><button data-act="pscol" aria-label="Close artist tools">×</button></div><svg viewBox="0 0 144 42" class="ps-art-preview" aria-label="Brush preview">'+artPaperPreview(ps.paperType,'pspv')+sample+'</svg>'+artPaperPicker(ps.paperType,'pspaperstyle')+'<div class="artist-styles">'+PS_ART_BRUSHES.filter(([id])=>artToolAvailable('brush',id)||id===b).map(([id,n])=>'<button data-act="psartbrush" data-t="'+id+'" aria-pressed="'+(b===id)+'">'+n+'</button>').join('')+'</div><div class="artist-styles">'+Object.keys(ART_PALETTES).map(k=>'<button data-act="psartpalette" data-t="'+k+'" aria-pressed="'+(p===k)+'">'+k+'</button>').join('')+'</div><div class="artist-swatches">'+swatches(ART_PALETTES[p])+'</div>'+(recent.length?'<small>Recent colors</small><div class="artist-swatches">'+swatches(recent)+'</div>':'')+'<label>Custom color <input id="psartcustom" type="color" value="'+(/^#[0-9a-f]{6}$/i.test(ps.color)?ps.color:'#222222')+'"></label><label>Opacity <input id="psartopacity" type="range" min="15" max="100" value="'+psArtOpacity()+'" '+(b==='pen'?'disabled':'')+'></label><button class="ps-art-done" data-act="pscol">Done</button></div>';
 }
 function psArtColor(c){if(!/^#[0-9a-f]{6}$/i.test(c))return;ps.color=c;ps.artRecent=[c,...(ps.artRecent||[]).filter(x=>x!==c)].slice(0,8);const el=document.querySelector('#ps .tr-col');if(el)el.style.background=c}
 function psArtBind(){
@@ -5001,6 +5045,9 @@ document.addEventListener('click',e=>{
   if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',brush:S.brush||'pencil',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
+  if(a==='artistshop'||a==='artistavatar'){if(view.name==='pstudio'){if(!psCanLeave())return;psDiscard()}view={name:a};render(true);return}
+  if(a==='artistbuy'&&view.name==='artistshop'){artBuy(el.dataset.id);return}
+  if(a==='artistavset'&&view.name==='artistavatar'){const k=el.dataset.k,i=+el.dataset.i,limits={skin:4,hair:4,shirt:4,style:3,hat:2};if(Object.hasOwn(limits,k)&&Number.isInteger(i)&&i>=0&&i<limits[k]){if(artSaveState({...S,artistAvatar:{...artAvatarState(),[k]:i}}))render()}return}
   if(a==='psprojects'){psGallery();return}
   if(a==='pscanvascreate'){psCanvasCreate(el.dataset.free==='1');return}
   if(a==='psprojectnew'){psNewDrawing(el.dataset.free==='1');return}
@@ -5024,8 +5071,8 @@ document.addEventListener('click',e=>{
   if(a==='psguides'){ps.guides=!ps.guides;render();return}
   if(a==='pscol'){const p=document.getElementById('psartist');if(p){p.hidden=!p.hidden;if(!p.hidden){ps.layersOpen=false;const lp=document.getElementById('pslayers');if(lp)lp.hidden=true}psArtBind()}return}
   if(a==='psartpalette'&&Object.hasOwn(ART_PALETTES,el.dataset.t)){ps.artPalette=el.dataset.t;psArtRefresh();return}
-  if(a==='pspaperstyle'){if(!ps||!Object.hasOwn(ART_PAPERS,el.dataset.t))return;ps.paperType=el.dataset.t;document.getElementById('pspaper-bg')?.setAttribute('fill',artPaperFill(ps.paperType));psArtRefresh();return}
-  if(a==='psartbrush'&&PS_ART_BRUSHES.some(b=>b[0]===el.dataset.t)){ps.artBrush=el.dataset.t;if(['wash','dry','marker'].includes(ps.artBrush)&&ps.size<6)ps.size=12;psArtRefresh();return}
+  if(a==='pspaperstyle'){if(!ps||!Object.hasOwn(ART_PAPERS,el.dataset.t)||!artToolAvailable('paper',el.dataset.t))return;ps.paperType=el.dataset.t;document.getElementById('pspaper-bg')?.setAttribute('fill',artPaperFill(ps.paperType));psArtRefresh();return}
+  if(a==='psartbrush'&&PS_ART_BRUSHES.some(b=>b[0]===el.dataset.t)&&artToolAvailable('brush',el.dataset.t)){ps.artBrush=el.dataset.t;if(['wash','dry','marker'].includes(ps.artBrush)&&ps.size<6)ps.size=12;psArtRefresh();return}
   if(a==='psartcolor'){psArtColor(el.dataset.t);psArtRefresh();return}
   if(a==='psexport'){psExportOpen('png');return}
   if(a==='pssvg'){psExportOpen('svg');return}
@@ -5104,7 +5151,7 @@ document.addEventListener('click',e=>{
   if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
   if(a==='trredo'){if(tr&&tr.redo.length){tr.undo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.redo.pop());trPaint()}return}
   if(a==='trcol'){const p=document.getElementById('artistpanel');if(p){p.hidden=!p.hidden;artistBind()}return}
-  if(a==='trpaperstyle'){if(!tr||!trIsColor()||!Object.hasOwn(ART_PAPERS,el.dataset.t))return;tr.paperType=el.dataset.t;document.getElementById('trpaper-bg')?.setAttribute('fill',artPaperFill(tr.paperType));artistRefresh();return}
+  if(a==='trpaperstyle'){if(!tr||!trIsColor()||!Object.hasOwn(ART_PAPERS,el.dataset.t)||!artToolAvailable('paper',el.dataset.t))return;tr.paperType=el.dataset.t;document.getElementById('trpaper-bg')?.setAttribute('fill',artPaperFill(tr.paperType));artistRefresh();return}
   if(a==='trmixopen'){if(!tr||!trIsColor())return;const m=trMixState();m.open=!m.open;artistRefresh();if(m.open)document.getElementById('trmixa')?.scrollIntoView({block:'nearest'});return}
   if(a==='trmixpick'){if(!tr||!trIsColor()||!['a','b'].includes(el.dataset.t))return;trMixState()[el.dataset.t]=artMixHex(hexOf(tr.color));artistRefresh();return}
   if(a==='trmixapply'){if(!tr||!trIsColor())return;const m=trMixState(),c=artMixColor(m.a,m.b,m.ratio);m.recent=[c,...m.recent.filter(x=>x!==c)].slice(0,8);tr.tex=null;artistColor(c);artistRefresh();return}
