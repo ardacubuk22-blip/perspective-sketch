@@ -1650,7 +1650,9 @@ body.route-shell .tabs .route-primary{display:flex;flex-direction:column;align-i
 body.route-shell .tabs .route-primary[aria-current="page"]{background:#EFF7D7;color:#222}body.route-shell .tabs .route-primary[aria-current="page"] .r-icon{background:#C5EE55;border-radius:5px;box-sizing:content-box;padding:2px 6px}
 @media(max-width:999px){body.route-shell:not(.game-active) .app{padding-bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}}
 @media(min-width:1000px){body.route-shell .tabs .route-primary{flex-direction:row;justify-content:flex-start;gap:10px;padding:9px 12px;font-size:13px}}
-</style><style>.artist-panel{position:absolute;z-index:40;right:65px;top:8px;width:min(310px,calc(100% - 78px));max-height:85%;overflow:auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0002}.artist-panel[hidden]{display:none}.artist-head{display:flex;justify-content:space-between;align-items:center}.artist-panel button{border:1px solid #ddd;background:white;color:#222;border-radius:9px;padding:8px;font:inherit;font-size:12px}.artist-styles{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}.artist-panel button[aria-pressed=true]{outline:2px solid #222;outline-offset:1px}.artist-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.artist-swatches button{aspect-ratio:1;border-radius:50%;padding:0}.artist-panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin:10px 0}.artist-panel input[type=range]{width:55%}</style><style>.ps .ps-artist{right:10px;top:8px;width:min(330px,calc(100% - 20px));max-height:90%;overscroll-behavior:contain}.ps-art-preview{width:100%;height:70px;background:#faf9f5;border:1px solid #e1e2db;border-radius:10px;margin-top:8px}.ps-artist .artist-swatches{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.ps-artist .artist-swatches button{min-height:32px}.ps-artist .ps-art-done{background:#C5EE55;width:100%;min-height:44px;font-weight:700}.ps-artist small{color:#60635D}.ps-artist .artist-styles button{min-height:36px}</style></head>
+</style><style>.artist-panel{position:absolute;z-index:40;right:65px;top:8px;width:min(310px,calc(100% - 78px));max-height:85%;overflow:auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0002}.artist-panel[hidden]{display:none}.artist-head{display:flex;justify-content:space-between;align-items:center}.artist-panel button{border:1px solid #ddd;background:white;color:#222;border-radius:9px;padding:8px;font:inherit;font-size:12px}.artist-styles{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}.artist-panel button[aria-pressed=true]{outline:2px solid #222;outline-offset:1px}.artist-swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.artist-swatches button{aspect-ratio:1;border-radius:50%;padding:0}.artist-panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin:10px 0}.artist-panel input[type=range]{width:55%}</style><style>.ps .ps-artist{right:10px;top:8px;width:min(330px,calc(100% - 20px));max-height:90%;overscroll-behavior:contain}.ps-art-preview{width:100%;height:70px;background:#faf9f5;border:1px solid #e1e2db;border-radius:10px;margin-top:8px}.ps-artist .artist-swatches{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.ps-artist .artist-swatches button{min-height:32px}.ps-artist .ps-art-done{background:#C5EE55;width:100%;min-height:44px;font-weight:700}.ps-artist small{color:#60635D}.ps-artist .artist-styles button{min-height:36px}</style><style>
+.ps-out-sheet{background:#F4F4F0!important;color:#222!important;display:grid;gap:10px;max-height:92vh;overflow:auto;overscroll-behavior:contain}.ps-out-sheet .sheet-top h2{font:700 24px/1.1 system-ui;color:#222;margin:4px 0;letter-spacing:-.04em}.ps-out-sheet .eyebrow{color:#60635D}.ps-out-preview{display:grid;place-items:center;min-height:96px;max-height:35vh;background:#E5E6E0;border-radius:12px;padding:10px;overflow:hidden}.ps-out-preview img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(35vh - 20px);object-fit:contain;background:white;border:1px solid #D9DAD4}.ps-out-dims{text-align:center;font:600 12px system-ui;color:#60635D}.ps-out-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ps-out-options button,.ps-out-settings button,.ps-out-save{background:white;color:#222;border:1px solid #D9DAD4;border-radius:9px;min-height:44px;font:600 12px system-ui;padding:9px;cursor:pointer}.ps-out-options button[aria-pressed=true]{background:#EFF7D7;border-color:#222}.ps-out-settings{display:grid;gap:5px}.ps-out-settings button,.ps-out-save{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}.ps-out-settings button[aria-pressed=true] span{background:#C5EE55}.ps-out-settings span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1px solid #D9DAD4}.ps-out-note{font:500 11px/1.4 system-ui;color:#60635D;margin:0}.ps-out-save{background:#C5EE55;border-color:#C5EE55;font-size:16px;min-height:50px}.ps-out-save:disabled{opacity:.6;cursor:default}.ps-out-sheet button:focus-visible{outline:2px solid #222;outline-offset:2px}
+</style></head>
 <body>
 
 <svg class="defs" aria-hidden="true">
@@ -3723,12 +3725,49 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
   const sz=document.getElementById('pssize');if(sz)sz.oninput=()=>{ps.size=+sz.value};
   const op=document.getElementById('psop');if(op)op.oninput=()=>{ps.photo.op=+op.value;const im=document.getElementById('psphimg');if(im)im.setAttribute('opacity',ps.photo.op)};
   psPaint()}
-function psSvgText(w,h){const bw=psBW(),bh=psBH();return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bw} ${bh}" width="${w}" height="${h}"><defs>${trFxDefs()}<clipPath id="psclip"><rect width="${bw}" height="${bh}"/></clipPath></defs><rect width="${bw}" height="${bh}" fill="#fff"/><g clip-path="url(#psclip)">${psPhotoSvg(true)}</g>${ps.guides?`<g opacity=".8">${psGuides()}</g>`:''}${ps.strokes.map(psStrokeSvg).join('')}</svg>`}
-function psDownload(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
-function psExport(){const big=studioOK()||PG_OK.has('ps4k'),w=big?4000:1600,h=Math.round(w*psBH()/psBW());
-  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>{psDownload(b,'perspective-studio.png');toast(big?'4K image saved':'Image saved')},'image/png')};
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(psSvgText(w,h));track('studio/export')}
-function psExportSVG(){psDownload(new Blob([psSvgText(1600,Math.round(1600*psBH()/psBW()))],{type:'image/svg+xml'}),'perspective-studio.svg');toast('Vector SVG saved');track('studio/svg')}
+
+/* Artist export: keep the on-paper proportions, preview before spending an export trial. */
+const PS_EXPORT_FORMATS=[['original','Original'],['square','Square · 1:1'],['portrait','Post · 4:5'],['story','Story · 9:16']];
+function psExportPrefs(){return ps.exportPrefs||(ps.exportPrefs={format:'original',guides:false,photo:!!ps.photo})}
+function psExportSize(format,bw,bh,big=false){
+ const fixed={square:[1080,1080],portrait:[1080,1350],story:[1080,1920]};
+ if(Object.hasOwn(fixed,format))return fixed[format].slice();
+ const long=big?4000:1600,f=long/Math.max(bw,bh);
+ return [Math.max(1,Math.round(bw*f)),Math.max(1,Math.round(bh*f))];
+}
+function psExportLayout(w,h,bw,bh,format){
+ const margin=format==='original'?0:Math.min(w,h)*.065,scale=Math.min((w-2*margin)/bw,(h-2*margin)/bh);
+ return {scale,x:(w-bw*scale)/2,y:(h-bh*scale)/2};
+}
+function psSvgText(w,h,prefs={format:'original',guides:false,photo:!!ps.photo}){
+ const bw=psBW(),bh=psBH(),{scale,x,y}=psExportLayout(w,h,bw,bh,prefs.format);
+ const guide=prefs.guides?'<g opacity=".8">'+psGuides()+sgLayer()+'</g>':'';
+ const photo=prefs.photo&&ps.photo?psPhotoSvg(true):'';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><defs>'+trFxDefs()+'<clipPath id="psclip"><rect width="'+bw+'" height="'+bh+'"/></clipPath></defs><rect width="'+w+'" height="'+h+'" fill="#fff"/><g transform="translate('+x+' '+y+') scale('+scale+')" clip-path="url(#psclip)">'+photo+guide+ps.strokes.map(psStrokeSvg).join('')+'</g></svg>';
+}
+function psDownload(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+function psExportOpen(kind){
+ if(!ps||view.name!=='pstudio')return;
+ ps.exportKind=kind==='svg'?'svg':'png';
+ const p=psExportPrefs(),big=studioOK()||PG_OK.has('ps4k'),[w,h]=psExportSize(p.format,psBW(),psBH(),big);
+ const chip=(id,label)=>'<button data-act="psoutformat" data-t="'+id+'" aria-pressed="'+(p.format===id)+'">'+label+'</button>';
+ sheet.innerHTML='<div class="scrim" data-act="closesheet"><div class="sheet ps-out-sheet" role="dialog" aria-modal="true" aria-labelledby="psout-title" data-stop="1"><div class="sheet-top"><div><p class="eyebrow">ARTIST EXPORT</p><h2 id="psout-title">Save your artwork.</h2></div><button class="iconbtn" data-act="closesheet" aria-label="Close">'+I.x+'</button></div><div class="ps-out-preview"><img id="psout-preview" alt="Preview of artwork export"></div><div class="ps-out-dims" id="psout-dims">'+w+' × '+h+' · '+ps.exportKind.toUpperCase()+'</div><div class="ps-out-options">'+PS_EXPORT_FORMATS.map(([id,label])=>chip(id,label)).join('')+'</div><div class="ps-out-settings"><button data-act="psoutguides" aria-pressed="'+p.guides+'">Include visible guides <span>'+(p.guides?'✓':'○')+'</span></button>'+(ps.photo?'<button data-act="psoutphoto" aria-pressed="'+p.photo+'">Include reference photo <span>'+(p.photo?'✓':'○')+'</span></button>':'')+'</div><p class="ps-out-note">No crop. Your artwork keeps its proportions. Guides and photo settings on the drawing board stay unchanged.</p><button class="ps-out-save" id="psout-save" data-act="psoutsave">Save '+ps.exportKind.toUpperCase()+' <span>↓</span></button></div></div>';
+ sheet.hidden=false;
+ const img=document.getElementById('psout-preview');if(img){img.onerror=()=>{img.alt='Preview unavailable';toast('Could not render preview')};const f=Math.min(1,720/Math.max(w,h));img.src=svgURL(psSvgText(Math.max(1,Math.round(w*f)),Math.max(1,Math.round(h*f)),p))}
+}
+async function psExport(){
+ if(!ps)return;
+ const p={...psExportPrefs()},big=studioOK()||PG_OK.has('ps4k'),[w,h]=psExportSize(p.format,psBW(),psBH(),big),src=psSvgText(w,h,p),btn=document.getElementById('psout-save');
+ if(btn){btn.disabled=true;btn.textContent='Preparing image…'}
+ try{
+  const img=await loadImg(svgURL(src));if(!img)throw Error('image');
+  const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');if(!ctx)throw Error('canvas');ctx.drawImage(img,0,0,w,h);
+  const b=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!b)throw Error('blob');
+  psDownload(b,'perspective-'+p.format+'.png');toast('Image download started');track('studio/export');
+ }catch(e){toast('Could not save image. Try a smaller format.')}
+ finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Save PNG ↓'}}
+}
+function psExportSVG(){if(!ps)return;const p={...psExportPrefs()},[w,h]=psExportSize(p.format,psBW(),psBH(),studioOK()||PG_OK.has('ps4k'));psDownload(new Blob([psSvgText(w,h,p)],{type:'image/svg+xml'}),'perspective-'+p.format+'.svg');toast('SVG download started');track('studio/svg')}
 function studioCard(){return `<section class="ps-card" data-act="pstudio" role="button" tabindex="0"><div class="ps-card-art"><svg viewBox="0 0 120 70" aria-hidden="true">${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=i/12*2*Math.PI;return `<line x1="20" y1="34" x2="${(20+140*Math.cos(a)).toFixed(0)}" y2="${(34+140*Math.sin(a)).toFixed(0)}" stroke="#7B4FD6" stroke-width=".7" opacity=".5"/><line x1="100" y1="34" x2="${(100+140*Math.cos(a)).toFixed(0)}" y2="${(34+140*Math.sin(a)).toFixed(0)}" stroke="#1FA6A0" stroke-width=".7" opacity=".5"/>`}).join('')}<path d="M60 22v34M60 22L36 28M60 22l22 7M60 56L36 48M60 56l22-8M36 28v20M82 29v19" stroke="#12283E" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div><div><p class="eyebrow">New · Perspective Studio</p><h3>Draw anything with a perspective grid</h3><p class="fine2">1 to 5 point grids. Every line snaps the right way.</p></div></section>`}
 /* Photo perspective detector: line segments -> vanishing points -> horizon + mode.
    pvDetect(gray Float32Array, w, h) -> {segs, vps:[{x,y,z,inl,score,kind}], mode, hz, roll} in image pixel coords */
@@ -4416,14 +4455,13 @@ const svgURL=t=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);
 async function shareDrawing(){const d=lastDraw;if(!d){toast('Finish a drawing first');return}track('share/'+d.id);
   const [li,ci,mi]=await Promise.all([loadImg(svgURL(d.lines)),d.col?loadImg(svgURL(d.col)):null,d.am?loadImg(d.am):null]);
   const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
-  x.fillStyle='#FFF8EC';x.fillRect(0,0,1080,1350);x.fillStyle='#fff';x.shadowColor='rgba(18,40,62,.18)';x.shadowBlur=30;x.fillRect(60,170,960,720);x.shadowBlur=0;
-  if(ci){const L=document.createElement('canvas');L.width=960;L.height=720;const lx=L.getContext('2d');lx.drawImage(ci,0,0,960,720);if(mi){lx.globalCompositeOperation='destination-in';const[bx,by,bw,bh]=d.box;lx.drawImage(mi,bx,by,bw,bh,0,0,960,720)}x.drawImage(L,60,170)}
-  if(li)x.drawImage(li,60,170,960,720);
-  x.fillStyle='#12283E';x.textAlign='center';x.font='800 58px system-ui,sans-serif';x.fillText('I drew this in perspective!',540,110);
-  x.font='600 40px system-ui,sans-serif';x.fillStyle='#5B6B80';x.fillText(d.title,540,960);
-  x.fillStyle='#FF5D4F';x.beginPath();x.roundRect?x.roundRect(240,1060,600,110,55):x.rect(240,1060,600,110);x.fill();
-  x.fillStyle='#fff';x.font='800 44px system-ui,sans-serif';x.fillText('perspective-sketch.com',540,1130);
-  x.fillStyle='#5B6B80';x.font='600 32px system-ui,sans-serif';x.fillText('Learn to draw in perspective, step by step. Free.',540,1250);
+  x.fillStyle='#F4F4F0';x.fillRect(0,0,1080,1350);x.fillStyle='#fff';x.fillRect(60,240,960,720);
+  if(ci){const L=document.createElement('canvas');L.width=960;L.height=720;const lx=L.getContext('2d');lx.drawImage(ci,0,0,960,720);if(mi){lx.globalCompositeOperation='destination-in';const[bx,by,bw,bh]=d.box;lx.drawImage(mi,bx,by,bw,bh,0,0,960,720)}x.drawImage(L,60,240)}
+  if(li)x.drawImage(li,60,240,960,720);
+  x.fillStyle='#222222';x.textAlign='center';x.font='600 27px system-ui,sans-serif';x.fillText('PERSPECTIVE SKETCH  /  STUDENT WORK',540,105,960);
+  x.font='700 50px system-ui,sans-serif';x.fillText(d.title,540,184,960);
+  x.fillStyle='#60635D';x.font='500 28px system-ui,sans-serif';x.fillText('Drawn in perspective',540,1060,960);
+  x.fillStyle='#222222';x.font='600 34px system-ui,sans-serif';x.fillText('perspective-sketch.com',540,1240,960);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob){toast('Could not make the image');return}
   const file=new File([blob],'my-perspective-drawing.png',{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:'I drew this on Perspective Sketch! Try it free: https://perspective-sketch.com'});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -4698,8 +4736,12 @@ document.addEventListener('click',e=>{
   if(a==='psartpalette'&&Object.hasOwn(ART_PALETTES,el.dataset.t)){ps.artPalette=el.dataset.t;psArtRefresh();return}
   if(a==='psartbrush'&&PS_ART_BRUSHES.some(b=>b[0]===el.dataset.t)){ps.artBrush=el.dataset.t;if(['wash','dry','marker'].includes(ps.artBrush)&&ps.size<6)ps.size=12;psArtRefresh();return}
   if(a==='psartcolor'){psArtColor(el.dataset.t);psArtRefresh();return}
-  if(a==='psexport'){if(!proGate('psx','Save as image'))return;psExport();return}
-  if(a==='pssvg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG();return}
+  if(a==='psexport'){psExportOpen('png');return}
+  if(a==='pssvg'){psExportOpen('svg');return}
+  if(ps&&view.name==='pstudio'&&a==='psoutformat'){if(PS_EXPORT_FORMATS.some(x=>x[0]===el.dataset.t)){psExportPrefs().format=el.dataset.t;psExportOpen(ps.exportKind)}return}
+  if(ps&&view.name==='pstudio'&&a==='psoutguides'){psExportPrefs().guides=!psExportPrefs().guides;psExportOpen(ps.exportKind);return}
+  if(ps&&view.name==='pstudio'&&a==='psoutphoto'){psExportPrefs().photo=!psExportPrefs().photo;psExportOpen(ps.exportKind);return}
+  if(ps&&view.name==='pstudio'&&a==='psoutsave'){if(el.disabled)return;if(ps.exportKind==='svg'){if(!studioGate('pssvg','Vector SVG export'))return;psExportSVG()}else{if(!proGate('psx','Save as image'))return;psExport()}return}
   if(a==='s3open'){s3Gallery();return}
   if(a==='s3close'){if(s3){s3.spin=false;s3Save();s3SaveProj(s3Thumb());s3GLDispose()}s3=null;s3Gallery();return}
   if(a==='s3galx'){s3=null;psOpen();return}
