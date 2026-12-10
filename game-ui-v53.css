@@ -108,3 +108,11 @@ body[data-v53="onboard"] .setup-copy small{font-size:12px;line-height:1.2}
 body[data-v53="onboard"] .setup-visual{max-height:100px}
 @media(orientation:landscape) and (max-height:550px){body[data-v53="onboard"] .setup-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body[data-v53="onboard"] .setup-choice{display:flex;flex-direction:column;text-align:center;gap:4px}body[data-v53="onboard"] .setup-visual{height:65px;width:100%;max-width:none}body[data-v53="onboard"] .setup-flow{min-height:0}.v53-practice .v53-hud-center{max-width:300px}}
 @media(prefers-reduced-motion:reduce){.v53-tile:active{transform:none}}
+
+.v53-hud .dl-feedback{margin:0!important;padding:3px!important;display:grid!important;place-items:center;min-width:44px;min-height:44px;max-width:48px;box-sizing:border-box}
+.v53-hud .dl-feedback-avatar{width:34px!important;height:34px!important;flex:none!important;border-radius:50%}
+.v53-mentor-details{display:flex;gap:8px;align-items:center;margin:8px 0}
+.v53-mentor-details .dl-feedback-avatar{width:36px;height:36px;flex:none}
+body[data-v53="studio"] #ps .v53-studio-menu{top:8px}
+body[data-v53="studio"][data-v53-clean="true"] #ps .v53-studio-menu{top:max(6px,env(safe-area-inset-top))}
+body[data-v53="studio"] #ps .v53-studio-menu{font-size:11px}
