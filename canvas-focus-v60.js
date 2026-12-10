@@ -44,6 +44,29 @@ function refineSetup(root){
  const number=flow.querySelector('.setup-heading > span');if(number)number.hidden=true;
  for(const note of flow.querySelectorAll('.setup-note'))if(note.textContent.trim()==='Your journey. Your pace.')note.hidden=true;
 }
-function apply(name,kid,root){if(name==='onboard')refineSetup(root);if(name==='pstudio'||name==='s3d')compact(root,name);if(name==='draw'&&!kid)create(root);if(name==='profile'&&!kid)profile(root)}
+/* DNA-03: isolated, opt-in beta navigation comparison. Never activates on production. */
+function navTrialEnabled(kid){
+ if(kid)return false;
+ const h=location.hostname, beta=(h==='ardacubuk22-blip.github.io'&&location.pathname.startsWith('/perspective-sketch-beta/'))||h==='127.0.0.1'||h==='localhost';
+ return beta&&new URLSearchParams(location.search).get('dnaNav')==='4';
+}
+function refineNavigation(name,kid,root){
+ const on=navTrialEnabled(kid);document.body.dataset.dnaNav=on?'4':'5';
+ if(!on)return;
+ const row=document.querySelector('#adult-paths .route-main');if(!row)return;
+ const play=row.querySelector('[data-tab=games]'),learn=row.querySelector('[data-tab=learn]'),create=row.querySelector('[data-tab=draw]'),world=row.querySelector('[data-tab=world]');
+ if(!play||!learn||!create||!world)return;
+ const playCurrent=play.getAttribute('aria-current')==='page';
+ if(playCurrent)learn.setAttribute('aria-current','page');
+ play.remove();row.insertBefore(create,world);
+ if(name==='learn'){
+  const roadmap=root.querySelector('.r-roadmap');if(!roadmap||root.querySelector('.dna03-play'))return;
+  const button=el('button','dna03-play');
+  button.type='button';button.dataset.act='tab';button.dataset.tab='games';
+  button.innerHTML=routeIcon('play')+'<span>Play</span>';
+  button.setAttribute('aria-label','Play perspective games');roadmap.before(button);
+ }
+}
+function apply(name,kid,root){refineNavigation(name,kid,root);if(name==='onboard')refineSetup(root);if(name==='pstudio'||name==='s3d')compact(root,name);if(name==='draw'&&!kid)create(root);if(name==='profile'&&!kid)profile(root)}
 g.PS60={apply,art,foldTitles,version:60};
 })(window);

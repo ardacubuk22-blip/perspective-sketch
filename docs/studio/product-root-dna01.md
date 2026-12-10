@@ -19,3 +19,7 @@ Measure current and candidate on same tasks: start a lesson, find a game, open s
 
 ## DNA-02 — entry clarity and baseline repair
 DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.
+
+
+## DNA-03 — isolated root trial
+DNA-02 beta 48642264922 passed (15 root, 9 first-stroke combinations). DNA-03 adds opt-in adult four-tab beta experiment only; default five tabs and child experience retained. Six task paths in both variants across three viewports prepared. Human comparison and CI pending; no production change. See docs/studio/navigation-trial-dna03.md.
