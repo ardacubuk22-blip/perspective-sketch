@@ -265,3 +265,11 @@ GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-
 
 ## DNA-02 — entry clarity and baseline repair
 DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.
+
+
+## Claude Visual V2 — art-first beta candidate (2026-12-11)
+Owner request (Arda, 2026-12-11 00:20): student testers called the app complex, website-like and visually weak next to Procreate, DrawDojo and ArtWorkout. Owner approved: Claude works on branch `claude-visual-v2`, published separately at beta `/v2/`; ChatGPT keeps navigation (DNA trials), tests and stability. Neither merges to main without Arda's approval.
+- Additive only: `visual-v2.css`, `visual-v2.js`, one `PSV2.apply` hook in `render()`, two tags in index.html, two entries in the sw.js shell, offline test count 15→17. Nothing deleted; five-tab navigation unchanged.
+- Adult home: full-bleed hero (Arda's kitchen photo-guide image) with one play button to the current lesson, plus four picture tiles (Draw along, Find the point, Photo Guide, 3D Sketch) reusing existing data-act handlers. "Your journey" head, academy card and duplicate Foundation card are hidden on this screen only (CSS), still in the DOM.
+- Foundation lesson: dark studio surround, lesson board on a paper sheet. 3D paint screen: lit stage, larger model, no Pro lock in the title, single-row swatches.
+- Evidence: headless Chromium 393×851 and 1366×800, every new tile opens its target screen, no page errors, no horizontal scroll; 18 unit tests pass. Real Xiaomi check and student comparison pending.
