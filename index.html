@@ -1782,6 +1782,7 @@ body[data-screen=city3d] .ws-bar{position:fixed;left:12px;bottom:86px;z-index:40
 <link rel="stylesheet" href="creator-network-v58.css">
 <link rel="stylesheet" href="canvas-focus-v60.css">
 <link rel="stylesheet" href="art-direction-cd01.css">
+<link rel="stylesheet" href="visual-v2.css">
 </head>
 <body>
 
@@ -1814,6 +1815,7 @@ body[data-screen=city3d] .ws-bar{position:fixed;left:12px;bottom:86px;z-index:40
 <script src="living-world-v56.js"></script>
 <script src="creator-network-v58.js"></script>
 <script src="canvas-focus-v60.js"></script>
+<script src="visual-v2.js"></script>
 <script>
 /* ---------- icons ---------- */
 const I={
@@ -4128,6 +4130,7 @@ function render(scrollTop,quiet){
   app.innerHTML=name==='onboard'?vOnboard():name==='foundation'?vFoundation():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='psprojects'?vPSProjects():name==='artistshop'?vArtistShop():name==='artistavatar'?vArtistAvatar():name==='world'?vPerspectiveWorld():name==='ctvenue'?vCTVenue():name==='artistlife'?vArtistLife():name==='ceplot'?ceView():name==='cdvenue'?cdVenueView():name==='citybuilder'?vCityBuilder():name==='city3d'?vC3():name==='dilara'?vDilara():name==='academy'?vAcademy():name==='acpractice'?vAcPractice():name==='pwplace'?vPWPlace():name==='pwbuild'?vPWBuild():name==='pwgallery'?vPWGallery():name==='pwinterior'?vPWInterior():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(window.PS53)window.PS53.apply(name,inGame,isKid(),app);
   if(window.PS60)window.PS60.apply(name,isKid(),app);
+  if(window.PSV2)window.PSV2.apply(name,isKid(),app);
   wsNavigate(name);
   if(name==='profile'||name==='pwgallery')pfMount();
   if(name==='pwgallery')agMount();

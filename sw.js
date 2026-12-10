@@ -1,6 +1,6 @@
 /* Perspective Sketch offline support: isolated page caches */
 const V='ps-v3';
-const SHELL=['gallery-3d-v50.css','game-ui-v53.css','game-progress-v54.css','city-immersive-v55.css','living-world-v56.css','creator-network-v58.css','canvas-focus-v60.css','art-direction-cd01.css','game-ui-v53.js','game-progress-v54.js','city-immersive-v55.js','living-world-v56.js','creator-network-v58.js','canvas-focus-v60.js'];
+const SHELL=['gallery-3d-v50.css','game-ui-v53.css','game-progress-v54.css','city-immersive-v55.css','living-world-v56.css','creator-network-v58.css','canvas-focus-v60.css','art-direction-cd01.css','visual-v2.css','game-ui-v53.js','game-progress-v54.js','city-immersive-v55.js','living-world-v56.js','creator-network-v58.js','canvas-focus-v60.js','visual-v2.js'];
 const CORE=['./','./manifest.json','./icon-192.png','./icon-512.png'];
 const shellURLs=new Set(SHELL.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',e=>{
