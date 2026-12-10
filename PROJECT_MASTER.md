@@ -201,3 +201,8 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 ## V53 — game-first canvas redesign (QA only)
 - Owner audience feedback: less copy, use available viewport, visual game experience. DrawDojo screenshots used for reference; Sketchbook and Procreate official UI references. Original art identity preserved.
 - Ten changes integrated on QA branch via game-ui-v53.js/css and index render hooks. 52 stub-data/template checks passed; inline script parsed. Browser acceptance prepared, not run. Existing drawing logic, Dilara, upload/gallery/security, V52 isolated prototype and production unchanged. No 9/10 or top-three claim. See docs/v53-release-gate.md.
+
+
+## V54 — artist progression / game experience (QA only)
+- Added five-level deterministic Skill XP, compact wardrobe and personalized city walker, visual mentor/district/atelier shortcuts, rank rewards and existing sound integration. Existing score/gem/save and gallery systems preserved.
+- Re-evaluated 52 V53 template checks and 43 V54 pure/anchor checks successfully. Browser script prepared, not executed. No device or competitor scoring, no release approval, no main merge. See docs/v54-release-gate.md.
