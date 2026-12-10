@@ -240,3 +240,7 @@ V62 merged to main after successful mock browser and staging SQL tests. V63 stag
 
 ## GD-01 — Studio operating charter (2026-12-10)
 Owner requested role-by-role professional studio development and top-three aspiration. See [Game Director charter](docs/studio/game-director-charter.md). V64 beta CI 48620371876 succeeded; merged to main 59a60bfbcd4ae7a1576a3e79bc865f56211199cb; production deployment separate. Role ownership, product loop, measurable targets, three studio references and stop-ship conditions documented. No new game functionality, scores or global rank asserted.
+
+
+## CD-01 — Creative Director
+Art Bible and ten scoped adult visual refinements. See docs/studio/art-bible-cd01.md. V64 main deployment 48621760369 succeeded. 16 CD-01 source and contrast checks passed. Browser/visual/physical device gates pending. No artwork, child mode, geometry, audio, stored data or network activation changed.
