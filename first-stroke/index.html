@@ -21,12 +21,12 @@ body{display:grid;grid-template-rows:auto 1fr auto auto;height:100dvh;min-height
 #frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;height:400px;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 60px -25px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)}
 #svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 #svg:focus-visible,.btn:focus-visible,.ibtn:focus-visible,.choice:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
-.cap{padding:10px 22px 0;text-align:center;min-height:78px}
+.cap{padding:10px 22px 0;text-align:center;min-height:78px;min-width:0;overflow-wrap:break-word}
 .cap b{display:block;font:800 clamp(22px,6vw,28px)/1.15 system-ui,sans-serif;letter-spacing:-.02em}
 .cap small{display:block;margin-top:6px;font:500 15px/1.35 system-ui,sans-serif;color:var(--muted);min-height:20px}
-.ctl{display:flex;gap:10px;justify-content:center;align-items:center;padding:8px 16px calc(14px + env(safe-area-inset-bottom));min-height:80px}
-.btn{border:0;border-radius:999px;min-height:52px;padding:0 26px;font:800 17px/1 system-ui,sans-serif;cursor:pointer}
-.btn.go{background:var(--lime);color:#151815;min-width:180px;box-shadow:0 10px 24px -8px rgba(197,238,85,.5)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;min-width:0;padding:8px 16px calc(14px + env(safe-area-inset-bottom));min-height:80px}
+.btn{border:0;border-radius:999px;min-height:52px;padding:0 clamp(16px,5vw,26px);white-space:nowrap;font:800 17px/1 system-ui,sans-serif;cursor:pointer}
+.btn.go{background:var(--lime);color:#151815;min-width:min(180px,100%);box-shadow:0 10px 24px -8px rgba(197,238,85,.5)}
 .btn.ghost{background:var(--card);color:var(--ink)}
 .btn:active,.ibtn:active,.choice:active{transform:scale(.97)}
 [hidden]{display:none!important}
@@ -338,7 +338,7 @@ svg.addEventListener('pointermove', e => {
   const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e], batch = [];
   for (const ce of evs) { const pt = addSample(stroke, ce); if (pt) batch.push(pt); }
   if (!batch.length) return;
-  stroke.el.setAttribute('d', smoothPath(stroke.raw));
+  stroke.el.setAttribute('d', smoothPath(stroke.raw)); onInk(e);
   const [lp, lt] = stroke.last, p = stroke.raw[stroke.raw.length - 1]; Sound.scratchSpeed(Math.hypot(p[0] - lp[0], p[1] - lp[1]) / Math.max(1, e.timeStamp - lt) * 1000); stroke.last = [p, e.timeStamp];
   act({ type: 'stroke.move', strokeId: stroke.id, pointerId: stroke.pointerId });
   emit('stroke.move', 'logic', { strokeId: stroke.id, pointerType: stroke.pointerType, points: batch });
@@ -361,15 +361,17 @@ function cancelStroke(reason) {
 }
 svg.addEventListener('pointercancel', e => { if (stroke && e.pointerId === stroke.pointerId) cancelStroke('pointercancel'); });
 svg.addEventListener('lostpointercapture', e => { if (stroke && e.pointerId === stroke.pointerId) cancelStroke('lostcapture'); });
-/* ?debug=1 : on-device ink latency (pointer event → second animation frame after the ink update), kept on the device only.
-   Registered after the ink handler, so it measures the real work. For Arda's Xiaomi test; target p95 ≤ 50 ms. */
-const LAT = window.FS_LAT = [];
-if (/[?&]debug=1\b/.test(location.search)) {
-  svg.addEventListener('pointermove', e => { if (!stroke) return; const t0 = e.timeStamp; requestAnimationFrame(() => requestAnimationFrame(() => { LAT.push(performance.now() - t0); if (LAT.length > 3000) LAT.shift(); })); });
+/* ?debug=1 : ink latency PROXY = pointer event timestamp → second animation frame after the ink path was updated.
+   Counts only the active pointer and only moves that added a sample. It is not photon (display) latency:
+   it excludes touch-panel scan and compositor/display delay, so a real phone adds roughly one or two frames. Device-local only. */
+const LAT = window.FS_LAT = [], LAT_Q = window.FS_LAT_QUEUE = [], DEBUG = /[?&]debug=1\b/.test(location.search);
+/* Two parts: queue = event timestamp → our handler (browser/OS input pipeline); total = event → 2nd frame. total − queue ≈ our own render cost. */
+function onInk(e) { if (!DEBUG) return; const t0 = e.timeStamp, h = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => { LAT.push(performance.now() - t0); LAT_Q.push(h - t0); if (LAT.length > 3000) { LAT.shift(); LAT_Q.shift(); } })); }
+if (DEBUG) {
   const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true');
   d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;font:11px/1.3 ui-monospace,monospace;color:#C5EE55;background:#000a;padding:3px 6px;border-radius:4px;pointer-events:none';
   document.body.appendChild(d);
-  setInterval(() => { if (!LAT.length) return; const s = [...LAT].sort((a, b) => a - b), q = f => s[Math.min(s.length - 1, Math.floor(f * s.length))].toFixed(0); d.textContent = `ink→frame n${s.length} p50 ${q(.5)} p95 ${q(.95)} max ${s[s.length - 1].toFixed(0)} ms · ${navigator.hardwareConcurrency || '?'} cores`; }, 1000);
+  setInterval(() => { if (!LAT.length) return; const pct = (arr, f) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(f * s.length))].toFixed(0); }; d.textContent = `event→2nd frame (proxy) n${LAT.length} p50 ${pct(LAT, .5)} p95 ${pct(LAT, .95)} ms · input queue p95 ${pct(LAT_Q, .95)} ms · ${devicePixelRatio}x · ${navigator.hardwareConcurrency || '?'} cores`; }, 1000);
 }
 let lastSize = contentRect();
 new ResizeObserver(() => { const r = contentRect(); if (Math.abs(r.widthCss - lastSize.widthCss) > 1 || Math.abs(r.heightCss - lastSize.heightCss) > 1) { lastSize = r; cancelStroke('resize'); } }).observe(svg);
@@ -435,10 +437,13 @@ function guided(target, cap, sub) {
   function assist() {
     if (!input || stroke) return; const id = 'assist-' + (++strokeN);
     if (!act({ type: 'assist', strokeId: id }).ok) return;
-    input = null; const raw = [], ps = [], p = el('path', { ...inkAttrs, d: '' }, L_INK);
-    animate(900, t => { const e = ease(t), q = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; raw.push(q); ps.push({ ...norm(q), tMs: performance.now() - SESSION_T0 }); p.setAttribute('d', smoothPath(raw)); },
-      () => judge(id, 'unknown', ps, p, true));
+    const keep = input; input = null; const p = el('path', { ...inkAttrs, d: '' }, L_INK);
+    // Generated samples do not depend on frame rate or reduced motion: the animation is only how they are shown.
+    const ps = Array.from({ length: 31 }, (_, i) => ({ ...norm([a[0] + (b[0] - a[0]) * i / 30, a[1] + (b[1] - a[1]) * i / 30]), tMs: performance.now() - SESSION_T0 }));
+    animate(900, t => { const e = ease(t); p.setAttribute('d', `M${a[0]} ${a[1]} L${(a[0] + (b[0] - a[0]) * e).toFixed(1)} ${(a[1] + (b[1] - a[1]) * e).toFixed(1)}`); },
+      () => { input = keep; judge(id, 'unknown', ps, p, true); });
   }
+
 }
 RENDER.S1 = () => guided('left', 'Trace the edge.', 'Follow the dotted line with your finger.');
 RENDER.S2 = () => guided('right', 'Now the other side.', 'Same road, other edge.');
@@ -513,9 +518,33 @@ RENDER.S6 = () => {
   caption('Draw a road to the point.', 'Two lines, from the bottom of the page to the green point.');
   stageLabel('Blank paper with a horizon and a green point. Draw two lines from the bottom of the page to the point.');
   const roadEls = [];
-  const undo = () => { if (act({ type: 'undo' }).ok) { const l = roadEls.pop(); l && l.remove(); caption('Draw a road to the point.', ''); } };
-  controls([['Undo', 'ghost', undo]], false);
+  const undo = () => { if (!input) return; if (act({ type: 'undo' }).ok) { const l = roadEls.pop(); l && l.remove(); caption('Draw a road to the point.', ''); } };
+  /* Two ways to finish, both visible from the start: draw it, or let the app draw it with you (assisted, never credited as unaided). */
+  /* Never more than two buttons on a phone: the demonstration plays by itself on the third miss instead of adding a third button. */
+  const s6Controls = (primaryAssist = false) => controls([['Undo', 'ghost', undo], ['Draw it for me', primaryAssist ? 'go' : 'ghost', assistRoad, 'Draw the road for me']], primaryAssist);
   let misses = 0;
+  s6Controls(false);
+  const generatedInk = { ...pencilInk, 'stroke-dasharray': '16 10', opacity: .85 };   // generated ink looks different from the learner's
+  function assistRoad() {
+    if (!input || stroke || snap.roads.length >= 2) return;
+    const id = 'assist-' + (++strokeN); if (!act({ type: 'assist', strokeId: id }).ok) return;
+    const keep = input; input = null;
+    const side = snap.roads.some(r => r.side === 'left') ? 'right' : 'left', b = side === 'left' ? [180, 990] : [570, 990];
+    const e = [b[0] + (VPX - b[0]) * .93, b[1] + (HOR - b[1]) * .93], target = 'road' + (snap.roads.length + 1), hintBefore = !!snap.hintExposedBefore;
+    const p = el('path', { ...generatedInk, d: '' }, lines); p.dataset.assisted = '1';
+    caption('Watch the line aim at the point.', 'We draw this one together.');
+    animate(900, t => { const q = [b[0] + (e[0] - b[0]) * ease(t), b[1] + (e[1] - b[1]) * ease(t)]; p.setAttribute('d', `M${b[0]} ${b[1]} L${q[0].toFixed(1)} ${q[1].toFixed(1)}`); }, () => {
+      const pts = Array.from({ length: 25 }, (_, i) => ({ x: (b[0] + (e[0] - b[0]) * i / 24) / 750, y: (b[1] + (e[1] - b[1]) * i / 24) / 1000, tMs: performance.now() - SESSION_T0 }));
+      const vpN = { x: VPX / 750, y: HOR / 1000 };
+      const r = safeScore(() => assessRoad({ viewport: contentRect(), vp: vpN, points: pts, acceptedSides: snap.roads.map(x => x.side) }));
+      input = keep;
+      if (!r || r.verdict !== 'pass') { p.remove(); return abandonStroke(id); }
+      publishResult(id, target, r, true, hintBefore);
+      act({ type: 'assess.result', strokeId: id, target, verdict: 'pass', side: r.side });
+      Sound.tick(); roadEls.push(p); p.dataset.bottom = JSON.stringify(r.bottom); p.dataset.side = r.side;
+      if (snap.roads.length === 2) done(); else caption('Now you try the other side.', 'Or let me draw it with you.');
+    });
+  }
   input = { layer: lines, ink: pencilInk, onEnd(s) {
     const target = 'road' + (snap.roads.length + 1), vpN = { x: VPX / 750, y: HOR / 1000 };
     const hintBefore = !!snap.hintExposedBefore;   // captured before this attempt changes hint state
@@ -534,7 +563,8 @@ RENDER.S6 = () => {
       const hint = el('line', { x1: VPX, y1: HOR, x2: VPX + (start[0] - VPX) * 1.4, y2: HOR + (start[1] - HOR) * 1.4, stroke: '#7FA72A', 'stroke-width': 3, 'stroke-dasharray': '8 8', opacity: 0 }, tips);
       animate(400, t => hint.setAttribute('opacity', t * .9)); later(2400, () => hint.remove());
       caption(r.reason === 'short' ? 'Start near the bottom and go up to the point.' : 'Aim straight at the green point.', r.reason === 'short' ? 'A long line, in one stroke.' : 'Follow the dashed helper.');
-      if (misses >= 3) controls([['Undo', 'ghost', undo], ['Show me', 'go', showMe]]);
+      if (misses >= 2) s6Controls(true);
+      if (misses === 3) later(1200, showMe);   // one automatic demonstration, no credit
     }
   } };
   /* Demonstration only: an example road, no credit (no controller pass). */
@@ -545,11 +575,13 @@ RENDER.S6 = () => {
   }
   function done() {
     input = null; Sound.success(); buzz([12, 50, 12]);
-    caption("That's perspective.", 'The trees shrink by themselves, because they follow your lines.'); stageLabel('Trees appear along your road and get smaller toward the point.');
+    const helped = snap.roads.some(r => r.assisted);
+    caption("That's perspective.", helped ? 'The trees shrink by themselves, because they follow the lines we drew.' : 'The trees shrink by themselves, because they follow your lines.'); stageLabel('Trees appear along your road and get smaller toward the point.');
     let k = 0;
     for (const p of roadEls) {
       const bN = JSON.parse(p.dataset.bottom), b = [bN.x * 750, bN.y * 1000], out = p.dataset.side === 'left' ? -1 : 1;
-      for (const t of [.6, .44, .33, .25, .19]) {
+      // Equal spacing in the world (1/t steps evenly): near trees stand apart, far ones crowd toward the point, as a real avenue does.
+      for (const t of [0, 1, 2, 3, 4, 5].map(k => 1 / (1 / .6 + 1.25 * k))) {
         const foot = [VPX + (b[0] - VPX) * t, HOR + (b[1] - HOR) * t], dy = foot[1] - HOR; if (dy < 10) continue;
         const m = dy / EYE, x = foot[0] + out * .8 * m, cy = foot[1] - 3.0 * m, r = .7 * m;   // 2.3 m trunk, 0.7 m crown at 3.0 m
         const tree = el('g', { opacity: 0 }, trees);
@@ -569,7 +601,8 @@ RENDER.S6 = () => {
 };
 
 RENDER.S7 = () => {
-  Sound.motif(); caption('You drew in perspective.', 'Your road, beside the street that taught it.');
+  const helped = snap.roads.some(r => r.assisted);
+  Sound.motif(); caption(helped ? 'We drew it together.' : 'You drew in perspective.', helped ? 'Next time, try both lines on your own.' : 'Your road, beside the street that taught it.');
   stageLabel('Your drawing next to the painted street.');
   const end = $('end'); end.hidden = false; end.innerHTML = '<h2>Lesson 01 · Istanbul lane</h2>';
   const pair = document.createElement('div'); pair.className = 'pair'; end.appendChild(pair);
@@ -579,14 +612,35 @@ RENDER.S7 = () => {
     const copy = layer.cloneNode(true); copy.removeAttribute('display'); copy.style.opacity = 1; s.appendChild(copy);
     c.appendChild(s); w.appendChild(c); const l = document.createElement('div'); l.className = 'lbl'; l.textContent = label; w.appendChild(l); pair.appendChild(w); return s;
   };
-  mk(L_PHOTO, 'The street'); const mine = mk(L_S6, 'Your drawing');
+  const street = mk(L_PHOTO, 'The street'), mine = mk(L_S6, helped ? 'Drawn together' : 'Your drawing');
   const sweep = document.createElement('div'); sweep.className = 'sweep'; mine.parentElement.appendChild(sweep);
-  controls([['Save', 'ghost', () => save(mine)], ['Continue', 'go', () => act({ type: 'continue' })]]);
+  controls([['Save image', 'ghost', () => save(street, mine, helped), 'Save an image of the street and your drawing'], ['Continue', 'go', () => act({ type: 'continue' })]]);
 };
-function save(s) {
-  const xml = new XMLSerializer().serializeToString(s), img = new Image(), c = document.createElement('canvas'); c.width = 1500; c.height = 2000;
-  img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, 1500, 2000); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-first-perspective.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved to your device'); }); };
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+/* Keepsake export: the street and the drawing side by side on the studio background, one PNG, opaque, 1600×1200.
+   A downloaded image, not a saved lesson: nothing is stored and progress is untouched. Every failure is reported, never a false "saved". */
+const svgImage = svgEl => new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error('decode')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svgEl)); });
+let saving = false;
+async function save(streetSvg, mineSvg, helped) {
+  if (saving) return; saving = true;
+  try {
+    const [a, b] = await Promise.all([svgImage(streetSvg), svgImage(mineSvg)]);
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const g = c.getContext('2d');
+    g.fillStyle = '#151815'; g.fillRect(0, 0, 1600, 1200);
+    const W = 660, H = 880, y = 160, x1 = 100, x2 = 840;
+    const card = (img, x) => { g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, y, W, H, 28) : g.rect(x, y, W, H); g.clip(); g.drawImage(img, x, y, W, H); g.restore(); };
+    card(a, x1); card(b, x2);
+    g.textAlign = 'center'; g.fillStyle = '#C5EE55'; g.font = '600 30px system-ui, -apple-system, Segoe UI, sans-serif';
+    g.fillText('LESSON 01 · ISTANBUL LANE', 800, 100);
+    g.fillStyle = '#9AA39A'; g.font = '600 24px system-ui, -apple-system, Segoe UI, sans-serif';
+    g.fillText('THE STREET', x1 + W / 2, y + H + 52); g.fillText(helped ? 'DRAWN TOGETHER' : 'MY DRAWING', x2 + W / 2, y + H + 52);
+    g.fillStyle = '#5E665E'; g.font = '22px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillText('perspective-sketch.com', 800, 1170);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (!blob || !blob.size) throw new Error('blob');
+    const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'perspective-sketch-lesson-01.png';
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Image downloaded');
+  } catch (err) { console.warn('save failed', err); toast('Couldn’t make the image. Please try again.'); }
+  finally { saving = false; }
 }
 
 RENDER.S8 = () => {
@@ -599,10 +653,11 @@ RENDER.S8 = () => {
   };
   let first = null;
   for (const [k, t, sub] of [['rooms', 'Rooms', 'Draw a room you know'], ['streets', 'Streets', 'More of Istanbul'], ['vehicles', 'Vehicles', 'Boxes that move']]) {
-    const b = document.createElement('button'); b.className = 'choice'; b.setAttribute('role', 'listitem');
+    const li = document.createElement('div'); li.setAttribute('role', 'listitem');
+    const b = document.createElement('button'); b.className = 'choice'; li.appendChild(b);
     b.innerHTML = `<svg viewBox="0 0 86 64" aria-hidden="true">${art[k]}</svg><span>${t}<small>${sub}</small></span>`;
     b.onclick = () => { const at = snap; if (!act({ type: 'next.choose', choiceId: k }).ok) return; emit('next.choose', 'visual', { choiceId: k }, at); toast('Next: ' + t); setTimeout(() => location.href = '../?next=' + k, 700); };
-    end.firstChild.appendChild(b); first = first || b;
+    end.firstChild.appendChild(li); first = first || b;
   }
   if (document.activeElement && document.activeElement !== document.body) first.focus({ preventScroll: true });
 };

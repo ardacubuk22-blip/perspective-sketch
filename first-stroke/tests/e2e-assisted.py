@@ -23,7 +23,7 @@ with sync_playwright() as p:
     log = pg.evaluate('FS_LOG'); json.dump(log, open(out + '/assisted_events.json', 'w'))
     rep['results'] = [(e['payload']['target'], e['payload']['verdict'], e['payload']['assisted']) for e in log if e['type'] == 'assess.result']
     rep['fabricated_stroke_events_for_assist'] = [e['type'] for e in log if e['type'].startswith('stroke.') and e['payload']['strokeId'].startswith('assist')]
-    rep['latency_overlay'] = pg.evaluate("[...document.body.children].map(d => d.textContent).find(t => t && t.startsWith('ink→frame')) || null")
+    rep['latency_overlay'] = pg.evaluate("[...document.body.children].map(d => d.textContent).find(t => t && t.startsWith('event→2nd frame')) || null")
     rep['rejections'] = pg.evaluate('FS_REJECT'); rep['errors'] = errs
     br.close()
 ok = rep['guided'][0]['assisted'] is True and rep['guided'][1]['assisted'] is False and rep['state'] == 'S3' and not rep['fabricated_stroke_events_for_assist'] and not rep['errors'] and not rep['rejections'] and rep['latency_overlay']
