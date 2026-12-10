@@ -244,3 +244,7 @@ Owner requested role-by-role professional studio development and top-three aspir
 
 ## CD-01 — Creative Director
 Art Bible and ten scoped adult visual refinements. See docs/studio/art-bible-cd01.md. V64 main deployment 48621760369 succeeded. 16 CD-01 source and contrast checks passed. Browser/visual/physical device gates pending. No artwork, child mode, geometry, audio, stored data or network activation changed.
+
+
+## GD-02 — Game Designer
+GDD and ten guided-progression refinements. 23 GD-02 planning and feedback checks passed. Existing scoring, XP, city gates, storage, child mode and media unchanged. Browser/device and learning-validation gates open. See docs/studio/game-design-gd02.md.
