@@ -34,3 +34,7 @@ Behance project creation and profile avatar https://help.behance.net/hc/en-us/ar
 
 ## DNA-01 — structural refinement
 GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-first refinement. 35 named views mapped; five existing tabs, four-tab candidate not accepted pending comparative tasks. New feature expansion paused. No app/data changes. See docs/studio/product-root-dna01.md and product-tree-dna01.json. Source inventory verified; Chromium baseline test prepared, human comparison pending.
+
+
+## DNA-02 — entry clarity and baseline repair
+DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.

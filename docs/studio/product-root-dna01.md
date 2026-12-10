@@ -15,3 +15,7 @@ Duolingo https://blog.duolingo.com/new-duolingo-home-screen-design/ — clear le
 
 ## Acceptance
 Measure current and candidate on same tasks: start a lesson, find a game, open saved art, enter city, find Dilara, locate settings. Count visible words, actions, taps, wrong turns, completion and time. Test adult and child separately; desktop, portrait, landscape, physical stylus. Require improvement without lost access, geometry or data. No score or rank without evidence; security and accessibility remain independent gates. No production UI changes in DNA-01.
+
+
+## DNA-02 — entry clarity and baseline repair
+DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.
