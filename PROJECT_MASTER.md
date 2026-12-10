@@ -191,3 +191,8 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 - Ten gallery improvements implemented; see [V51 release gate](docs/v51-release-gate.md) for references, scope and evidence.
 - 37 pure-logic and mocked-DOM checks passed in connector JS evaluation; persistent test and unexecuted Playwright acceptance script added.
 - V50 rubric preserved. Browser/device, database, visual scoring and top-three gates open. No merge, deployment or payment activation. Dilara and existing app entry points unchanged.
+
+
+## V52 — isolated cinematic gallery QA
+- Owner approved continued development. Ten isolated gallery improvements documented in docs/v52-release-gate.md. 56 pure-logic/mock-DOM checks passed in connector evaluation; real browser/device and competitor ranking gates OPEN.
+- V52 demo is not integrated into the game. Existing application, Dilara, real art upload workflow, moderation and production unchanged. No live payments or deployment.
