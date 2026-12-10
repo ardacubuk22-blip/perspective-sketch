@@ -196,3 +196,8 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 ## V52 — isolated cinematic gallery QA
 - Owner approved continued development. Ten isolated gallery improvements documented in docs/v52-release-gate.md. 56 pure-logic/mock-DOM checks passed in connector evaluation; real browser/device and competitor ranking gates OPEN.
 - V52 demo is not integrated into the game. Existing application, Dilara, real art upload workflow, moderation and production unchanged. No live payments or deployment.
+
+
+## V53 — game-first canvas redesign (QA only)
+- Owner audience feedback: less copy, use available viewport, visual game experience. DrawDojo screenshots used for reference; Sketchbook and Procreate official UI references. Original art identity preserved.
+- Ten changes integrated on QA branch via game-ui-v53.js/css and index render hooks. 52 stub-data/template checks passed; inline script parsed. Browser acceptance prepared, not run. Existing drawing logic, Dilara, upload/gallery/security, V52 isolated prototype and production unchanged. No 9/10 or top-three claim. See docs/v53-release-gate.md.
