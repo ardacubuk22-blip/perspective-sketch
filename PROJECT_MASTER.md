@@ -216,3 +216,7 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 ## V56 — Living Artist World (QA only)
 - Animated original nature/painter details, full viewport venue scenes, compact Dilara entry, evening soundscape and optional ambient motion. 32 V56 and 61 V55 pure/mock checks passed.
 - V55 beta browser run 48583229324 failed on hidden Dilara shortcut; smoke test updated to open drawer, original assertions retained. V56 visual/device/ranking gate remains open. No production merge. See docs/v56-release-gate.md.
+
+
+## V57 — Photo Guide regression repair (QA)
+- Owner liked V56 appearance but reported photo-specific VP/horizon detection regressed. Legacy and QA compared; restored candidate sensitivity and evidence-aligned rays, tentative labels, reanalysis preserving drawing. 20 synthetic raster/classification/anchor checks passed; actual upload browser suite prepared. No owner photograph available. V56 beta deployment succeeded; V57 beta browser gate pending. See docs/v57-photo-guide-regression.md.
