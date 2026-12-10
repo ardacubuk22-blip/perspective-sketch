@@ -224,3 +224,7 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 
 ## V58 — Creator account foundation (staging only)
 - Real auth client and private profile schema drafted; adult Creator Studio integrated, staging config disabled by default, 43 mocked-client/validation/SQL-anchor checks passed. No live DB execution, account creation, public network or payments. See docs/v58-creator-foundation.md and docs/creator-network-roadmap.md.
+
+
+## V59 — Artist Network (staging source only)
+- Ten incremental changes: gated profile publication request/hide, private artwork records, text posts and expiring text stories, approved-only feed and follows, block/report, class/listing/promotion drafts, owner workspace. 47 validation/mock RPC/SQL-anchor assertions passed in isolated JS evaluation. No real database, browser, device or payments verified. Feature defaults off; no production merge. See [V59 evidence](docs/v59-artist-network.md).
