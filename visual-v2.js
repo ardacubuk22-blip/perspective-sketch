@@ -25,12 +25,12 @@
     var dots='';for(var i=0;i<5;i++)dots+='<i'+(i<done?' class="on"':'')+(i===done?' class="now"':'')+'></i>';
     var wrap=document.createElement('section');wrap.className='v2-home';wrap.setAttribute('aria-label','Start');
     wrap.innerHTML=
-      '<button class="v2-hero" data-act="fdstart" aria-label="Continue lesson">'+
+      '<a class="v2-hero" href="first-stroke/" aria-label="Start First Stroke lesson">'+
         '<span class="v2-hero-art"><img src="free/img/kitchen-lines.jpg" alt="" decoding="async"></span>'+
         '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">5 min</span></span>'+
-        '<span class="v2-hero-cap"><small>'+(done?'CONTINUE':'START HERE')+'</small><b>See depth</b><span class="v2-dots" aria-label="'+done+' of 5 complete">'+dots+'</span></span>'+
+        '<span class="v2-hero-cap"><small>'+(done?'CONTINUE':'START HERE')+'</small><b>First Stroke</b><span class="v2-dots" aria-label="'+done+' of 5 complete">'+dots+'</span></span>'+
         '<span class="v2-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>'+
-      '</button>'+
+      '</a>'+
       '<div class="v2-grid">'+
         tile({title:'Draw along',sub:'Step by step',img:'free/img/kitchen-sketch.jpg',data:{act:'tab',tab:'draw'}})+
         tile({title:'Find the point',sub:'Game',svg:artPlay,data:{act:'vpstart'}})+

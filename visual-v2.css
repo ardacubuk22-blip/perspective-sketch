@@ -3,7 +3,7 @@ body.v2{--v2-ink:#F2F3EE;--v2-muted:#A3A89D;--v2-night:#101210;--v2-card:#1B1E1B
 
 /* ---------- Home: art first ---------- */
 body.v2 .v2-home{display:grid;gap:12px;margin:6px 0 18px}
-body.v2 .v2-hero{position:relative;display:block;width:100%;height:min(62vw,330px);min-height:230px;border:0;padding:0;border-radius:var(--v2-r);overflow:hidden;background:#000;color:#fff;text-align:left;cursor:pointer;box-shadow:0 18px 40px -18px rgba(0,0,0,.55);isolation:isolate}
+body.v2 .v2-hero{position:relative;display:block;text-decoration:none;width:100%;height:min(62vw,330px);min-height:230px;border:0;padding:0;border-radius:var(--v2-r);overflow:hidden;background:#000;color:#fff;text-align:left;cursor:pointer;box-shadow:0 18px 40px -18px rgba(0,0,0,.55);isolation:isolate}
 body.v2 .v2-hero-art,body.v2 .v2-tile-art{position:absolute;inset:0;z-index:-1}
 body.v2 .v2-hero-art img,body.v2 .v2-tile-art img,body.v2 .v2-tile-art svg{width:100%;height:100%;object-fit:cover;display:block}
 body.v2 .v2-hero-art img{object-position:50% 70%;animation:v2drift 18s ease-in-out infinite alternate}
