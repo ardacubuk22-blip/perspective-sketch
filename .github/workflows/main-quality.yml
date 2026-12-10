@@ -1,0 +1,45 @@
+name: Main repository quality checks
+on:
+  push:
+    branches: ['dna04-learn-refinement-20261211']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify app in isolated local browser
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/ps-qa" playwright@1.51.1
+          "$RUNNER_TEMP/ps-qa/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/ps-qa/node_modules"
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ps-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node tests/master-plan.cjs
+          node tests/canvas-focus-v60.cjs
+          node tests/game-ui-v53.cjs
+          node tests/game-design-gd02.cjs
+          node tests/entry-dna02.cjs
+          node tests/offline-shell-gp04.cjs
+          node tests/product-tree-dna01.cjs
+          node tests/entry-dna02-browser.cjs
+          node tests/product-tree-dna01-browser.cjs
+          node tests/game-design-gd02-browser.cjs
+          node tests/learn-dna04-browser.cjs
+          node tests/art-direction-cd01-browser.cjs
+          node tests/canvas-focus-v60-browser.cjs
+      - name: Save QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-qa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qa-output/
+          if-no-files-found: warn

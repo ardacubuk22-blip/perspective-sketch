@@ -1,0 +1,8 @@
+# DNA-04 — Learn visual hierarchy
+
+
+## DNA-04 — Learn hierarchy / main repository only (2026-12-11)
+DNA-02 production Pages run 48649435858 succeeded. DNA-03 final isolated CI 48647051904 passed 36 scripted paths; four and five tabs tied on taps. Decision: keep five tabs, retain direct Play, do not ship trial. Owner delegated design and requested no separate beta updates. New work stays in main repository, isolated local-browser CI before merge; no separate Pages preview. Adult Learn prioritizes Foundation/next lesson; optional skill practice stays one tap away, with shorter labels, course map and original progress. Child unchanged. No new geometry, data or features. Human/stylus acceptance remains open.
+
+References verified from official documentation: Duolingo https://duolingotest.zendesk.com/hc/en-us/articles/6448984613773-Guide-to-understanding-Duolingo-s-learning-path (clear next lesson), Procreate https://help.procreate.com/procreate/handbook/interface-gestures/interface (minimal interface), Khan Academy Kids https://khankids.zendesk.com/hc/en-us/articles/360048828572-Learn-more-about-the-Learning-Path (guided progression). Documentation references, not hands-on comparisons. Keep child layout unchanged in this cycle. No claim of improved learning or top-three rank.
+Gate: compare word counts with DNA-01 baseline 66 adult Learn words (same viewport/fixture caveats), actual Foundation and Academy navigation, completed-foundation state, roadmap, child regression and three viewports. New CI is read-only, local test server, external requests blocked by browser tests, no Pages deployment. Merge only after passing applicable tests; physical QA remains separate.
