@@ -1,4 +1,4 @@
-// Authored by ChatGPT (Technical Director). Source: perspective-sketch-beta@38aed86 first-stroke/first-stroke-guided.mjs, contract v0.2. Copied unchanged.
+// Authored by ChatGPT (Technical Director). Source: perspective-sketch-beta@c4182dc first-stroke/first-stroke-guided.mjs. Copied unchanged below this line.
 // Proposed guided-only assessment; no UI, DOM or network dependencies.
 export function assessGuided({viewport,guide,pointerType,points}) {
   const eps=1e-9, xy=p=>[p.x*viewport.widthCss,p.y*viewport.heightCss];

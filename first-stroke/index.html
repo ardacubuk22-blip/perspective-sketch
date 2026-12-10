@@ -6,51 +6,62 @@
 <meta name="theme-color" content="#0E100E">
 <title>First Stroke · Perspective Sketch</title>
 <style>
-:root{--night:#0E100E;--ink:#F2F3EE;--muted:#A7AC9F;--lime:#C5EE55;--cyan:#7FE7FF;--mag:#FF6FC8;--sun:#FFD34D;--paper:#F3EFE6}
+:root{--night:#0E100E;--card:#1B1E1B;--ink:#F2F3EE;--muted:#A7AC9F;--lime:#C5EE55;--cyan:#7FE7FF;--paper:#F3EFE6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--night);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none}
-body{display:flex;flex-direction:column;height:100dvh;min-height:100%;user-select:none;-webkit-user-select:none}
-.top{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
-.ibtn{width:42px;height:42px;border-radius:50%;border:0;background:#1C1F1C;color:var(--ink);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+body{display:grid;grid-template-rows:auto 1fr auto auto;height:100dvh;min-height:100%;user-select:none;-webkit-user-select:none}
+.top{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 6px}
+.ibtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
 .ibtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .prog{flex:1;display:flex;gap:5px}
 .prog i{flex:1;height:6px;border-radius:3px;background:#262A25;overflow:hidden;position:relative}
 .prog i::after{content:"";position:absolute;inset:0;background:var(--lime);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .prog i.on::after{transform:scaleX(1)}
-.stagewrap{flex:1;min-height:0;display:grid;place-items:center;padding:4px 12px}
-#frame{position:relative;width:min(100%,calc((100dvh - 250px) * .75));aspect-ratio:3/4;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 60px -25px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)}
+.stagewrap{min-height:0;position:relative;padding:4px 12px}
+#frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;height:400px;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 60px -25px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)}
 #svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
-.cap{min-height:74px;padding:10px 22px 0;text-align:center}
-.cap b{display:block;font:800 clamp(22px,6vw,28px)/1.15 system-ui,sans-serif;letter-spacing:-.02em;transition:opacity .25s}
-.cap small{display:block;margin-top:6px;font:500 14px/1.3 system-ui,sans-serif;color:var(--muted);min-height:18px}
-.ctl{display:flex;gap:10px;justify-content:center;align-items:center;padding:8px 16px calc(14px + env(safe-area-inset-bottom));min-height:76px}
-.btn{border:0;border-radius:999px;padding:16px 26px;font:800 17px/1 system-ui,sans-serif;cursor:pointer}
+#svg:focus-visible,.btn:focus-visible,.ibtn:focus-visible,.choice:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.cap{padding:10px 22px 0;text-align:center;min-height:78px}
+.cap b{display:block;font:800 clamp(22px,6vw,28px)/1.15 system-ui,sans-serif;letter-spacing:-.02em}
+.cap small{display:block;margin-top:6px;font:500 15px/1.35 system-ui,sans-serif;color:var(--muted);min-height:20px}
+.ctl{display:flex;gap:10px;justify-content:center;align-items:center;padding:8px 16px calc(14px + env(safe-area-inset-bottom));min-height:80px}
+.btn{border:0;border-radius:999px;min-height:52px;padding:0 26px;font:800 17px/1 system-ui,sans-serif;cursor:pointer}
 .btn.go{background:var(--lime);color:#151815;min-width:180px;box-shadow:0 10px 24px -8px rgba(197,238,85,.5)}
-.btn.ghost{background:#1C1F1C;color:var(--ink)}
-.btn:active,.ibtn:active{transform:scale(.96)}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn:active,.ibtn:active,.choice:active{transform:scale(.97)}
 [hidden]{display:none!important}
-.end{position:absolute;inset:0;background:var(--night);display:grid;align-content:center;gap:14px;padding:18px}
-.end .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.end{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 30%,#1A1F18,#0E100E);display:grid;align-content:center;gap:12px;padding:16px}
+.end h2{margin:0;text-align:center;font:700 12px/1 system-ui;letter-spacing:.16em;color:var(--lime);text-transform:uppercase}
+.end .pair{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;align-items:end}
 .end .card{border-radius:16px;overflow:hidden;aspect-ratio:3/4;background:var(--paper);box-shadow:0 14px 30px -14px rgba(0,0,0,.8)}
 .end .card svg{width:100%;height:100%;display:block}
-.end .lbl{font:700 12px/1 system-ui,sans-serif;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;text-align:center;margin-top:6px}
+.end .lbl{font:700 11px/1 system-ui;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;text-align:center;margin-top:8px}
+.end .sweep{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.18) 50%,transparent 60%);transform:translateX(-100%);animation:sweep 1.4s .3s ease-out forwards}
+@keyframes sweep{to{transform:translateX(100%)}}
 .choices{display:grid;gap:10px}
-.choice{display:flex;align-items:center;gap:14px;border:0;border-radius:18px;background:#1C1F1C;color:var(--ink);padding:10px;text-align:left;cursor:pointer;font:800 19px/1.1 system-ui,sans-serif}
+.choice{display:flex;align-items:center;gap:14px;border:0;border-radius:18px;background:var(--card);color:var(--ink);padding:10px;text-align:left;cursor:pointer;font:800 19px/1.1 system-ui,sans-serif;min-height:84px}
 .choice svg{width:86px;height:64px;border-radius:12px;background:var(--paper);flex:0 0 auto}
-.choice small{display:block;font:500 13px/1.2 system-ui,sans-serif;color:var(--muted);margin-top:4px}
-.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#1C1F1C;color:var(--ink);padding:10px 16px;border-radius:999px;font:600 14px system-ui;opacity:0;transition:opacity .3s;pointer-events:none}
+.choice small{display:block;font:500 13px/1.25 system-ui;color:var(--muted);margin-top:4px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--card);color:var(--ink);padding:10px 16px;border-radius:999px;font:600 14px system-ui;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
+@media (orientation:landscape) and (max-height:560px){
+ body{grid-template-columns:1fr minmax(230px,38%);grid-template-rows:auto 1fr auto}
+ .top{grid-column:1/3}
+ .stagewrap{grid-row:2/4;padding:4px 8px 10px 14px}
+ .cap{grid-column:2;grid-row:2;align-self:end;text-align:left;padding:0 18px}
+ .ctl{grid-column:2;grid-row:3;justify-content:flex-start;padding:8px 18px calc(12px + env(safe-area-inset-bottom))}
+}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style>
 </head>
 <body>
 <div class="top">
-  <button class="ibtn" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <div class="prog" id="prog" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <button class="ibtn" id="close" aria-label="Close lesson"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="prog" id="prog" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <button class="ibtn" id="mute" aria-label="Sound on" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
 </div>
 <div class="stagewrap"><div id="frame">
-  <svg id="svg" viewBox="0 0 750 1000" role="img" aria-label="Drawing stage"></svg>
+  <svg id="svg" viewBox="0 0 750 1000" role="img" aria-label="Drawing stage" tabindex="0"></svg>
   <div class="end" id="end" hidden></div>
 </div></div>
 <div class="cap" aria-live="polite"><b id="capB"></b><small id="capS"></small></div>
@@ -58,7 +69,10 @@ body{display:flex;flex-direction:column;height:100dvh;min-height:100%;user-selec
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module">
-import { assessGuided } from './first-stroke-guided.mjs';
+/* Logic: ChatGPT's modules, unchanged. Visual layer, sound, input adapter: Claude. */
+import { assessGuided } from './first-stroke-guided-v03.mjs';
+import { assessRoad } from './first-stroke-road.mjs';
+import { createFirstStroke } from './first-stroke-state.mjs';
 
 /* ================= Projection: one-point, eye height 2.2 m, VP at (375,420) in a 750×1000 frame ================= */
 const VPX = 375, HOR = 420, EYE = 2.2, F = 1000;
@@ -72,8 +86,13 @@ const svg = $('svg');
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
 const pts = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const ease = t => 1 - Math.pow(1 - t, 3);
 
-/* ================= Sound: synthesised, no files; silent until the first touch ================= */
+/* Adapter policy (proposal for road v0.4, see STUDIO_ROOM): ink beyond the vanishing point is ignored for S6 assessment only.
+   Aiming AT the green point and overshooting by a fingertip is the natural gesture; raw ink is still drawn unchanged. */
+const TRIM_OVERSHOOT = true;
+
+/* ================= Sound: synthesised, silent until the first touch ================= */
 const Sound = (() => {
   let ctx = null, muted = false, scratch = null;
   try { muted = localStorage.getItem('psfs-muted') === '1'; } catch (_) {}
@@ -84,7 +103,7 @@ const Sound = (() => {
     o.connect(a).connect(ctx.destination); o.start(t); o.stop(t + d + .05);
   };
   const noise = (d, filt, fq, g) => {
-    if (!ctx || muted) return; const n = ctx.createBuffer(1, ctx.sampleRate * d, ctx.sampleRate), c = n.getChannelData(0);
+    if (!ctx || muted) return; const n = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * d), ctx.sampleRate), c = n.getChannelData(0);
     for (let i = 0; i < c.length; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / c.length);
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), a = ctx.createGain(); s.buffer = n; f.type = filt; f.frequency.value = fq; a.gain.value = g;
     s.connect(f).connect(a).connect(ctx.destination); s.start();
@@ -94,114 +113,115 @@ const Sound = (() => {
   return {
     unlock, get muted() { return muted; },
     toggle() { muted = !muted; try { localStorage.setItem('psfs-muted', muted ? '1' : '0'); } catch (_) {} if (muted) this.scratchStop(); return muted; },
-    intro() { tone(196, 0, 2.2, .04); tone(293.66, .05, 2.2, .03); },
     scratchStart() {
       if (!ctx || muted || scratch) return; const n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), c = n.getChannelData(0);
       for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1;
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), a = ctx.createGain(); s.buffer = n; s.loop = true; f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = .8; a.gain.value = 0;
       s.connect(f).connect(a).connect(ctx.destination); s.start(); scratch = { s, a, f };
     },
-    scratchSpeed(v) { if (!scratch) return; const t = ctx.currentTime, g = Math.min(.09, v * .00009); scratch.a.gain.setTargetAtTime(g, t, .02); scratch.f.frequency.setTargetAtTime(2400 + Math.min(2600, v * 2), t, .05); },
+    scratchSpeed(v) { if (!scratch) return; const t = ctx.currentTime; scratch.a.gain.setTargetAtTime(Math.min(.09, v * .00009), t, .02); scratch.f.frequency.setTargetAtTime(2400 + Math.min(2600, v * 2), t, .05); },
     scratchStop() { if (!scratch) return; const s = scratch; scratch = null; try { s.a.gain.setTargetAtTime(0, ctx.currentTime, .03); s.s.stop(ctx.currentTime + .15); } catch (_) {} },
     tick() { tone(1568, 0, .09, .05, 'triangle'); },
-    vp() { chime(783.99, 0, .09); chime(1174.66, .09, .06); },
-    note(i) { chime(C[i % C.length], 0, .05); },
-    rustle() { noise(.45, 'highpass', 1800, .12); },
+    vp() { chime(783.99, 0, .09); chime(1174.66, .09, .06); tone(98, 0, 1.4, .05); },
+    note(i) { chime(C[i % C.length], 0, .045); },
+    rustle() { noise(.5, 'highpass', 1800, .12); },
+    sweep() { noise(1.3, 'bandpass', 900, .05); },
     success() { chime(523.25, 0); chime(659.25, .1); chime(783.99, .2); chime(1046.5, .32, .05); },
     motif() { chime(659.25, 0, .05); chime(783.99, .14, .05); chime(1046.5, .28, .06); },
   };
 })();
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} };
 
-/* ================= Event bus: contract v0.2 envelope ================= */
-const LOG = window.FS_LOG = [];
-let state = null, stateId = null, entries = 0;
-const listeners = {};
-function emit(type, source, payload) {
-  const ev = { version: '0.2', type, source, state, stateId, payload };
-  LOG.push(ev); (listeners[type] || []).forEach(f => f(ev)); return ev;
+/* ================= Logic: ChatGPT's controller is the single source of truth ================= */
+const C = createFirstStroke();
+let snap = C.snapshot();
+const LOG = window.FS_LOG = [];       // public events, contract v0.2
+const REJECT = window.FS_REJECT = []; // controller rejections, for debugging and tests
+function emit(type, source, payload, at = snap) { const ev = { version: '0.2', type, source, state: at.state, stateId: at.stateId, payload }; LOG.push(ev); return ev; }
+function act(action) {
+  const before = snap, r = C.dispatch({ ...action, stateId: before.stateId });
+  if (!r.ok) { REJECT.push({ action: action.type, reason: r.reason, state: before.state }); return r; }
+  snap = C.snapshot();
+  if (snap.stateId !== before.stateId) enter(before);
+  return r;
 }
-const on = (t, f) => (listeners[t] = listeners[t] || []).push(f);
 
-/* ================= Scene: an Istanbul lane with wooden houses and cumba bay windows ================= */
+/* ================= Scene: an Istanbul lane, wooden houses with cumba bay windows ================= */
 const PAL = ['#D9A441', '#C8553D', '#8AA67E', '#7FA7C9', '#E8D9B5', '#D98E8E', '#8E3B46', '#B9C9A0'];
 const LEFT = [[3.0, 9, 9], [9, 15, 7.5], [15, 22, 10], [22, 30, 8], [30, 42, 9.5], [42, 60, 7], [60, 95, 8]];
 const RIGHT = [[3.0, 7, 8], [7, 14, 10], [14, 20, 7.5], [20, 28, 9], [28, 38, 8], [38, 55, 9], [55, 95, 7]];
 const CUMBA = { L: [[10.2, 2.8], [23, 3.2], [43, 3.4]], R: [[7.8, 2.8], [21, 3.4], [39.5, 3.6]] };
 const LAMPS = [10, 17, 26, 37, 52];
-const W = 2.2, ROAD = 1.0, Zn = 3.0, Zf = 95;
-const prims = []; // world-space primitives shared by the painted and pencil renderings
-
-function wallQuad(X, h0, h1, z0, z1) { return [P(X, h0, z0), P(X, h1, z0), P(X, h1, z1), P(X, h0, z1)]; }
-function buildScenePrims() {
+const W = 2.2, ROAD = 1.0, Zn = 3.0;
+const prims = [];
+const wallQuad = (X, h0, h1, z0, z1) => [P(X, h0, z0), P(X, h1, z0), P(X, h1, z1), P(X, h0, z1)];
+(function build() {
   seed = 11; let ci = 0;
   for (const [side, rows] of [['L', LEFT], ['R', RIGHT]]) {
     const sx = side === 'L' ? -1 : 1, X = sx * W; let hPrev = 0;
     rows.forEach(([z0, z1, h], i) => {
       const col = PAL[(ci++ * 3 + (side === 'R' ? 2 : 0)) % PAL.length];
-      if (h > hPrev && i > 0) prims.push({ k: 'end', side, col, q: [P(X, hPrev, z0), P(X, h, z0), P(sx * 5, h, z0), P(sx * 5, hPrev, z0)] });
-      prims.push({ k: 'wall', side, col, z0, z1, h, q: wallQuad(X, 0, h, z0, z1) });
+      if (h > hPrev && i > 0) prims.push({ k: 'end', side, col, z0, q: [P(X, hPrev, z0), P(X, h, z0), P(sx * 5, h, z0), P(sx * 5, hPrev, z0)] });
+      prims.push({ k: 'wall', side, col, z0, z1, h, X, q: wallQuad(X, 0, h, z0, z1) });
       prims.push({ k: 'eave', side, q: wallQuad(X, h - .35, h, z0, z1) });
-      // windows: shop floor + upper floors, 1.0 m wide, every 2.3 m
       const floors = [[.6, 2.3, 'shop'], [3.4, 5.0], [6.2, 7.7]].filter(f => f[1] < h - .6);
-      for (let z = z0 + .7; z + 1 < z1 - .4; z += 2.3) for (const [a, b, kind] of floors) {
-        const lit = rnd() < (kind ? .35 : .55);
-        prims.push({ k: 'win', side, lit, shop: !!kind, q: wallQuad(X, a, b, z, z + 1.0) });
-      }
-      prims.push({ k: 'vert', side, a: [X, 0, z0], b: [X, h, z0] });
+      for (let z = z0 + .7; z + 1 < z1 - .4; z += 2.3) for (const [a, b, kind] of floors) prims.push({ k: 'win', side, lit: rnd() < (kind ? .35 : .55), shop: !!kind, q: wallQuad(X, a, b, z, z + 1.0) });
       hPrev = h;
     });
-    // cumba bay windows: boxes projecting 0.7 m into the lane at the first floor
     for (const [z0, d] of CUMBA[side]) {
       const Xi = sx * W, Xo = sx * (W - .7), h0 = 3.1, h1 = 6.1, z1 = z0 + d;
-      prims.push({ k: 'cumba', side, under: [P(Xi, h0, z0), P(Xo, h0, z0), P(Xo, h0, z1), P(Xi, h0, z1)],
+      prims.push({ k: 'cumba', side, z0, z1, under: [P(Xi, h0, z0), P(Xo, h0, z0), P(Xo, h0, z1), P(Xi, h0, z1)],
         front: [P(Xi, h0, z0), P(Xo, h0, z0), P(Xo, h1, z0), P(Xi, h1, z0)], face: wallQuad(Xo, h0, h1, z0, z1),
-        wins: [0, 1, 2].map(j => wallQuad(Xo, 3.7, 5.5, z0 + .3 + j * (d - .6) / 3 + .08, z0 + .3 + (j + 1) * (d - .6) / 3 - .08)), edges: [[Xo, h0, z0], [Xo, h1, z0]] });
+        wins: [0, 1, 2].map(j => wallQuad(Xo, 3.7, 5.5, z0 + .3 + j * (d - .6) / 3 + .08, z0 + .3 + (j + 1) * (d - .6) / 3 - .08)) });
     }
   }
-}
-buildScenePrims();
+})();
+
+/* Families derived from real edges: [start, end] of an actual edge in world space. Its ray to the VP is drawn separately and dimmer. */
+const FAM_DEPTH = [
+  [[-ROAD, 0, 3.8], [-ROAD, 0, 60]], [[ROAD, 0, 3.8], [ROAD, 0, 60]],
+  [[-W, 0, 3.4], [-W, 0, 60]], [[W, 0, 3.4], [W, 0, 55]],
+  ...[1, 2, 3].map(i => { const [z0, z1, h] = LEFT[i]; return [[-W, h, z0], [-W, h, z1]]; }),
+  ...[1, 3].map(i => { const [z0, z1, h] = RIGHT[i]; return [[W, h, z0], [W, h, z1]]; }),
+  ...CUMBA.L.slice(0, 1).map(([z0, d]) => [[-(W - .7), 6.1, z0], [-(W - .7), 6.1, z0 + d]]),
+  ...CUMBA.R.slice(0, 1).map(([z0, d]) => [[W - .7, 3.1, z0], [W - .7, 3.1, z0 + d]]),
+];
+const FAM_VERT = [...LEFT.slice(1, 5).map(([z0, , h]) => [[-W, 0, z0], [-W, h, z0]]), ...RIGHT.slice(1, 5).map(([z0, , h]) => [[W, 0, z0], [W, h, z0]]), ...LAMPS.slice(0, 3).map(z => [[1.6, 0, z], [1.6, 4.2, z]])];
 
 function drawPainted(g) {
   const d = el('defs', {}, g);
-  const sky = el('linearGradient', { id: 'sky', x1: 0, y1: 0, x2: 0, y2: 1 }, d);
-  [['0', '#1B2547'], ['.55', '#6C4E7A'], ['.85', '#F08A4B'], ['1', '#FFD08A']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, sky));
-  const sun = el('radialGradient', { id: 'sun' }, d); [['0', '#FFF3C4', 1], ['.25', '#FFD08A', .9], ['1', '#FFD08A', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, sun));
-  const road = el('linearGradient', { id: 'road', x1: 0, y1: 1, x2: 0, y2: 0 }, d); [['0', '#4C4744'], ['1', '#8E7A6A']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, road));
-  const shade = el('linearGradient', { id: 'shade', x1: 0, y1: 0, x2: 0, y2: 1 }, d); [['0', '#000', .05], ['1', '#000', .35]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, shade));
+  const grad = (id, stops, attrs) => { const x = el(attrs.r ? 'radialGradient' : 'linearGradient', { id, ...attrs }, d); stops.forEach(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, x)); };
+  grad('sky', [['0', '#16203F'], ['.5', '#5E4A78'], ['.82', '#EE8A4D'], ['1', '#FFD38E']], { x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad('sun', [['0', '#FFF6D6'], ['.22', '#FFD08A', .9], ['1', '#FFD08A', 0]], { r: '50%' });
+  grad('road', [['0', '#433E3B'], ['1', '#9A8270']], { x1: 0, y1: 1, x2: 0, y2: 0 });
+  grad('shade', [['0', '#000', .02], ['1', '#000', .38]], { x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad('warm', [['0', '#FFB35C', 0], ['1', '#FFB35C', .22]], { x1: 0, y1: 0, x2: 0, y2: 1 });
   el('rect', { width: 750, height: HOR + 2, fill: 'url(#sky)' }, g);
-  el('circle', { cx: VPX, cy: HOR - 14, r: 190, fill: 'url(#sun)' }, g);
-  el('path', { d: `M250 ${HOR} Q330 ${HOR - 26} 375 ${HOR - 20} T520 ${HOR} Z`, fill: '#5D6E8C', opacity: .7 }, g);
-  // ground: sidewalks and the lane, all edges heading to the VP
-  el('polygon', { points: pts([P(-W, 0, Zn), P(-ROAD, 0, Zn), VP, VP]), fill: '#A89C8E' }, g);
-  el('polygon', { points: pts([P(W, 0, Zn), P(ROAD, 0, Zn), VP, VP]), fill: '#A89C8E' }, g);
+  el('circle', { cx: VPX, cy: HOR - 12, r: 200, fill: 'url(#sun)' }, g);
+  el('path', { d: `M240 ${HOR} Q330 ${HOR - 28} 375 ${HOR - 22} T530 ${HOR} Z`, fill: '#5D6E8C', opacity: .7 }, g);
+  el('polygon', { points: pts([P(-W, 0, Zn), P(-ROAD, 0, Zn), VP]), fill: '#A89C8E' }, g);
+  el('polygon', { points: pts([P(W, 0, Zn), P(ROAD, 0, Zn), VP]), fill: '#A89C8E' }, g);
   el('polygon', { points: pts([P(-ROAD, 0, Zn), P(ROAD, 0, Zn), VP]), fill: 'url(#road)' }, g);
   for (let z = 3.6; z < 70; z *= 1.075) el('line', { x1: P(-ROAD, 0, z)[0], y1: P(0, 0, z)[1], x2: P(ROAD, 0, z)[0], y2: P(0, 0, z)[1], stroke: '#2F2B29', 'stroke-width': Math.max(.4, 9 / z), opacity: .55 }, g);
   for (const x of [-.5, 0, .5]) { const a = P(x, 0, Zn); el('line', { x1: a[0], y1: a[1], x2: VPX, y2: HOR, stroke: '#2F2B29', 'stroke-width': 1.2, opacity: .25 }, g); }
-  // walls: far to near, both sides
-  const order = prims.filter(p => p.k !== 'vert').map(p => ({ p, z: p.z0 ?? (p.under ? 999 : 0) }));
-  const byDepth = (a, b) => (b.p.z1 ?? 0) - (a.p.z1 ?? 0);
-  const walls = prims.filter(p => p.k === 'wall' || p.k === 'end').sort((a, b) => (b.z0 ?? 0) - (a.z0 ?? 0));
-  for (const w of walls) { el('polygon', { points: pts(w.q), fill: w.col }, g); if (w.k === 'end') el('polygon', { points: pts(w.q), fill: '#000', opacity: .28 }, g); else el('polygon', { points: pts(w.q), fill: 'url(#shade)' }, g); }
+  el('polygon', { points: pts([P(-ROAD, 0, Zn), P(ROAD, 0, Zn), VP]), fill: 'url(#warm)' }, g);
+  const walls = prims.filter(p => p.k === 'wall' || p.k === 'end').sort((a, b) => b.z0 - a.z0);
+  for (const w of walls) { el('polygon', { points: pts(w.q), fill: w.col }, g); el('polygon', { points: pts(w.q), fill: w.k === 'end' ? '#000' : 'url(#shade)', opacity: w.k === 'end' ? .28 : 1 }, g); }
   for (const e of prims.filter(p => p.k === 'eave')) el('polygon', { points: pts(e.q), fill: '#3A2A24', opacity: .75 }, g);
   for (const w of prims.filter(p => p.k === 'win')) el('polygon', { points: pts(w.q), fill: w.shop ? (w.lit ? '#FFC874' : '#3E4C5C') : (w.lit ? '#FFD98A' : '#33465A'), stroke: '#2A211D', 'stroke-width': .8 }, g);
-  for (const c of prims.filter(p => p.k === 'cumba').sort((a, b) => b.under[0][1] - a.under[0][1])) {
-    el('polygon', { points: pts(c.under), fill: '#3A2A24' }, g);
-    el('polygon', { points: pts(c.face), fill: '#E9DEC7' }, g);
-    el('polygon', { points: pts(c.front), fill: '#CDBF9F' }, g);
+  for (const c of prims.filter(p => p.k === 'cumba').sort((a, b) => b.z0 - a.z0)) {
+    el('polygon', { points: pts(c.under), fill: '#3A2A24' }, g); el('polygon', { points: pts(c.face), fill: '#E9DEC7' }, g); el('polygon', { points: pts(c.front), fill: '#CDBF9F' }, g);
     c.wins.forEach(q => el('polygon', { points: pts(q), fill: '#FFDB91', stroke: '#5A4636', 'stroke-width': 1 }, g));
   }
-  // lamp posts on the right pavement
   for (const z of [...LAMPS].reverse()) {
-    const a = P(1.6, 0, z), b = P(1.6, 4.2, z), c = P(1.15, 4.2, z), r = Math.min(46, 600 / z);
+    const a = P(1.6, 0, z), b = P(1.6, 4.2, z), c = P(1.15, 4.2, z), r = Math.min(46, 600 / z), ly = c[1] + 60 / z;
     el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#222', 'stroke-width': Math.max(1, 110 / z) }, g);
     el('line', { x1: b[0], y1: b[1], x2: c[0], y2: c[1], stroke: '#222', 'stroke-width': Math.max(.8, 70 / z) }, g);
-    el('circle', { cx: c[0], cy: c[1] + 6 * 10 / z, r: r * .9, fill: '#FFE6A8', opacity: .22 }, g);
-    el('circle', { cx: c[0], cy: c[1] + 6 * 10 / z, r: r * .25, fill: '#FFF4D0' }, g);
+    el('circle', { cx: c[0], cy: ly, r: r * .9, fill: '#FFE6A8', opacity: .22 }, g);
+    el('circle', { cx: c[0], cy: ly, r: r * .25, fill: '#FFF4D0' }, g);
   }
-  el('rect', { width: 750, height: 1000, fill: 'url(#shade)', opacity: .35 }, g);
+  el('rect', { width: 750, height: 1000, fill: 'url(#shade)', opacity: .3 }, g);
 }
-
 function drawPencil(g) {
   const d = el('defs', {}, g);
   const f = el('filter', { id: 'rough', x: '-2%', y: '-2%', width: '104%', height: '104%' }, d);
@@ -216,59 +236,70 @@ function drawPencil(g) {
   prims.filter(p => p.k === 'wall' || p.k === 'end').forEach(w => Q(w.q, w.z0 < 20 ? 1.8 : 1.2));
   prims.filter(p => p.k === 'win').forEach(w => Q(w.q, 1, .55));
   prims.filter(p => p.k === 'cumba').forEach(c => { Q(c.face, 1.6); Q(c.front, 1.6); Q(c.under, 1.2); c.wins.forEach(q => Q(q, .9, .6));
-    for (let i = 1; i < 6; i++) { const t = i / 6; const a = c.under[0], b = c.under[1], e = c.under[3]; L([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t], [b[0] + (c.under[2][0] - b[0]) * t, b[1] + (c.under[2][1] - b[1]) * t], .7, .4); } });
+    for (let i = 1; i < 6; i++) { const t = i / 6, a = c.under[0], b = c.under[1], e = c.under[3], f2 = c.under[2]; L([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t], [b[0] + (f2[0] - b[0]) * t, b[1] + (f2[1] - b[1]) * t], .7, .4); } });
   for (const z of LAMPS) { L(P(1.6, 0, z), P(1.6, 4.2, z), 1.4); L(P(1.6, 4.2, z), P(1.15, 4.2, z), 1.2); }
   L([0, HOR], [750, HOR], .8, .4);
+  el('text', { x: 712, y: 978, 'text-anchor': 'end', 'font-family': 'system-ui', 'font-size': 18, fill: '#2B2A28', opacity: .55 }, g).textContent = 'Istanbul · Lane 01';
 }
-
-/* line families for the "understand" state */
-const FAM_DEPTH = [[-ROAD, 0, 3.8], [ROAD, 0, 3.8], [-W, 0, 3.0], [W, 0, 3.0], [-W, 9, 9], [W, 10, 14], [-W, 10, 22], [W, 9, 28], [-(W - .7), 6.1, 10.2], [W - .7, 3.1, 7.8]];
-const FAM_VERT = [...LEFT.slice(1, 5).map(([z0, , h]) => [[-W, 0, z0], [-W, h, z0]]), ...RIGHT.slice(1, 5).map(([z0, , h]) => [[W, 0, z0], [W, h, z0]]), ...LAMPS.slice(0, 4).map(z => [[1.6, 0, z], [1.6, 4.2, z]])];
 
 /* ================= Stage layers (bottom → top) ================= */
 const defs = el('defs', {}, svg);
 const glow = el('filter', { id: 'glow', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
 el('feGaussianBlur', { stdDeviation: 4, result: 'b' }, glow); const mg = el('feMerge', {}, glow); el('feMergeNode', { in: 'b' }, mg); el('feMergeNode', { in: 'SourceGraphic' }, mg);
+const bloom = el('radialGradient', { id: 'bloom' }, defs); [['0', '#E9FFB0', .95], ['.3', '#C5EE55', .45], ['1', '#C5EE55', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, bloom));
+const paperTex = el('filter', { id: 'paper' }, defs);
+el('feTurbulence', { type: 'fractalNoise', baseFrequency: '.75', numOctaves: 3, seed: 9, result: 't' }, paperTex);
+el('feColorMatrix', { type: 'matrix', values: '0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .42  0 0 0 .09 0' }, paperTex);
+const wipe = el('clipPath', { id: 'wipe' }, defs); const wipeRect = el('rect', { x: 0, y: 0, width: 750, height: 0 }, wipe);
 const L_PHOTO = el('g', { id: 'photo' }, svg); drawPainted(L_PHOTO);
-const L_PAPER = el('rect', { width: 750, height: 1000, fill: '#F3EFE6', opacity: 0 }, svg);
-const L_PENCIL = el('g', { id: 'pencil', opacity: 0 }, svg); drawPencil(L_PENCIL);
+const L_REVEAL = el('g', { id: 'reveal', 'clip-path': 'url(#wipe)' }, svg);
+el('rect', { width: 750, height: 1000, fill: '#F3EFE6' }, L_REVEAL); el('rect', { width: 750, height: 1000, filter: 'url(#paper)' }, L_REVEAL);
+drawPencil(el('g', {}, L_REVEAL));
+const L_SCAN = el('g', { opacity: 0 }, svg);
+const scanLine = el('rect', { x: 0, y: -3, width: 750, height: 6, fill: '#C5EE55', filter: 'url(#glow)' }, L_SCAN);
 const L_FAM = el('g', { id: 'families' }, svg);
 const L_GHOST = el('g', { id: 'ghost' }, svg);
-const L_SCEN = el('g', { id: 'scenery' }, svg);
 const L_EXT = el('g', { id: 'ext' }, svg);
 const L_INK = el('g', { id: 'ink' }, svg);
 const L_UI = el('g', { id: 'ui' }, svg);
-const L_S6 = el('g', { id: 's6', opacity: 0 }, svg);
+const L_S6 = el('g', { id: 's6', display: 'none' }, svg);
 
-/* Guides: both road edges, from just inside the frame to 60% of the way to the VP. */
-const edge = X => { const a = P(X, 0, 1000 * EYE / (1000 - HOR)); return a; };
-const guideOf = X => { const a = edge(X), t0 = .03, t1 = .6; return [[a[0] + (VPX - a[0]) * t0, a[1] + (HOR - a[1]) * t0], [a[0] + (VPX - a[0]) * t1, a[1] + (HOR - a[1]) * t1]]; };
+const edgeAtBottom = X => P(X, 0, F * EYE / (1000 - HOR));
+const guideOf = X => { const a = edgeAtBottom(X), t0 = .03, t1 = .6; return [[a[0] + (VPX - a[0]) * t0, a[1] + (HOR - a[1]) * t0], [a[0] + (VPX - a[0]) * t1, a[1] + (HOR - a[1]) * t1]]; };
 const GUIDES = { left: guideOf(-ROAD), right: guideOf(ROAD) };
 const norm = p => ({ x: p[0] / 750, y: p[1] / 1000 });
 
-/* ================= Helpers ================= */
-const anims = new Set();
+/* ================= Animation & timers: every frame is guarded by the state entry; leaving a state finalises ================= */
+const live = new Set();
 function animate(ms, fn, done) {
-  const t0 = performance.now(), sid = stateId; let id;
-  const step = now => { const t = Math.min(1, (now - t0) / Math.max(1, dur(ms))); fn(t); if (t < 1) { id = requestAnimationFrame(step); } else { anims.delete(id); done && sid === stateId && done(); } };
-  id = requestAnimationFrame(step); anims.add(id); return id;
+  const a = { fn, sid: snap.stateId, id: 0, t0: performance.now(), ms: Math.max(1, dur(ms)) };
+  const step = now => {
+    if (a.sid !== snap.stateId) return;                // stale frame: never mutate after a transition
+    const t = Math.min(1, (now - a.t0) / a.ms); fn(t);
+    if (t < 1) a.id = requestAnimationFrame(step);      // always track the latest frame id
+    else { live.delete(a); done && done(); }
+  };
+  a.id = requestAnimationFrame(step); live.add(a); return a;
 }
-const ease = t => 1 - Math.pow(1 - t, 3);
-const clearAnims = () => { anims.forEach(cancelAnimationFrame); anims.clear(); };
+function finaliseAnims() { for (const a of [...live]) { cancelAnimationFrame(a.id); live.delete(a); try { a.fn(1); } catch (_) {} } }
 const timers = new Set();
-const later = (ms, fn) => { const sid = stateId; const h = setTimeout(() => { timers.delete(h); if (sid === stateId) fn(); }, dur(ms)); timers.add(h); return h; };
+const later = (ms, fn) => { const sid = snap.stateId; const h = setTimeout(() => { timers.delete(h); if (sid === snap.stateId) fn(); }, dur(ms)); timers.add(h); return h; };
 const clearTimers = () => { timers.forEach(clearTimeout); timers.clear(); };
 function growLine(g, a, b, attrs, ms, done) {
   const l = el('line', { x1: a[0], y1: a[1], x2: a[0], y2: a[1], ...attrs }, g);
   animate(ms, t => { const e = ease(t); l.setAttribute('x2', a[0] + (b[0] - a[0]) * e); l.setAttribute('y2', a[1] + (b[1] - a[1]) * e); }, done); return l;
 }
+
+/* ================= Chrome ================= */
 function caption(b, s = '') { $('capB').textContent = b; $('capS').textContent = s; }
-function controls(list) {
-  const c = $('ctl'); c.innerHTML = '';
-  for (const [label, cls, fn, aria] of list) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; if (aria) b.setAttribute('aria-label', aria); b.onclick = () => { Sound.unlock(); fn(); }; c.appendChild(b); }
+function controls(list, focusPrimary = true) {
+  const c = $('ctl'); c.innerHTML = ''; let primary = null;
+  for (const [label, cls, fn, aria] of list) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; if (aria) b.setAttribute('aria-label', aria); b.onclick = () => { Sound.unlock(); fn(); }; c.appendChild(b); if (cls === 'go') primary = b; }
+  if (focusPrimary && primary && document.activeElement && document.activeElement !== document.body) primary.focus({ preventScroll: true });
 }
-function progress(n) { [...$('prog').children].forEach((i, k) => i.classList.toggle('on', k < n)); }
+function progress(n) { [...$('prog').children].forEach((i, k) => i.classList.toggle('on', k < n)); $('prog').setAttribute('aria-valuenow', n); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 1600); }
+function stageLabel(t) { svg.setAttribute('aria-label', t); }
 const inkAttrs = { fill: 'none', stroke: '#E9FBFF', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', filter: 'url(#glow)' };
 function smoothPath(ps) {
   if (ps.length < 2) return ps.length ? `M${ps[0][0]} ${ps[0][1]} l.1 0` : '';
@@ -276,239 +307,300 @@ function smoothPath(ps) {
   for (let i = 1; i < ps.length - 1; i++) { const m = [(ps[i][0] + ps[i + 1][0]) / 2, (ps[i][1] + ps[i + 1][1]) / 2]; d += ` Q${ps[i][0].toFixed(1)} ${ps[i][1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`; }
   const l = ps[ps.length - 1]; return d + ` L${l[0].toFixed(1)} ${l[1].toFixed(1)}`;
 }
+/* The scorer needs the drawn content rect, never a letterboxed box: derive it from the viewBox scale. */
+const contentRect = () => { const r = svg.getBoundingClientRect(), k = Math.min(r.width / 750, r.height / 1000) || 1; return { widthCss: 750 * k, heightCss: 1000 * k }; };
+/* Keep the stage exactly 3:4 inside whatever space the layout gives it. */
+const frame = $('frame'), wrap = frame.parentElement;
+function fitFrame() { const cs = getComputedStyle(wrap), w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); const k = Math.max(40, Math.min(w / 3, h / 4)); frame.style.width = (3 * k) + 'px'; frame.style.height = (4 * k) + 'px'; }
+new ResizeObserver(fitFrame).observe(wrap); fitFrame();
 
-/* ================= Pointer input → stroke events (raw points; rendering smooths, assessment never does) ================= */
-let input = null; // {target, onEnd}
+/* ================= Input adapter: one active pointer, raw samples, explicit cancel ================= */
+let input = null;
 let stroke = null, strokeN = 0;
+const ptype = t => ['touch', 'pen', 'mouse'].includes(t) ? t : 'unknown';
 function toView(e) { const m = svg.getScreenCTM().inverse(); const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [Math.max(0, Math.min(750, p.x)), Math.max(0, Math.min(1000, p.y))]; }
+function addSample(s, e) { const p = toView(e); const last = s.raw[s.raw.length - 1]; if (last && Math.abs(last[0] - p[0]) < .01 && Math.abs(last[1] - p[1]) < .01) return null; s.raw.push(p); const pt = { ...norm(p), tMs: Math.max(0, e.timeStamp - s.t0) }; s.pts.push(pt); return pt; }
 svg.addEventListener('pointerdown', e => {
   Sound.unlock();
-  if (state === 'S0') { emit('skip', 'visual', {}); return go('S1'); }
-  if (!input || stroke) return;
-  svg.setPointerCapture(e.pointerId);
-  const p = toView(e), pt = { ...norm(p), tMs: e.timeStamp };
-  stroke = { id: 'k' + (++strokeN), pointerType: ['touch', 'pen', 'mouse'].includes(e.pointerType) ? e.pointerType : 'unknown', raw: [p], pts: [pt], last: [p, e.timeStamp], el: el('path', { ...inkAttrs, d: smoothPath([p]) }, input.layer || L_INK) };
-  emit('stroke.start', 'logic', { strokeId: stroke.id, pointerType: stroke.pointerType, point: pt });
-  Sound.scratchStart();
+  if (snap.state === 'S0') { emit('skip', 'visual', {}); act({ type: 'skip' }); return; }
+  if (!input || stroke) return;                        // a second finger is ignored while one stroke is active
+  const id = 'k' + (++strokeN), pointerType = ptype(e.pointerType);
+  const r = act({ type: 'stroke.start', strokeId: id, pointerId: e.pointerId }); if (!r.ok) return;
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  stroke = { id, pointerId: e.pointerId, pointerType, raw: [], pts: [], t0: e.timeStamp, last: null, el: el('path', { ...inkAttrs, d: '' }, input.layer || L_INK) };
+  const pt = addSample(stroke, e); stroke.last = [stroke.raw[0], e.timeStamp]; stroke.el.setAttribute('d', smoothPath(stroke.raw));
+  emit('stroke.start', 'logic', { strokeId: id, pointerType, point: pt });
+  Sound.scratchStart(); e.preventDefault();
 });
 svg.addEventListener('pointermove', e => {
-  if (!stroke) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], batch = [];
-  for (const ce of (evs.length ? evs : [e])) { const p = toView(ce); stroke.raw.push(p); const pt = { ...norm(p), tMs: ce.timeStamp }; stroke.pts.push(pt); batch.push(pt); }
+  if (!stroke || e.pointerId !== stroke.pointerId) return;
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e], batch = [];
+  for (const ce of evs) { const pt = addSample(stroke, ce); if (pt) batch.push(pt); }
+  if (!batch.length) return;
   stroke.el.setAttribute('d', smoothPath(stroke.raw));
-  const [lp, lt] = stroke.last, p = stroke.raw[stroke.raw.length - 1], dt = Math.max(1, e.timeStamp - lt); Sound.scratchSpeed(Math.hypot(p[0] - lp[0], p[1] - lp[1]) / dt * 1000); stroke.last = [p, e.timeStamp];
+  const [lp, lt] = stroke.last, p = stroke.raw[stroke.raw.length - 1]; Sound.scratchSpeed(Math.hypot(p[0] - lp[0], p[1] - lp[1]) / Math.max(1, e.timeStamp - lt) * 1000); stroke.last = [p, e.timeStamp];
+  act({ type: 'stroke.move', strokeId: stroke.id, pointerId: stroke.pointerId });
   emit('stroke.move', 'logic', { strokeId: stroke.id, pointerType: stroke.pointerType, points: batch });
 });
-function endStroke(e, cancelled) {
-  if (!stroke) return; const s = stroke; stroke = null; Sound.scratchStop();
-  if (cancelled) { emit('stroke.cancel', 'logic', { strokeId: s.id }); s.el.remove(); return; }
-  emit('stroke.end', 'logic', { strokeId: s.id, pointerType: s.pointerType, point: s.pts[s.pts.length - 1] });
+svg.addEventListener('pointerup', e => {
+  if (!stroke || e.pointerId !== stroke.pointerId) return;
+  const s = stroke; const last = addSample(s, e) || s.pts[s.pts.length - 1];   // keep the final pointerup sample
+  s.el.setAttribute('d', smoothPath(s.raw)); stroke = null; Sound.scratchStop();
+  try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+  act({ type: 'stroke.end', strokeId: s.id, pointerId: s.pointerId });
+  emit('stroke.end', 'logic', { strokeId: s.id, pointerType: s.pointerType, point: last });
   input && input.onEnd(s);
+});
+function cancelStroke(reason) {
+  if (!stroke) return; const s = stroke; stroke = null; Sound.scratchStop();
+  try { svg.releasePointerCapture(s.pointerId); } catch (_) {}
+  act({ type: 'stroke.cancel', strokeId: s.id, pointerId: s.pointerId });
+  emit('stroke.cancel', 'logic', { strokeId: s.id, pointerType: s.pointerType, reason });
+  s.el.remove();
 }
-svg.addEventListener('pointerup', e => endStroke(e, false));
-svg.addEventListener('pointercancel', e => endStroke(e, true));
+svg.addEventListener('pointercancel', e => { if (stroke && e.pointerId === stroke.pointerId) cancelStroke('pointercancel'); });
+svg.addEventListener('lostpointercapture', e => { if (stroke && e.pointerId === stroke.pointerId) cancelStroke('lostcapture'); });
+let lastSize = contentRect();
+new ResizeObserver(() => { const r = contentRect(); if (Math.abs(r.widthCss - lastSize.widthCss) > 1 || Math.abs(r.heightCss - lastSize.heightCss) > 1) { lastSize = r; cancelStroke('resize'); } }).observe(svg);
 
-/* ================= States ================= */
-const STATES = {};
-function go(next) {
-  clearAnims(); clearTimers(); const prev = state; state = next; stateId = next + '-' + (++entries); input = null;
-  emit('state.enter', 'logic', { previous: prev }); progress({ S0: 0, S1: 1, S2: 2, S3: 3, S4: 4, S5: 5, S6: 6, S7: 7, S8: 7 }[next]);
-  STATES[next]();
+/* The controller must always receive a result for a pending stroke, even if a scorer throws. */
+function safeScore(fn) { try { return fn(); } catch (err) { console.warn('scorer error', err); return { verdict: 'hint', reason: 'short', angleDeg: null, coverage: null, coveredIntervals: [] }; } }
+function publishResult(strokeId, target, r) {
+  emit('assess.result', 'logic', { strokeId, target, verdict: r.verdict, angleDeg: r.angleDeg ?? null, coverage: r.coverage ?? null, reason: r.reason, coveredIntervals: r.coveredIntervals || [] });
 }
-on('anim.done', ev => { if (ev.stateId !== stateId) return; /* stale callbacks are ignored by design */ });
 
-STATES.S0 = () => {
-  caption('', 'Tap to start'); controls([]);
+/* ================= State rendering ================= */
+const RENDER = {};
+function enter(prev) {
+  finaliseAnims(); clearTimers(); cancelStroke('statechange'); input = null;
+  svg.querySelectorAll('.miss').forEach(n => n.remove());   // faded misses never outlive their state
+  emit('state.enter', 'logic', { previous: prev ? prev.state : null });
+  progress({ S0: 0, S1: 1, S2: 2, S3: 3, S4: 4, S5: 5, S6: 6, S7: 7, S8: 7 }[snap.state]);
+  RENDER[snap.state](prev);
+}
+
+RENDER.S0 = () => {
+  caption('', 'Tap the picture to begin'); controls([]); stageLabel('A sunset street in Istanbul. Tap, or press Enter, to begin.');
   L_PHOTO.style.opacity = 0; animate(900, t => L_PHOTO.style.opacity = ease(t));
   later(500, () => {
-    const [a, b] = GUIDES.left, full = [a[0] + (VPX - a[0]) * .95, a[1] + (HOR - a[1]) * .95];
-    const l = growLine(L_UI, [edge(-ROAD)[0], 1000], full, { stroke: '#7FE7FF', 'stroke-width': 5, 'stroke-linecap': 'round', filter: 'url(#glow)' }, 1300, () => {
-      animate(500, t => l.setAttribute('opacity', 1 - t), () => { l.remove(); emit('anim.done', 'visual', { animationId: 'intro' }); go('S1'); });
+    const [a] = GUIDES.left, full = [a[0] + (VPX - a[0]) * .95, a[1] + (HOR - a[1]) * .95];
+    const l = growLine(L_UI, [edgeAtBottom(-ROAD)[0], 1000], full, { stroke: '#7FE7FF', 'stroke-width': 5, 'stroke-linecap': 'round', filter: 'url(#glow)' }, 1300, () => {
+      animate(500, t => l.setAttribute('opacity', 1 - t), () => { l.remove(); emit('anim.done', 'visual', { animationId: 'intro' }); act({ type: 'anim.done', animationId: 'intro' }); });
     });
   });
 };
 
-function guided(target, next, cap, sub) {
+function guided(target, cap, sub) {
   const [a, b] = GUIDES[target];
-  caption(cap, sub);
+  caption(cap, sub); stageLabel(`Trace the ${target} edge of the road along the dotted line, or use "Trace it for me".`);
+  L_UI.innerHTML = '';
   const g = el('g', {}, L_GHOST);
   el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#FFFFFF', 'stroke-width': 4, 'stroke-dasharray': '2 14', 'stroke-linecap': 'round', opacity: .9 }, g);
-  const dot = el('circle', { cx: a[0], cy: a[1], r: 13, fill: '#C5EE55', filter: 'url(#glow)' }, g);
+  el('circle', { cx: a[0], cy: a[1], r: 13, fill: '#C5EE55', filter: 'url(#glow)' }, g);
   const ring = el('circle', { cx: a[0], cy: a[1], r: 13, fill: 'none', stroke: '#C5EE55', 'stroke-width': 3 }, g);
   if (!RM) (function pulse() { animate(1100, t => { ring.setAttribute('r', 13 + 22 * t); ring.setAttribute('opacity', 1 - t); }, pulse); })();
-  controls([['Trace it for me', 'ghost', () => assist()]]);
   let tries = 0;
-  const vp = svg.getBoundingClientRect();
-  input = { onEnd(s) { judge(s, false); } };
-  function judge(s, assisted) {
-    const r = assessGuided({ viewport: { widthCss: vp.width || 750, heightCss: vp.height || 1000 }, guide: [norm(a), norm(b)].map(p => ({ ...p, tMs: 0 })), pointerType: s.pointerType, points: s.pts });
-    emit('assess.result', 'logic', { strokeId: s.id, target, verdict: r.verdict, angleDeg: r.angleDeg, coverage: r.coverage, reason: r.reason, coveredIntervals: r.coveredIntervals, assisted });
+  controls([['Trace it for me', 'ghost', () => assist()]], false);
+  input = { onEnd(s) { judge(s.id, s.pointerType, s.pts, s.el); } };
+  function judge(id, pointerType, points, inkEl) {
+    const r = safeScore(() => assessGuided({ viewport: contentRect(), guide: [norm(a), norm(b)].map(p => ({ ...p, tMs: 0 })), pointerType, points }));
+    publishResult(id, target, r);
     if (r.verdict === 'pass') {
-      Sound.tick(); buzz(12); input = null; g.remove(); s.el.dataset.target = target; s.el.dataset.tmax = Math.max(...r.coveredIntervals.map(i => i[1]), 0);
-      later(450, () => go(next));
+      Sound.tick(); buzz(12); g.remove();
+      inkEl.dataset.target = target; inkEl.dataset.tmax = r.coveredIntervals.length ? Math.max(...r.coveredIntervals.map(i => i[1])) : 1;
+      const sh = el('path', { d: inkEl.getAttribute('d'), fill: 'none', stroke: '#C5EE55', 'stroke-width': 10, 'stroke-linecap': 'round', opacity: .9, filter: 'url(#glow)' }, L_INK);
+      const t0 = performance.now(), f = now => { const t = Math.min(1, (now - t0) / dur(500)); sh.setAttribute('opacity', .9 * (1 - t)); if (t < 1) requestAnimationFrame(f); else sh.remove(); }; requestAnimationFrame(f);
     } else {
-      tries++; emit('hint.show', 'logic', { target, reason: r.reason });
-      s.el.setAttribute('opacity', .25); later(900, () => s.el.remove());
-      caption(cap, r.reason === 'short' ? 'Drag your finger along the dotted line.' : 'Stay close to the dotted line, from end to end.');
+      tries++; emit('hint.show', 'logic', { target, reason: r.reason }); act({ type: 'hint.show', target });
+      inkEl.setAttribute('opacity', .25); inkEl.classList.add('miss'); later(900, () => inkEl.remove());
+      caption(cap, r.reason === 'short' ? 'Drag your finger along the dotted line.' : 'Stay on the dotted line, from end to end.');
       if (tries >= 2) controls([['Trace it for me', 'go', () => assist()]]);
     }
+    act({ type: 'assess.result', strokeId: id, target, verdict: r.verdict });
   }
   function assist() {
-    if (!input) return; input = null; const id = 'k' + (++strokeN), ps = [], raw = [];
-    const p = el('path', { ...inkAttrs, d: '' }, L_INK); const t0 = performance.now();
-    animate(900, t => { const e = ease(t); const q = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; raw.push(q); ps.push({ ...norm(q), tMs: performance.now() - t0 }); p.setAttribute('d', smoothPath(raw)); },
-      () => judge({ id, pointerType: 'unknown', pts: ps, raw, el: p }, true));
+    if (!input || stroke) return; const id = 'assist-' + (++strokeN);
+    if (!act({ type: 'assist', strokeId: id }).ok) return;
+    input = null; const raw = [], ps = [], p = el('path', { ...inkAttrs, d: '' }, L_INK), t0 = performance.now();
+    animate(900, t => { const e = ease(t), q = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; raw.push(q); ps.push({ ...norm(q), tMs: performance.now() - t0 }); p.setAttribute('d', smoothPath(raw)); },
+      () => judge(id, 'unknown', ps, p));
   }
 }
-STATES.S1 = () => guided('left', 'S2', 'Trace the edge.', 'Follow the dotted line with your finger.');
-STATES.S2 = () => guided('right', 'S3', 'Now the other side.', '');
+RENDER.S1 = () => guided('left', 'Trace the edge.', 'Follow the dotted line with your finger.');
+RENDER.S2 = () => guided('right', 'Now the other side.', 'Same road, other edge.');
 
-STATES.S3 = () => {
-  caption('', ''); controls([]);
-  const inks = [...L_INK.querySelectorAll('path[data-target]')];
-  let pending = inks.length;
+RENDER.S3 = () => {
+  caption('', ''); stageLabel('Both edges continue until they meet.');
+  controls([['Continue', 'go', () => act({ type: 'continue' })]], false);
+  const inks = [...L_INK.querySelectorAll('path[data-target]')]; let pending = inks.length;
   inks.forEach(p => {
     const [a, b] = GUIDES[p.dataset.target], t = +p.dataset.tmax || 1, s = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     growLine(L_EXT, s, VP, { stroke: '#7FE7FF', 'stroke-width': 4, 'stroke-dasharray': '10 9', 'stroke-linecap': 'round', filter: 'url(#glow)' }, 1100, () => { if (--pending === 0) ignite(); });
   });
   function ignite() {
     Sound.vp(); buzz([10, 40, 18]);
+    const halo = el('circle', { cx: VPX, cy: HOR, r: 0, fill: 'url(#bloom)' }, L_UI);
     const r = el('circle', { cx: VPX, cy: HOR, r: 4, fill: 'none', stroke: '#C5EE55', 'stroke-width': 4, filter: 'url(#glow)' }, L_UI);
-    el('circle', { cx: VPX, cy: HOR, r: 7, fill: '#C5EE55', filter: 'url(#glow)', id: 'vpdot' }, L_UI);
-    animate(700, t => { r.setAttribute('r', 4 + 24 * ease(t)); }, () => emit('anim.done', 'visual', { animationId: 'converge' }));
-    caption('Parallel lines meet here.', 'This is the vanishing point.');
-    controls([['Continue', 'go', () => go('S4')]]);
+    el('circle', { cx: VPX, cy: HOR, r: 7, fill: '#C5EE55', filter: 'url(#glow)' }, L_UI);
+    animate(800, t => { const e = ease(t); r.setAttribute('r', 4 + 24 * e); halo.setAttribute('r', 140 * e); halo.setAttribute('opacity', 1 - .6 * t); }, () => emit('anim.done', 'visual', { animationId: 'converge' }));
+    caption('Parallel lines meet here.', 'This is the vanishing point.'); stageLabel('The two edges meet at one point on the horizon: the vanishing point.');
   }
-  svg.onclick = null;
 };
 
-let figure = null;
-STATES.S4 = () => {
-  L_FAM.innerHTML = ''; caption('Farther away looks smaller.', 'Every line going into the distance meets at the point.');
-  controls([['↺', 'ghost', () => { emit('replay', 'visual', {}); go('S4'); }, 'Replay'], ['Continue', 'go', () => go('S5')]]);
-  // horizon (yellow, dotted) sweeps out from the point
+RENDER.S4 = () => {
+  L_FAM.innerHTML = ''; L_UI.innerHTML = ''; el('circle', { cx: VPX, cy: HOR, r: 7, fill: '#C5EE55', filter: 'url(#glow)' }, L_UI);
+  caption('Farther away looks smaller.', 'Lines into the distance meet at the point. Upright lines stay upright.');
+  stageLabel('Horizon in yellow dots. Lines into the distance, solid blue, meet at the point. Upright lines, pink dashes, stay vertical. A person walks away and becomes smaller.');
+  controls([['↺', 'ghost', () => { emit('replay', 'visual', {}); act({ type: 'replay' }); }, 'Replay'], ['Continue', 'go', () => act({ type: 'continue' })]], false);
   const hz = el('line', { x1: VPX, y1: HOR, x2: VPX, y2: HOR, stroke: '#FFD34D', 'stroke-width': 3, 'stroke-dasharray': '1 9', 'stroke-linecap': 'round', filter: 'url(#glow)' }, L_FAM);
   animate(600, t => { const e = ease(t); hz.setAttribute('x1', VPX - 375 * e); hz.setAttribute('x2', VPX + 375 * e); });
-  // depth family (cyan, solid), one by one with rising notes
-  FAM_DEPTH.forEach((w, i) => later(500 + i * 170, () => { Sound.note(i); growLine(L_FAM, P(...w), VP, { stroke: '#7FE7FF', 'stroke-width': 2.4, opacity: .95, filter: 'url(#glow)' }, 450); }));
-  // vertical family (magenta, dashed): stays vertical, never meets the point
-  later(500 + FAM_DEPTH.length * 170, () => FAM_VERT.forEach(([a, b]) => { const A = P(...a), B = P(...b); growLine(L_FAM, A, B, { stroke: '#FF6FC8', 'stroke-width': 2.2, 'stroke-dasharray': '7 7', filter: 'url(#glow)' }, 400); }));
-  // a walker whose size comes from the projection, not from tweening
-  figure && figure.remove(); figure = el('g', {}, L_FAM);
-  const body = el('path', { fill: '#1E1B22' }, figure), head = el('circle', { fill: '#1E1B22' }, figure);
+  FAM_DEPTH.forEach(([A, B], i) => later(450 + i * 160, () => {
+    Sound.note(i); const a = P(...A), b = P(...B);
+    growLine(L_FAM, a, b, { stroke: '#7FE7FF', 'stroke-width': 3, 'stroke-linecap': 'round', filter: 'url(#glow)' }, 380, () =>
+      growLine(L_FAM, b, VP, { stroke: '#7FE7FF', 'stroke-width': 1.4, 'stroke-dasharray': '2 6', opacity: .55 }, 300));
+  }));
+  later(450 + FAM_DEPTH.length * 160, () => FAM_VERT.forEach(([A, B]) => growLine(L_FAM, P(...A), P(...B), { stroke: '#FF6FC8', 'stroke-width': 2.2, 'stroke-dasharray': '7 7', filter: 'url(#glow)' }, 400)));
+  const walker = el('g', { class: 'walker' }, L_FAM);
+  const shadow = el('ellipse', { fill: '#000', opacity: .25 }, walker), body = el('path', { fill: '#1E1B22' }, walker), head = el('circle', { fill: '#1E1B22' }, walker);
   const z0 = 4.2, z1 = 40;
-  later(400, () => animate(4200, t => {
+  const pose = t => {
     const z = z0 * Math.pow(z1 / z0, t), X = -1.6, foot = P(X, 0, z), top = P(X, 1.7, z), hgt = foot[1] - top[1], w = hgt * .22, sw = Math.sin(t * 40) * w * .25;
+    shadow.setAttribute('cx', foot[0]); shadow.setAttribute('cy', foot[1]); shadow.setAttribute('rx', w * .7); shadow.setAttribute('ry', w * .12);
     head.setAttribute('cx', top[0]); head.setAttribute('cy', top[1] + hgt * .08); head.setAttribute('r', hgt * .085);
     body.setAttribute('d', `M${foot[0] - w / 2 + sw} ${foot[1]} L${foot[0] - w * .35} ${top[1] + hgt * .55} L${foot[0] - w / 2} ${top[1] + hgt * .17} L${foot[0] + w / 2} ${top[1] + hgt * .17} L${foot[0] + w * .35} ${top[1] + hgt * .55} L${foot[0] + w / 2 - sw} ${foot[1]} Z`);
-  }, () => emit('anim.done', 'visual', { animationId: 'understand' })));
+  };
+  pose(0);
+  if (!RM) later(400, () => animate(4200, pose, () => emit('anim.done', 'visual', { animationId: 'understand' })));
 };
 
-STATES.S5 = () => {
-  caption('A real street, as a drawing.', 'The same lines, in pencil.'); controls([['Continue', 'go', () => go('S6')]]);
-  Sound.rustle();
-  animate(1400, t => { const e = ease(t); L_PHOTO.style.opacity = 1 - e; L_PAPER.setAttribute('opacity', e); L_FAM.setAttribute('opacity', 1 - e * .8); L_EXT.setAttribute('opacity', 1 - e * .4); });
-  later(500, () => animate(1500, t => L_PENCIL.setAttribute('opacity', ease(t)), () => emit('anim.done', 'visual', { animationId: 'reveal' })));
+RENDER.S5 = () => {
+  caption('A real street, as a drawing.', 'The same lines, now in pencil.'); stageLabel('The painted street turns into a pencil drawing, from top to bottom.');
+  controls([['Continue', 'go', () => act({ type: 'continue' })]], false);
+  L_FAM.querySelectorAll('.walker').forEach(n => n.remove());
+  Sound.sweep(); later(700, () => Sound.rustle());
+  L_SCAN.setAttribute('opacity', 1);
+  animate(1800, t => {
+    const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, y = 1000 * e;
+    wipeRect.setAttribute('height', y); scanLine.setAttribute('y', y - 3);
+    L_FAM.setAttribute('opacity', 1 - .75 * e); L_EXT.setAttribute('opacity', 1 - .5 * e);
+    if (t === 1) L_SCAN.setAttribute('opacity', 0);
+  }, () => emit('anim.done', 'visual', { animationId: 'reveal' }));
   L_INK.querySelectorAll('path').forEach(p => { p.setAttribute('stroke', '#1F6F8B'); p.removeAttribute('filter'); });
 };
 
-/* S6: independent. Mock geometry check until ChatGPT's S6 module lands (labelled mock in every event). */
-STATES.S6 = () => {
-  [L_PHOTO, L_PENCIL, L_FAM, L_GHOST, L_EXT, L_INK, L_UI].forEach(l => l.setAttribute ? l.setAttribute('opacity', 0) : (l.style.opacity = 0));
-  L_PHOTO.style.opacity = 0; L_PAPER.setAttribute('opacity', 1); L_S6.innerHTML = ''; L_S6.setAttribute('opacity', 1);
+RENDER.S6 = () => {
+  [L_PHOTO, L_REVEAL, L_FAM, L_GHOST, L_EXT, L_INK, L_UI, L_SCAN].forEach(l => l.setAttribute('display', 'none'));
+  L_S6.setAttribute('display', 'inline'); L_S6.innerHTML = '';
+  el('rect', { width: 750, height: 1000, fill: '#F3EFE6' }, L_S6); el('rect', { width: 750, height: 1000, filter: 'url(#paper)' }, L_S6);
   el('line', { x1: 0, y1: HOR, x2: 750, y2: HOR, stroke: '#C9A227', 'stroke-width': 2.5, 'stroke-dasharray': '1 9', 'stroke-linecap': 'round' }, L_S6);
+  el('circle', { cx: VPX, cy: HOR, r: 26, fill: 'url(#bloom)', opacity: .6 }, L_S6);
   el('circle', { cx: VPX, cy: HOR, r: 9, fill: '#C5EE55', stroke: '#151815', 'stroke-width': 2 }, L_S6);
   const tips = el('g', {}, L_S6), lines = el('g', {}, L_S6), trees = el('g', {}, L_S6);
-  caption('Draw a road to the point.', 'Two lines, from the bottom of the page.');
-  const good = [];
-  controls([['Undo', 'ghost', () => { const l = good.pop(); if (l) l.el.remove(); }]]);
-  const inkS6 = { fill: 'none', stroke: '#1F6F8B', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  caption('Draw a road to the point.', 'Two lines, from the bottom of the page to the green point.');
+  stageLabel('Blank paper with a horizon and a green point. Draw two lines from the bottom of the page to the point.');
+  const roadEls = [];
+  const undo = () => { if (act({ type: 'undo' }).ok) { const l = roadEls.pop(); l && l.remove(); caption('Draw a road to the point.', ''); } };
+  controls([['Undo', 'ghost', undo]], false);
+  let misses = 0;
   input = { layer: lines, onEnd(s) {
-    s.el.setAttribute('stroke', '#1F6F8B'); s.el.removeAttribute('filter');
-    const R = s.raw, n = R.length; let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]);
-    const mx = R.reduce((a, p) => a + p[0], 0) / n, my = R.reduce((a, p) => a + p[1], 0) / n;
-    let sxx = 0, syy = 0, sxy = 0; for (const p of R) { sxx += (p[0] - mx) ** 2; syy += (p[1] - my) ** 2; sxy += (p[0] - mx) * (p[1] - my); }
-    const th = .5 * Math.atan2(2 * sxy, sxx - syy), dir = [Math.cos(th), Math.sin(th)], toVP = [VPX - mx, HOR - my], tl = Math.hypot(...toVP);
-    const ang = Math.acos(Math.min(1, Math.abs(dir[0] * toVP[0] + dir[1] * toVP[1]) / tl)) * 180 / Math.PI;
-    let verdict = 'pass', reason = 'none';
-    if (len < 160 || my < HOR + 40) { verdict = 'hint'; reason = 'short'; }
-    else if (ang > 12) { verdict = 'retry'; reason = 'geometry'; } else if (ang > 6) { verdict = 'hint'; reason = 'geometry'; }
-    else if (good.some(gd => Math.abs(gd.side - Math.sign(R[0][0] + R[n - 1][0] - 2 * VPX)) < .5)) { verdict = 'hint'; reason = 'geometry'; }
-    emit('assess.result', 'logic', { strokeId: s.id, target: 'road' + (good.length + 1), verdict, angleDeg: ang, coverage: null, reason, mock: true });
-    if (verdict === 'pass') {
-      Sound.tick(); buzz(12);
-      const bottom = R.reduce((a, p) => p[1] > a[1] ? p : a, R[0]); good.push({ el: s.el, side: Math.sign(R[0][0] + R[n - 1][0] - 2 * VPX), bottom });
-      if (good.length === 2) done();
-      else caption('Now the other side of the road.', '');
+    s.el.setAttribute('stroke', '#1F4E79'); s.el.removeAttribute('filter'); s.el.setAttribute('stroke-width', 6);
+    const target = 'road' + (snap.roads.length + 1), vpN = { x: VPX / 750, y: HOR / 1000 };
+    const evalPts = TRIM_OVERSHOOT ? s.pts.filter(p => p.y >= vpN.y) : s.pts;
+    const r = safeScore(() => assessRoad({ viewport: contentRect(), vp: vpN, points: evalPts.length >= 2 ? evalPts : s.pts, acceptedSides: snap.roads.map(x => x.side) }));
+    publishResult(s.id, target, r);
+    if (r.verdict === 'pass') {
+      act({ type: 'assess.result', strokeId: s.id, target, verdict: 'pass', side: r.side });
+      Sound.tick(); buzz(12); roadEls.push(s.el); s.el.dataset.bottom = JSON.stringify(r.bottom); s.el.dataset.side = r.side;
+      if (snap.roads.length === 2) done(); else caption('Now the other side of the road.', '');
     } else {
-      emit('hint.show', 'logic', { target: 'road' + (good.length + 1), reason });
-      s.el.setAttribute('opacity', .3); later(1100, () => s.el.remove());
-      const start = R[0][1] > R[n - 1][1] ? R[0] : R[n - 1];
-      const hint = el('line', { x1: VPX, y1: HOR, x2: VPX + (start[0] - VPX) * 1.4, y2: HOR + (start[1] - HOR) * 1.4, stroke: '#C5EE55', 'stroke-width': 3, 'stroke-dasharray': '8 8', opacity: 0 }, tips);
-      animate(400, t => hint.setAttribute('opacity', t * .9)); later(2200, () => hint.remove());
-      caption(reason === 'short' ? 'Start lower and make it longer.' : 'Aim the line at the green point.', reason === 'short' ? '' : 'Follow the dashed helper.');
+      emit('hint.show', 'logic', { target, reason: r.reason }); act({ type: 'hint.show', target });
+      act({ type: 'assess.result', strokeId: s.id, target, verdict: r.verdict });
+      misses++; s.el.setAttribute('opacity', .3); s.el.classList.add('miss'); later(1100, () => s.el.remove());
+      const R = s.raw, start = R[0][1] > R[R.length - 1][1] ? R[0] : R[R.length - 1];
+      const hint = el('line', { x1: VPX, y1: HOR, x2: VPX + (start[0] - VPX) * 1.4, y2: HOR + (start[1] - HOR) * 1.4, stroke: '#7FA72A', 'stroke-width': 3, 'stroke-dasharray': '8 8', opacity: 0 }, tips);
+      animate(400, t => hint.setAttribute('opacity', t * .9)); later(2400, () => hint.remove());
+      caption(r.reason === 'short' ? 'Start near the bottom and go up to the point.' : 'Aim straight at the green point.', r.reason === 'short' ? 'A long line, in one stroke.' : 'Follow the dashed helper.');
+      if (misses >= 3) controls([['Undo', 'ghost', undo], ['Show me', 'go', showMe]]);
     }
   } };
+  /* Demonstration only: an example road, no credit (no controller pass). */
+  function showMe() {
+    const g = el('g', { opacity: .55 }, tips);
+    [[180, 990], [570, 990]].forEach((b, i) => later(i * 500, () => growLine(g, b, [b[0] + (VPX - b[0]) * .9, b[1] + (HOR - b[1]) * .9], { stroke: '#7FA72A', 'stroke-width': 4, 'stroke-dasharray': '10 8', 'stroke-linecap': 'round' }, 700)));
+    later(2600, () => g.remove()); caption('Like this: both lines aim at the point.', 'Now draw yours.');
+  }
   function done() {
-    input = null; Sound.success(); buzz([12, 50, 12]); caption("That's perspective.", 'The trees shrink on their own, because they follow your lines.');
-    // trees along each road line: foot on the line, height from the projection (4 m tree, 2.2 m eye)
+    input = null; Sound.success(); buzz([12, 50, 12]);
+    caption("That's perspective.", 'The trees shrink by themselves, because they follow your lines.'); stageLabel('Trees appear along your road and get smaller toward the point.');
     let k = 0;
-    for (const gd of good) {
-      const b = gd.bottom, out = gd.side;
-      for (const t of [.72, .52, .38, .28, .21]) {
-        // world sizes via the projection: 1 m at this depth = dy / EYE px. Trunk 2.3 m, crown radius 0.8 m centred at 3.1 m.
+    for (const p of roadEls) {
+      const bN = JSON.parse(p.dataset.bottom), b = [bN.x * 750, bN.y * 1000], out = p.dataset.side === 'left' ? -1 : 1;
+      for (const t of [.6, .44, .33, .25, .19]) {
         const foot = [VPX + (b[0] - VPX) * t, HOR + (b[1] - HOR) * t], dy = foot[1] - HOR; if (dy < 10) continue;
-        const m = dy / EYE, x = foot[0] + out * .7 * m, cy = foot[1] - 3.1 * m, r = .8 * m;
+        const m = dy / EYE, x = foot[0] + out * .8 * m, cy = foot[1] - 3.0 * m, r = .7 * m;   // 2.3 m trunk, 0.7 m crown at 3.0 m
         const tree = el('g', { opacity: 0 }, trees);
         el('ellipse', { cx: x, cy: foot[1], rx: .9 * m, ry: .12 * m, fill: '#000', opacity: .12 }, tree);
         el('line', { x1: x, y1: foot[1], x2: x, y2: foot[1] - 2.3 * m, stroke: '#5B4636', 'stroke-width': Math.max(1.5, .14 * m), 'stroke-linecap': 'round' }, tree);
         el('circle', { cx: x, cy, r, fill: '#7FAF6A', stroke: '#2F4A2A', 'stroke-width': 1.5 }, tree);
         el('circle', { cx: x - r * .3, cy: cy - r * .3, r: r * .45, fill: '#A3C98A', opacity: .7 }, tree);
-        later(150 + k++ * 140, () => { Sound.note(k); animate(380, q => { tree.setAttribute('opacity', q); tree.setAttribute('transform', `translate(${x} ${foot[1]}) scale(${.6 + .4 * ease(q)}) translate(${-x} ${-foot[1]})`); }); });
+        const i = k++;
+        later(150 + i * 120, () => { Sound.note(i); animate(380, q => { tree.setAttribute('opacity', q); tree.setAttribute('transform', `translate(${x} ${foot[1]}) scale(${.6 + .4 * ease(q)}) translate(${-x} ${-foot[1]})`); }); });
       }
     }
-    controls([['Continue', 'go', () => go('S7')]]);
+    controls([['Continue', 'go', () => {
+      trees.querySelectorAll('g').forEach(t => { t.setAttribute('opacity', 1); t.removeAttribute('transform'); });   // finalise before the end card copies this layer
+      clearTimers(); act({ type: 'continue' });
+    }]]);
   }
 };
 
-STATES.S7 = () => {
-  Sound.motif(); caption('You drew in perspective.', '');
-  const end = $('end'); end.hidden = false; end.innerHTML = '';
+RENDER.S7 = () => {
+  Sound.motif(); caption('You drew in perspective.', 'Your road, beside the street that taught it.');
+  stageLabel('Your drawing next to the painted street.');
+  const end = $('end'); end.hidden = false; end.innerHTML = '<h2>Lesson 01 · Istanbul lane</h2>';
   const pair = document.createElement('div'); pair.className = 'pair'; end.appendChild(pair);
-  const mk = (src, label, paper) => { const w = document.createElement('div'); const c = document.createElement('div'); c.className = 'card';
-    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 750 1000'); if (paper) el('rect', { width: 750, height: 1000, fill: '#F3EFE6' }, s); s.appendChild(src.cloneNode(true)); s.lastChild.setAttribute('opacity', 1); s.lastChild.style.opacity = 1;
-    c.appendChild(s); w.appendChild(c); const l = document.createElement('div'); l.className = 'lbl'; l.textContent = label; w.appendChild(l); pair.appendChild(w); return s; };
-  const photo = mk(L_PHOTO, 'The street', false); const mine = mk(L_S6, 'Your drawing', true);
-  controls([['Save', 'ghost', () => save(mine)], ['Continue', 'go', () => go('S8')]]);
+  const mk = (layer, label) => {
+    const w = document.createElement('div'), c = document.createElement('div'); c.className = 'card'; c.style.position = 'relative';
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 750 1000'); s.appendChild(defs.cloneNode(true));
+    const copy = layer.cloneNode(true); copy.removeAttribute('display'); copy.style.opacity = 1; s.appendChild(copy);
+    c.appendChild(s); w.appendChild(c); const l = document.createElement('div'); l.className = 'lbl'; l.textContent = label; w.appendChild(l); pair.appendChild(w); return s;
+  };
+  mk(L_PHOTO, 'The street'); const mine = mk(L_S6, 'Your drawing');
+  const sweep = document.createElement('div'); sweep.className = 'sweep'; mine.parentElement.appendChild(sweep);
+  controls([['Save', 'ghost', () => save(mine)], ['Continue', 'go', () => act({ type: 'continue' })]]);
 };
 function save(s) {
-  const xml = new XMLSerializer().serializeToString(s), img = new Image(), c = document.createElement('canvas'); c.width = 750; c.height = 1000;
-  img.onload = () => { c.getContext('2d').drawImage(img, 0, 0); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-first-perspective.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved'); }); };
+  const xml = new XMLSerializer().serializeToString(s), img = new Image(), c = document.createElement('canvas'); c.width = 1500; c.height = 2000;
+  img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, 1500, 2000); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-first-perspective.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved to your device'); }); };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 }
 
-STATES.S8 = () => {
-  caption('What do you want to draw next?', ''); controls([]);
-  const end = $('end'); end.hidden = false; end.innerHTML = '<div class="choices"></div>';
+RENDER.S8 = () => {
+  caption('What do you want to draw next?', ''); stageLabel('Choose what to draw next.'); controls([]);
+  const end = $('end'); end.hidden = false; end.innerHTML = '<div class="choices" role="list"></div>';
   const art = {
     rooms: '<rect x="18" y="12" width="50" height="40" fill="none" stroke="#2B2A28" stroke-width="2"/><path d="M0 0L18 12M86 0L68 12M0 64L18 52M86 64L68 52" stroke="#2B2A28" stroke-width="2"/><rect x="34" y="22" width="18" height="14" fill="#7FE7FF" stroke="#2B2A28"/>',
     streets: '<path d="M0 64L43 26L86 64M20 64L43 26L66 64" stroke="#2B2A28" stroke-width="2" fill="none"/><line x1="0" y1="26" x2="86" y2="26" stroke="#C9A227" stroke-dasharray="2 4"/><rect x="2" y="8" width="16" height="40" fill="#D9A441" stroke="#2B2A28"/><rect x="68" y="12" width="16" height="36" fill="#7FA7C9" stroke="#2B2A28"/>',
     vehicles: '<path d="M14 44h58l-6-14H40l-8 6H20z" fill="#C8553D" stroke="#2B2A28" stroke-width="2"/><circle cx="26" cy="46" r="6" fill="#2B2A28"/><circle cx="60" cy="46" r="6" fill="#2B2A28"/><path d="M14 44L43 20M72 44L43 20" stroke="#7FE7FF" stroke-dasharray="2 3"/>'
   };
-  for (const [k, t, s] of [['rooms', 'Rooms', 'Draw a room you know'], ['streets', 'Streets', 'More of Istanbul'], ['vehicles', 'Vehicles', 'Boxes that move']]) {
-    const b = document.createElement('button'); b.className = 'choice';
-    b.innerHTML = `<svg viewBox="0 0 86 64" aria-hidden="true">${art[k]}</svg><span>${t}<small>${s}</small></span>`;
-    b.onclick = () => { emit('next.choose', 'visual', { choice: k }); toast('Next: ' + t); setTimeout(() => location.href = '../?next=' + k, 700); };
-    end.firstChild.appendChild(b);
+  let first = null;
+  for (const [k, t, sub] of [['rooms', 'Rooms', 'Draw a room you know'], ['streets', 'Streets', 'More of Istanbul'], ['vehicles', 'Vehicles', 'Boxes that move']]) {
+    const b = document.createElement('button'); b.className = 'choice'; b.setAttribute('role', 'listitem');
+    b.innerHTML = `<svg viewBox="0 0 86 64" aria-hidden="true">${art[k]}</svg><span>${t}<small>${sub}</small></span>`;
+    b.onclick = () => { const at = snap; if (!act({ type: 'next.choose', choiceId: k }).ok) return; emit('next.choose', 'visual', { choiceId: k }, at); toast('Next: ' + t); setTimeout(() => location.href = '../?next=' + k, 700); };
+    end.firstChild.appendChild(b); first = first || b;
   }
+  if (document.activeElement && document.activeElement !== document.body) first.focus({ preventScroll: true });
 };
 
-/* ================= Chrome ================= */
+/* ================= Keyboard and chrome ================= */
+svg.addEventListener('keydown', e => { if (snap.state === 'S0' && ['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); Sound.unlock(); emit('skip', 'visual', {}); act({ type: 'skip' }); } });
 $('close').onclick = () => location.href = '../';
 const setMuteUI = () => { $('mute').setAttribute('aria-pressed', String(Sound.muted)); $('mute').setAttribute('aria-label', Sound.muted ? 'Sound off' : 'Sound on'); $('wave').style.opacity = Sound.muted ? .15 : 1; };
 $('mute').onclick = () => { Sound.unlock(); Sound.toggle(); setMuteUI(); };
 setMuteUI();
-window.FS = { go, get state() { return state; }, GUIDES, VP, emit };
-go('S0');
+window.FS = { get snap() { return snap; }, GUIDES, VP, act, TRIM_OVERSHOOT };
+enter(null);
 </script>
 </body>
 </html>
