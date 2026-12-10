@@ -257,3 +257,7 @@ See docs/studio/gd02-release-recovery.md. No production promotion in this record
 
 ## GP-04 — offline shell reliability and evidence (2026-12-10)
 GP-03 integrated beta run 48635953260 succeeded. GP-04 candidate caches the 14 local entry CSS/JS assets with the app shell, requires a successful core install before activation, preserves beta cache namespaces, avoids persisting query-string navigation responses, and refreshes known shell files online with offline fallback. Unit and browser regression scripts prepared; integrated CI and real-device evidence pending. Production security metadata reviewed read-only; remediation remains open, no sensitive details published. No geometry, storage schema, city, audio or account activation changes.
+
+
+## DNA-01 — structural refinement
+GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-first refinement. 35 named views mapped; five existing tabs, four-tab candidate not accepted pending comparative tasks. New feature expansion paused. No app/data changes. See docs/studio/product-root-dna01.md and product-tree-dna01.json. Source inventory verified; Chromium baseline test prepared, human comparison pending.
