@@ -4575,7 +4575,7 @@ function psInit(){const sv=document.getElementById('pssvg');if(!sv)return;
       psSetVB([pinch.m[0]-(mx-r.left-r.width/2)*s2-nw/2,pinch.m[1]-(my-r.top-r.height/2)*s2-h*k/2,nw,h*k]);return}
     if(!cur)return;const p=pt(e);
     if(cur.vp!=null){const v=ps.vps[cur.vp];v[0]=Math.max(-1500,Math.min(1900,p[0]));v[1]=Math.max(-1500,Math.min(1800,p[1]));
-      if(ps.photo&&ps.mode<=3){ps.hz=ps.vps.slice(0,Math.min(ps.mode,2)).reduce((t,p)=>t+p[1],0)/Math.min(ps.mode,2);ps.photo.manual=true;const status=document.querySelector('.ps-photo-status');if(status)status.outerHTML=psPhotoStatus()}else if(ps.mode<=3){if(ps.mode<3||cur.vp<2){ps.hz=v[1];ps.vps.forEach((w,i)=>{if(ps.mode<3||i<2)w[1]=ps.hz})}}
+      if(ps.photo&&ps.mode<=3){ps.hz=ps.vps.slice(0,Math.min(ps.mode,2)).reduce((t,p)=>t+p[1],0)/Math.min(ps.mode,2);ps.photo.manual=true;ps.guides=true;const status=document.querySelector('.ps-photo-status');if(status)status.outerHTML=psPhotoStatus()}else if(ps.mode<=3){if(ps.mode<3||cur.vp<2){ps.hz=v[1];ps.vps.forEach((w,i)=>{if(ps.mode<3||i<2)w[1]=ps.hz})}}
       else{const V=ps.vps;if(cur.vp<2){ps.hz=v[1];V[0][1]=V[1][1]=ps.hz;if(V[4])V[4][1]=ps.hz}else if(cur.vp<4){V[2][0]=V[3][0]=v[0];if(V[4])V[4][0]=v[0]}else{ps.hz=v[1];V[0][1]=V[1][1]=v[1];V[2][0]=V[3][0]=v[0]}}
       psPaint();return}
     if(cur.erase){eraseAt(p);return}
@@ -4731,11 +4731,11 @@ function psBH(){return psCanvasSize(ps)?.bh||(ps&&ps.photo?ps.photo.bh:300)}
 function psFitVB(){return [-40,-40,psBW()+80,psBH()+80]}
 function psPickPhoto(){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.style.display='none';document.body.appendChild(inp);
   inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(f)psLoadPhoto(f)};inp.click()}
-function psPhotoHint(){const p=ps.photo;if(!p)return '';return p.manual?'Manual guide · verify the points against the photo.':p.msg}
+function psPhotoHint(){const p=ps.photo;if(!p)return '';return p.manual?(p.analysisMode===0?'No reliable VP · drag the point to place it manually.':'Manual guide · verify the points against the photo.'):p.msg}
 function psHorizonAngle(){if(!ps.photo||ps.mode>3)return 0;return ps.mode>=2?Math.atan2(ps.vps[1][1]-ps.vps[0][1],ps.vps[1][0]-ps.vps[0][0]):(ps.photo.roll||0)}
 function psHorizonLine(){const uncertain=ps.photo?.tentative?.slice(0,2).some(Boolean)&&!ps.photo.manual;const a=psHorizonAngle(),v=ps.vps[0]||[0,ps.hz],c=Math.cos(a)*6000,d=Math.sin(a)*6000;return '<line x1="'+(v[0]-c)+'" y1="'+(v[1]-d)+'" x2="'+(v[0]+c)+'" y2="'+(v[1]+d)+'" stroke="#E8438A" stroke-width="1.2" opacity=".9" '+(uncertain?'stroke-dasharray="6 4"':'')+'/>'}
-function psPhotoStatus(){const p=ps.photo;if(!p)return '';const support=p.support||[],label=p.manual?'Manual placement':p.tentative?.some(Boolean)?'Tentative detection':p.partial?'Partial detection':support.length?'Photo analysis':'No supported point';return '<div class="ps-photo-status"><b>'+label+'</b>'+(support.length&&!p.manual?'<span>Line support: '+support.map((x,i)=>'VP'+(i+1)+' '+x+'%'+(p.tentative?.[i]?' ?':'')).join(' · ')+'</span>':'')+'<span>Original orientation · local analysis</span></div>'}
-async function psLoadPhoto(file){
+function psPhotoStatus(){const p=ps.photo;if(!p)return '';const support=p.support||[],label=p.manual?(p.analysisMode===0?'No reliable VP · manual':'Manual placement'):p.tentative?.some(Boolean)?'Tentative detection':p.partial?'Partial detection':support.length?'Photo analysis':'No supported point';return '<div class="ps-photo-status"><b>'+label+'</b>'+(support.length&&!p.manual?'<span>Line support: '+support.map((x,i)=>'VP'+(i+1)+' '+x+'%'+(p.tentative?.[i]?' ?':'')).join(' · ')+'</span>':'')+'<span>Original orientation · local analysis</span></div>'}
+async function psLoadPhoto(file,reanalysis=false){
   if(!ps)return;const owner=ps,request=(ps.photoRequest||0)+1;ps.photoRequest=request;toast('Looking for the horizon and vanishing points…');
   let url0=null;
   try{
@@ -4755,17 +4755,18 @@ async function psLoadPhoto(file){
     const toB=(px,py)=>{const X=(px-aw/2)*dw/aw,Y=(py-ah/2)*dh/ah;return [fit.x+(sc*(X*ct-Y*st)+dw/2)*k,fit.y+(sc*(X*st+Y*ct)+dh/2)*k]};
     const blob=await new Promise(res=>dc.toBlob(res,'image/jpeg',.86));
     if(ps!==owner||ps.photoRequest!==request||view.name!=='pstudio')return;
+    const previousPhoto=ps.photo;const oldOpacity=previousPhoto?.op;const oldHidden=ps.photoHidden;
     if(ps.photo&&ps.photo.url)URL.revokeObjectURL(ps.photo.url);
     const famIx={};r.H.forEach((v,i)=>{if(v.fam!=null)famIx[v.fam]=i});if(r.mode===3&&r.ver)famIx[r.ver.fam]=2;
     const lines=r.segs.slice().sort((a,b)=>Number(Object.hasOwn(famIx,b.fam))-Number(Object.hasOwn(famIx,a.fam))||b.len-a.len).slice(0,220).map(s=>{const a=toB(s.x1,s.y1),b=toB(s.x2,s.y2);return {a,b,k:famIx[s.fam]==null?-1:famIx[s.fam]}});
-    ps.photo={url:URL.createObjectURL(blob),data:dc.toDataURL('image/jpeg',.86),bw:+bw.toFixed(2),bh:+bh.toFixed(2),imageRect:fit,op:.85,show:true,lines,roll:r.roll,support:r.support,partial:r.partial,tentative:r.tentative,manual:!r.mode,analysisMode:r.mode};
+    ps.photo={url:URL.createObjectURL(blob),data:dc.toDataURL('image/jpeg',.86),bw:+bw.toFixed(2),bh:+bh.toFixed(2),imageRect:fit,op:reanalysis&&Number.isFinite(oldOpacity)?oldOpacity:.85,show:true,lines,roll:r.roll,support:r.support,partial:r.partial,tentative:r.tentative,manual:!r.mode,analysisMode:r.mode};
     const keep=ps.strokes;let msg;
     if(!r.mode){Object.assign(ps,{mode:1,hz:bh*.45,vps:[[bw/2,bh*.45]]});msg='No clear straight edges here. Tap the lock and drag the VP to where the lines meet.'}
     else{const H=r.H.map(v=>toB(v.x,v.y)),hz=H.reduce((s,p)=>s+p[1],0)/H.length;ps.mode=r.mode;ps.hz=hz;ps.vps=H.map(p=>p.slice());
       if(r.mode===3)ps.vps.push(toB(r.ver.x,r.ver.y));
       const nm=r.mode===1?'1-point':r.mode===2?'2-point':'3-point';
       msg=r.tentative.some(Boolean)?nm+' candidate · dashed labels indicate weak line support. Verify against the photo.':r.partial?'One supported VP. Other directions are uncertain.':nm+' detected from photo edges.';}
-    ps.photo.msg=msg;ps.photoHidden=false;ps.strokes=keep;ps.undo=[];ps.tool='snap';ps.vpEdit=!r.mode;ps.guides=!!r.mode;ps.group='basic';if(ps.smart){ps.smart.armed=false;ps.smart.visible=false;ps.smart.vp=-1}
+    ps.photo.msg=msg;ps.photoHidden=reanalysis?oldHidden:false;ps.strokes=keep;if(!reanalysis)ps.undo=[];ps.tool='snap';ps.vpEdit=!r.mode;ps.guides=!!r.mode;ps.group='basic';if(ps.smart){ps.smart.armed=false;ps.smart.visible=false;ps.smart.vp=-1}
     /* view: the whole photo, plus the VPs when they are not too far away */
     let [x0,y0,x1,y1]=[-30,-30,bw+30,bh+30];ps.vps.forEach(([x,y])=>{if(x>-bw*.8&&x<bw*1.8&&y>-bh*.8&&y<bh*1.8){x0=Math.min(x0,x-30);x1=Math.max(x1,x+30);y0=Math.min(y0,y-30);y1=Math.max(y1,y+30)}});
     ps.vb=[x0,y0,x1-x0,y1-y0];
@@ -5655,7 +5656,7 @@ document.addEventListener('click',e=>{
   if(a==='pstudio'){psOpen();return}
   if(a==='psphotostart'){psOpen();if(psHasArtwork()&&!window.confirm('Open a new reference photo in your restored drawing?'))return;if(proGate('psphoto','Perspective from a photo'))psPickPhoto();return}
   if(a==='psphoto'){if(!ps||!proGate('psphoto','Perspective from a photo'))return;psPickPhoto();return}
-  if(a==='psreanalyze'){if(!ps?.photo?.data||!proGate('psphoto','Perspective from a photo'))return;try{const [head,body]=ps.photo.data.split(',');const mime=head.match(/^data:(image\/(?:jpeg|png|webp));base64$/)?.[1];if(!mime||!body)throw Error('Invalid reference');const raw=atob(body),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));psLoadPhoto(new Blob([bytes],{type:mime}));}catch(e){toast('Could not analyze this photo. Choose a new photo.')}return}
+  if(a==='psreanalyze'){if(!ps?.photo?.data||!proGate('psphoto','Perspective from a photo'))return;try{const [head,body]=ps.photo.data.split(',');const mime=head.match(/^data:(image\/(?:jpeg|png|webp));base64$/)?.[1];if(!mime||!body)throw Error('Invalid reference');const raw=atob(body),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));psLoadPhoto(new Blob([bytes],{type:mime}),true);}catch(e){toast('Could not analyze this photo. Choose a new photo.')}return}
   if(a==='psphlines'){ps.photo.show=!ps.photo.show;render();return}
   if(a==='psphoff'){URL.revokeObjectURL(ps.photo.url);ps.photo=null;Object.assign(ps,psCanvasDefaults(ps.mode,psBW(),psBH()));ps.vb=psFitVB();render();return}
   if(a.startsWith('pslayer')&&view.name==='pstudio'&&ps){psLayerAction(a,el);return}
