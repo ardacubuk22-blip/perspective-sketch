@@ -46,11 +46,12 @@ function refineSetup(root){
 }
 /* DNA-03: isolated, opt-in beta navigation comparison. Never activates on production. */
 function navTrialEnabled(kid){
- if(kid)return false;
+ if(kid||typeof location==='undefined')return false;
  const h=location.hostname, beta=(h==='ardacubuk22-blip.github.io'&&location.pathname.startsWith('/perspective-sketch-beta/'))||h==='127.0.0.1'||h==='localhost';
  return beta&&new URLSearchParams(location.search).get('dnaNav')==='4';
 }
 function refineNavigation(name,kid,root){
+ if(typeof document==='undefined'||!document.body)return;
  const on=navTrialEnabled(kid);document.body.dataset.dnaNav=on?'4':'5';
  if(!on)return;
  const row=document.querySelector('#adult-paths .route-main');if(!row)return;
