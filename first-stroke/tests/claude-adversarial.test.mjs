@@ -17,7 +17,7 @@ check('road: overshoots the green dot by 3% of horizon→bottom (one fingertip)'
 check('road: overshoots by 8%', assessRoad({ viewport: VW, vp: VP, points: line(L0, toward(L0, 1.14)) }), true);
 check('road: finger-lift hook at the top (12px sideways over last 4%)', assessRoad({ viewport: VW, vp: VP, points: line(L0, toward(L0, .9), 40, t => t > .96 ? [(t - .96) / .04 * 12 / 369, 0] : [0, 0]) }), true);
 check('road: gentle hand wobble ±2px', assessRoad({ viewport: VW, vp: VP, points: line(L0, toward(L0, .85), 60, t => [Math.sin(t * 25) * 2 / 369, 0]) }), true);
-check('road: reaches only 45% of the way to the point', assessRoad({ viewport: VW, vp: VP, points: line(L0, toward(L0, .45)) }), true, 'design question, not a bug: passes by the .60 reach rule; should the learner reach closer to feel the convergence?');
+check('road: reaches only 45% of the way to the point', assessRoad({ viewport: VW, vp: VP, points: line(L0, toward(L0, .45)) }), false, 'v0.4 contract: approach >=65% of bottom-to-horizon distance; 45% hints');
 check('road: drawn from the point downward (reverse)', assessRoad({ viewport: VW, vp: VP, points: line(toward(L0, .95), L0) }), true);
 check('road: aimed 9° off', (() => { const e = { x: .5 + .14, y: .42 }; return assessRoad({ viewport: VW, vp: VP, points: line(L0, { x: L0.x + (e.x - L0.x) * .95, y: L0.y + (e.y - L0.y) * .95 }) }); })(), false);
 check('road: starts 6% above the page bottom (phone edge gesture zone)', assessRoad({ viewport: VW, vp: VP, points: line({ x: .2, y: .93 }, toward({ x: .2, y: .93 }, .95)) }), true, 'Android back-gesture zones make people start a little higher');
@@ -48,8 +48,11 @@ const st = [];
   c.dispatch({ type: 'stroke.start', stateId: s.stateId, strokeId: 'a', pointerId: 1 });
   c.dispatch({ type: 'stroke.end', stateId: s.stateId, strokeId: 'a', pointerId: 1 });
   // the scorer throws (e.g. degenerate guide after a resize) and no assess.result is ever sent
-  const next = c.dispatch({ type: 'stroke.start', stateId: s.stateId, strokeId: 'b', pointerId: 1 });
-  st.push({ name: 'no assess.result after stroke.end (scorer error) → recoverable?', nextStart: next.ok ? 'ok' : next.reason, ok: next.ok });
+  const stuck = c.dispatch({ type: 'stroke.start', stateId: s.stateId, strokeId: 'b', pointerId: 1 });
+  st.push({ name: 'v0.4 contract: no result → still pending until abandon', nextStart: stuck.ok ? 'ok' : stuck.reason, ok: !stuck.ok });
+  const ab = c.dispatch({ type: 'abandon', stateId: s.stateId, strokeId: 'a' });
+  const next = c.dispatch({ type: 'stroke.start', stateId: s.stateId, strokeId: 'c', pointerId: 1 });
+  st.push({ name: 'explicit abandon releases the stroke → next attempt allowed', abandon: ab.ok ? 'ok' : ab.reason, nextStart: next.ok ? 'ok' : next.reason, ok: ab.ok && next.ok });
 }
 console.log(JSON.stringify(rows, null, 1));
 console.log(JSON.stringify(st, null, 1));

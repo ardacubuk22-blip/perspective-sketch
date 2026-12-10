@@ -1,5 +1,5 @@
-// Authored by ChatGPT (Technical Director). Source: perspective-sketch-beta@c4182dc first-stroke/first-stroke-road.mjs. Copied unchanged below this line.
-// First Stroke S6: provisional cued-transfer geometry. No DOM, network, or snapped ink.
+// Integrated from ChatGPT (Technical Director) v0.4 candidate: perspective-sketch-beta@9f5b907 first-stroke/first-stroke-road.mjs. Copied unchanged below this line.
+// First Stroke S6: v0.4 provisional cued-transfer geometry. No DOM, network, or snapped ink.
 // Input: normalized points and VP; viewport is actual content rect in CSS pixels.
 // acceptedSides: previously accepted 'left'/'right'. Return bottom normalized, for generated scenery only.
 export function assessRoad({viewport, vp, points, acceptedSides=[]}) {
@@ -15,8 +15,9 @@ export function assessRoad({viewport, vp, points, acceptedSides=[]}) {
  if(l===0)continue;
  L+=l;mx+=l*(a+c)/2;my+=l*(b+d)/2;mxx+=l*(a*a+a*c+c*c)/3;myy+=l*(b*b+b*d+d*d)/3;mxy+=l*(2*a*b+a*d+c*b+2*c*d)/6;
  }
- if(L<1e-8||hi-lo<.40*D||hi<V[1]+.75*D||lo>V[1]+.60*D)return fail("short");
- if(lo<V[1]-.025*D)return fail();
+ if(L<1e-8||hi-lo<.40*D||hi<V[1]+.75*D||lo>V[1]+.35*(hi-V[1]))return fail("short");
+ // Allow a bounded overshoot through the VP; assess ALL raw points, never filter or join gaps.
+ if(lo<V[1]-.15*D)return fail();
  mx/=L;my/=L;const xx=Math.max(0,mxx/L-mx*mx),yy=Math.max(0,myy/L-my*my),xy=mxy/L-mx*my;
  const theta=.5*Math.atan2(2*xy,xx-yy),ux=Math.cos(theta),uy=Math.sin(theta);
  const vx=V[0]-mx,vy=V[1]-my,vl=Math.hypot(vx,vy);

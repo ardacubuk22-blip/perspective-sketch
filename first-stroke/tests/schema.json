@@ -1,0 +1,804 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "First Stroke event envelope v0.3 (proposal)",
+  "description": "All coordinates normalized relative to a stable canvas content rect for the active stroke; geometric calculations use CSS-pixel x*width, y*height. tMs is monotonic session-relative; adapters must use a session clock, not reset for each stroke. stateId identifies the current state entry, not merely its S0–S8 label. Ignore stale visual callbacks. Events contain no identity or personal data. Local-only raw ink by default.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "state.enter"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "previous": {
+              "enum": [
+                null,
+                "S0",
+                "S1",
+                "S2",
+                "S3",
+                "S4",
+                "S5",
+                "S6",
+                "S7",
+                "S8"
+              ]
+            }
+          },
+          "required": [
+            "previous"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "stroke.start"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "strokeId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pointerType": {
+              "enum": [
+                "touch",
+                "pen",
+                "mouse",
+                "unknown"
+              ]
+            },
+            "point": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "tMs": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "tMs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "strokeId",
+            "pointerType",
+            "point"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "stroke.move"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "strokeId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pointerType": {
+              "enum": [
+                "touch",
+                "pen",
+                "mouse",
+                "unknown"
+              ]
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "tMs": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tMs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "strokeId",
+            "pointerType",
+            "points"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "stroke.end"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "strokeId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pointerType": {
+              "enum": [
+                "touch",
+                "pen",
+                "mouse",
+                "unknown"
+              ]
+            },
+            "point": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "tMs": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "tMs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "strokeId",
+            "pointerType",
+            "point"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "stroke.cancel"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "strokeId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pointerType": {
+              "enum": [
+                "touch",
+                "pen",
+                "mouse",
+                "unknown"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "pointercancel",
+                "lostcapture",
+                "statechange",
+                "resize"
+              ]
+            }
+          },
+          "required": [
+            "strokeId",
+            "pointerType",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "assess.result"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "strokeId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "verdict": {
+              "enum": [
+                "pass",
+                "hint",
+                "retry"
+              ]
+            },
+            "angleDeg": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 90
+            },
+            "coverage": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "reason": {
+              "enum": [
+                "none",
+                "short",
+                "coverage",
+                "angle",
+                "geometry"
+              ]
+            },
+            "target": {
+              "enum": [
+                "left",
+                "right",
+                "road1",
+                "road2"
+              ]
+            },
+            "coveredIntervals": {
+              "type": "array",
+              "description": "Sorted nonoverlapping normalized guide intervals; empty for S6 or no coverage.",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "items": false
+              }
+            },
+            "assisted": {
+              "type": "boolean",
+              "description": "True for generated demonstration, never independent credit."
+            },
+            "hintExposedBefore": {
+              "type": "boolean",
+              "description": "Cumulative S6 hint exposure prior to assessment; false outside S6."
+            }
+          },
+          "required": [
+            "strokeId",
+            "verdict",
+            "angleDeg",
+            "coverage",
+            "reason",
+            "target",
+            "coveredIntervals",
+            "assisted",
+            "hintExposedBefore"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "hint.show"
+        },
+        "source": {
+          "const": "logic"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "enum": [
+                "short",
+                "coverage",
+                "angle",
+                "geometry"
+              ]
+            },
+            "target": {
+              "enum": [
+                "left",
+                "right",
+                "road1",
+                "road2"
+              ]
+            }
+          },
+          "required": [
+            "reason",
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "anim.done"
+        },
+        "source": {
+          "const": "visual"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "animationId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "animationId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "skip"
+        },
+        "source": {
+          "const": "visual"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "replay"
+        },
+        "source": {
+          "const": "visual"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "0.3"
+        },
+        "type": {
+          "const": "next.choose"
+        },
+        "source": {
+          "const": "visual"
+        },
+        "state": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8"
+          ]
+        },
+        "stateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "choiceId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "choiceId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "source",
+        "state",
+        "stateId",
+        "payload"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

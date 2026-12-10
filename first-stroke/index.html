@@ -88,9 +88,7 @@ const pts = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const ease = t => 1 - Math.pow(1 - t, 3);
 
-/* Adapter policy (proposal for road v0.4, see STUDIO_ROOM): ink beyond the vanishing point is ignored for S6 assessment only.
-   Aiming AT the green point and overshooting by a fingertip is the natural gesture; raw ink is still drawn unchanged. */
-const TRIM_OVERSHOOT = true;
+/* Road v0.4 grades all raw ink itself (bounded overshoot is allowed inside the module); the adapter no longer trims. */
 
 /* ================= Sound: synthesised, silent until the first touch ================= */
 const Sound = (() => {
@@ -135,9 +133,10 @@ const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (
 /* ================= Logic: ChatGPT's controller is the single source of truth ================= */
 const C = createFirstStroke();
 let snap = C.snapshot();
-const LOG = window.FS_LOG = [];       // public events, contract v0.2
+const LOG = window.FS_LOG = [];       // public events, contract v0.3
 const REJECT = window.FS_REJECT = []; // controller rejections, for debugging and tests
-function emit(type, source, payload, at = snap) { const ev = { version: '0.2', type, source, state: at.state, stateId: at.stateId, payload }; LOG.push(ev); return ev; }
+const SESSION_T0 = performance.now();   // session clock for tMs, never reset per stroke (schema v0.3)
+function emit(type, source, payload, at = snap) { const ev = { version: '0.3', type, source, state: at.state, stateId: at.stateId, payload }; LOG.push(ev); return ev; }
 function act(action) {
   const before = snap, r = C.dispatch({ ...action, stateId: before.stateId });
   if (!r.ok) { REJECT.push({ action: action.type, reason: r.reason, state: before.state }); return r; }
@@ -301,6 +300,8 @@ function progress(n) { [...$('prog').children].forEach((i, k) => i.classList.tog
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 1600); }
 function stageLabel(t) { svg.setAttribute('aria-label', t); }
 const inkAttrs = { fill: 'none', stroke: '#E9FBFF', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', filter: 'url(#glow)' };
+/* Light ink glows on the dark painted street; on paper it would vanish (1.08:1). S6 draws in graphite blue from the first sample (7.55:1), so nothing changes when the finger lifts. */
+const pencilInk = { fill: 'none', stroke: '#1F4E79', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
 function smoothPath(ps) {
   if (ps.length < 2) return ps.length ? `M${ps[0][0]} ${ps[0][1]} l.1 0` : '';
   let d = `M${ps[0][0].toFixed(1)} ${ps[0][1].toFixed(1)}`;
@@ -319,7 +320,7 @@ let input = null;
 let stroke = null, strokeN = 0;
 const ptype = t => ['touch', 'pen', 'mouse'].includes(t) ? t : 'unknown';
 function toView(e) { const m = svg.getScreenCTM().inverse(); const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [Math.max(0, Math.min(750, p.x)), Math.max(0, Math.min(1000, p.y))]; }
-function addSample(s, e) { const p = toView(e); const last = s.raw[s.raw.length - 1]; if (last && Math.abs(last[0] - p[0]) < .01 && Math.abs(last[1] - p[1]) < .01) return null; s.raw.push(p); const pt = { ...norm(p), tMs: Math.max(0, e.timeStamp - s.t0) }; s.pts.push(pt); return pt; }
+function addSample(s, e) { const p = toView(e); const last = s.raw[s.raw.length - 1]; if (last && Math.abs(last[0] - p[0]) < .01 && Math.abs(last[1] - p[1]) < .01) return null; s.raw.push(p); const pt = { ...norm(p), tMs: Math.max(0, e.timeStamp - SESSION_T0) }; s.pts.push(pt); return pt; }
 svg.addEventListener('pointerdown', e => {
   Sound.unlock();
   if (snap.state === 'S0') { emit('skip', 'visual', {}); act({ type: 'skip' }); return; }
@@ -327,7 +328,7 @@ svg.addEventListener('pointerdown', e => {
   const id = 'k' + (++strokeN), pointerType = ptype(e.pointerType);
   const r = act({ type: 'stroke.start', strokeId: id, pointerId: e.pointerId }); if (!r.ok) return;
   try { svg.setPointerCapture(e.pointerId); } catch (_) {}
-  stroke = { id, pointerId: e.pointerId, pointerType, raw: [], pts: [], t0: e.timeStamp, last: null, el: el('path', { ...inkAttrs, d: '' }, input.layer || L_INK) };
+  stroke = { id, pointerId: e.pointerId, pointerType, raw: [], pts: [], t0: e.timeStamp, last: null, el: el('path', { ...(input.ink || inkAttrs), d: '' }, input.layer || L_INK) };   // a state may draw in its own ink (S6: pencil on paper)
   const pt = addSample(stroke, e); stroke.last = [stroke.raw[0], e.timeStamp]; stroke.el.setAttribute('d', smoothPath(stroke.raw));
   emit('stroke.start', 'logic', { strokeId: id, pointerType, point: pt });
   Sound.scratchStart(); e.preventDefault();
@@ -360,14 +361,26 @@ function cancelStroke(reason) {
 }
 svg.addEventListener('pointercancel', e => { if (stroke && e.pointerId === stroke.pointerId) cancelStroke('pointercancel'); });
 svg.addEventListener('lostpointercapture', e => { if (stroke && e.pointerId === stroke.pointerId) cancelStroke('lostcapture'); });
+/* ?debug=1 : on-device ink latency (pointer event → second animation frame after the ink update), kept on the device only.
+   Registered after the ink handler, so it measures the real work. For Arda's Xiaomi test; target p95 ≤ 50 ms. */
+const LAT = window.FS_LAT = [];
+if (/[?&]debug=1\b/.test(location.search)) {
+  svg.addEventListener('pointermove', e => { if (!stroke) return; const t0 = e.timeStamp; requestAnimationFrame(() => requestAnimationFrame(() => { LAT.push(performance.now() - t0); if (LAT.length > 3000) LAT.shift(); })); });
+  const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true');
+  d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;font:11px/1.3 ui-monospace,monospace;color:#C5EE55;background:#000a;padding:3px 6px;border-radius:4px;pointer-events:none';
+  document.body.appendChild(d);
+  setInterval(() => { if (!LAT.length) return; const s = [...LAT].sort((a, b) => a - b), q = f => s[Math.min(s.length - 1, Math.floor(f * s.length))].toFixed(0); d.textContent = `ink→frame n${s.length} p50 ${q(.5)} p95 ${q(.95)} max ${s[s.length - 1].toFixed(0)} ms · ${navigator.hardwareConcurrency || '?'} cores`; }, 1000);
+}
 let lastSize = contentRect();
 new ResizeObserver(() => { const r = contentRect(); if (Math.abs(r.widthCss - lastSize.widthCss) > 1 || Math.abs(r.heightCss - lastSize.heightCss) > 1) { lastSize = r; cancelStroke('resize'); } }).observe(svg);
 
 /* The controller must always receive a result for a pending stroke, even if a scorer throws. */
-function safeScore(fn) { try { return fn(); } catch (err) { console.warn('scorer error', err); return { verdict: 'hint', reason: 'short', angleDeg: null, coverage: null, coveredIntervals: [] }; } }
-function publishResult(strokeId, target, r) {
-  emit('assess.result', 'logic', { strokeId, target, verdict: r.verdict, angleDeg: r.angleDeg ?? null, coverage: r.coverage ?? null, reason: r.reason, coveredIntervals: r.coveredIntervals || [] });
+function safeScore(fn) { try { return fn(); } catch (err) { console.warn('scorer error', err); return null; } }   // null = scorer failure, not a learner failure
+function publishResult(strokeId, target, r, assisted = false, hintExposedBefore = false) {
+  emit('assess.result', 'logic', { strokeId, target, verdict: r.verdict, angleDeg: r.angleDeg ?? null, coverage: r.coverage ?? null, reason: r.reason ?? 'none', coveredIntervals: r.coveredIntervals || [], assisted, hintExposedBefore });
 }
+/* Scorer failure: release the pending stroke through the controller, without showing the learner a failure. */
+function abandonStroke(strokeId) { act({ type: 'abandon', strokeId }); caption('Let’s try that line again.', ''); }
 
 /* ================= State rendering ================= */
 const RENDER = {};
@@ -401,15 +414,16 @@ function guided(target, cap, sub) {
   if (!RM) (function pulse() { animate(1100, t => { ring.setAttribute('r', 13 + 22 * t); ring.setAttribute('opacity', 1 - t); }, pulse); })();
   let tries = 0;
   controls([['Trace it for me', 'ghost', () => assist()]], false);
-  input = { onEnd(s) { judge(s.id, s.pointerType, s.pts, s.el); } };
-  function judge(id, pointerType, points, inkEl) {
+  input = { onEnd(s) { judge(s.id, s.pointerType, s.pts, s.el, false); } };
+  function judge(id, pointerType, points, inkEl, assisted) {
     const r = safeScore(() => assessGuided({ viewport: contentRect(), guide: [norm(a), norm(b)].map(p => ({ ...p, tMs: 0 })), pointerType, points }));
-    publishResult(id, target, r);
+    if (!r) { inkEl.remove(); return abandonStroke(id); }
+    publishResult(id, target, r, assisted, false);
     if (r.verdict === 'pass') {
       Sound.tick(); buzz(12); g.remove();
       inkEl.dataset.target = target; inkEl.dataset.tmax = r.coveredIntervals.length ? Math.max(...r.coveredIntervals.map(i => i[1])) : 1;
       const sh = el('path', { d: inkEl.getAttribute('d'), fill: 'none', stroke: '#C5EE55', 'stroke-width': 10, 'stroke-linecap': 'round', opacity: .9, filter: 'url(#glow)' }, L_INK);
-      const t0 = performance.now(), f = now => { const t = Math.min(1, (now - t0) / dur(500)); sh.setAttribute('opacity', .9 * (1 - t)); if (t < 1) requestAnimationFrame(f); else sh.remove(); }; requestAnimationFrame(f);
+      animate(500, t => { if (t >= 1) sh.remove(); else sh.setAttribute('opacity', .9 * (1 - t)); });   // tracked: finalised on any state change
     } else {
       tries++; emit('hint.show', 'logic', { target, reason: r.reason }); act({ type: 'hint.show', target });
       inkEl.setAttribute('opacity', .25); inkEl.classList.add('miss'); later(900, () => inkEl.remove());
@@ -421,9 +435,9 @@ function guided(target, cap, sub) {
   function assist() {
     if (!input || stroke) return; const id = 'assist-' + (++strokeN);
     if (!act({ type: 'assist', strokeId: id }).ok) return;
-    input = null; const raw = [], ps = [], p = el('path', { ...inkAttrs, d: '' }, L_INK), t0 = performance.now();
-    animate(900, t => { const e = ease(t), q = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; raw.push(q); ps.push({ ...norm(q), tMs: performance.now() - t0 }); p.setAttribute('d', smoothPath(raw)); },
-      () => judge(id, 'unknown', ps, p));
+    input = null; const raw = [], ps = [], p = el('path', { ...inkAttrs, d: '' }, L_INK);
+    animate(900, t => { const e = ease(t), q = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; raw.push(q); ps.push({ ...norm(q), tMs: performance.now() - SESSION_T0 }); p.setAttribute('d', smoothPath(raw)); },
+      () => judge(id, 'unknown', ps, p, true));
   }
 }
 RENDER.S1 = () => guided('left', 'Trace the edge.', 'Follow the dotted line with your finger.');
@@ -502,12 +516,12 @@ RENDER.S6 = () => {
   const undo = () => { if (act({ type: 'undo' }).ok) { const l = roadEls.pop(); l && l.remove(); caption('Draw a road to the point.', ''); } };
   controls([['Undo', 'ghost', undo]], false);
   let misses = 0;
-  input = { layer: lines, onEnd(s) {
-    s.el.setAttribute('stroke', '#1F4E79'); s.el.removeAttribute('filter'); s.el.setAttribute('stroke-width', 6);
+  input = { layer: lines, ink: pencilInk, onEnd(s) {
     const target = 'road' + (snap.roads.length + 1), vpN = { x: VPX / 750, y: HOR / 1000 };
-    const evalPts = TRIM_OVERSHOOT ? s.pts.filter(p => p.y >= vpN.y) : s.pts;
-    const r = safeScore(() => assessRoad({ viewport: contentRect(), vp: vpN, points: evalPts.length >= 2 ? evalPts : s.pts, acceptedSides: snap.roads.map(x => x.side) }));
-    publishResult(s.id, target, r);
+    const hintBefore = !!snap.hintExposedBefore;   // captured before this attempt changes hint state
+    const r = safeScore(() => assessRoad({ viewport: contentRect(), vp: vpN, points: s.pts, acceptedSides: snap.roads.map(x => x.side) }));
+    if (!r) { s.el.remove(); return abandonStroke(s.id); }
+    publishResult(s.id, target, r, false, hintBefore);
     if (r.verdict === 'pass') {
       act({ type: 'assess.result', strokeId: s.id, target, verdict: 'pass', side: r.side });
       Sound.tick(); buzz(12); roadEls.push(s.el); s.el.dataset.bottom = JSON.stringify(r.bottom); s.el.dataset.side = r.side;
@@ -599,7 +613,7 @@ $('close').onclick = () => location.href = '../';
 const setMuteUI = () => { $('mute').setAttribute('aria-pressed', String(Sound.muted)); $('mute').setAttribute('aria-label', Sound.muted ? 'Sound off' : 'Sound on'); $('wave').style.opacity = Sound.muted ? .15 : 1; };
 $('mute').onclick = () => { Sound.unlock(); Sound.toggle(); setMuteUI(); };
 setMuteUI();
-window.FS = { get snap() { return snap; }, GUIDES, VP, act, TRIM_OVERSHOOT };
+window.FS = { get snap() { return snap; }, GUIDES, VP, act };
 enter(null);
 </script>
 </body>

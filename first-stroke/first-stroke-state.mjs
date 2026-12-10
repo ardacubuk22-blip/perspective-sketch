@@ -1,10 +1,10 @@
-// Authored by ChatGPT (Technical Director). Source: perspective-sketch-beta@c4182dc first-stroke/first-stroke-state.mjs. Copied unchanged below this line.
+// Integrated from ChatGPT (Technical Director) v0.4 candidate: perspective-sketch-beta@9f5b907 first-stroke/first-stroke-state.mjs. Copied unchanged below this line.
 // Pure local transition controller. UI adapter supplies state-entry IDs and geometry results.
 // Raw points remain owned by input adapter; never synthesize or mutate learner ink here.
 export function createFirstStroke() {
- let sequence=1,state="S0",active=null,pending=null,roads=[],guided=[],choice=null,seen=new Set(),hinted=false;
+ let sequence=1,state="S0",active=null,pending=null,roads=[],guided=[],choice=null,seen=new Set(),hintExposedBefore=false;
  const stateId=()=>`${state}-${sequence}`;
- const snapshot=()=>({state,stateId:stateId(),active:active&&{...active},pending:pending&&{...pending},roads:roads.map(x=>({...x})),guided:guided.map(x=>({...x})),choice,hinted});
+ const snapshot=()=>({state,stateId:stateId(),active:active&&{...active},pending:pending&&{...pending},roads:roads.map(x=>({...x})),guided:guided.map(x=>({...x})),choice,hintExposedBefore,hinted:hintExposedBefore});
  const go=next=>{state=next;sequence++;active=null;pending=null;};
  function dispatch(a){
  const out=(ok,reason=null)=>({ok,reason,...snapshot()});
@@ -24,19 +24,25 @@ export function createFirstStroke() {
  if(a.type==="stroke.cancel")active=null;
  return out(true);
  case "assist":
- if(!drawing||state==="S6"||active||pending||typeof a.strokeId!=="string"||!a.strokeId||seen.has(a.strokeId))return out(false,"not-ready");
+ if(!drawing||active||pending||typeof a.strokeId!=="string"||!a.strokeId||seen.has(a.strokeId))return out(false,"not-ready");
  seen.add(a.strokeId);pending={strokeId:a.strokeId,assisted:true};return out(true);
- case "assess.result":
- if(!drawing||!pending||a.strokeId!==pending.strokeId||a.target!==expected||!["pass","hint","retry"].includes(a.verdict))return out(false,"unexpected-result");
- if(state==="S6"&&a.verdict==="pass"&&(!["left","right"].includes(a.side)||roads.some(r=>r.side===a.side)))return out(false,"wrong-side");
+ case "abandon":
+ if(!pending||a.strokeId!==pending.strokeId)return out(false,"unexpected-result");
+ pending=null;return out(true);
+ case "assess.result": {
+ if(!pending||a.strokeId!==pending.strokeId)return out(false,"unexpected-result");
+ // A malformed result for this pending stroke must not block the next attempt.
  const assisted=pending.assisted;pending=null;
+ if(!drawing||a.target!==expected||!["pass","hint","retry"].includes(a.verdict))return out(false,"unexpected-result");
+ if(state==="S6"&&a.verdict==="pass"&&(!["left","right"].includes(a.side)||roads.some(r=>r.side===a.side)))return out(false,"wrong-side");
  if(a.verdict!=="pass")return out(true);
  if(state==="S1"||state==="S2"){guided.push({target:expected,assisted,strokeId:a.strokeId});go(state==="S1"?"S2":"S3");}
- else roads.push({side:a.side,strokeId:a.strokeId,hinted});
+ else roads.push({side:a.side,strokeId:a.strokeId,assisted,hintExposedBefore,hinted:hintExposedBefore});
  return out(true);
+ }
  case "hint.show":
  if(!drawing||a.target!==expected)return out(false,"wrong-target");
- if(state==="S6")hinted=true;
+ if(state==="S6")hintExposedBefore=true;
  return out(true);
  case "replay":
  if(state!=="S4")return out(false,"wrong-state");
