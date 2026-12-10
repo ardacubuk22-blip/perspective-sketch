@@ -1,4 +1,4 @@
-/* Visual V2 (Claude, beta only). Adult mode only; kids mode untouched. */
+/* Visual V2 (Claude, reviewed production release). Adult mode only; kids mode untouched. */
 body.v2{--v2-ink:#F2F3EE;--v2-muted:#A3A89D;--v2-night:#101210;--v2-card:#1B1E1B;--v2-line:#2C312B;--v2-lime:#C5EE55;--v2-r:22px}
 
 /* ---------- Home: art first ---------- */
@@ -35,10 +35,7 @@ body.v2 .v2-grid>*{animation:v2in .45s cubic-bezier(.2,.8,.2,1) both}
 body.v2 .v2-grid>:nth-child(1){animation-delay:.06s}body.v2 .v2-grid>:nth-child(2){animation-delay:.12s}
 body.v2 .v2-grid>:nth-child(3){animation-delay:.18s}body.v2 .v2-grid>:nth-child(4){animation-delay:.24s}
 
-/* Text-heavy blocks stay in the page but are hidden on the new home (nothing deleted). */
-body.v2[data-screen=learn] #app>.r-page-head,
-body.v2[data-screen=learn] #app>section:has([data-act=acopen]),
-body.v2[data-screen=learn] #app>.fd-entry{display:none}
+/* Existing Academy and Foundation remain visible in this release. */
 body.v2[data-screen=learn] #app>.r-progress{margin-top:4px}
 
 /* Tab bar: one dark pill, icons first. */
@@ -86,3 +83,5 @@ body.v2[data-screen=foundation] .fd-line-count{color:var(--v2-ink)}
 body.v2[data-screen=foundation] .fd-world :is(small,span,em):not(.fd-top span){color:var(--v2-muted)}
 body.v2[data-screen=foundation] .fd-world [aria-current] :is(small,span,em),body.v2[data-screen=foundation] .fd-world .on :is(small,span,em){color:#fff}
 @media(min-width:760px){body.v2 .v2-grid{grid-template-columns:repeat(4,1fr)}body.v2 .v2-hero{height:340px}}
+
+body.v2 .v2-next{display:grid;gap:6px;text-align:left;padding:16px;border-radius:16px;border:1px solid #626b55;background:#1B1E1B;color:#F2F3EE;cursor:pointer;width:100%;font:inherit}body.v2 .v2-next small{color:#C5EE55;font-weight:700;font-size:11px;letter-spacing:.06em}body.v2 .v2-next b{font-size:18px}body.v2 .v2-next span{font-size:13px;color:#D8DDD4}body.v2 .v2-next:focus-visible{outline:3px solid #C5EE55;outline-offset:3px}
