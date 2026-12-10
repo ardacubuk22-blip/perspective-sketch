@@ -8,8 +8,8 @@ await p.locator('[data-act=v55light]').click();assert.equal(await p.locator('.v5
 await p.screenshot({path:'qa-output/v55-evening-'+viewport.width+'.png'});
 await p.locator('[data-act=v55follow]').click();assert.equal(await p.locator('[data-act=v55follow]').getAttribute('aria-pressed'),'true');
 await p.locator('#ct-select').selectOption('academy');if(await p.locator('[data-act=ctwalk]').isEnabled())await p.locator('[data-act=ctwalk]').click();await p.locator('#ct-status').filter({hasText:'Arrived'}).waitFor();
-await p.locator('[data-act=ctenter]').click();await p.locator('[data-act=ctexit]').waitFor();await p.locator('[data-act=ctexit]').click();
-await p.locator('.v55-hud [data-act=v55menu]').click();assert(await p.locator('.v55-drawer').isVisible());assert(await p.locator('#v55-audio-slot #ws-bar').count()===1);
+await p.locator('[data-act=ctenter]').click();await p.locator('[data-act=ctexit]').waitFor();assert(await p.locator('.v56-venue-art').isVisible());await p.locator('[data-act=ctexit]').click();
+await p.locator('.v55-hud [data-act=v55menu]').click();assert(await p.locator('.v55-drawer').isVisible());await p.locator('[data-act=v56motion]').click();assert.equal(await p.locator('.v55-world').getAttribute('data-ambient-motion'),'false');await p.locator('[data-act=v56motion]').click();assert(await p.locator('#v55-audio-slot #ws-bar').count()===1);
 await p.locator('.v55-drawer [data-act=v55menu]').click();assert(await p.locator('.v55-drawer').isHidden());
 await p.screenshot({path:'qa-output/v55-city-'+viewport.width+'.png'});assert.equal(errors.length,0,errors.join('\n'));await c.close();
 }}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
