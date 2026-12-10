@@ -232,3 +232,7 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 
 ## V59 production and V60 — canvas-first UX
 V59 published to main 02ba36d559d3438c614dde04b50151db7fa67c4f; owner approved on phone; GitHub Pages run 48598015539 succeeded. V60 begins from main. Ten layout increments documented in docs/v60-canvas-focus.md; 43 V60 source/route assertions passed. Browser gate pending, no production merge or changes to geometry/data/payment activation.
+
+
+## V63 — Artist Exhibition
+V62 merged to main after successful mock browser and staging SQL tests. V63 staging code builds consent-based gallery review and approved account discovery, private helpers and large previews. 19 V63 validation/mock checks passed. Public gallery, real authentication, moderation and payments remain gated. See docs/v63-exhibition.md.
