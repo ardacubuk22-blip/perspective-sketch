@@ -4,12 +4,12 @@
 const THEMES={classic:{wall:0xeee3cf,floor:0xad8967,frame:0x806044,notes:[60,64,67,72,69,65,62,59]},modern:{wall:0xf0f2ee,floor:0xc2c6bf,frame:0x343b35,notes:[54,61,68,73,66,68,61,73]},atelier:{wall:0xd3ddc4,floor:0xb99a73,frame:0x72553b,notes:[57,60,64,69,67,64,60,55]}};
 const styleOf=s=>Object.prototype.hasOwnProperty.call(THEMES,s)?s:'classic';
 const validImage=s=>typeof s==='string'&&(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s)||/^blob:/.test(s));
-const layout=n=>Array.from({length:Math.max(0,Math.min(48,Math.floor(Number(n)||0)))},(_,i)=>({x:i%2?4.43:-4.43,z:-Math.floor(i/2)*3.35,side:i%2?1:-1}));
+const layout=n=>Array.from({length:Math.max(0,Math.min(8,Math.floor(Number(n)||0)))},(_,i)=>({x:i%2?4.43:-4.43,z:-Math.floor(i/2)*3.35,side:i%2?1:-1}));
 function fit(w,h){const a=w/h;return !Number.isFinite(a)||a<=0?[1.7,1.7]:a>=1?[2.12,2.12/a]:[1.87*a,1.87]}
 let libPromise;
 function lib(){if(g.THREE)return Promise.resolve(g.THREE);if(!libPromise)libPromise=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/three-r128.min.js';s.onload=()=>g.THREE?ok(g.THREE):no(Error('3D engine missing'));s.onerror=()=>no(Error('3D engine unavailable'));document.head.append(s)}).catch(e=>{libPromise=null;throw e});return libPromise}
 function mount(root,cfg={}){
-const rows=(Array.isArray(cfg.artworks)?cfg.artworks:[]).filter(a=>a&&validImage(a.image)).slice(0,48),style=styleOf(cfg.style),p=THEMES[style],positions=layout(rows.length),reduced=g.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rows=(Array.isArray(cfg.artworks)?cfg.artworks:[]).filter(a=>a&&validImage(a.image)).slice(0,8),style=styleOf(cfg.style),p=THEMES[style],positions=layout(rows.length),reduced=g.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dead=false,index=0,room=false,renderer=null,scene,camera,T,observer,raf=0,last=0,targetPos,targetQuat,contextLost=false,tour=null,audio=null,bus=null,beat=null,soundOn=false,audioBusy=false,ni=0;const resources=new Set(),events=[],soundNodes=new Set();
 const node=(tag,cls,parent,txt)=>{const n=document.createElement(tag);n.className=cls||'';if(txt!=null)n.textContent=String(txt);if(parent)parent.append(n);return n};
 const on=(el,event,fn)=>{el.addEventListener(event,fn);events.push(()=>el.removeEventListener(event,fn))};
@@ -30,10 +30,10 @@ function stopAudio(){if(beat!==null)clearInterval(beat);beat=null;soundOn=false;
 async function toggleAudio(){if(dead||audioBusy)return;if(soundOn){stopAudio();return}audioBusy=true;try{const AC=g.AudioContext||g.webkitAudioContext;if(!AC)throw Error();if(!audio){audio=new AC();bus=audio.createGain();bus.gain.value=0;bus.connect(audio.destination)}await audio.resume();if(dead||document.hidden||audio.state!=='running')return;soundOn=true;bus.gain.setTargetAtTime(Number(vol.value)/100,audio.currentTime,.1);soundButton.textContent='Mute ambience';soundButton.setAttribute('aria-pressed','true');note();beat=setInterval(note,1550)}catch(e){soundButton.textContent='Audio unavailable'}finally{audioBusy=false}}
 on(vol,'input',()=>{if(bus&&soundOn)bus.gain.setTargetAtTime(Number(vol.value)/100,audio.currentTime,.08)});
 on(document,'visibilitychange',()=>{if(document.hidden){stopAudio();stopTour()}});
-on(g,'pagehide',()=>dispose());on(stage,'keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stopTour();select(index+(e.key==='ArrowLeft'?-1:1))}});
+on(g,'pagehide',e=>{dispose();if(e.persisted)cfg.onClose?.()});on(stage,'keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stopTour();select(index+(e.key==='ArrowLeft'?-1:1))}});
 let swipe=null;on(stage,'pointerdown',e=>{swipe=[e.clientX,e.clientY];try{stage.setPointerCapture(e.pointerId)}catch(_){}});on(stage,'pointerup',e=>{if(!swipe)return;const dx=e.clientX-swipe[0],dy=e.clientY-swipe[1];swipe=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){stopTour();select(index+(dx<0?1:-1))}});on(stage,'pointercancel',()=>{swipe=null});
 function dispose(){if(dead)return;dead=true;cancelAnimationFrame(raf);observer?.disconnect();stopTour();stopAudio();if(audio)audio.close().catch(()=>{});events.forEach(f=>f());resources.forEach(v=>{try{v.dispose()}catch(e){}});resources.clear();if(renderer){renderer.dispose();try{renderer.forceContextLoss()}catch(e){}}}
-function fallback(msg){status.hidden=false;status.textContent=msg;overview.disabled=true}
+function fallback(msg){status.hidden=false;status.textContent=msg;overview.disabled=true;stage.querySelector('canvas')?.remove()}
 if(!rows.length){fallback('No artwork selected. Add artwork to the exhibition first.');prev.disabled=next.disabled=tourButton.disabled=soundButton.disabled=true;return dispose}select(0);
 lib().then(t=>{if(dead||!root.isConnected)return;T=t;renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(g.devicePixelRatio||1,1.5));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;scene=new T.Scene();scene.background=new T.Color(p.wall);camera=new T.PerspectiveCamera(66,1,.08,120);targetPos=new T.Vector3();targetQuat=new T.Quaternion();
 function material(color){const m=new T.MeshStandardMaterial({color,roughness:.85});resources.add(m);return m}
