@@ -1,0 +1,33 @@
+/* V55 viewport-first town. Original SVG architecture retained. */
+body[data-screen=world]:has(.v55-world){overflow:hidden;background:#e5e9d7}
+body[data-screen=world]:has(.v55-world) #app{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;margin:0!important;padding:0!important;gap:0!important}
+body[data-screen=world]:has(.v55-world) #tabs{display:none!important}
+.v55-world{position:relative;width:100%;height:100%;overflow:hidden;background:#e5e9d7;color:#293d34;isolation:isolate}
+.v55-map{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#f8f0db,#d2dfc6);transition:background .25s}
+.v55-map>svg{width:100%!important;height:100%!important;min-height:0!important;display:block;touch-action:manipulation}
+.v55-world[data-evening=true] .v55-map{background:#75848a}
+.v55-world[data-evening=true] .v55-map>svg{filter:sepia(.22) saturate(.88) brightness(.79) contrast(1.08)}
+.v55-world[data-evening=true] .v55-map>svg[style*="grayscale"]{filter:grayscale(1) brightness(.78)}
+.v55-hud{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none;z-index:3}
+.v55-hud-left,.v55-hud-right{display:flex;gap:5px;pointer-events:auto}
+.v55-title{display:grid;gap:3px;text-align:center;background:#fffdf3e8;border:1px solid #d5dccb;border-radius:10px;padding:5px 10px;min-width:0}
+.v55-title b{font-size:13px;white-space:nowrap}.v55-title small{font-size:11px}
+.v55-button{appearance:none;border:1px solid #c2cdbb;border-radius:12px;background:#fffdf3ed;color:#354b3e;min-height:44px;min-width:44px;padding:6px 9px;font:650 14px system-ui;cursor:pointer;box-shadow:0 2px 8px #26372e12}
+.v55-button:disabled{opacity:.42;cursor:default}.v55-button[aria-pressed=true]{background:#354b3e;color:white}.v55-button:focus-visible,.v55-world select:focus-visible,.v55-map [tabindex]:focus-visible{outline:3px solid #66833c;outline-offset:2px}
+.v55-camera{position:absolute;right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 56px);display:grid;gap:5px;z-index:2}
+.v55-camera button,.v55-dpad button{font-size:22px;padding:0}
+.v55-dpad{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,44px);gap:4px;z-index:2}
+.v55-destination{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:min(220px,calc(100% - 116px));display:grid;gap:4px;background:#fffdf3ed;border:1px solid #c2cdbb;border-radius:12px;padding:6px;box-sizing:border-box;z-index:2}
+.v55-destination select{min-height:36px;width:100%;font:650 12px system-ui;border:1px solid #c2cdbb;border-radius:7px;background:#fffdf5;color:#293d34}
+.v55-destination small{font-size:11px;line-height:1.2}.v55-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px}.v55-actions button:last-child{background:#354b3e;color:white}
+.v55-drawer{position:absolute;z-index:5;top:calc(max(8px,env(safe-area-inset-top)) + 52px);left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));width:min(360px,calc(100% - 16px));overflow:auto;overscroll-behavior:contain;padding:10px;border-radius:15px;border:1px solid #c2cdbb;background:#fffdf6;box-shadow:0 8px 30px #26372e33;box-sizing:border-box}
+.v55-drawer[hidden]{display:none!important}.v55-drawer-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.v55-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.v55-drawer #ws-bar{position:static!important;display:flex!important;flex-wrap:wrap;gap:6px;margin:6px 0!important;width:auto!important;max-width:none!important}
+.v55-drawer #ws-bar input{max-width:110px}
+.v55-drawer>small{display:block;font-size:11px;margin:6px 0}
+.v55-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.v55-walking .v55-avatar-body{animation:v55-step .28s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes v55-step{from{transform:translateY(0)}to{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.v55-map,.v55-walking .v55-avatar-body{transition:none;animation:none}}
+@media(max-height:420px) and (orientation:landscape){.v55-camera{grid-template-columns:repeat(2,44px)}.v55-destination{width:190px}.v55-drawer{width:min(360px,55vw)}}
