@@ -25,3 +25,8 @@
 @keyframes v54-rise{from{opacity:0;transform:translate(-50%,-9px)}to{opacity:1;transform:translate(-50%,0)}}@keyframes v54-spark{0%{transform:scale(.5) rotate(-20deg)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
 .v54-profile:focus-visible,.v54-quest:focus-visible,.v54-district:focus-visible,.v54-swatch:focus-visible,.v54-done:focus-visible{outline:3px solid #789a66;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.v54-reward,.v54-reward-star{animation:none}}
+
+.v54-reward-avatar{display:grid;place-items:center;animation:v54-avatar-bounce .5s ease-out}.v54-reward-avatar svg{display:block;width:42px;height:42px}
+@keyframes v54-avatar-bounce{0%{transform:translateY(4px)}50%{transform:translateY(-5px)}100%{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.v54-reward-avatar{animation:none}}
+@media(max-width:360px){.v54-profile .v54-avatar-frame svg{width:26px;height:26px}.v54-profile{gap:3px;padding:3px}.v54-level{min-width:30px}.v54-level small{font-size:9px}}
