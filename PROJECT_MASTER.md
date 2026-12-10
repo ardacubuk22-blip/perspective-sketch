@@ -185,3 +185,9 @@ Three expression stills cropped from the owner-approved generated character desi
 
 ## V44 — Real-world art portfolio and real profile photo, 2026-12-10
 Owner prioritized uploaded photos of handmade artworks and real artist profile portraits. Added private local IndexedDB image store separate from Studio projects, upload/edit/view/remove physical artwork, title/medium/year and ownership confirmation, profile portrait replace/remove, navigation from Profile to Gallery. JPEG/PNG/WebP <=15 MB and decoded <=32 MP, resized JPEG display copy max 1600px, square center crop portrait max 640px; canvas strips original metadata. 48 artwork images per adult/kid mode; face photos adult only, kids use avatar, local modes not authenticated accounts. Photos not shared publicly; original files remain user-owned; no sales, cloud sync or payment. Browser storage can be cleared/evicted; progress reset is separate from image deletion. 32 pure metadata/dimension checks passed; inline JS and browser test parsed. Added Chromium upload/edit/reload/remove checks on both viewport sizes. Browser gate pending. V43 published successfully. Production unchanged.
+
+
+## V51 — gallery quality iteration (QA only)
+- Ten gallery improvements implemented; see [V51 release gate](docs/v51-release-gate.md) for references, scope and evidence.
+- 37 pure-logic and mocked-DOM checks passed in connector JS evaluation; persistent test and unexecuted Playwright acceptance script added.
+- V50 rubric preserved. Browser/device, database, visual scoring and top-three gates open. No merge, deployment or payment activation. Dilara and existing app entry points unchanged.
