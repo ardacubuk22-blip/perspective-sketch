@@ -220,3 +220,7 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 
 ## V57 — Photo Guide regression repair (QA)
 - Owner liked V56 appearance but reported photo-specific VP/horizon detection regressed. Legacy and QA compared; restored candidate sensitivity and evidence-aligned rays, tentative labels, reanalysis preserving drawing. 20 synthetic raster/classification/anchor checks passed; actual upload browser suite prepared. No owner photograph available. V56 beta deployment succeeded; V57 beta browser gate pending. See docs/v57-photo-guide-regression.md.
+
+
+## V58 — Creator account foundation (staging only)
+- Real auth client and private profile schema drafted; adult Creator Studio integrated, staging config disabled by default, 43 mocked-client/validation/SQL-anchor checks passed. No live DB execution, account creation, public network or payments. See docs/v58-creator-foundation.md and docs/creator-network-roadmap.md.
