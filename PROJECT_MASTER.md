@@ -211,3 +211,8 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 ## V55 — Immersive Artist World (QA only)
 - Full viewport original SVG city, corner HUD, optional follow camera, day/evening grading, walking animation, building ground shadows, compact activity/audio drawer. Existing navigation and unlock gates preserved.
 - 61 pure/mocked-state checks passed; browser acceptance prepared, not run. No 9/10 or top-three claim, no production deployment. See docs/v55-release-gate.md.
+
+
+## V56 — Living Artist World (QA only)
+- Animated original nature/painter details, full viewport venue scenes, compact Dilara entry, evening soundscape and optional ambient motion. 32 V56 and 61 V55 pure/mock checks passed.
+- V55 beta browser run 48583229324 failed on hidden Dilara shortcut; smoke test updated to open drawer, original assertions retained. V56 visual/device/ranking gate remains open. No production merge. See docs/v56-release-gate.md.
