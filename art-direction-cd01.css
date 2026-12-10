@@ -1,0 +1,34 @@
+/* CD-01: original adult visual system, no geometry/layout or child-mode override. */
+body:not(.kid){
+ --cd-ink:#252725;--cd-paper:#F4F4F0;--cd-white:#FFFFFF;--cd-accent:#C5EE55;--cd-muted:#565B53;--cd-line:#D9DAD4;--cd-control:#73776D;--cd-warm:#FBF8EE;--cd-moss:#354B3E;
+ --cd-radius:12px;--cd-focus:3px;--cd-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+/* 1–3: studio library, title hierarchy, visual-first cards. */
+body:not(.kid)[data-v53=library] .v60-tools .v53-tile{background:var(--cd-white);color:var(--cd-ink);border-color:var(--cd-line);border-radius:var(--cd-radius)}
+body:not(.kid)[data-v53=library] .v60-tools .v53-tile-art{background:var(--cd-paper)}
+body:not(.kid)[data-v53=library] .v60-tools .v53-tile-caption{color:var(--cd-ink);font-family:var(--cd-font)}
+body:not(.kid)[data-v53=library] .v60-tools .v53-tile-caption small{color:var(--cd-muted)}
+body:not(.kid) .v53-head h1{color:var(--cd-ink)}
+body:not(.kid) .v53-head small{color:var(--cd-muted)}
+/* 4–5: only tool chrome, never SVG geometry, paper or brush colors. */
+body:not(.kid) :is(#ps,#s3) .v60-menu summary,body:not(.kid) :is(#ps,#s3) .v60-focus{color:var(--cd-ink);background:var(--cd-white);border-color:var(--cd-control)}
+body:not(.kid) :is(#ps,#s3) .v60-menu[open]>summary{background:var(--cd-accent);border-color:var(--cd-ink)}
+body:not(.kid) :is(#ps,#s3) .v60-pop{background:var(--cd-white);border-color:var(--cd-line)}
+/* 6: city and venue controls share a restrained, warm palette. Artwork untouched. */
+body:not(.kid) :is(.v55-world,.v56-venue) .v55-button:not(:disabled){border-color:var(--cd-control)}
+body:not(.kid) :is(.v55-world,.v56-venue) .v55-button[aria-pressed=true]{background:var(--cd-moss);color:var(--cd-white)}
+body:not(.kid) .v55-title{color:var(--cd-ink)}
+/* 7–9: creator panels, semantic primary actions, image presentation. */
+body:not(.kid) .cr58-panel{color:var(--cd-ink);background:var(--cd-warm);border-color:var(--cd-line);border-radius:var(--cd-radius)}
+body:not(.kid) .cr58-panel h2{font:650 clamp(19px,3vw,25px)/1.2 var(--cd-font);letter-spacing:-.025em}
+body:not(.kid) .cr58-panel :is(small,.cr58-status){color:var(--cd-muted)}
+body:not(.kid) .cr58-panel .cr58-primary{background:var(--cd-accent);color:var(--cd-ink);border-color:var(--cd-ink)}
+body:not(.kid) .cr58-panel .cr58-secondary{background:var(--cd-white);color:var(--cd-ink);border-color:var(--cd-control)}
+body:not(.kid) .cr58-panel :is(input:not([type=checkbox]),textarea,select){border-color:var(--cd-control);color:var(--cd-ink);background:var(--cd-white)}
+body:not(.kid) .cr61-filters button[aria-pressed=true]{background:var(--cd-accent);color:var(--cd-ink);border-color:var(--cd-ink)}
+body:not(.kid) :is(.cr62-panel,.cr63-panel) article img{background:var(--cd-paper);object-fit:contain}
+body:not(.kid) .v60-fold{background:var(--cd-white);border-color:var(--cd-line);border-radius:var(--cd-radius)}
+/* 10: visible keyboard focus and reduced-motion behavior scoped to adult chrome. */
+body:not(.kid) :is(.v60-tools,.cr58-panel,.v55-world,.v56-venue,.v60-fold) :is(button,summary,input,select,textarea,[tabindex]):focus-visible,
+body:not(.kid) :is(#ps,#s3) :is(.v60-menu summary,.v60-focus):focus-visible{outline:var(--cd-focus) solid var(--cd-ink);outline-offset:2px;box-shadow:0 0 0 5px var(--cd-white)}
+@media(prefers-reduced-motion:reduce){body:not(.kid) .v60-tools .v53-tile:active{transform:none}}
