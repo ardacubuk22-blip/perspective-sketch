@@ -44,6 +44,27 @@ function refineSetup(root){
  const number=flow.querySelector('.setup-heading > span');if(number)number.hidden=true;
  for(const note of flow.querySelectorAll('.setup-note'))if(note.textContent.trim()==='Your journey. Your pace.')note.hidden=true;
 }
-function apply(name,kid,root){if(name==='onboard')refineSetup(root);if(name==='pstudio'||name==='s3d')compact(root,name);if(name==='draw'&&!kid)create(root);if(name==='profile'&&!kid)profile(root)}
+/* DNA-04: one primary next action, optional practice stays one tap away. */
+function refineLearn(root){
+ if(!root||typeof root.querySelector!=='function')return;
+ const foundation=root.querySelector('.fd-entry'),lesson=root.querySelector('.hero-next'),primary=foundation||lesson;
+ const practice=root.querySelector('[data-act="acopen"]'),academy=practice?.closest('section'),roadmap=root.querySelector('.r-roadmap');
+ if(!primary||!academy||!practice||!roadmap||!primary.parentNode||academy===primary)return;
+ primary.classList.add('dna04-next');
+ academy.classList.add('dna04-practice');
+ academy.removeAttribute('style');
+ const copy=academy.querySelector('h2');
+ if(copy){copy.textContent='Skill practice';copy.removeAttribute('style')}
+ for(const line of academy.querySelectorAll(':scope > p'))line.hidden=true;
+ practice.classList.remove('primary','wide');practice.classList.add('ghost','dna04-practice-btn');
+ practice.textContent='Practise →';practice.setAttribute('aria-label','Open drawing skill practice');
+ practice.removeAttribute('style');
+ primary.after(academy);
+ const h=root.querySelector('.r-page-head h1');if(h)h.textContent='Learn';
+ const kicker=root.querySelector('.r-page-head small');if(kicker)kicker.hidden=true;
+ const label=roadmap.querySelector('.r-row-copy b');if(label)label.textContent='Course map';
+ const caption=foundation?.querySelector('.fd-entry-head small');if(caption)caption.textContent='FOUNDATION';
+}
+function apply(name,kid,root){if(name==='learn'&&!kid)refineLearn(root);if(name==='onboard')refineSetup(root);if(name==='pstudio'||name==='s3d')compact(root,name);if(name==='draw'&&!kid)create(root);if(name==='profile'&&!kid)profile(root)}
 g.PS60={apply,art,foldTitles,version:60};
 })(window);

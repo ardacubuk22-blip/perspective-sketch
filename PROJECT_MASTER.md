@@ -265,3 +265,7 @@ GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-
 
 ## DNA-02 — entry clarity and baseline repair
 DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.
+
+
+## DNA-04 — Learn hierarchy / main repository only (2026-12-11)
+DNA-02 production Pages run 48649435858 succeeded. DNA-03 final isolated CI 48647051904 passed 36 scripted paths; four and five tabs tied on taps. Decision: keep five tabs, retain direct Play, do not ship trial. Owner delegated design and requested no separate beta updates. New work stays in main repository, isolated local-browser CI before merge; no separate Pages preview. Adult Learn prioritizes Foundation/next lesson; optional skill practice stays one tap away, with shorter labels, course map and original progress. Child unchanged. No new geometry, data or features. Human/stylus acceptance remains open.
