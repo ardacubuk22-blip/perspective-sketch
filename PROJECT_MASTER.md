@@ -257,3 +257,15 @@ See docs/studio/gd02-release-recovery.md. No production promotion in this record
 
 ## GP-04 — offline shell reliability and evidence (2026-12-10)
 GP-03 integrated beta run 48635953260 succeeded. GP-04 candidate caches the 14 local entry CSS/JS assets with the app shell, requires a successful core install before activation, preserves beta cache namespaces, avoids persisting query-string navigation responses, and refreshes known shell files online with offline fallback. Unit and browser regression scripts prepared; integrated CI and real-device evidence pending. Production security metadata reviewed read-only; remediation remains open, no sensitive details published. No geometry, storage schema, city, audio or account activation changes.
+
+
+## DNA-01 — structural refinement
+GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-first refinement. 35 named views mapped; five existing tabs, four-tab candidate not accepted pending comparative tasks. New feature expansion paused. No app/data changes. See docs/studio/product-root-dna01.md and product-tree-dna01.json. Source inventory verified; Chromium baseline test prepared, human comparison pending.
+
+
+## DNA-02 — entry clarity and baseline repair
+DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.
+
+
+## DNA-03 — isolated root trial
+DNA-02 beta 48642264922 passed (15 root, 9 first-stroke combinations). DNA-03 adds opt-in adult four-tab beta experiment only; default five tabs and child experience retained. Six task paths in both variants across three viewports prepared. Human comparison and CI pending; no production change. See docs/studio/navigation-trial-dna03.md.

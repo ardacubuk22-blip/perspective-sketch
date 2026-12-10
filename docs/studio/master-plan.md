@@ -73,3 +73,15 @@ Integrity validation: 296 master-plan integrity checks passed (isolated JS check
 ## GP-03 evidence update (2026-12-10)
 GD-02 beta run 48633584796 attempt 1 succeeded; checkout 7bc280e42ea42a8427d149a4af7b34f60439c4c2, job 149463760584, Pages artifact 16450392426, visual QA artifact 16450872285. Browser and disposable PostgreSQL gates passed; 23 GD-02 checks passed. Direct domain smoke unavailable; physical device, visual and learning gates remain open. Reconcile onto main 9339c56c5645b890de59450ff5b03e7e9b9a065a without changing tested app blobs. Online creator remains disabled.
 A01 remains in progress until the remaining acceptance evidence is obtained; no dependent work falsely marked complete.
+
+
+## DNA-01 — structural refinement
+GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-first refinement. 35 named views mapped; five existing tabs, four-tab candidate not accepted pending comparative tasks. New feature expansion paused. No app/data changes. See docs/studio/product-root-dna01.md and product-tree-dna01.json. Source inventory verified; Chromium baseline test prepared, human comparison pending.
+
+
+## DNA-02 — entry clarity and baseline repair
+DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.
+
+
+## DNA-03 — isolated root trial
+DNA-02 beta 48642264922 passed (15 root, 9 first-stroke combinations). DNA-03 adds opt-in adult four-tab beta experiment only; default five tabs and child experience retained. Six task paths in both variants across three viewports prepared. Human comparison and CI pending; no production change. See docs/studio/navigation-trial-dna03.md.

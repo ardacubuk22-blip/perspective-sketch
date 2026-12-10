@@ -23,6 +23,51 @@ function compact(root,name){const studio=root.querySelector(name==='pstudio'?'#p
 function create(root){const grid=root.querySelector('.v53-grid');if(!grid)return;grid.classList.add('v60-tools');for(const t of grid.querySelectorAll('.v53-tile')){const a=art[t.dataset.act],slot=t.querySelector('.v53-tile-art');if(a&&slot)slot.innerHTML=a}}
 const foldTitles=new Set(['Artist supplies','This week','Progress','My drawing journey','Reviewed by Arda','Badges','Invite a friend','Paper styles','Settings','Reset']);
 function profile(root){for(const p of [...root.querySelectorAll(':scope > .panel')]){const title=p.querySelector('h3')?.textContent.trim();if(foldTitles.has(title))wrapDetails(root,[p],title,'v60-fold')}}
-function apply(name,kid,root){if(name==='pstudio'||name==='s3d')compact(root,name);if(name==='draw'&&!kid)create(root);if(name==='profile'&&!kid)profile(root)}
+/* DNA-02: concise presentation only; original choice IDs and setup state remain authoritative. */
+const setupText=Object.freeze({
+  kid:['Kids','Ages 7–12'],general:['Learn','Perspective drawing'],adventure:['Explore','Art games'],
+  architecture:['Architecture','Rooms & buildings'],vehicle:['Vehicles','Spatial forms'],play:['Games','Visual puzzles'],
+  beginner:['Beginner','From scratch'],regular:['Intermediate','Know the basics'],advanced:['Advanced','More challenge']
+});
+function refineSetup(root){
+ const flow=root.querySelector('.setup-flow');if(!flow)return;
+ const step=Number(flow.querySelector('.setup-progress')?.getAttribute('aria-valuenow'))-1;
+ if(![0,1,2].includes(step))return;
+ const brand=flow.querySelector('.setup-brand b');if(brand)brand.textContent='Perspective Sketch';
+ const title=flow.querySelector('#setup-title');if(title)title.textContent=['Learn perspective','What will you draw?','Your experience'][step];
+ for(const choice of flow.querySelectorAll('.setup-choice')){
+  const id=choice.dataset.value,label=choice.querySelector('.setup-copy strong'),sub=choice.querySelector('.setup-copy small');let pair=setupText[id];
+  if(step===1&&id==='general')pair=label?.textContent==='Everyday drawing'?['Everyday drawing','Objects & places']:['Perspective','Objects & spaces'];
+  if(step===1&&id==='architecture'&&label?.textContent==='Build a world')pair=['Build a world','Houses & rooms'];
+  if(pair&&label&&sub){label.textContent=pair[0];sub.textContent=pair[1]}
+ }
+ const number=flow.querySelector('.setup-heading > span');if(number)number.hidden=true;
+ for(const note of flow.querySelectorAll('.setup-note'))if(note.textContent.trim()==='Your journey. Your pace.')note.hidden=true;
+}
+/* DNA-03: isolated, opt-in beta navigation comparison. Never activates on production. */
+function navTrialEnabled(kid){
+ if(kid||typeof location==='undefined')return false;
+ const h=location.hostname, beta=(h==='ardacubuk22-blip.github.io'&&location.pathname.startsWith('/perspective-sketch-beta/'))||h==='127.0.0.1'||h==='localhost';
+ return beta&&new URLSearchParams(location.search).get('dnaNav')==='4';
+}
+function refineNavigation(name,kid,root){
+ if(typeof document==='undefined'||!document.body)return;
+ const on=navTrialEnabled(kid);document.body.dataset.dnaNav=on?'4':'5';
+ if(!on)return;
+ const row=document.querySelector('#adult-paths .route-main');if(!row)return;
+ const play=row.querySelector('[data-tab=games]'),learn=row.querySelector('[data-tab=learn]'),create=row.querySelector('[data-tab=draw]'),world=row.querySelector('[data-tab=world]');
+ if(!play||!learn||!create||!world)return;
+ const playCurrent=play.getAttribute('aria-current')==='page';
+ if(playCurrent)learn.setAttribute('aria-current','page');
+ play.remove();row.insertBefore(create,world);
+ if(name==='learn'){
+  const roadmap=root.querySelector('.r-roadmap');if(!roadmap||root.querySelector('.dna03-play'))return;
+  const button=el('button','dna03-play');
+  button.type='button';button.dataset.act='tab';button.dataset.tab='games';
+  button.innerHTML=routeIcon('play')+'<span>Play</span>';
+  button.setAttribute('aria-label','Play perspective games');roadmap.before(button);
+ }
+}
+function apply(name,kid,root){refineNavigation(name,kid,root);if(name==='onboard')refineSetup(root);if(name==='pstudio'||name==='s3d')compact(root,name);if(name==='draw'&&!kid)create(root);if(name==='profile'&&!kid)profile(root)}
 g.PS60={apply,art,foldTitles,version:60};
 })(window);
