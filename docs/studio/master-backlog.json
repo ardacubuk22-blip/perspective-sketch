@@ -2,8 +2,8 @@
   "schema": 1,
   "asOf": "2026-12-10",
   "production": {
-    "commit": "ef8823a832f8cc7a84d00839fcf95405ae444d1b",
-    "run": 48629871125,
+    "commit": "2a526c4ea2fe90d6f4fbff03d805657279f619ab",
+    "run": 48633019507,
     "status": "success",
     "onlineCreatorEnabled": false
   },
@@ -43,7 +43,7 @@
       "status": "in_progress",
       "depends": [],
       "accept": "Resolve GD-02 beta artifact deployment, verify exact commit and domain; record CI evidence.",
-      "evidence": "GD-02 run 48629764116 attempt 1 browser and PostgreSQL passed; deploy-pages artifact lookup failed; attempt 2 requested. CD-01 main run 48629871125 successful."
+      "evidence": "GD-02 run 48629764116 attempt 1 browser and PostgreSQL passed; deploy-pages artifact lookup failed; attempt 2 requested. CD-01 main run 48629871125 successful. Attempt 2 passed browser but Pages found two identically named artifacts. Beta workflow d9b1b7a8f1c1d81d8f720ad4eb614737bc070e7a uses unique artifact names per run and attempt; run 48633584796 pending."
     },
     {
       "id": "A02",
@@ -71,9 +71,10 @@
       "priority": "P0",
       "role": "Lead Developer",
       "title": "Architecture and dependency baseline",
-      "status": "open",
+      "status": "in_progress",
       "depends": [],
-      "accept": "Measure initial JS/CSS/assets, map modules, add incremental isolation; no large rewrite without regression tests."
+      "accept": "Measure initial JS/CSS/assets, map modules, add incremental isolation; no large rewrite without regression tests.",
+      "evidence": "Measured Git tree and source inventory; module map and first performance risks documented. Runtime transfer, timing and memory not measured."
     },
     {
       "id": "A05",
@@ -85,7 +86,8 @@
       "depends": [
         "A01"
       ],
-      "accept": "Verified pinned CI, artifact identity, deploy/rollback and cache validation; record failure recovery."
+      "accept": "Verified pinned CI, artifact identity, deploy/rollback and cache validation; record failure recovery.",
+      "evidence": "Unique artifact upload/deploy identity and single-ID check implemented in beta workflow; final gate pending."
     },
     {
       "id": "B01",

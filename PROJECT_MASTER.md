@@ -244,3 +244,7 @@ Owner requested role-by-role professional studio development and top-three aspir
 
 ## CD-01 — Creative Director
 Art Bible and ten scoped adult visual refinements. See docs/studio/art-bible-cd01.md. V64 main deployment 48621760369 succeeded. 16 CD-01 source and contrast checks passed. Browser/visual/physical device gates pending. No artwork, child mode, geometry, audio, stored data or network activation changed.
+
+
+## GP-02 — release recovery and architecture baseline
+GD-02 browser tests passed twice; beta deploy failed on missing then duplicate artifact. Unique artifact workflow committed in beta repo, run 48633584796 pending. A04 measured source tree, module boundaries and offline/performance risks. See docs/studio/architecture-baseline-a04.md. No main game-code change.
