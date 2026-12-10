@@ -1,0 +1,512 @@
+{
+  "schema": 1,
+  "asOf": "2026-12-10",
+  "production": {
+    "commit": "ef8823a832f8cc7a84d00839fcf95405ae444d1b",
+    "run": 48629871125,
+    "status": "success",
+    "onlineCreatorEnabled": false
+  },
+  "phases": [
+    {
+      "id": "A",
+      "title": "Stability and evidence"
+    },
+    {
+      "id": "B",
+      "title": "Learning and game design"
+    },
+    {
+      "id": "C",
+      "title": "Creative world and tools"
+    },
+    {
+      "id": "D",
+      "title": "Accounts and safe community"
+    },
+    {
+      "id": "E",
+      "title": "Academy and commerce"
+    },
+    {
+      "id": "F",
+      "title": "Launch and continuous improvement"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A01",
+      "phase": "A",
+      "priority": "P0",
+      "role": "Game Producer",
+      "title": "Release recovery and evidence ledger",
+      "status": "in_progress",
+      "depends": [],
+      "accept": "Resolve GD-02 beta artifact deployment, verify exact commit and domain; record CI evidence.",
+      "evidence": "GD-02 run 48629764116 attempt 1 browser and PostgreSQL passed; deploy-pages artifact lookup failed; attempt 2 requested. CD-01 main run 48629871125 successful."
+    },
+    {
+      "id": "A02",
+      "phase": "A",
+      "priority": "P0",
+      "role": "QA Tester",
+      "title": "Physical device regression",
+      "status": "open",
+      "depends": [],
+      "accept": "Named Android phone, tablet/stylus and desktop; save/reopen, geometry, offline, city and child routes; report measured FPS."
+    },
+    {
+      "id": "A03",
+      "phase": "A",
+      "priority": "P0",
+      "role": "Security Engineer",
+      "title": "Production authorization audit",
+      "status": "open",
+      "depends": [],
+      "accept": "Inventory RPC grants, data access, threat model, secrets, authorization and stop-ship high risks."
+    },
+    {
+      "id": "A04",
+      "phase": "A",
+      "priority": "P0",
+      "role": "Lead Developer",
+      "title": "Architecture and dependency baseline",
+      "status": "open",
+      "depends": [],
+      "accept": "Measure initial JS/CSS/assets, map modules, add incremental isolation; no large rewrite without regression tests."
+    },
+    {
+      "id": "A05",
+      "phase": "A",
+      "priority": "P0",
+      "role": "DevOps Engineer",
+      "title": "Reliable release and rollback",
+      "status": "open",
+      "depends": [
+        "A01"
+      ],
+      "accept": "Verified pinned CI, artifact identity, deploy/rollback and cache validation; record failure recovery."
+    },
+    {
+      "id": "B01",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Game Director",
+      "title": "Vision and scorecard review",
+      "status": "open",
+      "depends": [
+        "A01"
+      ],
+      "accept": "Maintain goals, scope, acceptance and evidence; GD-01 charter already documented."
+    },
+    {
+      "id": "B02",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Game Designer",
+      "title": "Guided practice and feedback",
+      "status": "open",
+      "depends": [
+        "A01"
+      ],
+      "accept": "GD-02 regression and verified release; compare same user tasks; do not claim guided traces prove mastery."
+    },
+    {
+      "id": "B03",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Level Designer",
+      "title": "Seven-skill curriculum and transfer tests",
+      "status": "open",
+      "depends": [
+        "B02"
+      ],
+      "accept": "Independent pre/post variants, geometry rubric, progressive difficulty and meaningful unlocks."
+    },
+    {
+      "id": "B04",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Gameplay Programmer",
+      "title": "Mechanics and replay validation",
+      "status": "open",
+      "depends": [
+        "B03"
+      ],
+      "accept": "Deterministic challenges, retry, persistence, fair rewards, no lost progress."
+    },
+    {
+      "id": "B05",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Game Economist",
+      "title": "Skill economy balance",
+      "status": "open",
+      "depends": [
+        "B03"
+      ],
+      "accept": "Model XP/gem earning and spend; no coercion or paid random rewards, XP separate from cash."
+    },
+    {
+      "id": "B06",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Narrative Designer",
+      "title": "Artist journey and Dilara guidance",
+      "status": "open",
+      "depends": [
+        "B03"
+      ],
+      "accept": "Learning-relevant story and respectful mentor lines, independent child route; no therapy claims."
+    },
+    {
+      "id": "B07",
+      "phase": "B",
+      "priority": "P1",
+      "role": "Data Analyst",
+      "title": "Learning and task metrics",
+      "status": "open",
+      "depends": [
+        "B03",
+        "A02"
+      ],
+      "accept": "Anonymized volunteer protocol, baseline and skill-transfer results; no tracking by default."
+    },
+    {
+      "id": "C01",
+      "phase": "C",
+      "priority": "P1",
+      "role": "Creative Director",
+      "title": "Art Bible and visual audit",
+      "status": "open",
+      "depends": [
+        "A02"
+      ],
+      "accept": "CD-01 deployed; independent visual review across devices and references remains open."
+    },
+    {
+      "id": "C02",
+      "phase": "C",
+      "priority": "P1",
+      "role": "Concept Artist",
+      "title": "Original environment art briefs",
+      "status": "open",
+      "depends": [
+        "C01"
+      ],
+      "accept": "Original landmarks, room sketches and props; rights and source provenance."
+    },
+    {
+      "id": "C03",
+      "phase": "C",
+      "priority": "P1",
+      "role": "Character Artist",
+      "title": "Dilara and avatar consistency",
+      "status": "open",
+      "depends": [
+        "C01"
+      ],
+      "accept": "Preserve approved likeness and asset rights, expression sheet; age-appropriate avatars."
+    },
+    {
+      "id": "C04",
+      "phase": "C",
+      "priority": "P1",
+      "role": "Environment Artist",
+      "title": "Living city and exhibitions",
+      "status": "open",
+      "depends": [
+        "C02"
+      ],
+      "accept": "Readable navigation, perspective consistency, atmospheric light, interaction routes."
+    },
+    {
+      "id": "C05",
+      "phase": "C",
+      "priority": "P1",
+      "role": "3D Artist & Animator",
+      "title": "3D asset and motion budget",
+      "status": "open",
+      "depends": [
+        "C04",
+        "A02"
+      ],
+      "accept": "Optimized geometry, animation, accessible static fallback, measured device budget."
+    },
+    {
+      "id": "C06",
+      "phase": "C",
+      "priority": "P1",
+      "role": "UI/UX Designer",
+      "title": "Canvas-first interaction and onboarding",
+      "status": "open",
+      "depends": [
+        "C01",
+        "A02"
+      ],
+      "accept": "First action and task completion goals, 44px primary targets, keyboard, reduced motion."
+    },
+    {
+      "id": "C07",
+      "phase": "C",
+      "priority": "P1",
+      "role": "VFX Artist",
+      "title": "Feedback effects",
+      "status": "open",
+      "depends": [
+        "C06"
+      ],
+      "accept": "Purposeful feedback, no obstruction, optional motion, performance measurements."
+    },
+    {
+      "id": "C08",
+      "phase": "C",
+      "priority": "P1",
+      "role": "Graphics Programmer",
+      "title": "Drawing and rendering performance",
+      "status": "open",
+      "depends": [
+        "A04",
+        "A02"
+      ],
+      "accept": "Measure frame time, stylus, memory and WebGL fallback; preserve geometry."
+    },
+    {
+      "id": "C09",
+      "phase": "C",
+      "priority": "P1",
+      "role": "AI Programmer",
+      "title": "Photo perspective evidence",
+      "status": "open",
+      "depends": [
+        "C08"
+      ],
+      "accept": "Consent-safe evaluation set, horizon/VP error and uncertainty calibration; never invent detected lines."
+    },
+    {
+      "id": "C10",
+      "phase": "C",
+      "priority": "P2",
+      "role": "Physics Programmer",
+      "title": "Relevant spatial simulation",
+      "status": "open",
+      "depends": [
+        "C05"
+      ],
+      "accept": "Only implement if educational need is proven; test transformations and collisions where needed."
+    },
+    {
+      "id": "C11",
+      "phase": "C",
+      "priority": "P1",
+      "role": "Sound Designer",
+      "title": "Soundscape and feedback audit",
+      "status": "open",
+      "depends": [
+        "C04"
+      ],
+      "accept": "Preserve current audio and mute; test volume, distraction and fallback."
+    },
+    {
+      "id": "C12",
+      "phase": "C",
+      "priority": "P2",
+      "role": "Music Composer",
+      "title": "Original or licensed music catalog",
+      "status": "open",
+      "depends": [
+        "C11"
+      ],
+      "accept": "Rights evidence, loops for venues, level consistency, opt-out and no autoplay surprise."
+    },
+    {
+      "id": "D01",
+      "phase": "D",
+      "priority": "P0",
+      "role": "Backend Developer",
+      "title": "Real verified account lifecycle",
+      "status": "open",
+      "depends": [
+        "A03",
+        "A05"
+      ],
+      "accept": "Actual staging email signup, recovery, signout, session expiry, delete/export, verified adult controls."
+    },
+    {
+      "id": "D02",
+      "phase": "D",
+      "priority": "P0",
+      "role": "Database Engineer",
+      "title": "Schema and media security",
+      "status": "open",
+      "depends": [
+        "D01"
+      ],
+      "accept": "Owner authorization, private object storage, quotas, retention, migrations, backup and rollback."
+    },
+    {
+      "id": "D03",
+      "phase": "D",
+      "priority": "P0",
+      "role": "Security Engineer",
+      "title": "Public sharing moderation gate",
+      "status": "open",
+      "depends": [
+        "D02"
+      ],
+      "accept": "Moderation workflow, report/block, abuse limits, review rights, appeal, no child public discovery."
+    },
+    {
+      "id": "D04",
+      "phase": "D",
+      "priority": "P1",
+      "role": "Backend Developer",
+      "title": "Artist profile and gallery activation",
+      "status": "open",
+      "depends": [
+        "D03"
+      ],
+      "accept": "Real approved adult account and consented images; display original art safely, private by default."
+    },
+    {
+      "id": "D05",
+      "phase": "D",
+      "priority": "P1",
+      "role": "Gameplay Programmer",
+      "title": "Posts, follows and story lifecycle",
+      "status": "open",
+      "depends": [
+        "D04"
+      ],
+      "accept": "Approved-only feed, Pinned Posts, likes, comments with moderation, story expiration and private archive."
+    },
+    {
+      "id": "D06",
+      "phase": "D",
+      "priority": "P1",
+      "role": "Community Manager",
+      "title": "Community operations",
+      "status": "open",
+      "depends": [
+        "D03"
+      ],
+      "accept": "Moderation owners, response policy, support and escalation before public launch."
+    },
+    {
+      "id": "E01",
+      "phase": "E",
+      "priority": "P2",
+      "role": "Game Designer",
+      "title": "Teacher academy and course creation",
+      "status": "open",
+      "depends": [
+        "D04",
+        "D06"
+      ],
+      "accept": "Verified teacher approval, draft lessons, captions, recorded/live class booking and cancellation."
+    },
+    {
+      "id": "E02",
+      "phase": "E",
+      "priority": "P2",
+      "role": "Monetization Designer",
+      "title": "Marketplace and payment eligibility",
+      "status": "open",
+      "depends": [
+        "D03",
+        "D06"
+      ],
+      "accept": "Seller onboarding, country/provider eligibility, business and legal review, transparent fees and refunds."
+    },
+    {
+      "id": "E03",
+      "phase": "E",
+      "priority": "P2",
+      "role": "Backend Developer",
+      "title": "Sandbox orders, courses and payouts",
+      "status": "open",
+      "depends": [
+        "E01",
+        "E02"
+      ],
+      "accept": "Signed webhooks, idempotency, inventory, orders, refunds, payouts and reconciliation tests."
+    },
+    {
+      "id": "E04",
+      "phase": "E",
+      "priority": "P2",
+      "role": "Monetization Designer",
+      "title": "Premium and creator promotion",
+      "status": "open",
+      "depends": [
+        "E03"
+      ],
+      "accept": "Optional paid value, labeled promotions, spending controls, no paid targeting of children."
+    },
+    {
+      "id": "E05",
+      "phase": "E",
+      "priority": "P2",
+      "role": "Data Analyst",
+      "title": "Creator dashboard and accounting",
+      "status": "open",
+      "depends": [
+        "E03"
+      ],
+      "accept": "Real ledger balances, fees, taxes, earnings, payout status; privacy-preserving analytics."
+    },
+    {
+      "id": "F01",
+      "phase": "F",
+      "priority": "P1",
+      "role": "QA Tester",
+      "title": "Global comparison and accessibility",
+      "status": "open",
+      "depends": [
+        "B07",
+        "C06",
+        "C08"
+      ],
+      "accept": "20–50 consenting adult playtest, named physical devices, WCAG review, comparable benchmark tasks, no unsupported ranking."
+    },
+    {
+      "id": "F02",
+      "phase": "F",
+      "priority": "P2",
+      "role": "Marketing Specialist",
+      "title": "Launch positioning and distribution",
+      "status": "open",
+      "depends": [
+        "F01",
+        "D04"
+      ],
+      "accept": "Accurate claims, landing pages, SEO, creator onboarding and voluntary feedback."
+    },
+    {
+      "id": "F03",
+      "phase": "F",
+      "priority": "P2",
+      "role": "Game Producer",
+      "title": "Controlled public release",
+      "status": "open",
+      "depends": [
+        "F01",
+        "D06",
+        "E03"
+      ],
+      "accept": "Owner approval, operational support, legal/payment readiness, production health and rollback."
+    },
+    {
+      "id": "F04",
+      "phase": "F",
+      "priority": "P2",
+      "role": "Community Manager",
+      "title": "Post-launch improvement",
+      "status": "open",
+      "depends": [
+        "F03"
+      ],
+      "accept": "Consent-based feedback, incident response, moderation and release review; no invented performance data."
+    }
+  ]
+}
