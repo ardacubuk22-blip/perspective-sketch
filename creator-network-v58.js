@@ -3,7 +3,7 @@
 'use strict';
 const reserved=new Set(['admin','support','moderator','perspective','dilara']);
 const PROD='qrbojitoclgqulokyobf.supabase.co';
-function config(raw){if(!raw||typeof raw.url!=='string'||typeof raw.key!=='string')return null;try{const u=new URL(raw.url);if(u.protocol!=='https:'||u.hostname===PROD||!(/^[a-z0-9]+\.supabase\.co$/.test(u.hostname))||u.port||u.username||u.password||u.pathname!=='/'||u.search||u.hash||!/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(raw.key))return null;return {url:u.origin,key:raw.key}}catch(_){return null}}
+function config(raw){if(!raw||typeof raw.url!=='string'||typeof raw.key!=='string')return null;const m=/^https:\/\/([a-z0-9]+\.supabase\.co)\/?$/.exec(raw.url);if(!m||m[1]===PROD||!/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(raw.key))return null;return {url:'https://'+m[1],key:raw.key}}
 function validProfile(raw){const handle=String(raw.handle||'').trim().toLowerCase(),name=String(raw.name||'').trim(),bio=String(raw.bio||'').trim(),specialty=String(raw.specialty||'').trim(),portrait=raw.portrait??null;
  if(!/^[a-z][a-z0-9_]{2,23}$/.test(handle)||reserved.has(handle))throw Error('Choose a unique handle: 3–24 letters, numbers or underscores.');
  if(!name||name.length>80||bio.length>500||specialty.length>80)throw Error('Check the profile field lengths.');
