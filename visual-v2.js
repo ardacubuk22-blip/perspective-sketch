@@ -1,8 +1,8 @@
-/* Visual V2 (Claude, beta only): art-first home, focused lesson stage, 3D stage.
+/* Visual V2 (Claude, reviewed production release): art-first home, focused lesson stage, 3D stage.
    Additive layer: nothing is deleted. Existing buttons and data-act handlers are reused. */
 (function(){
   'use strict';
-  var VERSION='v2.0';
+  var VERSION='v2.0-release';
   var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 
   /* Original illustrations, drawn in code. */
@@ -18,17 +18,36 @@
     return '<button class="v2-tile"'+attrs+'><span class="v2-tile-art">'+bg+'</span><span class="v2-tile-cap"><b>'+esc(o.title)+'</b><small>'+esc(o.sub)+'</small></span></button>';
   }
 
+  // Resolve only known free lessons. Use the normal lesson-open action and access checks.
+  function nextPlan(choice,lessons,library){
+    var plans={rooms:['room',false,'Your first room'],streets:['street',true,'City street'],vehicles:['box2',false,'Vehicle foundation: a two-point box']};
+    if(!Object.prototype.hasOwnProperty.call(plans,choice))return null;
+    var p=plans[choice],list=p[1]?library:lessons;
+    var i=Array.isArray(list)?list.findIndex(function(l){return l&&l.id===p[0]&&!l.pro;}):-1;
+    return i<0?null:{i:i,act:p[1]?'lib':'open',title:p[2]};
+  }
+  function clearNext(){try{var u=new URL(location.href);u.searchParams.delete('next');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(_){}}
+  function nextCard(app,wrap){
+    try{
+      var choice=new URLSearchParams(location.search).get('next');
+      if(!choice)return;
+      var p=nextPlan(choice,PATH(),LIB);
+      if(!p){clearNext();return;}
+      var b=document.createElement('button');b.type='button';b.className='v2-next';b.dataset.act=p.act;b.dataset.i=String(p.i);
+      b.innerHTML='<small>YOUR NEXT LESSON</small><b>'+esc(p.title)+'</b><span>Start drawing →</span>';
+      b.addEventListener('click',clearNext,{once:true});wrap.prepend(b);
+    }catch(_){}
+  }
+
   function home(app){
     if(app.querySelector('.v2-home'))return;
     var head=app.querySelector('header.top');
-    var done=0;try{var m=(app.querySelector('.fd-entry')||{}).innerText||'';var r=/(\d)\s*\/\s*5/.exec(m);if(r)done=+r[1]}catch(_){}
-    var dots='';for(var i=0;i<5;i++)dots+='<i'+(i<done?' class="on"':'')+(i===done?' class="now"':'')+'></i>';
     var wrap=document.createElement('section');wrap.className='v2-home';wrap.setAttribute('aria-label','Start');
     wrap.innerHTML=
       '<a class="v2-hero" href="first-stroke/" aria-label="Start First Stroke lesson">'+
         '<span class="v2-hero-art"><img src="free/img/kitchen-lines.jpg" alt="" decoding="async"></span>'+
-        '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">5 min</span></span>'+
-        '<span class="v2-hero-cap"><small>'+(done?'CONTINUE':'START HERE')+'</small><b>First Stroke</b><span class="v2-dots" aria-label="'+done+' of 5 complete">'+dots+'</span></span>'+
+        '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">Preview</span></span>'+
+        '<span class="v2-hero-cap"><small>START DRAWING</small><b>First Stroke</b></span>'+
         '<span class="v2-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>'+
       '</a>'+
       '<div class="v2-grid">'+
@@ -37,6 +56,7 @@
         tile({title:'Photo Guide',sub:'Your own photo',img:'free/img/kitchen-boxes.jpg',data:{act:'psphotostart'}})+
         tile({title:'3D Sketch',sub:'Build and spin',svg:art3d,data:{act:'s3open'}})+
       '</div>';
+    nextCard(app,wrap);
     if(head&&head.nextSibling)app.insertBefore(wrap,head.nextSibling);else app.prepend(wrap);
   }
 
@@ -50,6 +70,7 @@
     var orig=window.v3open;
     var wrapped=function(id,opt){
       var r=orig.apply(this,arguments);
+      if(typeof isKid==='function'&&isKid())return r;
       /* v3 is a top-level `let` in index.html: shared global scope, not a window property. */
       try{ if(typeof v3!=='undefined'&&v3){ v3.zoom=1.25; if(typeof v3draw==='function')v3draw(); }
            var o=document.getElementById('v3'); if(o){ o.classList.add('v2-stage'); var hint=o.querySelector('.v3-hint'); if(hint)hint.textContent='Drag to spin · tap a side to paint'; } }catch(_){}
@@ -60,7 +81,8 @@
 
   function apply(name,kid,app){
     document.body.classList.toggle('v2',!kid);
-    if(kid||!app)return;
+    if(kid){clearNext();return;}
+    if(!app)return;
     patch3d();
     if(name==='learn')home(app);
     if(name==='foundation')lesson(app);
