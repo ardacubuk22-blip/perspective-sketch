@@ -30,3 +30,11 @@ Animal Crossing official neighbor interactions https://play.nintendo.com/news-ti
 
 ## V44 portfolio benchmark
 Behance project creation and profile avatar https://help.behance.net/hc/en-us/articles/204483684-Guide-Create-Publish-A-Project and https://help.behance.net/hc/en-us/articles/204483784-Guide-Profile-Avatar ; ArtStation mobile artwork upload https://help.artstation.com/en/articles/16155187-how-to-upload-your-artwork-on-the-iphone-ipad-app ; MDN storage quota/eviction https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria . Local prototype, no public visibility or genuine accounts. Browser gate includes actual upload/edit/reload/delete; visual and physical-device gates open.
+
+
+## DNA-01 — structural refinement
+GP-04 production Pages run 48638543893 succeeded. Owner authorized product-tree-first refinement. 35 named views mapped; five existing tabs, four-tab candidate not accepted pending comparative tasks. New feature expansion paused. No app/data changes. See docs/studio/product-root-dna01.md and product-tree-dna01.json. Source inventory verified; Chromium baseline test prepared, human comparison pending.
+
+
+## DNA-02 — entry clarity and baseline repair
+DNA-01 CI 48641016574 failed at a hidden global nav control inside immersive World. Corrected test to use city exit. Candidate shortens setup presentation while preserving choices, selection and state, and adds three-viewport/three-path first-stroke browser test. Five-tab navigation unchanged. See docs/studio/entry-refinement-dna02.md. No production changes; CI and human evidence pending.

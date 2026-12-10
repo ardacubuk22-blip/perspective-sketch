@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "baseline": "aa2c067a743980f7d389e61ee07cccc965e6848f",
+  "productionRun": 48638543893,
+  "phase": "DNA-01",
+  "state": "proposal_not_approved",
+  "currentNavigation": [
+    "learn",
+    "games",
+    "world",
+    "draw",
+    "profile"
+  ],
+  "candidateNavigation": [
+    "learn",
+    "draw",
+    "world",
+    "profile"
+  ],
+  "routeOwnership": {
+    "entry": [
+      "onboard",
+      "first"
+    ],
+    "learn": [
+      "learn",
+      "foundation",
+      "lesson",
+      "complete",
+      "academy",
+      "acpractice",
+      "trace",
+      "trend",
+      "color"
+    ],
+    "play": [
+      "games",
+      "challenge"
+    ],
+    "world": [
+      "world",
+      "ctvenue",
+      "artistlife",
+      "ceplot",
+      "cdvenue",
+      "citybuilder",
+      "city3d",
+      "dilara",
+      "pwplace",
+      "pwbuild",
+      "pwgallery",
+      "pwinterior"
+    ],
+    "create": [
+      "draw",
+      "pstudio",
+      "psprojects",
+      "s3d",
+      "s3gal",
+      "artistshop"
+    ],
+    "profile": [
+      "profile",
+      "mine",
+      "artistavatar",
+      "talk"
+    ]
+  },
+  "decisions": [
+    {
+      "feature": "Practice and games",
+      "decision": "MERGE candidate",
+      "owner": "Learn",
+      "preserve": [
+        "games",
+        "challenge"
+      ]
+    },
+    {
+      "feature": "Artist World shortcuts",
+      "decision": "MERGE candidate",
+      "owner": "World"
+    },
+    {
+      "feature": "Virtual supplies",
+      "decision": "MERGE candidate",
+      "owner": "World"
+    },
+    {
+      "feature": "Creator network and commerce",
+      "decision": "DEFER public activation",
+      "owner": "Profile"
+    },
+    {
+      "feature": "Geometry, Dilara, original artwork, audio, local projects, child mode",
+      "decision": "KEEP"
+    }
+  ]
+}
