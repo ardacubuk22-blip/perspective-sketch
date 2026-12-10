@@ -206,3 +206,8 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 ## V54 — artist progression / game experience (QA only)
 - Added five-level deterministic Skill XP, compact wardrobe and personalized city walker, visual mentor/district/atelier shortcuts, rank rewards and existing sound integration. Existing score/gem/save and gallery systems preserved.
 - Re-evaluated 52 V53 template checks and 43 V54 pure/anchor checks successfully. Browser script prepared, not executed. No device or competitor scoring, no release approval, no main merge. See docs/v54-release-gate.md.
+
+
+## V55 — Immersive Artist World (QA only)
+- Full viewport original SVG city, corner HUD, optional follow camera, day/evening grading, walking animation, building ground shadows, compact activity/audio drawer. Existing navigation and unlock gates preserved.
+- 61 pure/mocked-state checks passed; browser acceptance prepared, not run. No 9/10 or top-three claim, no production deployment. See docs/v55-release-gate.md.
