@@ -32,3 +32,5 @@ body[data-screen=dilara] .dl-page:not(.dl-cinema) .dl-dialogue p{font-size:12px}
 body[data-screen=dilara] .dl-page:not(.dl-cinema) .dl-mission p{font-size:12px}
 @media(prefers-reduced-motion:reduce){.v56-leaves,.v56-birds,.v56-ripple,.v56-brush-arm{animation:none!important}}
 body.v56-paused .v56-leaves,body.v56-paused .v56-birds,body.v56-paused .v56-ripple,body.v56-paused .v56-brush-arm{animation-play-state:paused!important}
+
+.v55-world[data-ambient-motion=false] .v56-leaves,.v55-world[data-ambient-motion=false] .v56-birds,.v55-world[data-ambient-motion=false] .v56-ripple,.v55-world[data-ambient-motion=false] .v56-brush-arm{animation:none!important}
