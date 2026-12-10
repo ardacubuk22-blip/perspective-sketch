@@ -10,7 +10,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Perspective">
-<meta name="description" content="Learn perspective drawing step by step, on real paper. By @perspective.sketch">
+<meta name="description" content="Learn perspective drawing step by step. Practice on paper or in an interactive studio, explore an artist city, and find vanishing points in photos.">
+<link rel="canonical" href="https://perspective-sketch.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Perspective Sketch">
+<meta property="og:title" content="Perspective Sketch — Learn, Draw &amp; Explore">
+<meta property="og:description" content="Interactive perspective drawing lessons, a creative studio, and an artist world.">
+<meta property="og:url" content="https://perspective-sketch.com/">
+<meta property="og:image" content="https://perspective-sketch.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}
 /* kids v27: step count on map, step strip, bigger next button */
 body.kid .kn-n{font-family:"Baloo 2",var(--body);font-weight:700;color:#4A5675;font-size:12.5px}
@@ -214,7 +222,7 @@ body.kid .kid-town-banner{background:#CBE7C9;border-radius:18px;margin-bottom:14
 body.kid .kid-town-banner svg{max-width:320px;max-height:135px}
 @media(min-width:1000px){body:not(.kid) .tabs #adult-paths .route-main{grid-template-columns:1fr}body:not(.kid) .tabs #adult-paths .route-primary{flex-direction:row;justify-content:flex-start;padding:9px 12px;font-size:13px}}
 </style>
-<title>Perspective Sketch App</title>
+<title>Perspective Sketch — Learn Perspective Drawing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Caveat:wght@600&family=Baloo+2:wght@600;700;800&family=Kalam:wght@400;700&display=swap">
@@ -1772,6 +1780,7 @@ body[data-screen=city3d] .ws-bar{position:fixed;left:12px;bottom:86px;z-index:40
 <link rel="stylesheet" href="city-immersive-v55.css">
 <link rel="stylesheet" href="living-world-v56.css">
 <link rel="stylesheet" href="creator-network-v58.css">
+<link rel="stylesheet" href="canvas-focus-v60.css">
 </head>
 <body>
 
@@ -1803,6 +1812,7 @@ body[data-screen=city3d] .ws-bar{position:fixed;left:12px;bottom:86px;z-index:40
 <script src="city-immersive-v55.js"></script>
 <script src="living-world-v56.js"></script>
 <script src="creator-network-v58.js"></script>
+<script src="canvas-focus-v60.js"></script>
 <script>
 /* ---------- icons ---------- */
 const I={
@@ -4116,6 +4126,7 @@ function render(scrollTop,quiet){
   setTabs(name);const inGame=name==='games'&&!!view.game;document.body.classList.toggle('game-active',inGame);if(name==='first'||name==='foundation'||inGame)document.getElementById('tabs').hidden=true;
   app.innerHTML=name==='onboard'?vOnboard():name==='foundation'?vFoundation():name==='learn'?vLearn():name==='lesson'?vLesson():name==='complete'?vComplete():name==='draw'?vDraw():name==='challenge'?vChallenge():name==='games'?vGames():name==='mine'?vMine():name==='color'?vColor():name==='talk'?vTalk():name==='pstudio'?vPS():name==='psprojects'?vPSProjects():name==='artistshop'?vArtistShop():name==='artistavatar'?vArtistAvatar():name==='world'?vPerspectiveWorld():name==='ctvenue'?vCTVenue():name==='artistlife'?vArtistLife():name==='ceplot'?ceView():name==='cdvenue'?cdVenueView():name==='citybuilder'?vCityBuilder():name==='city3d'?vC3():name==='dilara'?vDilara():name==='academy'?vAcademy():name==='acpractice'?vAcPractice():name==='pwplace'?vPWPlace():name==='pwbuild'?vPWBuild():name==='pwgallery'?vPWGallery():name==='pwinterior'?vPWInterior():name==='s3d'?vS3():name==='s3gal'?vS3Gal():name==='trace'?vTrace():name==='trend'?vTrend():name==='first'?vFirst():vProfile();
   if(window.PS53)window.PS53.apply(name,inGame,isKid(),app);
+  if(window.PS60)window.PS60.apply(name,isKid(),app);
   wsNavigate(name);
   if(name==='profile'||name==='pwgallery')pfMount();
   if(name==='pwgallery')agMount();

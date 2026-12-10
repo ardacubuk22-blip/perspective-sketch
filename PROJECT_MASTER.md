@@ -228,3 +228,7 @@ Owner prioritized uploaded photos of handmade artworks and real artist profile p
 
 ## V59 — Artist Network (staging source only)
 - Ten incremental changes: gated profile publication request/hide, private artwork records, text posts and expiring text stories, approved-only feed and follows, block/report, class/listing/promotion drafts, owner workspace. 47 validation/mock RPC/SQL-anchor assertions passed in isolated JS evaluation. No real database, browser, device or payments verified. Feature defaults off; no production merge. See [V59 evidence](docs/v59-artist-network.md).
+
+
+## V59 production and V60 — canvas-first UX
+V59 published to main 02ba36d559d3438c614dde04b50151db7fa67c4f; owner approved on phone; GitHub Pages run 48598015539 succeeded. V60 begins from main. Ten layout increments documented in docs/v60-canvas-focus.md; 43 V60 source/route assertions passed. Browser gate pending, no production merge or changes to geometry/data/payment activation.
