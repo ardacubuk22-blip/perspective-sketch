@@ -248,3 +248,12 @@ Art Bible and ten scoped adult visual refinements. See docs/studio/art-bible-cd0
 
 ## GP-02 — release recovery and architecture baseline
 GD-02 browser tests passed twice; beta deploy failed on missing then duplicate artifact. Unique artifact workflow committed in beta repo, run 48633584796 pending. A04 measured source tree, module boundaries and offline/performance risks. See docs/studio/architecture-baseline-a04.md. No main game-code change.
+
+
+## GP-03 — GD-02 release reconciliation (2026-12-10)
+GD-02 beta run 48633584796 attempt 1 succeeded; checkout 7bc280e42ea42a8427d149a4af7b34f60439c4c2, job 149463760584, Pages artifact 16450392426, visual QA artifact 16450872285. Browser and disposable PostgreSQL gates passed; 23 GD-02 checks passed. Direct domain smoke unavailable; physical device, visual and learning gates remain open. Reconcile onto main 9339c56c5645b890de59450ff5b03e7e9b9a065a without changing tested app blobs. Online creator remains disabled.
+See docs/studio/gd02-release-recovery.md. No production promotion in this record.
+
+
+## GP-04 — offline shell reliability and evidence (2026-12-10)
+GP-03 integrated beta run 48635953260 succeeded. GP-04 candidate caches the 14 local entry CSS/JS assets with the app shell, requires a successful core install before activation, preserves beta cache namespaces, avoids persisting query-string navigation responses, and refreshes known shell files online with offline fallback. Unit and browser regression scripts prepared; integrated CI and real-device evidence pending. Production security metadata reviewed read-only; remediation remains open, no sensitive details published. No geometry, storage schema, city, audio or account activation changes.

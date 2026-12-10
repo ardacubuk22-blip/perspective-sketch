@@ -43,7 +43,7 @@
       "status": "in_progress",
       "depends": [],
       "accept": "Resolve GD-02 beta artifact deployment, verify exact commit and domain; record CI evidence.",
-      "evidence": "GD-02 run 48629764116 attempt 1 browser and PostgreSQL passed; deploy-pages artifact lookup failed; attempt 2 requested. CD-01 main run 48629871125 successful. Attempt 2 passed browser but Pages found two identically named artifacts. Beta workflow d9b1b7a8f1c1d81d8f720ad4eb614737bc070e7a uses unique artifact names per run and attempt; run 48633584796 pending."
+      "evidence": "GD-02 run 48629764116 attempt 1 browser and PostgreSQL passed; deploy-pages artifact lookup failed; attempt 2 requested. CD-01 main run 48629871125 successful. Attempt 2 passed browser but Pages found two identically named artifacts. Beta workflow d9b1b7a8f1c1d81d8f720ad4eb614737bc070e7a uses unique artifact names per run and attempt; run 48633584796 pending. GD-02 beta run 48633584796 attempt 1 succeeded; checkout 7bc280e42ea42a8427d149a4af7b34f60439c4c2, job 149463760584, Pages artifact 16450392426, visual QA artifact 16450872285. Browser and disposable PostgreSQL gates passed; 23 GD-02 checks passed. Direct domain smoke unavailable; physical device, visual and learning gates remain open. Reconcile onto main 9339c56c5645b890de59450ff5b03e7e9b9a065a without changing tested app blobs. Online creator remains disabled. Integrated beta 48635953260 succeeded on pinned dc9595fc7d13a29fd684f55a61734ecc65598b84; direct live-domain and cache verification remain open."
     },
     {
       "id": "A02",
@@ -51,9 +51,10 @@
       "priority": "P0",
       "role": "QA Tester",
       "title": "Physical device regression",
-      "status": "open",
+      "status": "in_progress",
       "depends": [],
-      "accept": "Named Android phone, tablet/stylus and desktop; save/reopen, geometry, offline, city and child routes; report measured FPS."
+      "accept": "Named Android phone, tablet/stylus and desktop; save/reopen, geometry, offline, city and child routes; report measured FPS.",
+      "evidence": "Physical acceptance protocol created; no physical device measurements yet."
     },
     {
       "id": "A03",
@@ -61,9 +62,10 @@
       "priority": "P0",
       "role": "Security Engineer",
       "title": "Production authorization audit",
-      "status": "open",
+      "status": "in_progress",
       "depends": [],
-      "accept": "Inventory RPC grants, data access, threat model, secrets, authorization and stop-ship high risks."
+      "accept": "Inventory RPC grants, data access, threat model, secrets, authorization and stop-ship high risks.",
+      "evidence": "Production catalog and advisor read-only inventory completed; security remediation and authorization tests remain outstanding. Detailed findings are not stored in this public repository."
     },
     {
       "id": "A04",
@@ -74,7 +76,7 @@
       "status": "in_progress",
       "depends": [],
       "accept": "Measure initial JS/CSS/assets, map modules, add incremental isolation; no large rewrite without regression tests.",
-      "evidence": "Measured Git tree and source inventory; module map and first performance risks documented. Runtime transfer, timing and memory not measured."
+      "evidence": "Measured Git tree and source inventory; module map and first performance risks documented. Runtime transfer, timing and memory not measured. GP-04 local shell caching candidate and automated regression tests prepared; runtime performance and physical acceptance remain open."
     },
     {
       "id": "A05",
@@ -87,7 +89,7 @@
         "A01"
       ],
       "accept": "Verified pinned CI, artifact identity, deploy/rollback and cache validation; record failure recovery.",
-      "evidence": "Unique artifact upload/deploy identity and single-ID check implemented in beta workflow; final gate pending."
+      "evidence": "Unique artifact upload/deploy identity and single-ID check implemented in beta workflow; final gate pending. Beta artifact identity and deployment now verified; rollback and independent domain/cache checks pending. GP-03 pinned beta succeeded; offline cache candidate and rollback procedure prepared; actual rollback not executed."
     },
     {
       "id": "B01",
@@ -111,7 +113,8 @@
       "depends": [
         "A01"
       ],
-      "accept": "GD-02 regression and verified release; compare same user tasks; do not claim guided traces prove mastery."
+      "accept": "GD-02 regression and verified release; compare same user tasks; do not claim guided traces prove mastery.",
+      "evidence": "Original GD-02 beta browser and logic checks passed; integrated release and independent learning comparison pending."
     },
     {
       "id": "B03",
