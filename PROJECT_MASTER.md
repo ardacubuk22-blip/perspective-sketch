@@ -236,3 +236,7 @@ V59 published to main 02ba36d559d3438c614dde04b50151db7fa67c4f; owner approved o
 
 ## V63 — Artist Exhibition
 V62 merged to main after successful mock browser and staging SQL tests. V63 staging code builds consent-based gallery review and approved account discovery, private helpers and large previews. 19 V63 validation/mock checks passed. Public gallery, real authentication, moderation and payments remain gated. See docs/v63-exhibition.md.
+
+
+## GD-01 — Studio operating charter (2026-12-10)
+Owner requested role-by-role professional studio development and top-three aspiration. See [Game Director charter](docs/studio/game-director-charter.md). V64 beta CI 48620371876 succeeded; merged to main 59a60bfbcd4ae7a1576a3e79bc865f56211199cb; production deployment separate. Role ownership, product loop, measurable targets, three studio references and stop-ship conditions documented. No new game functionality, scores or global rank asserted.
