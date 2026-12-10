@@ -67,3 +67,7 @@ body[data-screen=profile]:not(.kid) #app{padding-bottom:max(100px,calc(84px + en
 .v55-world .v55-destination select{min-height:44px}
 .v55-world .v55-button{border-radius:9px}
 .v60-menu summary:focus-visible,.v60-help summary:focus-visible,.v60-fold summary:focus-visible,.v60-focus:focus-visible{outline:2px solid #222;outline-offset:2px}
+
+/* Match V53 specificity on portrait; retain existing focus hide rule. */
+@media(orientation:portrait){body[data-v53=studio] #ps .tr-main{flex-direction:column!important}body[data-v53=studio] #ps .tr-rail{flex:0 0 52px;flex-direction:row!important;align-self:stretch;overflow-x:auto;overflow-y:hidden}body[data-v53=studio] #ps .tr-board{height:auto;width:100%}}
+body[data-v53=studio] #ps .tr-top{overflow:visible;max-height:none}
