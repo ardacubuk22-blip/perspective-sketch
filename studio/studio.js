@@ -2,14 +2,33 @@
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
 import { guideLines } from './studio-geometry.mjs';
+import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs';
 
-const PAGE = { width: 1200, height: 1600 };
+// Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
+// so phones open a tall page that fills the view instead of a small sheet floating in empty space.
+const FORMATS = [{ width: 1200, height: 2100 }, { width: 1200, height: 1600 }, { width: 1600, height: 1200 }];
+function savedPageSize() {
+  for (const k of ['psst-project-v2', 'psst-project-v1']) {
+    let raw; try { raw = localStorage.getItem(k); } catch { return { width: 1200, height: 1600 }; }
+    if (raw === null) continue;
+    try { const d = JSON.parse(raw); if (d && [d.width, d.height].every((v) => Number.isFinite(v) && v > 0 && v <= 8192)) return { width: d.width, height: d.height }; } catch { /* unreadable: keep the classic page, never overwrite */ }
+    return { width: 1200, height: 1600 };
+  }
+  return null;
+}
+function screenPage() {
+  const r = Math.max(1, innerHeight - 150) / Math.max(1, innerWidth);
+  return FORMATS.reduce((a, b) => (Math.abs(Math.log(b.height / b.width / r)) < Math.abs(Math.log(a.height / a.width / r)) ? b : a));
+}
+// Older automated tests use the classic page; ?test&page=auto opts into screen-fitted pages.
+const QS = new URLSearchParams(location.search);
+let PAGE = savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
 const PREFS_KEY = 'psst-ui-v1';
-const studio = createLayerStudio(PAGE);
+let studio = createLayerStudio(PAGE);
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const names = ['paper', 'below', 'sel', 'above', 'guides'];
@@ -79,7 +98,7 @@ function fitView(includeVPs) {
     }
     const px = (x1 - x0) * .06, py = (y1 - y0) * .06; x0 -= px; x1 += px; y0 -= py; y1 += py;
   }
-  const m = includeVPs ? 8 : 12, s = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
+  const m = includeVPs ? 8 : 6, s = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
   return { a: s, b: 0, c: 0, d: s, e: (W - (x1 - x0) * s) / 2 - x0 * s, f: (H - (y1 - y0) * s) / 2 - y0 * s };
 }
 const fitZoom = () => zoomOf(fitView(false));
@@ -162,36 +181,106 @@ function drawSel() {
     c.beginPath(); c.arc(q.x * dpr, q.y * dpr, 4.5 * dpr, 0, Math.PI * 2); c.fill();
   }
 }
+// Vanishing points are drawn where they are. When one is outside the view, its marker sits where the
+// horizon (or, for VP3, the line from the page centre) meets the view edge, so it never leaves its line.
+const FAMILY_NAME = ['VP 1', 'VP 2', 'VP 3'];
+let curvedCache = { key: '', lines: [], anchors: [] };
+function curved(g) {
+  const key = g.mode + ':' + g.width + 'x' + g.height;
+  if (curvedCache.key !== key) curvedCache = { key, lines: curvedGuides(g, { density: 5, samples: 72 }), anchors: curvedAnchors(g) };
+  return curvedCache;
+}
+function edgePoint(from, to, inset) {
+  // From an on-screen point along the ray toward an off-screen target, stop at the inset view rectangle.
+  const x0 = inset, y0 = inset, x1 = W - inset, y1 = H - inset, dx = to.x - from.x, dy = to.y - from.y;
+  let t = 1;
+  if (dx > 0) t = Math.min(t, (x1 - from.x) / dx); else if (dx < 0) t = Math.min(t, (x0 - from.x) / dx);
+  if (dy > 0) t = Math.min(t, (y1 - from.y) / dy); else if (dy < 0) t = Math.min(t, (y0 - from.y) / dy);
+  t = Math.max(0, t);
+  return { x: from.x + dx * t, y: from.y + dy * t };
+}
+function markerPos(g, i) {
+  const v = g.vps[i], p = toScreen(v), inset = 24;
+  if (p.x >= inset && p.x <= W - inset && p.y >= inset && p.y <= H - inset) return { ...p, off: false, to: p };
+  // Reference stays on the same line as the point: VP1/VP2 share the horizon; VP3 lies on the vertical through the page centre.
+  const ref = i < 2 ? toScreen({ x: PAGE.width / 2, y: g.horizon }) : toScreen({ x: PAGE.width / 2, y: PAGE.height / 2 });
+  const from = { x: Math.min(W - inset, Math.max(inset, ref.x)), y: Math.min(H - inset, Math.max(inset, ref.y)) };
+  // If the reference itself is off screen, slide it along the same line until it is visible.
+  const onLine = (ref.x === from.x && ref.y === from.y) ? from : edgePoint(p, ref, inset);
+  return { ...edgePoint(onLine, p, inset), off: true, to: p };
+}
+function pill(c, x, y, text, col, align = 'left') {
+  c.font = '600 11.5px system-ui, sans-serif';
+  const w = c.measureText(text).width + 12, h = 19, left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+  const L = Math.min(W - w - 4, Math.max(4, left)), T = Math.min(H - h - 4, Math.max(4, y - h / 2));
+  c.fillStyle = 'rgba(255,255,255,.94)'; c.strokeStyle = col; c.lineWidth = 1;
+  c.beginPath(); c.roundRect(L, T, w, h, 9.5); c.fill(); c.stroke();
+  c.fillStyle = col; c.textBaseline = 'middle'; c.fillText(text, L + 6, T + h / 2 + .5);
+}
+function drawMarker(c, m, col, label, selected) {
+  if (m.off) {
+    const a = Math.atan2(m.to.y - m.y, m.to.x - m.x);
+    c.save(); c.translate(m.x, m.y); c.rotate(a); c.fillStyle = col;
+    c.beginPath(); c.moveTo(11, 0); c.lineTo(-6, -8); c.lineTo(-2, 0); c.lineTo(-6, 8); c.closePath(); c.fill(); c.restore();
+    const right = m.x > W / 2, below = m.y > H / 2;
+    pill(c, m.x + (right ? -16 : 16), m.y + (Math.abs(Math.cos(a)) > .5 ? (below ? -18 : 18) : 0), label, col, right ? 'right' : 'left');
+    return;
+  }
+  c.fillStyle = 'rgba(255,255,255,.35)'; c.strokeStyle = col; c.lineWidth = 2;   // see-through: never hides the drawing
+  c.beginPath(); c.arc(m.x, m.y, 10, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = col; c.beginPath(); c.arc(m.x, m.y, 3.5, 0, Math.PI * 2); c.fill();
+  if (selected) { c.lineWidth = 2.5; c.beginPath(); c.arc(m.x, m.y, 16, 0, Math.PI * 2); c.stroke(); }
+  pill(c, m.x + 14, m.y - 20, label, col);
+}
 function renderGuides() {
   const c = cx.guides, g = proj.geometry;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.guides.width, cv.guides.height);
   if (!(proj.guide || ui.edit)) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const L = (a, b) => { const p = toScreen(a), q = toScreen(b); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); };
-  c.save();
-  if (!ui.edit) { pagePath(c, V); c.clip(); }
-  const lines = guideLines(g, g.mode === 1 ? 16 : 12);
-  for (const fam of ['vp1', 'vp2', 'vp3']) {
-    const fl = lines.filter((l) => l.family === fam); if (!fl.length) continue;
-    const vp = g.vps[+fam.slice(2) - 1];
-    c.strokeStyle = FAMILY[fam]; c.globalAlpha = .3; c.lineWidth = LINE_ROLES.construction; c.beginPath();
-    for (const l of fl) { if (ui.edit) { L(vp, l.points[0]); L(vp, l.points[1]); } else L(l.points[0], l.points[1]); }
-    c.stroke(); c.globalAlpha = 1;
-  }
-  c.strokeStyle = C.horizon; c.lineWidth = LINE_ROLES.horizon; c.setLineDash([7, 5]); c.beginPath();
-  L({ x: ui.edit ? -10 * PAGE.width : 0, y: g.horizon }, { x: ui.edit ? 11 * PAGE.width : PAGE.width, y: g.horizon });
-  c.stroke(); c.setLineDash([]); c.restore();
-  g.vps.forEach((v, i) => {
-    const col = FAMILY['vp' + (i + 1)], p = toScreen(v);
-    const px = Math.min(W - 16, Math.max(16, p.x)), py = Math.min(H - 16, Math.max(16, p.y)), off = px !== p.x || py !== p.y;
-    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 1.5;
-    if (off) { const a = Math.atan2(p.y - py, p.x - px); c.save(); c.translate(px, py); c.rotate(a); c.beginPath(); c.moveTo(9, 0); c.lineTo(-5, -6); c.lineTo(-5, 6); c.closePath(); c.fill(); c.restore(); }
-    else {
-      c.beginPath(); c.arc(px, py, 4.5, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(px, py, 11, 0, Math.PI * 2); c.stroke();
-      if (ui.edit && i === ui.selectedVP) { c.lineWidth = 2.5; c.beginPath(); c.arc(px, py, 17, 0, Math.PI * 2); c.stroke(); }
+  const clipPaper = () => { pagePath(c, V); c.clip(); };
+  if (g.mode <= 3) {
+    c.save(); if (!ui.edit) clipPaper();
+    const lines = guideLines(g, g.mode === 1 ? 16 : 12);
+    for (const fam of ['vp1', 'vp2', 'vp3']) {
+      const fl = lines.filter((l) => l.family === fam); if (!fl.length) continue;
+      const vp = g.vps[+fam.slice(2) - 1];
+      c.strokeStyle = FAMILY[fam]; c.globalAlpha = .28; c.lineWidth = LINE_ROLES.construction; c.beginPath();
+      for (const l of fl) { if (ui.edit) { L(vp, l.points[0]); L(vp, l.points[1]); } else L(l.points[0], l.points[1]); }
+      c.stroke(); c.globalAlpha = 1;
     }
-    c.font = '600 11px system-ui, sans-serif'; c.fillText(String(i + 1), px + 13, py - 10);
-  });
+    c.restore();
+    // Horizon: across the whole view (fainter off the paper), so every vanishing point visibly sits on it.
+    const far = (x) => ({ x, y: g.horizon });
+    c.strokeStyle = C.horizon; c.lineWidth = LINE_ROLES.horizon; c.setLineDash([7, 5]);
+    c.globalAlpha = .45; c.beginPath(); L(far(-12 * PAGE.width), far(13 * PAGE.width)); c.stroke();
+    c.save(); clipPaper(); c.globalAlpha = 1; c.beginPath(); L(far(-12 * PAGE.width), far(13 * PAGE.width)); c.stroke(); c.restore();
+    c.setLineDash([]); c.globalAlpha = 1;
+    if (g.mode === 3) { const m3 = markerPos(g, 2), cen = toScreen({ x: PAGE.width / 2, y: PAGE.height / 2 }); c.strokeStyle = FAMILY.vp3; c.globalAlpha = .35; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cen.x, cen.y); c.lineTo(m3.x, m3.y); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    // Horizon label in the middle of the page, above the line, clear of the VP labels at the sides.
+    const hm = toScreen({ x: g.mode === 1 ? PAGE.width * .97 : PAGE.width / 2, y: g.horizon });
+    if (hm.x >= 0 && hm.x <= W && hm.y >= 0 && hm.y <= H) pill(c, hm.x, hm.y - 16, 'Horizon · eye level', C.horizon, g.mode === 1 ? 'right' : 'center');
+    g.vps.forEach((v, i) => drawMarker(c, markerPos(g, i), FAMILY['vp' + (i + 1)], FAMILY_NAME[i], ui.edit && i === ui.selectedVP));
+    return;
+  }
+  // 4-point (cylindrical 360°) and 5-point (fisheye 180°): curved guides from the engine, clipped to the paper.
+  const { lines, anchors } = curved(g), COL = { x: C.vp1, y: C.vp3, z: C.vp2 };
+  c.save(); clipPaper(); c.lineWidth = LINE_ROLES.construction; c.globalAlpha = .3;
+  for (const fam of ['x', 'y', 'z']) {
+    c.strokeStyle = COL[fam]; c.beginPath();
+    for (const l of lines) { if (l.family !== fam) continue; l.points.forEach((p, k) => { const q = toScreen(p); k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); }
+    c.stroke();
+  }
+  c.globalAlpha = 1; c.strokeStyle = C.horizon; c.lineWidth = LINE_ROLES.horizon; c.setLineDash([7, 5]); c.beginPath();
+  if (g.mode === 4) L({ x: 0, y: g.horizon }, { x: PAGE.width, y: g.horizon });
+  else { const ctr = toScreen(g.center), r = g.radius * zoomOf(V); c.arc(ctr.x, ctr.y, r, 0, Math.PI * 2); L({ x: g.center.x - g.radius, y: g.center.y }, { x: g.center.x + g.radius, y: g.center.y }); }
+  c.stroke(); c.setLineDash([]); c.restore();
+  const NAMES = { 'back-left': 'Back', left: 'Left', front: 'Front', right: 'Right', 'back-right': 'Back', top: 'Top', bottom: 'Bottom' };
+  const ACOL = { 'back-left': C.vp3, left: C.vp1, front: C.horizon, right: C.vp2, 'back-right': C.vp3, top: C.vp3, bottom: C.vp3 };
+  for (const a of anchors) {
+    const p = toScreen(a); if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+    drawMarker(c, { x: p.x, y: p.y, off: false, to: p }, ACOL[a.id], NAMES[a.id], false);
+  }
 }
 function rebuild() {
   proj = studio.snapshot().project;
@@ -207,7 +296,7 @@ function syncUI() {
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!ui.edit && b.dataset.tool === tool));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
-  $('edit').setAttribute('aria-pressed', String(ui.edit));
+  $('edit').setAttribute('aria-pressed', String(ui.edit)); $('edit').disabled = proj.geometry.mode > 3;
   $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
   $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
   $('color-chip').style.background = prefs.color;
@@ -231,7 +320,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => {
     let r; try { r = studio.save(localStorage); } catch { r = { ok: false, reason: 'storage-unavailable' }; }
     if (r.reason === 'active-stroke') return scheduleSave();
-    $('save').textContent = r.ok ? 'Saved on this device' : 'Not saved (' + r.reason + '). Save a project file.';
+    $('save').textContent = r.ok ? 'Saved on this device' : r.reason === 'size-limit' ? 'Drawing too large to save here. Export a PNG to keep it.' : 'Not saved (' + r.reason + '). Save a project file.';
   }, 500);
 }
 function changed() { rebuild(); scheduleSave(); }
@@ -258,8 +347,7 @@ const rawPressure = (e, last) => (e.pointerType === 'pen' && Number.isFinite(e.p
 function nearestVP(e) {
   const [ex, ey] = localXY(e); let best = -1, bd = HIT;
   proj.geometry.vps.forEach((v, i) => {
-    const p = toScreen(v), px = Math.min(W - 16, Math.max(16, p.x)), py = Math.min(H - 16, Math.max(16, p.y));
-    const d = Math.hypot(ex - px, ey - py); if (d < bd) { bd = d; best = i; }
+    const m = markerPos(proj.geometry, i), d = Math.hypot(ex - m.x, ey - m.y); if (d < bd) { bd = d; best = i; }
   });
   return best;
 }
@@ -349,7 +437,7 @@ view.addEventListener('pointerdown', (e) => {
   studio.setPressureCurve(e.pointerType === 'pen' && tool === 'pencil' ? prefs.curve : IDENTITY);   // no fake pressure for mouse/finger
   const pr = rawPressure(e, .5);
   if (!studio.begin(e.pointerId, { ...p, pressure: pr }, { cssPerDoc: zoomOf(V), timeMs: e.timeStamp })) { hint('This drawing has reached its size limit. Save a project file.'); return; }
-  drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: pr }; capture(e); queueLive(); syncUI();
+  drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: pr, last: p }; capture(e); queueLive(); syncUI();
 });
 view.addEventListener('pointermove', (e) => {
   if (touches.has(e.pointerId)) {
@@ -366,9 +454,13 @@ view.addEventListener('pointermove', (e) => {
   if (drag.kind === 'vp') { if (studio.setVP(drag.index, toDoc(e))) { proj = studio.snapshot().project; renderGuides(); } return; }
   if (drag.kind === 'shape') { updateShape(toDoc(e)); return; }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  const minD = 1.25 / zoomOf(V);                       // document units for ~1.25 CSS px on screen
   for (const ev of (evs.length ? evs : [e])) {
     const pr = rawPressure(ev, drag.lastPressure); drag.lastPressure = pr;
-    studio.sample(drag.id, { ...clampPage(toDoc(ev)), pressure: pr }, { timeMs: ev.timeStamp });
+    const q = clampPage(toDoc(ev));
+    if (drag.last && Math.hypot(q.x - drag.last.x, q.y - drag.last.y) < minD) continue;   // near-duplicate sample
+    drag.last = q;
+    studio.sample(drag.id, { ...q, pressure: pr }, { timeMs: ev.timeStamp });
   }
   queueLive();
 });
@@ -497,7 +589,7 @@ function commitShapeDraft() {
   if (!d.ok) { drawSel(); hint('Nothing drawn: the shape went off the page.'); return; }
   const kind = { line: 'ruler', rect: 'rectangle', ellipse: 'ellipse', circle: 'circle', box: 'cuboid' }[prefs.shape];
   const r = studio.commitShape({ kind, layerId: studio.selectedId(), edges: d.edges, style: d.style, geometryRevision: studio.geometryRevision(), tool: 'pen' });
-  if (!r.ok) { drawSel(); hint('Shape not drawn (' + r.reason + ').'); return; }
+  if (!r.ok) { drawSel(); hint(r.reason === 'size-limit' ? 'This drawing is full for the preview. Export a PNG to keep it, then continue on a new drawing.' : 'Shape not drawn (' + r.reason + ').'); return; }
   changed(); hint(prefs.shape === 'box' ? 'Box drawn as 12 edges. One undo removes it.' : 'Shape drawn. One undo removes it.');
 }
 
@@ -714,7 +806,12 @@ for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('cl
 });
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
   if (drag) return;
-  if (studio.setMode(+b.dataset.mode)) { ui.selectedVP = 0; proj = studio.snapshot().project; computeView(); changed(); hint(b.dataset.mode + '-point perspective. Use Move vanishing points to place them.'); }
+  const m = +b.dataset.mode;
+  if (studio.setMode(m)) {
+    if (m > 3 && ui.edit) setEdit(false);
+    ui.selectedVP = 0; proj = studio.snapshot().project; computeView(); changed();
+    hint(m === 4 ? '4-point: curved 360° panorama guides. Assist and boxes work in 1–3 point.' : m === 5 ? '5-point: fisheye guides inside the circle. Assist and boxes work in 1–3 point.' : m + '-point perspective. Use Move vanishing points to place them.');
+  }
 });
 for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => {
   if (drag) return; const k = b.dataset.toggle;
@@ -758,17 +855,22 @@ $('restore-file').onchange = async (e) => {
   if (f.size > 3000000) { hint('That file is too large to open.'); return; }
   let data; try { data = JSON.parse(await f.text()); delete data.app; } catch { hint('That is not a Studio project file.'); return; }
   const mem = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(data) : null) };
-  const probe = createLayerStudio(PAGE);                // validate first; never disturb current work on failure
+  const size = [data?.width, data?.height].every((v) => Number.isFinite(v) && v > 0 && v <= 8192) ? { width: data.width, height: data.height } : PAGE;
+  const probe = createLayerStudio(size);                // validate first; never disturb current work on failure
   const r = probe.load(mem);
   if (!r.ok) { hint('Could not open this project (' + r.reason + '). Nothing was changed.'); return; }
   // Import must not lift the protection of an unreadable on-device drawing.
   const keepBlocked = ui.storageBlocked;
+  if (size.width !== PAGE.width || size.height !== PAGE.height) { studio = createLayerStudio(size); PAGE = size; labelExports(); }
   const loaded = studio.load(mem);
   if (!loaded.ok) { hint('Could not open this project (' + loaded.reason + '). Nothing was changed.'); return; }
   ui.storageBlocked = keepBlocked; proj = studio.snapshot().project; computeView(); changed();
   if (keepBlocked) $('save').textContent = 'Autosave paused. Export a project file to keep your work.';
   hint(keepBlocked ? 'Project opened. Earlier saved data protected; export a project file to keep changes.' : 'Project opened. Undo history starts fresh.'); openSheet(null);
 };
+
+function labelExports() { $('export-1').textContent = `PNG ${PAGE.width} × ${PAGE.height}`; $('export-2').textContent = `PNG ${PAGE.width * 2} × ${PAGE.height * 2}`; }
+labelExports();
 
 // ---------- start ----------
 let loaded; try { loaded = studio.load(localStorage); } catch { loaded = { ok: false, reason: 'storage-unavailable' }; }
@@ -787,5 +889,6 @@ if (new URLSearchParams(location.search).has('test')) {
     screenPixels: () => ['below', 'sel', 'above'].map((n) => { const c = cv[n], d = cx[n].getImageData(0, 0, c.width, c.height).data; let h1 = 0, h2 = 0, nz = 0; for (let i = 0; i < d.length; i++) { h1 = (h1 + d[i] * (i % 9973 + 1)) % 2147483647; if (d[i]) nz++; } return [h1, nz, d.length]; }),
     screenDiff: () => { const snap = ['below', 'sel', 'above'].map((n) => cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data.slice()); rebuild(); let max = 0, count = 0; ['below', 'sel', 'above'].forEach((n, k) => { const d = cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data, o = snap[k]; for (let i = 0; i < d.length; i++) { const df = Math.abs(d[i] - o[i]); if (df > max) max = df; if (df > 2) count++; } }); return { max, count }; },
     exportHash: (scale) => { const c = renderDocument(studio.snapshot().project, scale, PAGE), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + d[i]) | 0; return h; },
+    marker: (i) => { const m = markerPos(proj.geometry, i); return { x: m.x, y: m.y, off: m.off }; },
     prefs, toClient: (x, y) => { const r = view.getBoundingClientRect(), p = toScreen({ x, y }); return [r.left + p.x, r.top + p.y]; }, setView: (M) => { V = M; ui.userView = true; setX(); rebuild(); } };
 }
