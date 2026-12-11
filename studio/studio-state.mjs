@@ -1,0 +1,68 @@
+import {createGeometry,moveVP,constrainLine} from './studio-geometry.mjs';
+export const STORAGE_KEY='psst-project-v1';
+const TOOLS=['pencil','pen','line','eraser'];
+const copy=x=>JSON.parse(JSON.stringify(x));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Optional per-stroke style (Claude, pending ChatGPT review): width in document units, colour as #rrggbb.
+const validStyle=st=>st==null||(typeof st==='object'&&Number.isFinite(st.width)&&st.width>=.5&&st.width<=200&&typeof st.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(st.color));
+const validPoint=(p,w,h)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=w&&p.y<=h&&Number.isFinite(p.pressure)&&p.pressure>=0&&p.pressure<=1;
+export function pagePoint(event,rect,page){
+ if(!event||!rect||!page||![event.clientX,event.clientY,rect.left,rect.top,rect.width,rect.height,page.width,page.height].every(Number.isFinite)||Math.min(rect.width,rect.height,page.width,page.height)<=0)return null;
+ const s=Math.min(rect.width/page.width,rect.height/page.height),ox=rect.left+(rect.width-page.width*s)/2,oy=rect.top+(rect.height-page.height*s)/2;
+ return {x:clamp((event.clientX-ox)/s,0,page.width),y:clamp((event.clientY-oy)/s,0,page.height),pressure:event.pointerType==='pen'&&Number.isFinite(event.pressure)?clamp(event.pressure,0,1):.5};
+}
+export function createStudio({width=1200,height=1600}={}){
+ let style=null;
+ let project={version:1,width,height,geometry:createGeometry({width,height}),grid:false,guide:true,assist:false,strokes:[]},redo=[],active=null,tool='pencil',dirty=false;
+ const snap=()=>({project:copy(project),tool,active:active?copy(active):null,canUndo:project.strokes.length>0&&!active,canRedo:redo.length>0&&!active,dirty});
+ function begin(id,point){
+  if(active||!Number.isInteger(id)||!validPoint(point,width,height)||project.strokes.length>=2000)return false;
+  active={id,tool,style:style?{...style}:null,raw:[copy(point)],points:[copy(point)],assisted:false,family:null,geometry:copy(project.geometry),assist:project.assist};return true;
+ }
+ function sample(id,point){
+  if(!active||active.id!==id||!validPoint(point,width,height)||active.raw.length>=20000)return false;
+  const s=active,last=s.raw.at(-1);if(last.x===point.x&&last.y===point.y&&last.pressure===point.pressure)return false;
+  s.raw.push(copy(point));
+  if(s.tool==='line'){
+   const start=s.raw[0],r=constrainLine(s.geometry,start,point,{assist:s.assist,lockedFamily:s.family});
+   s.family=r.family;s.assisted=r.assisted;s.points=[copy(start),{...r.end,pressure:point.pressure}];
+  }else s.points.push(copy(point));
+  return true;
+ }
+ function end(id,point){
+  if(!active||active.id!==id)return false;if(point)sample(id,point);
+  const s=active;active=null;
+  if(s.points.length<2||!s.points.some(p=>p.x!==s.points[0].x||p.y!==s.points[0].y))return false;
+  const {tool,raw,points,assisted,family}=s;
+  project.strokes.push(s.style?{tool,raw,points,assisted,family,style:s.style}:{tool,raw,points,assisted,family});redo=[];dirty=true;return true;
+ }
+ function cancel(id){if(!active||active.id!==id)return false;active=null;return true;}
+ function setStyle(st){if(active||!validStyle(st))return false;style=st?{width:st.width,color:st.color}:null;return true;}
+ function setTool(t){if(active||!TOOLS.includes(t))return false;tool=t;return true;}
+ function setToggle(k,v){if(active||!['grid','guide','assist'].includes(k)||typeof v!=='boolean')return false;project[k]=v;dirty=true;return true;}
+ function setMode(mode){if(active||![1,2,3,4,5].includes(mode))return false;project.geometry=createGeometry({width,height,mode});dirty=true;return true;}
+ function setVP(i,p){if(active)return false;const next=moveVP(project.geometry,i,p);if(next===project.geometry)return false;project.geometry=next;dirty=true;return true;}
+ function undo(){if(active||!project.strokes.length)return false;redo.push(project.strokes.pop());dirty=true;return true;}
+ function reapply(){if(active||!redo.length)return false;project.strokes.push(redo.pop());dirty=true;return true;}
+ function save(storage){
+  if(active)return {ok:false,reason:'active-stroke'};
+  try{const raw=JSON.stringify(project);if(raw.length>3000000||project.strokes.reduce((n,s)=>n+s.raw.length+s.points.length,0)>100000)return {ok:false,reason:'size-limit'};storage.setItem(STORAGE_KEY,raw);dirty=false;return {ok:true};}catch(e){return {ok:false,reason:'storage-unavailable'};}
+ }
+ function load(storage){
+  if(active)return {ok:false,reason:'active-stroke'};
+  try{const raw=storage.getItem(STORAGE_KEY);if(raw==null)return {ok:false,reason:'missing'};if(raw.length>3000000)return {ok:false,reason:'size-limit'};const d=JSON.parse(raw);
+   if(d.version!==1||d.width!==width||d.height!==height||!d.geometry||![1,2,3,4,5].includes(d.geometry.mode)||!['grid','guide','assist'].every(k=>typeof d[k]==='boolean')||!Array.isArray(d.strokes)||d.strokes.length>2000)return {ok:false,reason:'invalid'};
+   const g=createGeometry({width,height,mode:d.geometry.mode});
+   if(!Array.isArray(d.geometry.vps)||d.geometry.vps.length!==g.vps.length||!Number.isFinite(d.geometry.horizon)||!d.geometry.vps.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=-8*width&&v.x<=9*width&&v.y>=-8*height&&v.y<=9*height)||d.geometry.vps.slice(0,2).some(v=>v.y!==d.geometry.horizon)||d.geometry.horizon< -2*height||d.geometry.horizon>3*height|| (g.mode>=2&&g.mode<=3&&d.geometry.vps[1].x-d.geometry.vps[0].x<.08*width-1e-7)||(g.mode===3&&Math.abs(d.geometry.vps[2].y-d.geometry.horizon)<.1*height-1e-7))return {ok:false,reason:'invalid-geometry'};
+   if(g.mode>=4&&(d.geometry.projection!==g.projection||d.geometry.horizon!==g.horizon||d.geometry.center?.x!==g.center.x||d.geometry.center?.y!==g.center.y||d.geometry.radius!==g.radius||d.geometry.width!==width||d.geometry.height!==height))return {ok:false,reason:'invalid-projection'};
+   let total=0;
+   const clean=[];for(const s of d.strokes){
+    if(!s||!TOOLS.includes(s.tool)||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
+    total+=s.raw.length+s.points.length;if(total>100000)return {ok:false,reason:'size-limit'};
+    clean.push({tool:s.tool,raw:s.raw.map(({x,y,pressure})=>({x,y,pressure})),points:s.points.map(({x,y,pressure})=>({x,y,pressure})),assisted:s.assisted,family:s.family,...(s.style?{style:{width:s.style.width,color:s.style.color}}:{})});
+   }
+   project={version:1,width,height,geometry:{...g,vps:d.geometry.vps.map(({x,y})=>({x,y})),horizon:d.geometry.horizon},grid:d.grid,guide:d.guide,assist:d.assist,strokes:clean};redo=[];dirty=false;return {ok:true};
+  }catch(e){return {ok:false,reason:'storage-or-parse-error'};}
+ }
+ return {snapshot:snap,tool:()=>tool,style:()=>style?{...style}:null,activeTip:()=>active?{id:active.id,tool:active.tool,style:active.style?{...active.style}:null,assisted:active.assisted,family:active.family,points:active.tool==='line'?active.points.map(p=>({...p})):null}:null,setStyle,begin,sample,end,cancel,setTool,setToggle,setMode,setVP,undo,redo:reapply,save,load};
+}

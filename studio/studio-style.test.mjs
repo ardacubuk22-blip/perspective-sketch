@@ -1,0 +1,20 @@
+// Claude: per-stroke style round trip and validation. Run: node studio/studio-style.test.mjs
+import { createStudio } from './studio-state.mjs';
+let n=0;const check=(ok,m)=>{if(!ok)throw new Error(m);n++};
+const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),m}};
+const P=(x,y)=>({x,y,pressure:.5});
+const s=createStudio();
+check(s.setStyle({width:6,color:'#8A3B2E'}),'valid style accepted');
+for(const bad of [{width:0,color:'#000000'},{width:500,color:'#000000'},{width:4,color:'red'},{width:NaN,color:'#000000'},{width:4}])check(!s.setStyle(bad),'reject '+JSON.stringify(bad));
+s.begin(1,P(10,10));s.sample(1,P(50,60));check(!s.setStyle({width:2,color:'#000000'}),'no style change mid-stroke');s.end(1);
+check(s.setStyle(null),'clear style');s.begin(2,P(100,100));s.sample(2,P(120,130));s.end(2);
+const snap=s.snapshot().project.strokes;
+check(snap[0].style.width===6&&snap[0].style.color==='#8A3B2E','style stored');
+check(!('style' in snap[1]),'legacy stroke has no style');
+const st=mem();check(s.save(st).ok,'save');
+const t=createStudio();check(t.load(st).ok,'load');
+const ls=t.snapshot().project.strokes;check(ls[0].style.width===6&&!('style' in ls[1]),'round trip');
+const d=JSON.parse(st.getItem('psst-project-v1'));d.strokes[0].style={width:4,color:'javascript:'};st.setItem('psst-project-v1',JSON.stringify(d));
+check(t.load(st).reason==='invalid-stroke','reject bad stored colour');
+check(t.snapshot().project.strokes.length===2,'failed load keeps current project');
+console.log(n+' style assertions passed');

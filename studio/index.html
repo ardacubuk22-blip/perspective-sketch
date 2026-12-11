@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Studio Preview · Perspective Sketch</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Perspective Sketch Studio preview: professional drawing tools in development.">
+<style>
+:root{--paper:#F7F4EC;--ink:#1D2A3A;--muted:#58616D;--line:#D8D2C3;--accent:#2F6F8F;--stage:#E4E0D5;--bar:#FBFAF6;--sel:#E9EEF2}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--stage);color:var(--ink);font:500 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);height:100dvh;overflow:hidden}
+.bar{display:flex;gap:4px;align-items:center;padding:4px 8px;background:var(--bar);overflow-x:auto;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.top{border-bottom:1px solid var(--line)}
+.bottom{border-top:1px solid var(--line);padding-bottom:max(4px,env(safe-area-inset-bottom));justify-content:center}
+@media (max-width:340px){.bar{gap:1px;padding-left:2px;padding-right:2px}.bottom .sep{display:none}}
+.grow{flex:1 1 auto}
+.title{font-weight:700;padding:0 6px;white-space:nowrap}
+.title small{font-weight:500;color:var(--muted)}
+.sep{flex:0 0 1px;align-self:stretch;background:var(--line);margin:6px 3px}
+button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+button:hover{background:rgba(29,42,58,.06)}
+button[aria-pressed="true"]{background:var(--ink);color:#fff}
+button:disabled{opacity:.35;cursor:default;background:transparent}
+button.bordered{border-color:var(--line);background:#fff}
+button.bordered[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.bar button{padding:0 9px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.lbl{display:none}
+@media (min-width:760px){.lbl{display:inline}}
+.chip{display:block;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(0,0,0,.3);box-shadow:inset 0 0 0 2px #fff}
+main{position:relative;min-height:0}
+#view{position:absolute;inset:0;touch-action:none;cursor:crosshair;outline:none}
+#view.edit{cursor:move}
+#view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.status{min-width:0;overflow:hidden;display:flex;gap:8px;align-items:center;height:28px;padding:0 12px;color:var(--muted);font-size:12.5px;background:var(--bar);border-top:1px solid var(--line)}
+.status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#hint{flex:1 1 auto}#save{flex:0 1 auto;max-width:45%}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:min(64%,540px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(20,25,30,.18);padding:10px 12px 12px;z-index:5}
+.sheet[hidden]{display:none}
+@media (min-width:900px){.sheet{left:auto;right:12px;top:12px;bottom:auto;width:340px;max-height:calc(100% - 24px)}}
+.sheet h2{font-size:15px;margin:0;flex:1}
+.sh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+.field{display:grid;grid-template-columns:88px 1fr 44px;align-items:center;gap:8px;min-height:44px}
+.field output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+.muted{color:var(--muted);font-size:12.5px}
+.layers{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.layers li{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);background:#fff}
+.layers li:first-child{border-top:0}
+.layers li.on{background:var(--sel)}
+.layers .name{flex:1;justify-content:flex-start;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:block;line-height:44px}
+.layers .name small{color:var(--muted);margin-left:6px}
+.layers button[aria-pressed],.layers .name[aria-pressed]{background:transparent;color:var(--ink)}
+.layers .name[aria-pressed="true"]{font-weight:700}
+.layers button.vis[aria-pressed="false"] svg,.layers button.lock[aria-pressed="false"] svg{opacity:.28}
+.palette{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:4px}
+.sw{width:44px;height:44px;padding:0;border-radius:10px;border:1px solid rgba(0,0,0,.14)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 3px #fff inset;outline:2px solid var(--ink);outline-offset:1px}
+#hue{-webkit-appearance:none;appearance:none;height:44px;background:transparent}
+#hue::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:1px solid rgba(0,0,0,.15)}
+#hue::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#hue::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid #1D2A3A;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #1D2A3A}
+#sv{width:100%;height:150px;border-radius:10px;touch-action:none;display:block;cursor:crosshair}
+input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:600 14px ui-monospace,Menlo,monospace;text-transform:uppercase}
+.preview{height:64px;border:1px solid var(--line);border-radius:10px;display:block;width:100%}
+.palname{font-size:12px;color:var(--muted);margin:10px 0 4px}
+.fitbtn{position:absolute;right:10px;top:10px;z-index:4;background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);font-variant-numeric:tabular-nums;font-size:13px}
+.fitbtn[hidden]{display:none}
+#view canvas{transform-origin:0 0;will-change:transform}
+.home{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;color:var(--ink)}
+.home:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7A4A12;background:#F6E7CF;border:1px solid #E5C995;border-radius:999px;padding:2px 8px;margin-left:4px;vertical-align:2px}
+.app[hidden]{display:none!important}
+.gate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--stage);padding:24px}
+.gate div{max-width:22rem;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(20,25,30,.12)}
+.gate h1{font-size:20px;margin:0 0 8px}.gate p{color:var(--muted);margin:0 0 16px}
+.gate a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600}
+@media (max-width:440px){.title .word{display:none}.top{gap:1px;padding-left:4px;padding-right:4px}.title{padding:0 2px}.title .tag{margin-left:0;padding:2px 6px;letter-spacing:.02em}}
+@media (max-width:340px){.title .tag{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14 6.6l3.4 3.4M4 20l4.6-1.2"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 3l4 9-4 9-4-9z"/><path d="M12 12v9M10 12h4"/></symbol>
+  <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 19.5L3.6 14.6a1.6 1.6 0 010-2.3l8.7-8.7a1.6 1.6 0 012.3 0l5.8 5.8a1.6 1.6 0 010 2.3L12.3 19.5z"/><path d="M8 9l7.6 7.6M8.5 19.5H20"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
+  <symbol id="i-assist" viewBox="0 0 24 24"><path d="M3 18L12 6l9 12"/><path d="M12 6v12" stroke-dasharray="2 2.5"/><circle cx="12" cy="6" r="1.6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-persp" viewBox="0 0 24 24"><path d="M2 12h20"/><path d="M12 12L3 21M12 12l9 9M12 12L5 3M12 12l7-9"/><circle cx="12" cy="12" r="1.6"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></symbol>
+  <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l7-4 9 3v10l-7 4-9-3z"/><path d="M4 8l9 3 7-4M13 11v10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+</svg>
+<div class="app">
+  <div class="bar top" role="toolbar" aria-label="Document">
+    <button id="undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
+    <button id="redo" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
+    <a class="home" href="../" aria-label="Back to Perspective Sketch"><svg class="i"><use href="#i-back"/></svg></a>
+    <span class="title grow"><span class="word">Studio </span><small class="tag">Preview</small></span>
+    <button data-sheet="layers" aria-label="Layers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span></button>
+    <button data-sheet="persp" aria-label="Perspective and guides" aria-expanded="false"><svg class="i"><use href="#i-persp"/></svg><span class="lbl">Perspective</span></button>
+    <button data-sheet="file" aria-label="Export and backup" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></button>
+  </div>
+  <main>
+    <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate."></div>
+    <button id="fit" class="fitbtn" hidden aria-label="Fit page to screen"><svg class="i"><use href="#i-fit"/></svg><span id="fit-label"></span></button>
+
+    <section class="sheet" id="sheet-layers" hidden aria-label="Layers">
+      <div class="sh"><h2>Layers <span class="muted" id="layer-count"></span></h2>
+        <button class="bordered" id="layer-add" aria-label="New layer"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button data-close aria-label="Close layers"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <ul class="layers" id="layer-list"></ul>
+      <div class="field"><label for="layer-opacity">Opacity</label><input id="layer-opacity" type="range" min="0" max="100" step="1"><output id="layer-opacity-out"></output></div>
+      <div class="row">
+        <button class="bordered" id="layer-up" aria-label="Move layer up"><svg class="i"><use href="#i-up"/></svg></button>
+        <button class="bordered" id="layer-down" aria-label="Move layer down"><svg class="i"><use href="#i-down"/></svg></button>
+        <button class="bordered" id="layer-rename" aria-label="Rename layer"><svg class="i"><use href="#i-edit"/></svg></button>
+        <span class="grow"></span>
+        <button class="bordered" id="layer-delete" aria-label="Delete layer"><svg class="i"><use href="#i-trash"/></svg></button>
+      </div>
+    </section>
+
+    <section class="sheet" id="sheet-color" hidden aria-label="Colour">
+      <div class="sh"><h2>Colour</h2><button data-close aria-label="Close colour"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <canvas id="sv" aria-label="Saturation and brightness. Drag to choose."></canvas>
+      <div class="field"><label for="hue">Hue</label><input id="hue" type="range" min="0" max="359" step="1"><output id="hue-out"></output></div>
+      <div class="row"><label class="muted" for="hex">Hex</label><input class="hex" id="hex" maxlength="7" spellcheck="false" autocomplete="off"><span class="grow"></span><span class="chip" id="color-now" style="width:44px;height:44px;border-radius:10px"></span></div>
+      <div id="palettes"></div>
+      <div class="palname">Recent</div><div class="palette" id="recent"></div>
+    </section>
+
+    <section class="sheet" id="sheet-brush" hidden aria-label="Brush">
+      <div class="sh"><h2 id="brush-title">Brush</h2><button data-close aria-label="Close brush"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <canvas class="preview" id="brush-preview" aria-hidden="true"></canvas>
+      <div class="field"><label for="size">Size</label><input id="size" type="range" min="1" max="60" step="1"><output id="size-out"></output></div>
+      <div class="field" id="f-stab"><label for="stab">Stabiliser</label><input id="stab" type="range" min="0" max="100" step="5"><output id="stab-out"></output></div>
+      <div id="f-curve" hidden>
+        <div class="palname">Stylus pressure</div>
+        <canvas id="curve" class="preview" style="height:110px;cursor:crosshair;touch-action:none" tabindex="0" aria-label="Pressure curve. Drag the point, or use arrow keys."></canvas>
+        <div class="row" role="group" aria-label="Pressure presets"><button class="bordered" data-curve="soft">Soft</button><button class="bordered" data-curve="linear">Linear</button><button class="bordered" data-curve="firm">Firm</button></div>
+      </div>
+      <div id="f-shapes" hidden>
+        <div class="row" role="group" aria-label="Shape">
+          <button class="bordered" data-shape="line" aria-label="Line"><svg class="i"><use href="#i-line"/></svg></button>
+          <button class="bordered" data-shape="rect" aria-label="Rectangle"><svg class="i"><use href="#i-rect"/></svg></button>
+          <button class="bordered" data-shape="ellipse" aria-label="Ellipse"><svg class="i"><use href="#i-ellipse"/></svg></button>
+          <button class="bordered" data-shape="circle" aria-label="Circle"><svg class="i"><use href="#i-circle"/></svg></button>
+          <button class="bordered" data-shape="box" aria-label="Perspective box"><svg class="i"><use href="#i-box"/></svg></button>
+        </div>
+        <div class="row"><button class="bordered" id="snap-angle">Angle snap 15°</button></div>
+        <div class="field" id="f-depth" hidden><label for="depth">Box depth</label><input id="depth" type="range" min="5" max="60" step="1"><output id="depth-out"></output></div>
+      </div>
+      <div class="row"><button class="bordered" id="finger-draw">Draw with finger</button></div>
+      <p class="muted" id="brush-note"></p>
+    </section>
+
+    <section class="sheet" id="sheet-persp" hidden aria-label="Perspective and guides">
+      <div class="sh"><h2>Perspective</h2><button data-close aria-label="Close perspective"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="row" role="group" aria-label="Perspective type">
+        <button class="bordered" data-mode="1">1-point</button><button class="bordered" data-mode="2">2-point</button><button class="bordered" data-mode="3">3-point</button>
+      </div>
+      <div class="row"><button class="bordered" id="edit">Move vanishing points</button></div>
+      <div class="row" role="group" aria-label="Guides">
+        <button class="bordered" data-toggle="grid">Grid</button><button class="bordered" data-toggle="guide">Guide</button><button class="bordered" data-toggle="assist">Assist</button>
+      </div>
+      <p class="muted">Grid, Guide and Assist work independently. Assist bends the Line tool toward the nearest perspective direction and keeps your start point.</p>
+    </section>
+
+    <section class="sheet" id="sheet-file" hidden aria-label="Export and backup">
+      <div class="sh"><h2>Export</h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="row"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
+      <div class="row"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
+      <p class="muted">Your drawing is kept on this device only. Save a project file to move it or keep a backup.</p>
+    </section>
+  </main>
+  <div class="status"><span id="hint" aria-live="polite"></span><span id="save" aria-live="polite"></span></div>
+  <div class="bar bottom" role="toolbar" aria-label="Drawing tools">
+    <button data-tool="pencil" aria-label="Pencil"><svg class="i"><use href="#i-pencil"/></svg><span class="lbl">Pencil</span></button>
+    <button data-tool="pen" aria-label="Technical pen"><svg class="i"><use href="#i-pen"/></svg><span class="lbl">Pen</span></button>
+    <button data-tool="line" aria-label="Ruler and shapes"><svg class="i"><use id="i-line-use" href="#i-line"/></svg><span class="lbl">Line</span></button>
+    <button data-tool="eraser" aria-label="Eraser"><svg class="i"><use href="#i-eraser"/></svg><span class="lbl">Eraser</span></button>
+    <span class="sep"></span>
+    <button data-sheet="color" aria-label="Colour" aria-expanded="false"><span class="chip" id="color-chip"></span></button>
+    <button data-sheet="brush" aria-label="Brush settings" aria-expanded="false"><svg class="i"><use href="#i-brush"/></svg><span class="lbl">Brush</span></button>
+    <button data-toggle="assist" aria-label="Assist"><svg class="i"><use href="#i-assist"/></svg><span class="lbl">Assist</span></button>
+  </div>
+</div>
+<script>
+// Do not read or write main-app state except for this read-only mode check.
+// Fresh visitors may try the free preview; unknown/corrupt mode is not silently adult.
+try {
+  const raw = localStorage.getItem('ps-proto-v1');
+  if (raw !== null) {
+    const s = JSON.parse(raw);
+    if (!s || typeof s !== 'object' || Array.isArray(s)) document.documentElement.dataset.gate = 'unknown';
+    else if (s.mode === 'kid') document.documentElement.dataset.gate = 'kid';
+    else if (s.mode !== 'adult' && s.mode !== null && s.mode !== undefined) document.documentElement.dataset.gate = 'unknown';
+  }
+} catch (_) { document.documentElement.dataset.gate = 'unknown'; }
+</script>
+<script type="module">
+if (document.documentElement.dataset.gate) {
+  const app = document.querySelector('.app');
+  app.hidden = true; app.inert = true; app.setAttribute('aria-hidden', 'true');
+  const g = document.createElement('main'); g.className = 'gate'; g.setAttribute('aria-labelledby', 'gate-h');
+  g.innerHTML = document.documentElement.dataset.gate === 'kid'
+    ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
+    : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
+  document.body.append(g); g.querySelector('a').focus();
+} else { import('./studio.js').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+</script>
+</body>
+</html>
