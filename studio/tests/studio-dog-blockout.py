@@ -10,7 +10,8 @@ async def main():
    c=await b.new_context(viewport={'width':width,'height':height},accept_downloads=True,has_touch=width<500)
    pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)));pg.on('dialog',lambda d:d.accept())
    # Launch from the actual Studio, preserve the original tab and drawing data.
-   studio=await c.new_page()
+   studio_context=await b.new_context(viewport={'width':width,'height':height})
+   studio=await studio_context.new_page()
    await studio.goto(BASE.rsplit('/lab/',1)[0]+'/?test')
    await studio.wait_for_function('!!window.__studio')
    before=await studio.evaluate('JSON.stringify(__studio.studio.snapshot().project)')
@@ -20,7 +21,7 @@ async def main():
    await opened.wait_for_load_state('domcontentloaded')
    assert opened.url.endswith('/lab/dog.html')
    assert await studio.evaluate('JSON.stringify(__studio.studio.snapshot().project)')==before
-   await opened.close();await studio.close()
+   await opened.close();await studio_context.close()
    await pg.goto(BASE);await pg.wait_for_function("document.querySelector('#part').options.length===23")
    await pg.locator('[data-view=side]').click()
    canvas=pg.locator('#view')
