@@ -400,7 +400,7 @@ function finish(e) {
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
   if (d.kind === 'shape') { commitShapeDraft(); return; }
   const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: rawPressure(e, d.lastPressure) }, { timeMs: e.timeStamp });
-  if (!ok) { drawSel(); syncUI(); return; }
+  if (!ok) { drawSel(); syncUI(); if (studio.lastCommitError() === 'size-limit') hint('Drawing is full. Export a backup and image before making room. Stroke not added.'); return; }
   // Incremental: only the new stroke is painted into the selected layer cache.
   proj = studio.snapshot().project;
   paintStroke(selCache.getContext('2d'), selected().strokes.at(-1), X);
@@ -497,7 +497,7 @@ function commitShapeDraft() {
   if (!d.ok) { drawSel(); hint('Nothing drawn: the shape went off the page.'); return; }
   const kind = { line: 'ruler', rect: 'rectangle', ellipse: 'ellipse', circle: 'circle', box: 'cuboid' }[prefs.shape];
   const r = studio.commitShape({ kind, layerId: studio.selectedId(), edges: d.edges, style: d.style, geometryRevision: studio.geometryRevision(), tool: 'pen' });
-  if (!r.ok) { drawSel(); hint('Shape not drawn (' + r.reason + ').'); return; }
+  if (!r.ok) { drawSel(); hint(r.reason === 'size-limit' ? 'Drawing is full. Export a backup and image before making room. Shape not added.' : 'Shape not drawn (' + r.reason + ').'); return; }
   changed(); hint(prefs.shape === 'box' ? 'Box drawn as 12 edges. One undo removes it.' : 'Shape drawn. One undo removes it.');
 }
 
@@ -755,7 +755,7 @@ $('backup').onclick = () => {
 $('restore').onclick = () => $('restore-file').click();
 $('restore-file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (f.size > 3000000) { hint('That file is too large to open.'); return; }
+  if (f.size > 12001000) { hint('That file is too large to open.'); return; }
   let data; try { data = JSON.parse(await f.text()); delete data.app; } catch { hint('That is not a Studio project file.'); return; }
   const mem = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(data) : null) };
   const probe = createLayerStudio(PAGE);                // validate first; never disturb current work on failure
