@@ -1,5 +1,6 @@
 // Dependency-free WebGL mannequin renderer. Orthographic camera, depth-tested meshes and ID picking.
 import {worldParts} from './dog-blockout.mjs';
+import {sceneParts} from './object-scene.mjs';
 const matVec=(m,v)=>m.map(row=>row.reduce((s,x,i)=>s+x*v[i],0));
 const norm=v=>{const l=Math.hypot(...v);return l>1e-12?v.map(x=>x/l):[0,1,0]};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -18,12 +19,22 @@ export function primitive(shape){
    // Normals from unit sphere, not degenerate pole triangles.
    for(const v of [a,b,c,a,c,d])out.push({v,n:v});
   }
+ }else if(shape==='cylinder'||shape==='cone'){
+  const ring=(j,y,r=1)=>[r*Math.cos(j*Math.PI/12),y,r*Math.sin(j*Math.PI/12)];
+  for(let j=0;j<24;j++){
+   const a=ring(j,-1),b=ring(j+1,-1),c=ring(j+1,1,shape==='cone'?0:1),d=ring(j,1,shape==='cone'?0:1);
+   tri(a,c,b);if(shape==='cylinder'){tri(a,d,c);tri([0,1,0],c,d);}tri([0,-1,0],a,b);
+  }
  }else throw Error('Unknown primitive');
  return out;
 }
-const meshes={box:primitive('box'),ellipsoid:primitive('ellipsoid')};
+const meshes=Object.fromEntries(['box','ellipsoid','cylinder','cone'].map(s=>[s,primitive(s)]));
 export function meshDog(d){
- const data=[],parts=worldParts(d),bounds=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
+ return meshParts(worldParts(d));
+}
+export function meshScene(d){return meshParts(sceneParts(d));}
+function meshParts(parts){
+ const data=[],bounds=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
  for(let i=0;i<parts.length;i++){
   const p=parts[i];const color=[1,3,5].map(k=>parseInt(p.color.slice(k,k+2),16)/255);
   for(const {v,n} of meshes[p.shape]){
@@ -32,6 +43,7 @@ export function meshDog(d){
    data.push(...pos,...normal,...color,i+1);
   }
  }
+ if(!parts.length)return {data:new Float32Array(0),ids:[],parts:[],center:[0,.5,0],radius:1};
  return {data:new Float32Array(data),ids:parts.map(p=>p.id),parts,center:bounds[0].map((x,j)=>(x+bounds[1][j])/2),radius:Math.max(.1,Math.hypot(...sub(bounds[1],bounds[0]))/2)};
 }
 export function cameraBasis(yaw,pitch){const c=Math.cos,s=Math.sin;return [[c(yaw),0,s(yaw)],[-s(yaw)*s(pitch),c(pitch),c(yaw)*s(pitch)],[-s(yaw)*c(pitch),-s(pitch),c(yaw)*c(pitch)]];}
@@ -39,12 +51,12 @@ export function cameraBasis(yaw,pitch){const c=Math.cos,s=Math.sin;return [[c(ya
 export function fitCamera(mesh,view,aspect){
  if(!Number.isFinite(aspect)||aspect<=0)throw Error('Invalid viewport aspect');
  const basis=cameraBasis(view.yaw,view.pitch), extent=basis.map(axis=>{
-  let e=.001;
+  let e=mesh.parts.length?.001:1;
   for(const p of mesh.parts){
    const delta=p.center.map((v,i)=>v-mesh.center[i]);
    const offset=Math.abs(delta.reduce((sum,v,i)=>sum+v*axis[i],0));
    const components=p.size.map((v,j)=>v*axis.reduce((sum,a,i)=>sum+a*p.matrix[i][j],0));
-   const support=p.shape==='box'?components.reduce((sum,v)=>sum+Math.abs(v),0):Math.hypot(...components);
+   const support=p.shape==='box'?components.reduce((sum,v)=>sum+Math.abs(v),0):p.shape==='cylinder'||p.shape==='cone'?Math.abs(components[1])+Math.hypot(components[0],components[2]):Math.hypot(...components);
    e=Math.max(e,offset+support);
   }return e;
  });
@@ -71,7 +83,7 @@ export function createDogRenderer(canvas){
  function bind(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [name,n,offset] of [['pos',3,0],['nor',3,12],['col',3,24],['id',1,36]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}}bind(buffer);
  const u=Object.fromEntries(['center','right','up','forward','scale','depth','selected','picking'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let mesh=null,last=null;
- function setModel(d){mesh=meshDog(d);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
+ function setModel(d){mesh=d.format==='psst-object-scene-v1'?meshScene(d):meshDog(d);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
  function frame(view){if(!mesh)return null;const rect=canvas.getBoundingClientRect();return {center:[...mesh.center],basis:cameraBasis(view.yaw,view.pitch),fit:fitCamera(mesh,view,Math.max(1,rect.width)/Math.max(1,rect.height)),width:rect.width,height:rect.height};}
  function projectPoint(point,fr){if(!fr)return null;const d=point.map((v,i)=>v-fr.center[i]),dot=a=>a.reduce((s,v,i)=>s+v*d[i],0);return [fr.width*(1+dot(fr.basis[0])*fr.fit.x)/2,fr.height*(1-dot(fr.basis[1])*fr.fit.y)/2];}
  function draw(view,selected,picking=false,frozen=null){
