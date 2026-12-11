@@ -111,6 +111,8 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 .gate a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600}
 @media (max-width:440px){.title .word{display:none}.top{gap:1px;padding-left:4px;padding-right:4px}.title{padding:0 2px}.title .tag{margin-left:0;padding:2px 6px;letter-spacing:.02em}}
 @media (max-width:340px){.title .tag{display:none}}
+#box-dialog{width:min(960px,calc(100% - 16px));height:min(900px,calc(100% - 16px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bar)}
+#box-dialog[open]{display:flex;flex-direction:column}#box-dialog::backdrop{background:#1d2a3a88}#box-dialog .sh{padding:6px 12px;margin:0;border-bottom:1px solid var(--line)}#box-frame{flex:1;min-height:0;border:0;width:100%}
 </style>
 </head>
 <body>
@@ -220,7 +222,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="sh"><h2><span class="export-heading">Drawings &amp; export</span><span class="gallery-heading">My drawings</span></h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
       <div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
       <div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
-      <div class="project-fields">
+      <div class="row file-options"><button class="bordered" id="convert-3d">Create 3D box from sketch</button></div><div class="project-fields">
         <label for="project-name">Drawing name</label><input id="project-name" maxlength="80" placeholder="Untitled drawing">
         <label for="project-format">New page</label><select id="project-format"><option value="auto">Fit this screen</option><option value="1200x2100">Tall portrait</option><option value="1200x1600">Portrait 3:4</option><option value="1600x1200">Landscape 4:3</option></select>
       </div>
@@ -228,7 +230,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="row" id="project-list" hidden aria-live="polite"></div>
       <p class="muted">New drawings are saved separately on this device. The original autosave is kept. Export project files for backup; browser storage is not permanent.</p>
     </section>
-  </main>
+  </main><dialog id="box-dialog" aria-labelledby="box-dialog-title"><div class="sh"><h2 id="box-dialog-title">Studio 3D · Box Lab</h2><button id="box-close">Return to drawing</button></div><iframe id="box-frame" title="3D box editor"></iframe></dialog>
   <div class="status"><span id="hint" aria-live="polite"></span><span id="save" aria-live="polite"></span></div>
   <div class="bar bottom" role="toolbar" aria-label="Drawing tools">
     <button data-tool="pencil" aria-label="Pencil"><svg class="i"><use href="#i-pencil"/></svg><span class="lbl">Pencil</span></button>
