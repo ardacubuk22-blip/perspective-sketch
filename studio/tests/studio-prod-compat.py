@@ -49,12 +49,15 @@ async def main():
         check(await pg.is_visible('.gate') and not await pg.evaluate('!!window.__studio') and await pg.evaluate('document.querySelectorAll("#view canvas").length') == 0, 'child mode: gentle gate, Studio not started')
         check(await pg.evaluate('Object.keys(localStorage).filter(k=>k.startsWith("psst-")).length') == 0 and await pg.evaluate('localStorage.getItem("ps-proto-v1")') == json.dumps({**APP, 'mode': 'kid'}), 'child mode: nothing written')
         check(await pg.evaluate('document.querySelector(".gate a").getAttribute("href")') == '../', 'child gate leads back to the Kids world')
+        check(await pg.evaluate('document.querySelector(".app").inert && document.querySelector(".app").hidden && document.activeElement.matches(".gate a")'), 'child gate hides controls and focuses return')
         await ctx.close()
-        # 4. unreadable main state is treated as adult, never rewritten
+        # 4. unreadable main state blocks Studio without changing storage
         ctx, pg, errs = await page(b)
         await pg.goto(O + '/'); await pg.evaluate('()=>{localStorage.clear();localStorage.setItem("ps-proto-v1","{broken")}')
         await pg.goto(O + '/studio/?test'); await pg.wait_for_timeout(500)
-        check(await pg.evaluate('!!window.__studio') and await pg.evaluate('localStorage.getItem("ps-proto-v1")') == '{broken', 'unreadable main state: Studio opens, main data untouched')
+        check(await pg.is_visible('.gate') and not await pg.evaluate('!!window.__studio') and await pg.evaluate('localStorage.getItem("ps-proto-v1")') == '{broken', 'unreadable main state: blocked, main data untouched')
+        check(await pg.evaluate('document.querySelector(".app").inert && document.querySelector(".app").hidden && document.activeElement.matches(".gate a")'), 'gate hides and disables underlying controls; focus on return')
+        check(await pg.evaluate('Object.keys(localStorage).filter(k=>k.startsWith("psst-")).length') == 0, 'unknown mode: no Studio writes')
         await ctx.close()
         # 5. top bar fits narrow phones
         for w in (320, 360, 393):
@@ -63,7 +66,18 @@ async def main():
             fits = await pg.evaluate('(()=>{const t=document.querySelector(".top");return t.scrollWidth<=t.clientWidth+1})()')
             check(fits and await pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{w}px: top bar and page fit without scrolling')
             await ctx.close()
-        # 6. robots
+        # 6. valid import must not overwrite unreadable autosave
+        ctx, pg, errs = await page(b)
+        await pg.goto(O + '/studio/?test'); await pg.wait_for_timeout(500)
+        valid = await pg.evaluate('__studio.studio.snapshot().project')
+        await pg.evaluate('localStorage.setItem("psst-project-v2","{bad")')
+        await pg.reload(); await pg.wait_for_timeout(500)
+        await pg.locator('#restore-file').set_input_files({'name':'valid.json','mimeType':'application/json','buffer':json.dumps(valid).encode()})
+        await pg.wait_for_timeout(800)
+        check(await pg.evaluate('localStorage.getItem("psst-project-v2")') == '{bad', 'valid import leaves unreadable autosave intact')
+        check('Autosave paused' in await pg.locator('#save').inner_text(), 'import remains explicitly unsaved')
+        await ctx.close()
+        # 7. robots
         ctx, pg, errs = await page(b)
         txt = await (await pg.goto(O + '/robots.txt')).text()
         check('Disallow: /studio/' in txt and 'Sitemap:' in txt, 'robots.txt keeps the preview out of search, sitemap unchanged')
