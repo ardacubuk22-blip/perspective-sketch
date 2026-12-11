@@ -31,6 +31,10 @@ async def main():
   assert await pg.evaluate("localStorage.getItem('psst-project-v2')")==original
   await pg.click('[data-sheet=file]');await pg.click('#my-projects')
   await pg.get_by_role('button',name='Tablet study',exact=True).wait_for()
+  await pg.wait_for_function("document.querySelectorAll('.project-thumb img').length>=2")
+  assert await pg.locator('.project-card time').count()==4
+  assert await pg.locator('.project-meta',has_text='1600 × 1200').count()>=1
+  assert await pg.evaluate("document.querySelector('#project-list').scrollWidth<=document.querySelector('#project-list').clientWidth+1")
   await pg.screenshot(path='/tmp/project-manager.png')
   # Import a real 5M+ drawing into the new library. No precision reduction or localStorage rewrite.
   raw=await pg.evaluate("""()=>{const p=__studio.studio.snapshot().project;
@@ -46,5 +50,11 @@ async def main():
   assert await pg.evaluate("JSON.stringify(__studio.studio.snapshot().project)")==raw
   assert await pg.evaluate("localStorage.getItem('psst-project-v2')")==original
   print('Large IndexedDB file exact roundtrip:',len(raw),'characters')
+  await pg.click('[data-sheet=file]');await pg.click('#my-projects')
+  await pg.get_by_role('button',name='Load preview',exact=True).wait_for()
+  assert await pg.evaluate("JSON.stringify(__studio.studio.snapshot().project)")==raw
+  await pg.set_viewport_size({'width':393,'height':851})
+  assert await pg.evaluate("document.querySelector('#project-list').scrollWidth<=document.querySelector('#project-list').clientWidth+1")
+  await pg.screenshot(path='/tmp/project-gallery-phone.png')
   await c.close();await b.close();print(f'{result} IndexedDB + UI assertions passed')
 asyncio.run(main())
