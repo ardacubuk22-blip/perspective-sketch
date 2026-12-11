@@ -40,7 +40,7 @@ export function createStudio({width=1200,height=1600}={}){
  function setStyle(st){if(active||!validStyle(st))return false;style=st?{width:st.width,color:st.color}:null;return true;}
  function setTool(t){if(active||!TOOLS.includes(t))return false;tool=t;return true;}
  function setToggle(k,v){if(active||!['grid','guide','assist'].includes(k)||typeof v!=='boolean')return false;project[k]=v;dirty=true;return true;}
- function setMode(mode){if(active||![1,2,3].includes(mode))return false;project.geometry=createGeometry({width,height,mode});dirty=true;return true;}
+ function setMode(mode){if(active||![1,2,3,4,5].includes(mode))return false;project.geometry=createGeometry({width,height,mode});dirty=true;return true;}
  function setVP(i,p){if(active)return false;const next=moveVP(project.geometry,i,p);if(next===project.geometry)return false;project.geometry=next;dirty=true;return true;}
  function undo(){if(active||!project.strokes.length)return false;redo.push(project.strokes.pop());dirty=true;return true;}
  function reapply(){if(active||!redo.length)return false;project.strokes.push(redo.pop());dirty=true;return true;}
@@ -51,17 +51,18 @@ export function createStudio({width=1200,height=1600}={}){
  function load(storage){
   if(active)return {ok:false,reason:'active-stroke'};
   try{const raw=storage.getItem(STORAGE_KEY);if(raw==null)return {ok:false,reason:'missing'};if(raw.length>3000000)return {ok:false,reason:'size-limit'};const d=JSON.parse(raw);
-   if(d.version!==1||d.width!==width||d.height!==height||!d.geometry||![1,2,3].includes(d.geometry.mode)||!['grid','guide','assist'].every(k=>typeof d[k]==='boolean')||!Array.isArray(d.strokes)||d.strokes.length>2000)return {ok:false,reason:'invalid'};
+   if(d.version!==1||d.width!==width||d.height!==height||!d.geometry||![1,2,3,4,5].includes(d.geometry.mode)||!['grid','guide','assist'].every(k=>typeof d[k]==='boolean')||!Array.isArray(d.strokes)||d.strokes.length>2000)return {ok:false,reason:'invalid'};
    const g=createGeometry({width,height,mode:d.geometry.mode});
-   if(!Array.isArray(d.geometry.vps)||d.geometry.vps.length!==g.vps.length||!Number.isFinite(d.geometry.horizon)||!d.geometry.vps.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=-8*width&&v.x<=9*width&&v.y>=-8*height&&v.y<=9*height)||d.geometry.vps.slice(0,2).some(v=>v.y!==d.geometry.horizon)||d.geometry.horizon< -2*height||d.geometry.horizon>3*height|| (g.mode>1&&d.geometry.vps[1].x-d.geometry.vps[0].x<.08*width-1e-7)||(g.mode===3&&Math.abs(d.geometry.vps[2].y-d.geometry.horizon)<.1*height-1e-7))return {ok:false,reason:'invalid-geometry'};
+   if(!Array.isArray(d.geometry.vps)||d.geometry.vps.length!==g.vps.length||!Number.isFinite(d.geometry.horizon)||!d.geometry.vps.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=-8*width&&v.x<=9*width&&v.y>=-8*height&&v.y<=9*height)||d.geometry.vps.slice(0,2).some(v=>v.y!==d.geometry.horizon)||d.geometry.horizon< -2*height||d.geometry.horizon>3*height|| (g.mode>=2&&g.mode<=3&&d.geometry.vps[1].x-d.geometry.vps[0].x<.08*width-1e-7)||(g.mode===3&&Math.abs(d.geometry.vps[2].y-d.geometry.horizon)<.1*height-1e-7))return {ok:false,reason:'invalid-geometry'};
+   if(g.mode>=4&&(d.geometry.projection!==g.projection||d.geometry.horizon!==g.horizon||d.geometry.center?.x!==g.center.x||d.geometry.center?.y!==g.center.y||d.geometry.radius!==g.radius||d.geometry.width!==width||d.geometry.height!==height))return {ok:false,reason:'invalid-projection'};
    let total=0;
    const clean=[];for(const s of d.strokes){
-    if(!s||!TOOLS.includes(s.tool)||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
+    if(!s||!TOOLS.includes(s.tool)||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
     total+=s.raw.length+s.points.length;if(total>100000)return {ok:false,reason:'size-limit'};
     clean.push({tool:s.tool,raw:s.raw.map(({x,y,pressure})=>({x,y,pressure})),points:s.points.map(({x,y,pressure})=>({x,y,pressure})),assisted:s.assisted,family:s.family,...(s.style?{style:{width:s.style.width,color:s.style.color}}:{})});
    }
    project={version:1,width,height,geometry:{...g,vps:d.geometry.vps.map(({x,y})=>({x,y})),horizon:d.geometry.horizon},grid:d.grid,guide:d.guide,assist:d.assist,strokes:clean};redo=[];dirty=false;return {ok:true};
   }catch(e){return {ok:false,reason:'storage-or-parse-error'};}
  }
- return {snapshot:snap,setStyle,begin,sample,end,cancel,setTool,setToggle,setMode,setVP,undo,redo:reapply,save,load};
+ return {snapshot:snap,tool:()=>tool,style:()=>style?{...style}:null,activeTip:()=>active?{id:active.id,tool:active.tool,style:active.style?{...active.style}:null,assisted:active.assisted,family:active.family,points:active.tool==='line'?active.points.map(p=>({...p})):null}:null,setStyle,begin,sample,end,cancel,setTool,setToggle,setMode,setVP,undo,redo:reapply,save,load};
 }
