@@ -1,0 +1,39 @@
+name: Dog blockout verification
+on:
+  push:
+    branches: [chatgpt-dog-blockout-core-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native Studio and dog geometry checks
+        run: |
+          set -eu
+          for f in studio/*.test.mjs; do node "$f"; done
+      - run: python -m pip install playwright pillow
+      - name: Local test origin
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/dog-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:8765/studio/lab/dog.html >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: WebGL mannequin browser tests
+        run: python studio/tests/studio-dog-blockout.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dog-blockout-actual
+          path: |
+            /tmp/dog-blockout-*.png
+            /tmp/dog-model-*.png
+            /tmp/dog-side-*.png
+            /tmp/dog-front-*.png
+          if-no-files-found: warn
