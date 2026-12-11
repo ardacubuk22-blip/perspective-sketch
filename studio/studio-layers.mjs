@@ -26,12 +26,12 @@ export function createLayerStudio({width=1200,height=1600}={}){
   const s=core.snapshot(),{strokes,...base}=s.project;
   return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
- function begin(id,p,{cssPerDoc=1}={}){const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p);return true;}
- function sample(id,p){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p);return true;}
+ function begin(id,p,{cssPerDoc=1,timeMs}={}){const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
+ function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p,timeMs);return true;}
  function cancel(id){if(!core.cancel(id))return false;activeId=null;live=null;return true;}
- function end(id,p){
+ function end(id,p,{timeMs}={}){
   if(activeId!==id)return false;
-  if(p)sample(id,p);const finished=live?.filter?.finalize();
+  if(p)sample(id,p,{timeMs});const finished=live?.filter?.finalize();
   const ok=core.end(id);activeId=null;live=null;if(!ok)return false;
   const s=core.snapshot().project.strokes.at(-1);core.undo();
   if(finished)s.points=finished;
