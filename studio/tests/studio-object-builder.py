@@ -9,6 +9,10 @@ async def main():
   for w,h in [(1024,768),(393,851)]:
    c=await b.new_context(viewport={'width':w,'height':h},accept_downloads=True,has_touch=w<500)
    pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)));pg.on('dialog',lambda d:d.accept())
+   hub=await c.new_page();await hub.goto(BASE.rsplit('/',1)[0]+'/workspace.html')
+   assert await hub.locator('#object-tool').get_attribute('href')=='objects.html'
+   assert await hub.locator('#dog-tool').get_attribute('href')=='dog.html'
+   await hub.close()
    await pg.goto(BASE);await pg.locator('#size0').wait_for(state='attached')
    assert await pg.locator('#count').inner_text()=='0 / 32'
    for shape in ['box','ellipsoid','cylinder','cone']:await pg.locator('[data-add='+shape+']').click()
@@ -38,6 +42,23 @@ async def main():
    await pg.locator('#file').set_input_files({'name':'scene.json','mimeType':'application/json','buffer':raw})
    await pg.get_by_text('Scene reopened.',exact=True).wait_for()
    assert await pg.locator('#undo').is_disabled()
+   await pg.locator('#preset').select_option('house');await pg.locator('#load-preset').click()
+   assert await pg.locator('#count').inner_text()=='6 / 32'
+   await pg.locator('#undo').click();assert await pg.locator('#count').inner_text()=='4 / 32'
+   await pg.locator('#redo').click();assert await pg.locator('#count').inner_text()=='6 / 32'
+   await pg.locator('#objects').select_option('o2')
+   await pg.locator('[data-view=side]').click();await pg.locator('#direct').click()
+   axis=pg.locator('#handles [data-axis="0"]')
+   await axis.scroll_into_view_if_needed()
+   old=float(await pg.locator('#size0').input_value())
+   pos=await axis.bounding_box();assert pos and await axis.is_enabled()
+   x=pos['x']+pos['width']/2;y=pos['y']+pos['height']/2
+   await pg.mouse.move(x,y);await pg.mouse.down();await pg.mouse.move(x+20,y,steps=5);await pg.mouse.up()
+   after=float(await pg.locator('#size0').input_value());assert after>old
+   await pg.locator('#undo').click();assert float(await pg.locator('#size0').input_value())==old
+   await pg.locator('#redo').click();assert float(await pg.locator('#size0').input_value())==after
+   await pg.locator('[data-view=three]').click();await canvas.scroll_into_view_if_needed()
+   await pg.screenshot(path=f'/tmp/universal-studio-{w}.png')
    assert await pg.evaluate('localStorage.length===0 && sessionStorage.length===0')
    assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
    assert not errors,errors
