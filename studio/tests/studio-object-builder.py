@@ -71,6 +71,22 @@ async def main():
     image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
     assert len(image.getcolors(image.width*image.height))>10
     await pg.screenshot(path=f'/tmp/universal-studio-perspective-{projection}-{w}.png')
+   # Guide and grid independence; guides must not mutate scene or block picking.
+   for projection in ['one','two','three']:
+    await pg.locator('#projection').select_option(projection)
+    await pg.locator('#guide').click()
+    assert await pg.locator('#guide').get_attribute('aria-pressed')=='true'
+    assert await pg.locator('#guide-overlay line').count()>0
+    assert 'VP' in await pg.locator('#guide-key').inner_text()
+    grid=await pg.locator('#grid').get_attribute('aria-pressed')
+    await pg.locator('#grid').click()
+    assert await pg.locator('#guide').get_attribute('aria-pressed')=='true'
+    await pg.locator('#grid').click()
+    assert await pg.locator('#grid').get_attribute('aria-pressed')==grid
+    await canvas.scroll_into_view_if_needed()
+    await pg.screenshot(path=f'/tmp/universal-studio-guide-{projection}-{w}.png')
+    await pg.locator('#guide').click()
+    assert await pg.locator('#guide-overlay').is_hidden()
    await pg.locator('#grid').click();await canvas.scroll_into_view_if_needed()
    image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
    bg=image.getpixel((0,0));point=None
