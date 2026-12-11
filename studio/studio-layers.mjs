@@ -26,8 +26,8 @@ export function createLayerStudio({width=1200,height=1600}={}){
   const s=core.snapshot(),{strokes,...base}=s.project;
   return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
- function begin(id,p,{cssPerDoc=1,timeMs}={}){const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
- function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p,timeMs);return true;}
+ function begin(id,p,{cssPerDoc=1,timeMs,pointerType='unspecified'}={}){const l=selectedLayer();if(!['pen','touch','mouse','unspecified'].includes(pointerType)||!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),even=pointerType==='touch'||pointerType==='mouse',filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'&&!even?pressureAmount:0,cssPerDoc,curve:t==='pencil'&&!even?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter,even};if(filter)filter.append(even?{...p,pressure:.5}:p,timeMs);return true;}
+ function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(live.even?{...p,pressure:.5}:p,timeMs);return true;}
  function cancel(id){if(!core.cancel(id))return false;activeId=null;live=null;return true;}
  function end(id,p,{timeMs}={}){
   if(activeId!==id)return false;
@@ -114,8 +114,16 @@ export function createLayerStudio({width=1200,height=1600}={}){
   }
   // Reject incomplete cuboids (12 unique segments, 8 vertices, degree 3, connected bipartite graph).
   if(kind==='cuboid'){
-   const graph=new Map(),seen=new Set(),key=p=>p.x+','+p.y;
-   for(const s of strokes){if(s.points.length!==2)return fail('invalid-cuboid');const a=key(s.points[0]),b=key(s.points[1]),k=[a,b].sort().join('|');if(a===b||seen.has(k))return fail('invalid-cuboid');seen.add(k);if(!graph.has(a))graph.set(a,[]);if(!graph.has(b))graph.set(b,[]);graph.get(a).push(b);graph.get(b).push(a);}
+   // Complete-link clustering of 24 endpoints, in document units. Reject ambiguous
+   // tolerance chains, never round or rewrite stored artist coordinates.
+   const eps=1e-4,vertices=[],graph=new Map(),seen=new Set();
+   function vertex(p){
+    const near=vertices.map((v,i)=>({i,v})).filter(({v})=>v.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<=eps));
+    if(near.length>1)return -1;
+    if(near.length){const {i,v}=near[0];if(!v.every(q=>Math.hypot(p.x-q.x,p.y-q.y)<=eps))return -1;v.push(p);return i;}
+    vertices.push([p]);return vertices.length-1;
+   }
+   for(const s of strokes){if(s.points.length!==2)return fail('invalid-cuboid');const a=vertex(s.points[0]),b=vertex(s.points[1]),k=[a,b].sort((x,y)=>x-y).join('|');if(a<0||b<0||a===b||seen.has(k))return fail('invalid-cuboid');seen.add(k);if(!graph.has(a))graph.set(a,[]);if(!graph.has(b))graph.set(b,[]);graph.get(a).push(b);graph.get(b).push(a);}
    if(graph.size!==8||[...graph.values()].some(v=>v.length!==3))return fail('invalid-cuboid');
    const first=graph.keys().next().value,colors=new Map([[first,0]]),queue=[first];
    while(queue.length){const a=queue.shift();for(const b of graph.get(a)){if(!colors.has(b)){colors.set(b,1-colors.get(a));queue.push(b);}else if(colors.get(a)===colors.get(b))return fail('invalid-cuboid');}}
