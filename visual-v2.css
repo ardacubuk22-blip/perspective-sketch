@@ -85,3 +85,12 @@ body.v2[data-screen=foundation] .fd-world [aria-current] :is(small,span,em),body
 @media(min-width:760px){body.v2 .v2-grid{grid-template-columns:repeat(4,1fr)}body.v2 .v2-hero{height:340px}}
 
 body.v2 .v2-next{display:grid;gap:6px;text-align:left;padding:16px;border-radius:16px;border:1px solid #626b55;background:#1B1E1B;color:#F2F3EE;cursor:pointer;width:100%;font:inherit}body.v2 .v2-next small{color:#C5EE55;font-weight:700;font-size:11px;letter-spacing:.06em}body.v2 .v2-next b{font-size:18px}body.v2 .v2-next span{font-size:13px;color:#D8DDD4}body.v2 .v2-next:focus-visible{outline:3px solid #C5EE55;outline-offset:3px}
+/* Narrow Android phones (<=380 px): the header was 9 px wider than the screen. Stacked wordmark, XP caption hidden
+   (level number and bar stay; the button keeps its full aria-label). */
+@media(max-width:380px){
+  body.v2 header.top{gap:8px;min-width:0}
+  body.v2 header.top .brand{min-width:0;flex:1 1 auto}
+  body.v2 header.top .brand>div{min-width:0;white-space:normal;line-height:1.05;font-size:clamp(14px,4.4vw,16px);letter-spacing:-.01em}
+  body.v2 header.top .stats{flex:none;gap:6px}
+  body.v2 header.top .v54-level small,body.v2 header.top .brand small{display:none}
+}
