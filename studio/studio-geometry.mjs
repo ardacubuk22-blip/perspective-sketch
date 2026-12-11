@@ -8,7 +8,7 @@ const unit=v=>{const n=Math.hypot(v.x,v.y);return n>1e-8?{x:v.x/n,y:v.y/n}:null}
 export function createGeometry({width=1200,height=1600,mode=1}={}){
  if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||width>8192||height>8192||![1,2,3,4,5].includes(mode))throw new RangeError('invalid geometry');
  const h=.42*height;
- return {width,height,mode,horizon:h,vps:mode===1?[{x:.5*width,y:h}]:mode<=3?[{x:-.5*width,y:h},{x:1.5*width,y:h},...(mode===3?[{x:.5*width,y:-height}]:[])]:[],center:{x:width/2,y:height/2},radius:Math.min(width,height)*.45};
+ return {width,height,mode,horizon:h,vps:mode===1?[{x:.5*width,y:h}]:mode<=3?[{x:-.5*width,y:h},{x:1.5*width,y:h},...(mode===3?[{x:.5*width,y:-height}]:[])]:[],center:{x:width/2,y:height/2},radius:Math.min(width,height)*.45,...(mode===4?{projection:'cylindrical-360'}:mode===5?{projection:'equidistant-180'}:{})};
 }
 export function moveVP(g,i,p){
  if(!finite(p)||!Number.isInteger(i)||i<0||i>=g.vps.length)return g;
