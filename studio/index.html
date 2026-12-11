@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Studio · Perspective Sketch (beta)</title>
+<title>Studio Preview · Perspective Sketch</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Perspective Sketch Studio preview: professional drawing tools in development.">
 <style>
 :root{--paper:#F7F4EC;--ink:#1D2A3A;--muted:#58616D;--line:#D8D2C3;--accent:#2F6F8F;--stage:#E4E0D5;--bar:#FBFAF6;--sel:#E9EEF2}
 *{box-sizing:border-box}
@@ -71,6 +73,15 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 .fitbtn{position:absolute;right:10px;top:10px;z-index:4;background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);font-variant-numeric:tabular-nums;font-size:13px}
 .fitbtn[hidden]{display:none}
 #view canvas{transform-origin:0 0;will-change:transform}
+.home{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;color:var(--ink)}
+.home:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7A4A12;background:#F6E7CF;border:1px solid #E5C995;border-radius:999px;padding:2px 8px;margin-left:4px;vertical-align:2px}
+.gate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--stage);padding:24px}
+.gate div{max-width:22rem;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(20,25,30,.12)}
+.gate h1{font-size:20px;margin:0 0 8px}.gate p{color:var(--muted);margin:0 0 16px}
+.gate a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600}
+@media (max-width:440px){.title .word{display:none}.top{gap:1px;padding-left:4px;padding-right:4px}.title{padding:0 2px}.title .tag{margin-left:0;padding:2px 6px;letter-spacing:.02em}}
+@media (max-width:340px){.title .tag{display:none}}
 </style>
 </head>
 <body>
@@ -98,13 +109,15 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></symbol>
   <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l7-4 9 3v10l-7 4-9-3z"/><path d="M4 8l9 3 7-4M13 11v10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
 </svg>
 <div class="app">
   <div class="bar top" role="toolbar" aria-label="Document">
     <button id="undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
     <button id="redo" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
-    <span class="title grow">Studio <small>beta</small></span>
+    <a class="home" href="../" aria-label="Back to Perspective Sketch"><svg class="i"><use href="#i-back"/></svg></a>
+    <span class="title grow"><span class="word">Studio </span><small class="tag">Preview</small></span>
     <button data-sheet="layers" aria-label="Layers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span></button>
     <button data-sheet="persp" aria-label="Perspective and guides" aria-expanded="false"><svg class="i"><use href="#i-persp"/></svg><span class="lbl">Perspective</span></button>
     <button data-sheet="file" aria-label="Export and backup" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></button>
@@ -193,6 +206,16 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button data-toggle="assist" aria-label="Assist"><svg class="i"><use href="#i-assist"/></svg><span class="lbl">Assist</span></button>
   </div>
 </div>
-<script type="module" src="studio.js"></script>
+<script>
+// Child mode stays unchanged: the main app keeps its own state in ps-proto-v1 (read only here, never written).
+try { const s = JSON.parse(localStorage.getItem('ps-proto-v1') || 'null'); if (s && s.mode === 'kid') document.documentElement.dataset.kid = '1'; } catch (e) { /* unreadable: treat as adult, write nothing */ }
+</script>
+<script type="module">
+if (document.documentElement.dataset.kid) {
+  const g = document.createElement('section'); g.className = 'gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-labelledby', 'gate-h');
+  g.innerHTML = '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>';
+  document.body.append(g);
+} else { import('./studio.js'); }
+</script>
 </body>
 </html>

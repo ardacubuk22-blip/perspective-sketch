@@ -775,7 +775,7 @@ if (!loaded.ok && loaded.reason !== 'missing') {
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
-if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Two fingers: zoom, move, rotate. Two-finger tap: undo.');
+if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Studio preview. Two fingers: zoom, move, rotate. Two-finger tap: undo.');
 if (!prefs.toured) { prefs.toured = true; writePrefs(); }
 if (new URLSearchParams(location.search).has('test')) {
   window.__studio = { studio, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
