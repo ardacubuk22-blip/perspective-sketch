@@ -2,6 +2,16 @@
 import asyncio, sys, os
 from playwright.async_api import async_playwright
 BASE=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8765/studio/'
+async def check_gallery_focus(pg):
+  assert await pg.locator('.gallery-heading').is_visible()
+  assert not await pg.locator('#export-1').is_visible()
+  assert not await pg.locator('#new-project').is_visible()
+  assert await pg.get_by_role('button',name='Back to drawing options').is_visible()
+  assert await pg.evaluate("""()=>{
+    const sheet=document.querySelector('#sheet-file').getBoundingClientRect();
+    const card=document.querySelector('.project-card').getBoundingClientRect();
+    return card.top>=sheet.top && card.bottom<=sheet.bottom+1;
+  }"""), 'first gallery card must fit without scrolling'
 async def main():
  async with async_playwright() as p:
   b=await p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
@@ -35,7 +45,11 @@ async def main():
   assert await pg.locator('.project-card time').count()==4
   assert await pg.locator('.project-meta',has_text='1600 × 1200').count()>=1
   assert await pg.evaluate("document.querySelector('#project-list').scrollWidth<=document.querySelector('#project-list').clientWidth+1")
+  await check_gallery_focus(pg)
   await pg.screenshot(path='/tmp/project-manager.png')
+  await pg.click('#my-projects')
+  assert await pg.locator('#export-1').is_visible()
+  assert await pg.locator('#new-project').is_visible()
   # Import a real 5M+ drawing into the new library. No precision reduction or localStorage rewrite.
   raw=await pg.evaluate("""()=>{const p=__studio.studio.snapshot().project;
     const a=Array.from({length:20000},(_,i)=>({x:10+i%1000*.123456789123,y:20+i%1000*.23456789123,pressure:.5123456789}));
@@ -55,6 +69,11 @@ async def main():
   assert await pg.evaluate("JSON.stringify(__studio.studio.snapshot().project)")==raw
   await pg.set_viewport_size({'width':393,'height':851})
   assert await pg.evaluate("document.querySelector('#project-list').scrollWidth<=document.querySelector('#project-list').clientWidth+1")
+  await check_gallery_focus(pg)
   await pg.screenshot(path='/tmp/project-gallery-phone.png')
+  await pg.set_viewport_size({'width':320,'height':640})
+  await check_gallery_focus(pg)
+  await pg.screenshot(path='/tmp/project-gallery-small-phone.png')
+  print('Gallery focus: tablet, phone, small phone; export controls return on back')
   await c.close();await b.close();print(f'{result} IndexedDB + UI assertions passed')
 asyncio.run(main())
