@@ -32,5 +32,19 @@ async def main():
   await pg.click('[data-sheet=file]');await pg.click('#my-projects')
   await pg.get_by_role('button',name='Tablet study',exact=True).wait_for()
   await pg.screenshot(path='/tmp/project-manager.png')
+  # Import a real 5M+ drawing into the new library. No precision reduction or localStorage rewrite.
+  raw=await pg.evaluate("""()=>{const p=__studio.studio.snapshot().project;
+    const a=Array.from({length:20000},(_,i)=>({x:10+i%1000*.123456789123,y:20+i%1000*.23456789123,pressure:.5123456789}));
+    p.layers[0].strokes=Array.from({length:2},()=>({tool:'pencil',raw:a,points:a,assisted:false,family:null}));
+    return JSON.stringify(p)}""")
+  assert 3000000<len(raw)<6000000
+  await pg.locator('#restore-file').set_input_files({'name':'large.json','mimeType':'application/json','buffer':raw.encode()})
+  await pg.wait_for_function("JSON.stringify(__studio.studio.snapshot().project).length>3000000")
+  assert await pg.evaluate("localStorage.getItem('psst-project-v2')")==original
+  assert await pg.evaluate("JSON.stringify(__studio.studio.snapshot().project)")==raw
+  await pg.reload();await pg.wait_for_function('!!window.__studio')
+  assert await pg.evaluate("JSON.stringify(__studio.studio.snapshot().project)")==raw
+  assert await pg.evaluate("localStorage.getItem('psst-project-v2')")==original
+  print('Large IndexedDB file exact roundtrip:',len(raw),'characters')
   await c.close();await b.close();print(f'{result} IndexedDB + UI assertions passed')
 asyncio.run(main())
