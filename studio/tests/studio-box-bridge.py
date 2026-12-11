@@ -25,9 +25,11 @@ async def main():
    await face.click()
    assert await face.get_attribute('fill')=='#ab6543'
    await f.locator('#ink').click()
+   await face.scroll_into_view_if_needed()
    coords=await face.evaluate("""el=>{const p=el.points,mat=el.getScreenCTM(),at=(u,v)=>{const q=new DOMPoint(p[0].x+u*(p[1].x-p[0].x)+v*(p[3].x-p[0].x),p[0].y+u*(p[1].y-p[0].y)+v*(p[3].y-p[0].y)).matrixTransform(mat);return [q.x,q.y]};return [at(.25,.25),at(.65,.65)]}""")
-   # Scroll stage into view before calculating coordinates (face click already did).
-   await pg.mouse.move(*coords[0]);await pg.mouse.down();await pg.mouse.move(*coords[1],steps=8);await pg.mouse.up()
+   frame_box=await pg.locator('#box-frame').bounding_box()
+   pts=[(x+frame_box['x'],y+frame_box['y']) for x,y in coords]
+   await pg.mouse.move(*pts[0]);await pg.mouse.down();await pg.mouse.move(*pts[1],steps=8);await pg.mouse.up()
    assert await f.locator('polyline').count()>0
    await f.locator('#lock').click()
    before=await face.get_attribute('points');await f.locator('[data-rotate="1"]').click()
@@ -37,7 +39,8 @@ async def main():
    assert model['box']['faces'][fid]['color']=='#ab6543' and model['box']['faces'][fid]['ink']
    assert len(model['source']['digest'])==64 and 'raw' not in model['source']
    await f.locator('#file').set_input_files({'name':'model.json','mimeType':'application/json','buffer':raw})
-   await f.locator('#status').get_by_text('3D model reopened.',exact=False).wait_for()
+   await f.get_by_text('3D model reopened. Original drawing unchanged.',exact=True).wait_for()
+   await f.locator('#stage').scroll_into_view_if_needed()
    await pg.screenshot(path=f'/tmp/studio-box-{width}.png')
    await pg.locator('#box-close').click()
    assert await pg.evaluate('JSON.stringify(__studio.studio.snapshot().project)')==snapshot
