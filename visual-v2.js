@@ -27,15 +27,18 @@
     return i<0?null:{i:i,act:p[1]?'lib':'open',title:p[2]};
   }
   function clearNext(){try{var u=new URL(location.href);u.searchParams.delete('next');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(_){}}
+  /* Shown for this visit only: ?next= is removed from the address as soon as the card appears, so a reload,
+     bookmark or shared link never repeats it. The card stays while the learner moves around until it is used. */
+  var nextKept=null;
+  var NEXT_WHY={rooms:'You chose rooms.',streets:'You chose streets.',vehicles:'Every vehicle starts as a box.'};
   function nextCard(app,wrap){
     try{
-      var choice=new URLSearchParams(location.search).get('next');
-      if(!choice)return;
-      var p=nextPlan(choice,PATH(),LIB);
-      if(!p){clearNext();return;}
+      var choice=new URLSearchParams(location.search).get('next'),p=null;
+      if(choice){p=nextPlan(choice,PATH(),LIB);clearNext();if(p){p.why=NEXT_WHY[choice];nextKept=p;}}
+      p=nextKept;if(!p)return;
       var b=document.createElement('button');b.type='button';b.className='v2-next';b.dataset.act=p.act;b.dataset.i=String(p.i);
-      b.innerHTML='<small>YOUR NEXT LESSON</small><b>'+esc(p.title)+'</b><span>Start drawing →</span>';
-      b.addEventListener('click',clearNext,{once:true});wrap.prepend(b);
+      b.innerHTML='<small>YOUR NEXT LESSON</small><b>'+esc(p.title)+'</b><span>'+esc(p.why)+' Start drawing →</span>';
+      b.addEventListener('click',function(){nextKept=null;},{once:true});wrap.prepend(b);
     }catch(_){}
   }
 
@@ -81,7 +84,7 @@
 
   function apply(name,kid,app){
     document.body.classList.toggle('v2',!kid);
-    if(kid){clearNext();return;}
+    if(kid){clearNext();nextKept=null;return;}
     if(!app)return;
     patch3d();
     if(name==='learn')home(app);
