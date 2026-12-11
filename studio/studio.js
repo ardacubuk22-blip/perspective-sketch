@@ -911,9 +911,10 @@ async function switchLibrary(target,newEngine=null,title='Drawing'){
   try{
     const lib=await library();
     await pendingLibrarySave.catch(()=>{});
-    const currentRaw=rawProject();
-    if(activeRecord)await queueLibrarySave(currentRaw);
-    const archive=activeRecord?[]:[record(makeId(),'Previous drawing',currentRaw)];
+    if(activeRecord)await queueLibrarySave(rawProject());
+    // A full old drawing may not pass the current engine's budget. Preserve its raw snapshot
+    // as a recovery export rather than forcing the artist to discard it to start a new page.
+    const archive=activeRecord?[]:[record(makeId(),'Previous drawing',JSON.stringify(studio.snapshot().project))];
     let row,decoded;
     if(newEngine){
       const raw=rawProject(newEngine);
@@ -938,6 +939,8 @@ $('my-projects').onclick=async()=>{
     for(const row of rows){
       const b=document.createElement('button');b.type='button';b.className='bordered';b.textContent=row.title+(row.id===activeRecord?.id?' · current':'');
       b.disabled=row.id===activeRecord?.id;b.onclick=()=>switchLibrary(row.id);box.append(b);
+      const ex=document.createElement('button');ex.type='button';ex.className='bordered';ex.textContent='Backup';ex.setAttribute('aria-label','Backup '+row.title);
+      ex.onclick=async()=>{try{const r=await (await library()).read(row.id);if(!r)throw Error('missing-project');download(new Blob([r.raw],{type:'application/json'}),'perspective-sketch-'+r.id+'.json');hint('Backup prepared. Check your downloads.');}catch(e){hint('Backup failed · '+e.message);}};box.append(ex);
     }
   }catch(e){box.textContent='Drawing library unavailable · '+e.message;}
 };
