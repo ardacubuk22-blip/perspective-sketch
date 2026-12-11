@@ -44,10 +44,10 @@ body{display:grid;grid-template-rows:auto 1fr auto auto;height:100dvh;min-height
 .choice small{display:block;font:500 13px/1.25 system-ui;color:var(--muted);margin-top:4px}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--card);color:var(--ink);padding:10px 16px;border-radius:999px;font:600 14px system-ui;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
-@media (orientation:landscape) and (max-height:560px){
- body{grid-template-columns:1fr minmax(230px,38%);grid-template-rows:auto 1fr auto}
+@media (orientation:landscape){
+ body{grid-template-columns:minmax(0,1fr) minmax(230px,30%);grid-template-rows:auto 1fr auto}
  .top{grid-column:1/3}
- .stagewrap{grid-row:2/4;padding:4px 8px 10px 14px}
+  .stagewrap{grid-row:2/4;padding:4px 8px 10px 14px;min-width:0}
  .cap{grid-column:2;grid-row:2;align-self:end;text-align:left;padding:0 18px}
  .ctl{grid-column:2;grid-row:3;justify-content:flex-start;padding:8px 18px calc(12px + env(safe-area-inset-bottom))}
 }
@@ -146,7 +146,7 @@ function act(action) {
 }
 
 /* ================= Scene: an Istanbul lane, wooden houses with cumba bay windows ================= */
-const PAL = ['#D9A441', '#C8553D', '#8AA67E', '#7FA7C9', '#E8D9B5', '#D98E8E', '#8E3B46', '#B9C9A0'];
+const PAL = ['#C4A078','#A46C55','#819384','#8399A1','#D5C8AC','#B58C82','#86594E','#A5A88D'];
 const LEFT = [[3.0, 9, 9], [9, 15, 7.5], [15, 22, 10], [22, 30, 8], [30, 42, 9.5], [42, 60, 7], [60, 95, 8]];
 const RIGHT = [[3.0, 7, 8], [7, 14, 10], [14, 20, 7.5], [20, 28, 9], [28, 38, 8], [38, 55, 9], [55, 95, 7]];
 const CUMBA = { L: [[10.2, 2.8], [23, 3.2], [43, 3.4]], R: [[7.8, 2.8], [21, 3.4], [39.5, 3.6]] };
@@ -205,12 +205,27 @@ function drawPainted(g) {
   for (const x of [-.5, 0, .5]) { const a = P(x, 0, Zn); el('line', { x1: a[0], y1: a[1], x2: VPX, y2: HOR, stroke: '#2F2B29', 'stroke-width': 1.2, opacity: .25 }, g); }
   el('polygon', { points: pts([P(-ROAD, 0, Zn), P(ROAD, 0, Zn), VP]), fill: 'url(#warm)' }, g);
   const walls = prims.filter(p => p.k === 'wall' || p.k === 'end').sort((a, b) => b.z0 - a.z0);
-  for (const w of walls) { el('polygon', { points: pts(w.q), fill: w.col }, g); el('polygon', { points: pts(w.q), fill: w.k === 'end' ? '#000' : 'url(#shade)', opacity: w.k === 'end' ? .28 : 1 }, g); }
+  for (const w of walls) {
+    el('polygon',{points:pts(w.q),fill:w.col},g);
+    el('polygon',{points:pts(w.q),fill:w.k==='end'?'#000':'url(#shade)',opacity:w.k==='end'?.28:1},g);
+    if(w.k==='wall'){
+      for(let y=.18;y<w.h;y+=.32)el('polyline',{points:pts([P(w.X,y,w.z0),P(w.X,y,w.z1)]),fill:'none',stroke:'#594b42','stroke-width':Math.max(.28,4/w.z0),opacity:.24},g);
+      for(const z of [w.z0+.06,w.z1-.06])el('polyline',{points:pts([P(w.X,0,z),P(w.X,w.h,z)]),stroke:'#675144','stroke-width':Math.max(.5,10/w.z0),opacity:.55},g);
+    }
+  }
   for (const e of prims.filter(p => p.k === 'eave')) el('polygon', { points: pts(e.q), fill: '#3A2A24', opacity: .75 }, g);
-  for (const w of prims.filter(p => p.k === 'win')) el('polygon', { points: pts(w.q), fill: w.shop ? (w.lit ? '#FFC874' : '#3E4C5C') : (w.lit ? '#FFD98A' : '#33465A'), stroke: '#2A211D', 'stroke-width': .8 }, g);
+  const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+  const insetQ=(q,t)=>q.map((p,i)=>mix(p,mix(q[(i+1)%4],q[(i+3)%4],.5),t));
+  const windowDetail=(q,lit)=>{
+    el('polygon',{points:pts(q),fill:'#514a43',stroke:'#433d36','stroke-width':.7},g);
+    const a=insetQ(q,.13);el('polygon',{points:pts(a),fill:lit?'#e6c58f':'#485d66'},g);
+    for(const t of [.5]){el('polyline',{points:pts([mix(a[0],a[1],t),mix(a[3],a[2],t)]),stroke:'#a99b83','stroke-width':1.2},g);el('polyline',{points:pts([mix(a[0],a[3],t),mix(a[1],a[2],t)]),stroke:'#a99b83','stroke-width':1.2},g);}
+    el('polyline',{points:pts([q[0],q[3]]),stroke:'#e0d0b5','stroke-width':2},g);
+  };
+  for(const w of prims.filter(p=>p.k==='win'))windowDetail(w.q,w.lit);
   for (const c of prims.filter(p => p.k === 'cumba').sort((a, b) => b.z0 - a.z0)) {
     el('polygon', { points: pts(c.under), fill: '#3A2A24' }, g); el('polygon', { points: pts(c.face), fill: '#E9DEC7' }, g); el('polygon', { points: pts(c.front), fill: '#CDBF9F' }, g);
-    c.wins.forEach(q => el('polygon', { points: pts(q), fill: '#FFDB91', stroke: '#5A4636', 'stroke-width': 1 }, g));
+    c.wins.forEach(q=>windowDetail(q,true));
   }
   for (const z of [...LAMPS].reverse()) {
     const a = P(1.6, 0, z), b = P(1.6, 4.2, z), c = P(1.15, 4.2, z), r = Math.min(46, 600 / z), ly = c[1] + 60 / z;
@@ -312,7 +327,7 @@ function smoothPath(ps) {
 const contentRect = () => { const r = svg.getBoundingClientRect(), k = Math.min(r.width / 750, r.height / 1000) || 1; return { widthCss: 750 * k, heightCss: 1000 * k }; };
 /* Keep the stage exactly 3:4 inside whatever space the layout gives it. */
 const frame = $('frame'), wrap = frame.parentElement;
-function fitFrame() { const cs = getComputedStyle(wrap), w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); const k = Math.max(40, Math.min(w / 3, h / 4)); frame.style.width = (3 * k) + 'px'; frame.style.height = (4 * k) + 'px'; }
+function fitFrame() { const cs = getComputedStyle(wrap), w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); const k = Math.max(1, Math.min(w / 3, h / 4)); frame.style.width = (3 * k) + 'px'; frame.style.height = (4 * k) + 'px'; }
 new ResizeObserver(fitFrame).observe(wrap); fitFrame();
 
 /* ================= Input adapter: one active pointer, raw samples, explicit cancel ================= */
@@ -511,7 +526,7 @@ RENDER.S6 = () => {
   [L_PHOTO, L_REVEAL, L_FAM, L_GHOST, L_EXT, L_INK, L_UI, L_SCAN].forEach(l => l.setAttribute('display', 'none'));
   L_S6.setAttribute('display', 'inline'); L_S6.innerHTML = '';
   el('rect', { width: 750, height: 1000, fill: '#F3EFE6' }, L_S6); el('rect', { width: 750, height: 1000, filter: 'url(#paper)' }, L_S6);
-  el('line', { x1: 0, y1: HOR, x2: 750, y2: HOR, stroke: '#C9A227', 'stroke-width': 2.5, 'stroke-dasharray': '1 9', 'stroke-linecap': 'round' }, L_S6);
+  el('line', { x1: 0, y1: HOR, x2: 750, y2: HOR, stroke: '#806423', 'stroke-width': 3.5, 'stroke-dasharray': '3 8', 'stroke-linecap': 'round' }, L_S6);
   el('circle', { cx: VPX, cy: HOR, r: 26, fill: 'url(#bloom)', opacity: .6 }, L_S6);
   el('circle', { cx: VPX, cy: HOR, r: 9, fill: '#C5EE55', stroke: '#151815', 'stroke-width': 2 }, L_S6);
   const tips = el('g', {}, L_S6), lines = el('g', {}, L_S6), trees = el('g', {}, L_S6);
@@ -592,9 +607,14 @@ RENDER.S6 = () => {
         const m = dy / EYE, x = foot[0] + out * .8 * m, cy = foot[1] - 3.0 * m, r = .7 * m;   // 2.3 m trunk, 0.7 m crown at 3.0 m
         const tree = el('g', { opacity: 0 }, trees);
         el('ellipse', { cx: x, cy: foot[1], rx: .9 * m, ry: .12 * m, fill: '#000', opacity: .12 }, tree);
-        el('line', { x1: x, y1: foot[1], x2: x, y2: foot[1] - 2.3 * m, stroke: '#5B4636', 'stroke-width': Math.max(1.5, .14 * m), 'stroke-linecap': 'round' }, tree);
-        el('circle', { cx: x, cy, r, fill: '#7FAF6A', stroke: '#2F4A2A', 'stroke-width': 1.5 }, tree);
-        el('circle', { cx: x - r * .3, cy: cy - r * .3, r: r * .45, fill: '#A3C98A', opacity: .7 }, tree);
+        const bark='#6f5947',foliage=['#62775a','#819475','#a4b18a','#718568','#52694f'];
+        el('path',{d:`M${x-.065*m} ${foot[1]} Q${x-.035*m} ${foot[1]-1.5*m} ${x-.02*m} ${cy} L${x+.035*m} ${cy} Q${x+.055*m} ${foot[1]-m} ${x+.09*m} ${foot[1]} Z`,fill:bark},tree);
+        for(const [dx,dy] of [[-.55,-.12],[.52,-.28],[-.27,-.65],[.21,-.78]])el('path',{d:`M${x} ${cy+.95*r} Q${x+dx*r*.3} ${cy+.2*r} ${x+dx*r} ${cy+dy*r}`,fill:'none',stroke:bark,'stroke-width':Math.max(.5,.045*m)},tree);
+        // Seeded irregular canopies, in the original world-space footprint; not round icons.
+        let state=17+k*137;const rand=()=>{state=(state*16807)%2147483647;return state/2147483647;};
+        function crown(cx,yy,rr,fill){const p=[];for(let j=0;j<18;j++){const a=j*Math.PI/9,rad=rr*(.78+.28*rand());p.push([cx+Math.cos(a)*rad,yy+Math.sin(a)*rad*.85]);}const d=p.map((v,j)=>{const q=p[(j+1)%p.length],mid=[(v[0]+q[0])/2,(v[1]+q[1])/2];return (j===0?`M${(p.at(-1)[0]+v[0])/2} ${(p.at(-1)[1]+v[1])/2} `:'')+`Q${v[0]} ${v[1]} ${mid[0]} ${mid[1]} `;}).join('')+'Z';el('path',{d,fill,opacity:.9},tree);}
+        crown(x,cy,r,foliage[0]);for(let j=0;j<12;j++){const a=rand()*Math.PI*2,rad=rand()*r*.67;crown(x+Math.cos(a)*rad,cy+Math.sin(a)*rad*.75,r*(.23+.24*rand()),foliage[1+j%4]);}
+        for(let j=0;j<14;j++){const a=rand()*Math.PI*2,rad=rand()*r*.75,xx=x+Math.cos(a)*rad,yy=cy+Math.sin(a)*rad*.7;el('path',{d:`M${xx} ${yy} l${r*.12} ${-r*.06}`,stroke:'#d4d6b5','stroke-width':Math.max(.5,r*.035),opacity:.45},tree);}
         const i = k++;
         later(150 + i * 120, () => { Sound.note(i); animate(380, q => { tree.setAttribute('opacity', q); tree.setAttribute('transform', `translate(${x} ${foot[1]}) scale(${.6 + .4 * ease(q)}) translate(${-x} ${-foot[1]})`); }); });
       }

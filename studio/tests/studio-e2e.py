@@ -108,7 +108,9 @@ async def run(p, w, h, touch):
     async def hold():
         await pg.wait_for_timeout(60)
         shot['png'] = await pg.screenshot(clip={'x': S(600, 700)[0] - 2, 'y': S(600, 700)[1] - 2, 'width': 4, 'height': 4})
+    await pg.evaluate('__studio.studio.setToggle("guide", false)'); await pg.evaluate('document.querySelector(".bottom [data-toggle=assist]").click(); document.querySelector(".bottom [data-toggle=assist]").click()')
     await tap('[data-tool=pen]'); await close(); await stroke([(600, 500), (600, 900)], 8, hold)
+    await pg.evaluate('__studio.studio.setToggle("guide", true)')
     from PIL import Image; import io
     px = Image.open(io.BytesIO(shot['png'])).convert('RGB').getpixel((2, 2))
     check(dist(px, (47, 111, 143)) > 40 and dist(px, (92, 85, 94)) < 25, f'{tag}: live lower-layer stroke shows under the 50% upper layer (screen {px})')
@@ -198,7 +200,8 @@ async def run(p, w, h, touch):
         check(abs(V3['b']) < 1e-9 and abs(V3['a'] - V0['a']) < 1e-6, f'{tag}: 0 fits the page')
     # --- exports
     await sheet('file')
-    for btn, size in [('#export-1', (1200, 1600)), ('#export-2', (2400, 3200))]:
+    pw, ph = await pg.evaluate('(()=>{const p=__studio.studio.snapshot().project;return [p.width,p.height]})()')
+    for btn, size in [('#export-1', (pw, ph)), ('#export-2', (pw * 2, ph * 2))]:
         async with pg.expect_download() as dl: await tap(btn)
         f = f'{OUT}/{tag}-{size[0]}.png'; await (await dl.value).save_as(f)
         check(png_size(open(f, 'rb').read()) == size, f'{tag}: PNG {size[0]}x{size[1]}')
