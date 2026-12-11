@@ -1,0 +1,46 @@
+import asyncio,os,sys,json,io
+from pathlib import Path
+from PIL import Image
+from playwright.async_api import async_playwright
+BASE=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8765/studio/lab/objects.html'
+async def main():
+ async with async_playwright() as p:
+  b=await p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+  for w,h in [(1024,768),(393,851)]:
+   c=await b.new_context(viewport={'width':w,'height':h},accept_downloads=True,has_touch=w<500)
+   pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)));pg.on('dialog',lambda d:d.accept())
+   await pg.goto(BASE);await pg.locator('#size0').wait_for(state='attached')
+   assert await pg.locator('#count').inner_text()=='0 / 32'
+   for shape in ['box','ellipsoid','cylinder','cone']:await pg.locator('[data-add='+shape+']').click()
+   assert await pg.locator('#count').inner_text()=='4 / 32'
+   await pg.locator('#objects').select_option('o1');await pg.locator('#name').fill('Tower');await pg.locator('#size1').fill('1.2');await pg.locator('#apply').click()
+   await pg.locator('#duplicate').click();assert await pg.locator('#count').inner_text()=='5 / 32'
+   await pg.locator('#remove').click();assert await pg.locator('#count').inner_text()=='4 / 32'
+   await pg.locator('#undo').click();assert await pg.locator('#count').inner_text()=='5 / 32'
+   await pg.locator('#redo').click();assert await pg.locator('#count').inner_text()=='4 / 32'
+   await pg.locator('[data-view=side]').click();await pg.locator('#grid').click()
+   canvas=pg.locator('#view');await canvas.scroll_into_view_if_needed()
+   image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
+   assert len(image.getcolors(image.width*image.height))>10
+   bg=image.getpixel((0,0));point=None
+   for y in range(0,image.height,4):
+    for x in range(0,image.width,4):
+     if sum(abs(a-b) for a,b in zip(image.getpixel((x,y)),bg))>80:point=(x,y);break
+    if point:break
+   assert point;await canvas.click(position={'x':point[0],'y':point[1]})
+   assert await pg.locator('#status').inner_text()=='Object selected.'
+   await pg.locator('#grid').click();await pg.locator('[data-view=three]').click()
+   await canvas.scroll_into_view_if_needed();await pg.screenshot(path=f'/tmp/object-builder-{w}.png')
+   async with pg.expect_download() as event:await pg.locator('#save').click()
+   raw=Path(await (await event.value).path()).read_bytes();d=json.loads(raw)
+   assert d['format']=='psst-object-scene-v1' and len(d['objects'])==4
+   assert d['objects'][0]['name']=='Tower' and d['objects'][0]['size'][1]==1.2
+   await pg.locator('#file').set_input_files({'name':'scene.json','mimeType':'application/json','buffer':raw})
+   await pg.get_by_text('Scene reopened.',exact=True).wait_for()
+   assert await pg.locator('#undo').is_disabled()
+   assert await pg.evaluate('localStorage.length===0 && sessionStorage.length===0')
+   assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   assert not errors,errors
+   await c.close();print('Independent object scene browser PASS',w)
+  await b.close()
+asyncio.run(main())
