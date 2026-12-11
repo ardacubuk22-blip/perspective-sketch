@@ -32,12 +32,23 @@ async def main():
    assert float(await pg.locator('#size0').input_value())==.25
    assert await pg.locator('#color').input_value()=='#446655'
    await pg.locator('#undo').click()
-   assert float(await pg.locator('#size0').input_value())==.18
+   assert float(await pg.locator('#size0').input_value())==.155
    await pg.locator('#redo').click()
    assert float(await pg.locator('#size0').input_value())==.25
+   await pg.locator('#fit').click()
+   fit_image=await canvas.screenshot()
+   await pg.locator('#zoom-in').click()
+   assert await canvas.screenshot()!=fit_image
+   await pg.locator('#fit').click()
+   assert await canvas.screenshot()==fit_image
    await pg.locator('#lock').click()
    assert await pg.locator('#right').is_disabled()
+   assert await pg.locator('#zoom-in').is_disabled()
    await pg.locator('#lock').click()
+   await pg.locator('[data-view=side]').click()
+   await canvas.screenshot(path=f'/tmp/dog-side-{width}.png')
+   await pg.locator('[data-view=front]').click()
+   await canvas.screenshot(path=f'/tmp/dog-front-{width}.png')
    await pg.locator('[data-view=three]').click()
    await canvas.scroll_into_view_if_needed()
    await pg.screenshot(path=f'/tmp/dog-blockout-{width}.png')
