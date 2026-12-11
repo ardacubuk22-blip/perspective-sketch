@@ -59,7 +59,20 @@ main{position:relative;min-height:0}
 .project-backup{width:100%;font-size:12px}
 .gallery-nav{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:10px;font-size:12px}
 @media(max-width:355px){.project-grid{grid-template-columns:minmax(0,1fr)}}
-@media(min-width:900px){#sheet-file:has(#project-list:not([hidden])){width:min(470px,calc(100% - 24px))}}
+.gallery-heading,.gallery-back-label{display:none}
+#sheet-file:has(#project-list:not([hidden])){top:8px;bottom:8px;max-height:none;overscroll-behavior:contain}
+#sheet-file:has(#project-list:not([hidden])) .file-options,
+#sheet-file:has(#project-list:not([hidden])) .project-fields,
+#sheet-file:has(#project-list:not([hidden])) #new-project,
+#sheet-file:has(#project-list:not([hidden])) .export-heading,
+#sheet-file:has(#project-list:not([hidden])) .gallery-open-label{display:none}
+#sheet-file:has(#project-list:not([hidden])) .gallery-heading,
+#sheet-file:has(#project-list:not([hidden])) .gallery-back-label{display:inline}
+#sheet-file:has(#project-list:not([hidden])) .sh{position:sticky;top:-10px;background:white;z-index:2;padding:4px 0}
+#sheet-file:has(#project-list:not([hidden])) #my-projects{min-height:44px}
+.project-thumb{aspect-ratio:4/3}
+@media(min-width:900px){#sheet-file:has(#project-list:not([hidden])){width:min(640px,calc(100% - 24px));top:12px;bottom:12px}.project-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 .field{display:grid;grid-template-columns:88px 1fr 44px;align-items:center;gap:8px;min-height:44px}
 .field output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
@@ -204,14 +217,14 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     </section>
 
     <section class="sheet" id="sheet-file" hidden aria-label="Export and backup">
-      <div class="sh"><h2>Drawings &amp; export</h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="row"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
-      <div class="row"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
+      <div class="sh"><h2><span class="export-heading">Drawings &amp; export</span><span class="gallery-heading">My drawings</span></h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
+      <div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
       <div class="project-fields">
         <label for="project-name">Drawing name</label><input id="project-name" maxlength="80" placeholder="Untitled drawing">
         <label for="project-format">New page</label><select id="project-format"><option value="auto">Fit this screen</option><option value="1200x2100">Tall portrait</option><option value="1200x1600">Portrait 3:4</option><option value="1600x1200">Landscape 4:3</option></select>
       </div>
-      <div class="row"><button class="bordered" id="new-project">New drawing</button><button class="bordered" id="my-projects" aria-expanded="false" aria-controls="project-list">My drawings</button></div>
+      <div class="row"><button class="bordered" id="new-project">New drawing</button><button class="bordered" id="my-projects" aria-expanded="false" aria-controls="project-list"><span class="gallery-open-label">My drawings</span><span class="gallery-back-label">Back to drawing options</span></button></div>
       <div class="row" id="project-list" hidden aria-live="polite"></div>
       <p class="muted">New drawings are saved separately on this device. The original autosave is kept. Export project files for backup; browser storage is not permanent.</p>
     </section>
