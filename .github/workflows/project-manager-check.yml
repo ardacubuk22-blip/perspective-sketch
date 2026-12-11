@@ -1,0 +1,48 @@
+name: Project manager verification
+on:
+  push:
+    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native engine regression
+        run: |
+          set -eu
+          for f in studio/*.test.mjs; do node "$f"; done
+      - run: python -m pip install playwright pillow
+      - name: Start local test origin
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/studio-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:8765/studio/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Real IndexedDB and project manager
+        run: python studio/tests/studio-library-e2e.py http://localhost:8765/studio/
+      - name: Studio 3D bridge browser regression
+        run: python studio/tests/studio-box-bridge.py http://localhost:8765/studio/
+      - name: Existing Studio browser regression
+        if: always()
+        run: |
+          python studio/tests/studio-persp-ui.py http://localhost:8765/studio/index.html
+          python studio/tests/studio-e2e.py http://localhost:8765/studio/index.html
+          python studio/tests/studio-prod-compat.py http://localhost:8765
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-manager-screenshot
+          path: |
+            /tmp/project-manager.png
+            /tmp/project-gallery-phone.png
+            /tmp/project-gallery-small-phone.png
+            /tmp/studio-box-1024.png
+            /tmp/studio-box-393.png
+          if-no-files-found: warn

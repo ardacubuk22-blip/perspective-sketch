@@ -1,6 +1,7 @@
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
+import {openLibrary,record} from './studio-library.mjs';
 import { guideLines } from './studio-geometry.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
@@ -26,9 +27,16 @@ function screenPage() {
 }
 // Older automated tests use the classic page; ?test&page=auto opts into screen-fitted pages.
 const QS = new URLSearchParams(location.search);
-let PAGE = savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
+const SESSION_PROJECT='psst-library-active-v1';
+let libraryPromise=null,activeRecord=null,bootRecord=null,bootFailed=false,libraryBusy=false,pendingLibrarySave=Promise.resolve();
+function library(){return libraryPromise||(libraryPromise=openLibrary().catch(e=>{libraryPromise=null;throw e;}));}
+let sessionId=null;
+try{sessionId=sessionStorage.getItem(SESSION_PROJECT);}catch{}
+if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
+function recordSize(r){try{const p=JSON.parse(r.raw);if([p.width,p.height].every(v=>Number.isFinite(v)&&v>0&&v<=8192))return {width:p.width,height:p.height};}catch{}return null;}
+let PAGE = (bootRecord&&recordSize(bootRecord)) || savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
 const PREFS_KEY = 'psst-ui-v1';
-let studio = createLayerStudio(PAGE);
+let studio = createLayerStudio({...PAGE,largeProject:!!bootRecord});
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const names = ['paper', 'below', 'sel', 'above', 'guides'];
@@ -112,7 +120,7 @@ const localXY = (e) => { const r = view.getBoundingClientRect(); return [e.clien
 function toDoc(e) { const [x, y] = localXY(e); return apply(inv(V), x, y); }
 const onPage = (p) => p.x >= 0 && p.y >= 0 && p.x <= PAGE.width && p.y <= PAGE.height;
 const clampPage = (p) => ({ x: Math.min(PAGE.width, Math.max(0, p.x)), y: Math.min(PAGE.height, Math.max(0, p.y)) });
-const CORNERS = [[0, 0], [PAGE.width, 0], [PAGE.width, PAGE.height], [0, PAGE.height]];
+const corners = () => [[0,0],[PAGE.width,0],[PAGE.width,PAGE.height],[0,PAGE.height]];
 
 function resize() {
   if (drag) cancelDrag();
@@ -129,7 +137,7 @@ function resize() {
 }
 
 // ---------- rendering ----------
-function pagePath(c, M) { c.beginPath(); CORNERS.forEach(([x, y], i) => { const p = apply(M, x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
+function pagePath(c, M) { c.beginPath(); corners().forEach(([x, y], i) => { const p = apply(M, x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
 function clipPage(c) { pagePath(c, X); c.clip(); }
 function selected() { return proj.layers.find((l) => l.id === proj.selectedLayerId); }
 function selIndex() { return proj.layers.findIndex((l) => l.id === proj.selectedLayerId); }
@@ -309,10 +317,35 @@ function applyStyle() {
 const hint = (t) => { $('hint').textContent = t; };
 
 // ---------- persistence ----------
+function rawProject(engine=studio){
+  const snap=engine.snapshot();if(snap.active)throw Error('active-stroke');
+  const p=snap.project,raw=JSON.stringify(p);
+  // Validate without modifying the live engine or its saved data.
+  const probe=createLayerStudio({width:p.width,height:p.height,largeProject:true}),r=probe.load({getItem:k=>k===STORAGE_KEY?raw:null});
+  if(!r.ok)throw Error(r.reason);
+  return raw;
+}
+function queueLibrarySave(raw){
+  const id=activeRecord.id;
+  pendingLibrarySave=pendingLibrarySave.catch(()=>{}).then(async()=>{
+    if(activeRecord?.id!==id)throw Error('project-changed');
+    activeRecord=await (await library()).save(id,activeRecord.rev,raw);
+    return activeRecord;
+  });
+  return pendingLibrarySave;
+}
 function scheduleSave() {
-  if (ui.storageBlocked) return;
+  if (ui.storageBlocked || libraryBusy) return;
+  if(activeRecord)$('save').textContent='Unsaved changes…';
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    if(activeRecord){
+      if(studio.snapshot().active)return scheduleSave();
+      let raw;try{raw=rawProject();}catch(e){$('save').textContent='Not saved · '+e.message;return;}
+      $('save').textContent='Saving drawing…';
+      queueLibrarySave(raw).then(()=>{if(activeRecord?.raw===JSON.stringify(studio.snapshot().project)){const p=studio.snapshot().project,all=p.layers.flatMap(l=>l.strokes),usage=Math.max(raw.length/6000000,all.length/4000,all.reduce((n,s)=>n+s.raw.length+s.points.length,0)/200000);$('save').textContent=usage>=.8?'Saved · capacity '+Math.round(usage*100)+'%. Export a backup.':'Saved in My drawings';}},e=>{$('save').textContent='Not saved · '+(e.message==='revision-conflict'?'another tab edited this drawing. Export a copy.':e.message);});
+      return;
+    }
     let r; try { r = studio.save(localStorage); } catch { r = { ok: false, reason: 'storage-unavailable' }; }
     if (r.reason === 'active-stroke') return scheduleSave();
     $('save').textContent = r.ok ? (r.usage >= .8 ? 'Saved · drawing capacity '+Math.round(r.usage*100)+'%. Export a backup soon.' : 'Saved on this device') : r.reason === 'size-limit' ? 'Drawing too large to save here. Export a PNG to keep it.' : 'Not saved (' + r.reason + '). Save a project file.';
@@ -394,6 +427,7 @@ function resetView() { if (drag) cancelDrag(); if (ui.edit) setEdit(false); ui.u
 const penDrawing = () => drag && drag.pointerType === 'pen';
 
 view.addEventListener('pointerdown', (e) => {
+  if(libraryBusy)return;
   if (e.pointerType === 'pen' && !prefs.penPolicySet) {
     prefs.penPolicySet = true; prefs.fingerDraw = false; writePrefs();
     hint('Stylus detected: the pen draws, one finger moves the page. Change it in Brush.');
@@ -590,6 +624,7 @@ function commitShapeDraft() {
 
 // ---------- sheets ----------
 function openSheet(name) {
+  if(ui.sheet==='file')closeGallery();
   if (ui.sheet === name) name = null;
   ui.sheet = name; renaming = null;
   for (const s of document.querySelectorAll('.sheet')) s.hidden = s.id !== 'sheet-' + name;
@@ -847,39 +882,194 @@ $('backup').onclick = () => {
 $('restore').onclick = () => $('restore-file').click();
 $('restore-file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (f.size > 12001000) { hint('That file is too large to open.'); return; }
+  if (f.size > 24001000) { hint('That file is too large to open.'); return; }
   let data; try { data = JSON.parse(await f.text()); delete data.app; } catch { hint('That is not a Studio project file.'); return; }
   const mem = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(data) : null) };
   const size = [data?.width, data?.height].every((v) => Number.isFinite(v) && v > 0 && v <= 8192) ? { width: data.width, height: data.height } : PAGE;
-  const probe = createLayerStudio(size);                // validate first; never disturb current work on failure
-  const r = probe.load(mem);
+  let probe = createLayerStudio(size);                // validate first; never disturb current work on failure
+  let r = probe.load(mem),requiresLibrary=false;
+  if(!r.ok&&r.reason==='size-limit'){probe=createLayerStudio({...size,largeProject:true});r=probe.load(mem);requiresLibrary=r.ok;}
   if (!r.ok) { hint('Could not open this project (' + r.reason + '). Nothing was changed.'); return; }
-  // Import must not lift the protection of an unreadable on-device drawing.
-  const keepBlocked = ui.storageBlocked;
-  if (drag || gesture) { hint('Finish your current stroke or gesture before opening a project.'); return; }
-  studio = probe; PAGE = size; labelExports();
-  ui.storageBlocked = keepBlocked; proj = studio.snapshot().project; computeView(); changed();
-  if (keepBlocked) $('save').textContent = 'Autosave paused. Export a project file to keep your work.';
-  hint(keepBlocked ? 'Project opened. Earlier saved data protected; export a project file to keep changes.' : 'Project opened. Undo history starts fresh.'); openSheet(null);
+  // Library imports are separate projects. Preserve legacy import compatibility only
+  // for an empty workspace or protected unreadable autosave; non-empty work is archived.
+  if(requiresLibrary || activeRecord || studio.snapshot().project.layers.some(l=>l.strokes.length)){
+    await switchLibrary(null,probe,'Imported drawing '+new Date().toLocaleString());return;
+  }
+  if(libraryBusy||drag||gesture||touches.size){hint('Finish your current stroke first.');return;}
+  clearTimeout(saveTimer);clearTimeout(idleTimer);
+  studio=probe;PAGE=size;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;
+  labelExports();proj=studio.snapshot().project;computeView();changed();
+  if(ui.storageBlocked)$('save').textContent='Autosave paused. Export a project file to keep your work.';
+  hint(ui.storageBlocked?'Project opened. Earlier saved data protected.':'Project opened. Undo history starts fresh.');openSheet(null);
 };
 
+// Switching is explicit; original localStorage remains untouched.
+const makeId=()=> 'p-'+crypto.randomUUID();
+function activateRecord(row,engine,size){
+  clearTimeout(saveTimer);clearTimeout(idleTimer);
+  activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
+  try{sessionStorage.setItem(SESSION_PROJECT,row.id);}catch{}
+  labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';closeGallery();openSheet(null);
+}
+function decodeRecord(row){
+  const size=recordSize(row);if(!size)throw Error('invalid-page');
+  const engine=createLayerStudio({...size,largeProject:true}),r=engine.load({getItem:k=>k===STORAGE_KEY?row.raw:null});
+  if(!r.ok)throw Error(r.reason);return {engine,size};
+}
+async function switchLibrary(target,newEngine=null,title='Drawing'){
+  if(libraryBusy||drag||gesture||touches.size||studio.snapshot().active){hint('Finish your stroke first.');return;}
+  // Keep all input frozen during the durable transaction; never replace live art on failure.
+  libraryBusy=true;clearTimeout(saveTimer);const root=document.querySelector('.app');if(root)root.inert=true;
+  try{
+    const lib=await library();
+    await pendingLibrarySave.catch(()=>{});
+    if(activeRecord&&activeRecord.raw!==rawProject())await queueLibrarySave(rawProject());
+    // A full old drawing may not pass the current engine's budget. Preserve its raw snapshot
+    // as a recovery export rather than forcing the artist to discard it to start a new page.
+    const archive=activeRecord?[]:[record(makeId(),'Previous drawing',JSON.stringify(studio.snapshot().project))];
+    let row,decoded;
+    if(newEngine){
+      const raw=rawProject(newEngine);
+      row=record(makeId(),title,raw);decoded=decodeRecord(row);
+      await lib.create([...archive,row]);
+    }else{
+      row=await lib.read(target);if(!row)throw Error('missing-project');
+      decoded=decodeRecord(row);if(archive.length)await lib.create(archive);
+    }
+    activateRecord(row,decoded.engine,decoded.size);
+    $('project-name').value='';
+    hint('Drawing opened. Previous artwork preserved.');
+  }catch(e){hint('Drawing not switched · '+e.message+'. Your current drawing is still open. Export a backup if needed.');}
+  finally{libraryBusy=false;if(root)root.inert=false;}
+}
+$('new-project').onclick=()=>{
+  if(libraryBusy)return;
+  const chosen=$('project-format').value,size=FORMATS.find(f=>f.width+'x'+f.height===chosen)||screenPage();
+  const title=$('project-name').value.trim()||'Drawing '+new Date().toLocaleString();
+  switchLibrary(null,createLayerStudio({...size,largeProject:true}),title);
+};
+// Read-only handoff: capture a sketch snapshot and send only a thumbnail + SHA-256 reference.
+const boxDialog=$('box-dialog'),boxFrame=$('box-frame');
+let boxReference=null,boxLaunch=0;
+function leaveBox(){
+ if(boxDialog.open&&!confirm('Return to the drawing? Save the 3D file first if you want to keep the model.'))return;
+ boxLaunch++;boxReference=null;boxFrame.removeAttribute('src');boxDialog.close();view.focus();
+}
+$('box-close').onclick=leaveBox;
+boxDialog.addEventListener('cancel',e=>{e.preventDefault();leaveBox();});
+window.addEventListener('message',e=>{
+ if(boxDialog.open&&boxReference&&e.origin===location.origin&&e.source===boxFrame.contentWindow&&e.data?.type==='psst-box-ready')
+  boxFrame.contentWindow.postMessage(boxReference,location.origin);
+});
+$('convert-3d').onclick=async()=>{
+ if(libraryBusy||drag||studio.snapshot().active||boxDialog.open)return;
+ const p=studio.snapshot().project;
+ if(!p.layers.some(l=>l.visible&&l.opacity>0&&l.strokes.some(s=>s.tool!=='eraser'))){hint('Draw a box or sketch before creating its 3D reference.');return;}
+ const launch=++boxLaunch;
+ boxReference=null;boxDialog.showModal();
+ try{
+  if(!globalThis.crypto?.subtle)throw Error('A secure browser origin is required for the sketch reference.');
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(p)))),b=>b.toString(16).padStart(2,'0')).join('');
+  if(launch!==boxLaunch||!boxDialog.open)return;
+  const size={width:p.width,height:p.height},c=renderDocument(p,Math.min(1,320/Math.max(p.width,p.height)),size);
+  const canvas=document.createElement('canvas');canvas.width=c.width;canvas.height=c.height;
+  canvas.getContext('2d').drawImage(c,0,0);c.width=c.height=1;
+  const preview=canvas.toDataURL('image/png');canvas.width=canvas.height=1;
+  boxReference={type:'psst-sketch-reference',source:{kind:'studio-sketch',digest,title:(activeRecord?.title||'Current drawing').slice(0,80),...size},preview};
+  boxFrame.src='lab/index.html';
+ }catch(e){if(launch===boxLaunch){boxReference=null;boxDialog.close();hint('3D reference unavailable: '+e.message);}}
+};
+
+// Bounded, read-only visual gallery. Only committed snapshots are previewed.
+let galleryEpoch=0,galleryRows=[],galleryPage=0;
+const PAGE_CARDS=8,thumbCache=new Map();
+function galleryAlive(epoch){return epoch===galleryEpoch&&ui.sheet==='file'&&!$('project-list').hidden;}
+function closeGallery(){galleryEpoch++;$('project-list').hidden=true;$('my-projects').setAttribute('aria-expanded','false');}
+function thumbKey(r){return r.id+':'+r.rev;}
+function cacheThumb(key,value){thumbCache.delete(key);thumbCache.set(key,value);while(thumbCache.size>24)thumbCache.delete(thumbCache.keys().next().value);}
+function projectThumb(row){
+  const {engine,size}=decodeRecord(row),p=engine.snapshot().project;
+  const scale=192/Math.max(size.width,size.height);
+  const rendered=renderDocument(p,scale,size),c=document.createElement('canvas');c.width=rendered.width;c.height=rendered.height;
+  c.getContext('2d').drawImage(rendered,0,0);rendered.width=rendered.height=1;
+  return {src:c.toDataURL('image/png'),size};
+}
+async function fillPreview(lib,row,slot,meta,epoch,manual=false){
+  if(!galleryAlive(epoch))return;
+  const key=thumbKey(row);
+  const show=value=>{
+    if(!galleryAlive(epoch))return;
+    const img=document.createElement('img');img.alt='';img.src=value.src;img.width=192;img.height=192;slot.replaceChildren(img);
+    meta.textContent=value.size.width+' × '+value.size.height;
+  };
+  if(thumbCache.has(key)){show(thumbCache.get(key));return;}
+  try{
+    const rec=await lib.read(row.id);if(!galleryAlive(epoch))return;
+    if(!rec||rec.rev!==row.rev){slot.textContent='Updated elsewhere · reopen gallery';return;}
+    // Never automatically replay a very large drawing while browsing.
+    if(rec.raw.length>800000&&!manual){
+      const size=recordSize(rec);if(size)meta.textContent=size.width+' × '+size.height;
+      const b=document.createElement('button');b.type='button';b.className='bordered preview-request';b.textContent='Load preview';
+      b.onclick=()=>{b.disabled=true;b.textContent='Rendering…';requestAnimationFrame(()=>setTimeout(()=>fillPreview(lib,row,slot,meta,epoch,true),0));};
+      slot.replaceChildren(b);return;
+    }
+    const value=projectThumb(rec);cacheThumb(key,value);show(value);
+  }catch{if(galleryAlive(epoch))slot.textContent='Preview unavailable · backup available';}
+}
+async function renderGallery(lib){
+  const epoch=++galleryEpoch,box=$('project-list');box.replaceChildren();
+  if(!galleryRows.length){box.textContent='No separate drawings yet. New drawing keeps your current work.';return;}
+  const grid=document.createElement('div');grid.className='project-grid';box.append(grid);
+  const tasks=[];
+  for(const row of galleryRows.slice(galleryPage*PAGE_CARDS,(galleryPage+1)*PAGE_CARDS)){
+    const card=document.createElement('article');card.className='project-card';card.dataset.projectId=row.id;
+    const slot=document.createElement('div');slot.className='project-thumb';slot.textContent='Loading preview…';
+    const b=document.createElement('button');b.type='button';b.className='project-open';b.textContent=row.title+(row.id===activeRecord?.id?' · current':'');
+    b.disabled=row.id===activeRecord?.id;b.onclick=()=>switchLibrary(row.id);
+    const meta=document.createElement('div');meta.className='project-meta';meta.textContent='Drawing';
+    const date=document.createElement('time');date.className='project-meta';date.dateTime=new Date(row.updated).toISOString();date.textContent=new Date(row.updated).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+    const ex=document.createElement('button');ex.type='button';ex.className='bordered project-backup';ex.textContent='Backup';ex.setAttribute('aria-label','Backup '+row.title);
+    ex.onclick=async()=>{try{const r=await lib.read(row.id);if(!r)throw Error('missing-project');download(new Blob([r.raw],{type:'application/json'}),'perspective-sketch-'+r.id+'.json');hint('Backup prepared. Check your downloads.');}catch(e){hint('Backup failed · '+e.message);}};
+    card.append(slot,b,meta,date,ex);grid.append(card);tasks.push([row,slot,meta]);
+  }
+  const nav=document.createElement('div');nav.className='gallery-nav';
+  const pages=Math.ceil(galleryRows.length/PAGE_CARDS);
+  const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');
+  prev.textContent='Previous';next.textContent='Next';prev.className=next.className='bordered';prev.disabled=galleryPage===0;next.disabled=galleryPage+1>=pages;label.textContent=(galleryPage+1)+' / '+pages;
+  prev.onclick=()=>{galleryPage--;renderGallery(lib);};next.onclick=()=>{galleryPage++;renderGallery(lib);};nav.append(prev,label,next);box.append(nav);
+  // Sequential previews, yield a frame between projects. No persistent image writes.
+  for(const [row,slot,meta] of tasks){await new Promise(r=>setTimeout(r,0));if(!galleryAlive(epoch))return;await fillPreview(lib,row,slot,meta,epoch);}
+}
+$('my-projects').onclick=async()=>{
+  const box=$('project-list');if(!box.hidden){closeGallery();return;}
+  box.hidden=false;$('my-projects').setAttribute('aria-expanded','true');box.textContent='Loading drawings…';
+  const epoch=++galleryEpoch;
+  try{const lib=await library(),rows=await lib.list();if(!galleryAlive(epoch))return;galleryRows=rows;galleryPage=0;await renderGallery(lib);}
+  catch(e){if(galleryAlive(epoch))box.textContent='Drawing library unavailable · '+e.message;}
+};
+window.addEventListener('keydown',e=>{if(libraryBusy){e.preventDefault();e.stopImmediatePropagation();}},true);
+window.addEventListener('beforeunload',e=>{if(activeRecord&&activeRecord.raw!==JSON.stringify(studio.snapshot().project)){e.preventDefault();e.returnValue='';}});
 function labelExports() { $('export-1').textContent = `PNG ${PAGE.width} × ${PAGE.height}`; $('export-2').textContent = `PNG ${PAGE.width * 2} × ${PAGE.height * 2}`; }
 labelExports();
 
 // ---------- start ----------
-let loaded; try { loaded = studio.load(localStorage); } catch { loaded = { ok: false, reason: 'storage-unavailable' }; }
+let loaded;try{
+  if(bootRecord&&!bootFailed){const d=decodeRecord(bootRecord);studio=d.engine;PAGE=d.size;activeRecord=bootRecord;loaded={ok:true};}
+  else if(bootFailed){loaded={ok:false,reason:'library-unavailable'};}
+  else loaded=studio.load(localStorage);
+}catch{loaded={ok:false,reason:'storage-unavailable'};}
 if (!loaded.ok && loaded.reason !== 'missing') {
   ui.storageBlocked = true;
   $('save').textContent = 'Saved drawing could not be opened. Autosave paused.';
   hint('Your earlier drawing was not changed. Save a project file to keep new work.');
-} else if (loaded.ok) { $('save').textContent = loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
+} else if (loaded.ok) { $('save').textContent = activeRecord ? 'Saved in My drawings' : loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
 if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Studio preview. Two fingers: zoom, move, rotate. Two-finger tap: undo.');
 if (!prefs.toured) { prefs.toured = true; writePrefs(); }
 if (new URLSearchParams(location.search).has('test')) {
-  window.__studio = { studio, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
+  window.__studio = { get studio(){return studio;}, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
     screenPixels: () => ['below', 'sel', 'above'].map((n) => { const c = cv[n], d = cx[n].getImageData(0, 0, c.width, c.height).data; let h1 = 0, h2 = 0, nz = 0; for (let i = 0; i < d.length; i++) { h1 = (h1 + d[i] * (i % 9973 + 1)) % 2147483647; if (d[i]) nz++; } return [h1, nz, d.length]; }),
     screenDiff: () => { const snap = ['below', 'sel', 'above'].map((n) => cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data.slice()); rebuild(); let max = 0, count = 0; ['below', 'sel', 'above'].forEach((n, k) => { const d = cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data, o = snap[k]; for (let i = 0; i < d.length; i++) { const df = Math.abs(d[i] - o[i]); if (df > max) max = df; if (df > 2) count++; } }); return { max, count }; },
     exportHash: (scale) => { const c = renderDocument(studio.snapshot().project, scale, PAGE), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + d[i]) | 0; return h; },
