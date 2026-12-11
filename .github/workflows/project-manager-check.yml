@@ -1,7 +1,7 @@
 name: Project manager verification
 on:
   push:
-    branches: [chatgpt-project-manager-v1]
+    branches: [chatgpt-project-gallery-v1]
 permissions:
   contents: read
 jobs:
@@ -37,5 +37,7 @@ jobs:
         if: always()
         with:
           name: project-manager-screenshot
-          path: /tmp/project-manager.png
+          path: |
+            /tmp/project-manager.png
+            /tmp/project-gallery-phone.png
           if-no-files-found: warn
