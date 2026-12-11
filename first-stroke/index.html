@@ -522,7 +522,7 @@ RENDER.S6 = () => {
   /* Two ways to finish, both visible from the start: draw it, or let the app draw it with you (assisted, never credited as unaided). */
   /* Never more than two buttons on a phone: the demonstration plays by itself on the third miss instead of adding a third button. */
   const s6Controls = (primaryAssist = false) => controls([['Undo', 'ghost', undo], ['Draw it for me', primaryAssist ? 'go' : 'ghost', assistRoad, 'Draw the road for me']], primaryAssist);
-  let misses = 0;
+  let misses = 0, demoTimer = null;
   s6Controls(false);
   const generatedInk = { ...pencilInk, 'stroke-dasharray': '16 10', opacity: .85 };   // generated ink looks different from the learner's
   function assistRoad() {
@@ -564,17 +564,23 @@ RENDER.S6 = () => {
       animate(400, t => hint.setAttribute('opacity', t * .9)); later(2400, () => hint.remove());
       caption(r.reason === 'short' ? 'Start near the bottom and go up to the point.' : 'Aim straight at the green point.', r.reason === 'short' ? 'A long line, in one stroke.' : 'Follow the dashed helper.');
       if (misses >= 2) s6Controls(true);
-      if (misses === 3) later(1200, showMe);   // one automatic demonstration, no credit
+      if (misses === 3) demoTimer = later(1200, showMe);   // one automatic demonstration, no credit
     }
   } };
   /* Demonstration only: an example road, no credit (no controller pass). */
   function showMe() {
+    if (!input || snap.roads.length >= 2) return;   // never after completion or during an assisted line
     const g = el('g', { opacity: .55 }, tips);
     [[180, 990], [570, 990]].forEach((b, i) => later(i * 500, () => growLine(g, b, [b[0] + (VPX - b[0]) * .9, b[1] + (HOR - b[1]) * .9], { stroke: '#7FA72A', 'stroke-width': 4, 'stroke-dasharray': '10 8', 'stroke-linecap': 'round' }, 700)));
     later(2600, () => g.remove()); caption('Like this: both lines aim at the point.', 'Now draw yours.');
   }
   function done() {
-    input = null; Sound.success(); buzz([12, 50, 12]);
+    input = null;
+    /* Deterministic clean-up: hints, demonstration and missed strokes leave now, not on a timer that Continue may cancel,
+       so the celebration, the end card and the exported image contain only the accepted road. */
+    if (demoTimer) { clearTimeout(demoTimer); timers.delete(demoTimer); demoTimer = null; }
+    tips.innerHTML = ''; lines.querySelectorAll('.miss').forEach(n => n.remove());
+    Sound.success(); buzz([12, 50, 12]);
     const helped = snap.roads.some(r => r.assisted);
     caption("That's perspective.", helped ? 'The trees shrink by themselves, because they follow the lines we drew.' : 'The trees shrink by themselves, because they follow your lines.'); stageLabel('Trees appear along your road and get smaller toward the point.');
     let k = 0;

@@ -58,13 +58,56 @@
     wrapped.__v2=true;window.v3open=wrapped;
   }
 
+  /* ---------- First Stroke S8 → existing lessons (ChatGPT resolver, read-only) ----------
+     ?next= is read once, allowlisted, removed from the URL and kept locally only until the mode is known.
+     Adult: resolved against the real PATH()/LIB and shown once as a recommendation that opens through openLesson
+     (so the normal Pro/access check still applies). Kid: discarded. Never enrols, marks done, or changes progress. */
+  var NEXT_KEY='psv2-next-pending',NEXT_OK={rooms:1,streets:1,vehicles:1},nextShown=null,nextMod=null;
+  try{
+    var q=new URLSearchParams(location.search),c=q.get('next');
+    if(c!==null){ if(NEXT_OK[c])localStorage.setItem(NEXT_KEY,c); q.delete('next');
+      history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash); }
+  }catch(_){}
+  function pendingNext(){try{var c=localStorage.getItem(NEXT_KEY);return NEXT_OK[c]?c:null}catch(_){return null}}
+  function dropNext(){try{localStorage.removeItem(NEXT_KEY)}catch(_){}}
+  if(pendingNext())nextMod=import('./first-stroke/first-stroke-next.mjs').catch(function(){return null});
+  var NEXT_WHY={rooms:'You chose rooms.',streets:'You chose streets.',vehicles:'You chose vehicles. Every vehicle starts as a box.'};
+  function nextCard(app,r){
+    var home=app.querySelector('.v2-home');if(!home||home.querySelector('.v2-next'))return;
+    var a=document.createElement('div');a.className='v2-next';a.setAttribute('role','region');a.setAttribute('aria-label','Recommended next lesson');
+    a.innerHTML='<button class="v2-next-go" type="button"><small>YOUR NEXT DRAWING</small><b>'+esc(r.label)+'</b><span>'+esc(NEXT_WHY[r.choice]||'')+'</span></button>'+
+      '<button class="v2-next-x" type="button" aria-label="Dismiss recommendation">×</button>';
+    a.querySelector('.v2-next-go').onclick=function(){nextShown=null;openLesson(r.index,r.lib)};
+    a.querySelector('.v2-next-x').onclick=function(){nextShown=null;a.remove()};
+    home.insertBefore(a,home.firstChild);
+  }
+  function routeNext(name,kid,app){
+    if(nextShown){ if(name==='learn'&&!kid)nextCard(app,nextShown); return; }
+    var c=pendingNext();if(!c)return;
+    if(!S.mode)return;                              // fresh user: keep it through the existing setup
+    if(kid){dropNext();return}                      // children's path is unchanged
+    if(name!=='learn'||!nextMod)return;
+    nextMod.then(function(m){
+      var cur=pendingNext();if(!m||!cur)return;
+      var r=m.resolveFirstStrokeNext({choice:cur,mode:isKid()?'kid':'adult',lessons:PATH(),library:LIB});
+      if(r.status==='defer')return;
+      dropNext();                                   // consumed once, whatever the outcome
+      if(r.status!=='ready')return;                 // locked, missing or unknown: standard Learn
+      nextShown=r;
+      if(view&&view.name==='learn'&&!isKid())nextCard(document.getElementById('app')||app,r);
+    });
+  }
+
   function apply(name,kid,app){
     document.body.classList.toggle('v2',!kid);
-    if(kid||!app)return;
+    if(!app)return;
+    try{routeNext(name,kid,app)}catch(_){}
+    if(kid)return;
     patch3d();
     if(name==='learn')home(app);
+    if(name==='learn'&&nextShown)nextCard(app,nextShown);
     if(name==='foundation')lesson(app);
   }
 
-  window.PSV2={apply:apply,version:VERSION};
+  window.PSV2={apply:apply,version:VERSION,_next:function(){return {pending:pendingNext(),shown:nextShown}}};
 })();

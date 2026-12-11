@@ -86,3 +86,20 @@ body.v2[data-screen=foundation] .fd-line-count{color:var(--v2-ink)}
 body.v2[data-screen=foundation] .fd-world :is(small,span,em):not(.fd-top span){color:var(--v2-muted)}
 body.v2[data-screen=foundation] .fd-world [aria-current] :is(small,span,em),body.v2[data-screen=foundation] .fd-world .on :is(small,span,em){color:#fff}
 @media(min-width:760px){body.v2 .v2-grid{grid-template-columns:repeat(4,1fr)}body.v2 .v2-hero{height:340px}}
+/* First Stroke S8 → recommended next lesson (shown once, adults only). */
+body.v2 .v2-next{position:relative;display:flex;align-items:stretch;margin:0 0 14px;border-radius:var(--v2-r);background:#1D211D;box-shadow:inset 3px 0 0 #C5EE55,0 14px 30px -20px rgba(0,0,0,.6);overflow:hidden}
+body.v2 .v2-next-go{flex:1;min-width:0;display:grid;gap:3px;text-align:left;border:0;background:none;color:#F3F1EA;padding:16px 8px 16px 20px;font:inherit;cursor:pointer;min-height:76px}
+body.v2 .v2-next-go small{font:700 11px/1 system-ui,sans-serif;letter-spacing:.14em;color:#C5EE55}
+body.v2 .v2-next-go b{font:800 20px/1.2 system-ui,sans-serif;letter-spacing:-.01em}
+body.v2 .v2-next-go span{font:14px/1.35 system-ui,sans-serif;color:#A9B0A8}
+body.v2 .v2-next-x{flex:none;width:48px;border:0;background:none;color:#A9B0A8;font:400 26px/1 system-ui,sans-serif;cursor:pointer}
+body.v2 .v2-next-go:focus-visible,body.v2 .v2-next-x:focus-visible{outline:3px solid #C5EE55;outline-offset:-3px;border-radius:12px}
+/* Narrow Android phones (≤380 px): the header was 9 px wider than the screen. Let the title shrink and hide the
+   XP caption (the level number and progress bar stay; the button keeps its full aria-label). */
+@media(max-width:380px){
+  body.v2 header.top{gap:8px;min-width:0}
+  body.v2 header.top .brand{min-width:0;flex:1 1 auto}
+  body.v2 header.top .brand>div{min-width:0;white-space:normal;line-height:1.05;font-size:clamp(14px,4.4vw,16px);letter-spacing:-.01em}   /* stacked wordmark: Perspective / Sketch */
+  body.v2 header.top .stats{flex:none;gap:6px}
+  body.v2 header.top .v54-level small,body.v2 header.top .brand small{display:none}
+}
