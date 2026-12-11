@@ -14,7 +14,11 @@ async def main():
    original=await pg.evaluate("localStorage.getItem('psst-project-v2')")
    await pg.click('[data-sheet=file]');await pg.click('#convert-3d')
    f=pg.frame_locator('#box-frame')
-   await f.locator('#reference').wait_for()
+   try:
+    await f.locator('#reference').wait_for(timeout=12000)
+   except Exception:
+    print('Handoff diagnostic:',await pg.locator('#hint').inner_text(),await pg.locator('#box-frame').get_attribute('src'),errors)
+    raise
    assert await f.locator('#ref-image').evaluate('(i)=>i.complete && i.naturalWidth>0')
    await f.locator('#build').click();await f.locator('#lock').click()
    assert await f.locator('[data-rotate="1"]').is_disabled()
@@ -31,6 +35,17 @@ async def main():
    pts=[(x+frame_box['x'],y+frame_box['y']) for x,y in coords]
    await pg.mouse.move(*pts[0]);await pg.mouse.down();await pg.mouse.move(*pts[1],steps=8);await pg.mouse.up()
    assert await f.locator('polyline').count()>0
+   locked_points=await face.get_attribute('points')
+   await f.locator('#undo').click()
+   assert await f.locator('polyline').count()==0
+   assert await face.get_attribute('points')==locked_points
+   await f.locator('#undo').click()
+   assert await face.get_attribute('fill')=='#ded9cd'
+   await f.locator('#redo').click()
+   assert await face.get_attribute('fill')=='#ab6543'
+   await f.locator('#redo').click()
+   assert await f.locator('polyline').count()>0
+   assert await face.get_attribute('points')==locked_points
    await f.locator('#lock').click()
    before=await face.get_attribute('points');await f.locator('[data-rotate="1"]').click()
    assert await face.get_attribute('points')!=before
