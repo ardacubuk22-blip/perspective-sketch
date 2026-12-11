@@ -1,5 +1,5 @@
 import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs';
-import {stabilize} from './studio-stabilize.mjs';
+import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const MAX_LAYERS=12,MAX_HISTORY=48,MAX_BYTES=3000000;
@@ -8,27 +8,37 @@ const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64;
 const validLayer=l=>l&&typeof l.id==='string'&&/^layer-[1-9][0-9]{0,8}$/.test(l.id)&&nameOK(l.name)&&typeof l.visible==='boolean'&&typeof l.locked==='boolean'&&Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=1&&Array.isArray(l.strokes);
 const storageFor=(v)=>({getItem:()=>JSON.stringify(v)});
 export function createLayerStudio({width=1200,height=1600}={}){
- let core=createV1({width,height}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false;
+ let core=createV1({width,height}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,curve=[[0,0],[1,1]];
  const current=()=>({layers,selected});
  const remember=()=>{past.push(current());if(past.length>MAX_HISTORY)past.shift();future=[];dirty=true;};
  const selectedLayer=()=>layers.find(l=>l.id===selected);
- const activeStroke=()=>{const a=core.snapshot().active;if(!a)return null;
- return {...a,layerId:selected,points:['pencil','pen'].includes(a.tool)?stabilize(a.points,amount,pressureAmount):a.points};};
+ const meta=()=>{const l=selectedLayer();if(!l)return null;const {strokes,...m}=l;return {...m,strokeCount:strokes.length};};
+ function previewSince(cursor=0,token=null){
+  if(!live)return null;
+  const tip=core.activeTip();if(!tip)return null;
+  const count=live.filter?live.filter.count():tip.points.length;
+  const reset=token!==live.token||!Number.isInteger(cursor)||cursor<0||cursor>count||!live.filter;
+  const from=reset?0:cursor;
+  return {id:tip.id,token:live.token,tool:tip.tool,style:tip.style,assisted:tip.assisted,family:tip.family,layerId:selected,replaceFrom:from,count,points:live.filter?live.filter.since(from):tip.points};
+ }
+ const activeStroke=()=>previewSince();
  function snapshot(){
   const s=core.snapshot(),{strokes,...base}=s.project;
-  return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:activeStroke(),canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
+  return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
- function begin(id,p){const l=selectedLayer();if(activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;return true;}
- function sample(id,p){return core.sample(id,p);}
- function cancel(id){if(!core.cancel(id))return false;activeId=null;return true;}
+ function begin(id,p,{cssPerDoc=1}={}){const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p);return true;}
+ function sample(id,p){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p);return true;}
+ function cancel(id){if(!core.cancel(id))return false;activeId=null;live=null;return true;}
  function end(id,p){
   if(activeId!==id)return false;
-  const ok=core.end(id,p);activeId=null;if(!ok)return false;
+  if(p)sample(id,p);const finished=live?.filter?.finalize();
+  const ok=core.end(id);activeId=null;live=null;if(!ok)return false;
   const s=core.snapshot().project.strokes.at(-1);core.undo();
-  if(['pencil','pen'].includes(s.tool)&&(amount||pressureAmount))s.points=stabilize(s.points,amount,pressureAmount);
+  if(finished)s.points=finished;
   remember();layers=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,s]}:l);return true;
  }
  function setSmoothing(a,b=a){if(activeId!==null||![a,b].every(x=>Number.isFinite(x)&&x>=0&&x<=1))return false;amount=a;pressureAmount=b;return true;}
+ function setPressureCurve(c){if(activeId!==null||!validatePressureCurve(c))return false;curve=c.map(p=>p.slice());return true;}
  function selectLayer(id){if(activeId!==null||!layers.some(l=>l.id===id))return false;selected=id;dirty=true;return true;}
  function addLayer(name='New layer'){
   if(activeId!==null||layers.length>=MAX_LAYERS||!nameOK(name)||seq>999999999)return null;
@@ -74,10 +84,43 @@ export function createLayerStudio({width=1200,height=1600}={}){
    const clean=validated.snapshot().project;let i=0;
    const result=ls.map(l=>({id:l.id,name:l.name.trim(),visible:l.visible,locked:l.locked,opacity:l.opacity,strokes:clean.strokes.slice(i,i+=l.strokes.length)}));
    const replacement=createV1({width,height}),r2=replacement.load(storageFor({...clean,strokes:[]}));if(!r2.ok)return fail(r2.reason);
-   core=replacement;layers=result;selected=sel;seq=next;past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
+   core=replacement;geometryRev++;layers=result;selected=sel;seq=next;past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
   }catch{return fail('storage-or-parse-error');}
  }
- // active(): cheap, non-cloning view of the in-progress stroke for per-frame preview (Claude; ChatGPT to review).
- return {snapshot,active:activeStroke,selectedId:()=>selected,begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
- setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>core.setMode(m),setVP:(i,p)=>core.setVP(i,p)};
+ // Atomic flattened shape transaction. Shape editing and construction metadata are not persisted.
+ function commitShape(spec){
+  const fail=reason=>({ok:false,reason});
+  if(!spec||typeof spec!=='object')return fail('invalid-shape');
+  const {kind,layerId,edges,style=core.style(),geometryRevision,tool='pen'}=spec;
+  if(activeId!==null)return fail('active-stroke');
+  if(blocked)return fail('unreadable-storage');
+  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline'].includes(kind)||!['pen','pencil'].includes(tool))return fail('unsupported-shape');
+  if(geometryRevision!==geometryRev)return fail('stale-geometry');
+  const target=selectedLayer();
+  if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
+  if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
+  if(style!==null&&(!style||!Number.isFinite(style.width)||style.width<.5||style.width>200||typeof style.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(style.color)))return fail('invalid-style');
+  const base=core.snapshot().project;
+  if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
+  const strokes=[];let count=0;
+  for(const e of edges){
+   const ps=Array.isArray(e)?e:e?.points;
+   if(!Array.isArray(ps)||ps.length<2||ps.length>20000)return fail('invalid-edge');
+   const points=[];
+   for(const p of ps){const pressure=p?.pressure??.5;if(!p||![p.x,p.y,pressure].every(Number.isFinite)||p.x<0||p.x>width||p.y<0||p.y>height||pressure<0||pressure>1)return fail('invalid-point');points.push({x:p.x,y:p.y,pressure});}
+   if(!points.some(p=>p.x!==points[0].x||p.y!==points[0].y))return fail('degenerate-edge');
+   count+=points.length*2;if(count>100000)return fail('size-limit');
+   strokes.push({tool,raw:clone(points),points,assisted:false,family:null,...(style?{style:{width:style.width,color:style.color}}:{})});
+  }
+  const all=layers.flatMap(l=>l.strokes);
+  if(all.length+strokes.length>2000||all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>100000)return fail('size-limit');
+  const next=layers.map(l=>l.id===layerId?{...l,strokes:[...l.strokes,...strokes]}:l);
+  const {strokes:unused,...fields}=base;
+  if(JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length>MAX_BYTES)return fail('size-limit');
+  remember();layers=next;return {ok:true,commandId:'shape-'+(++shapeSerial)};
+ }
+ function changeGeometry(f){if(!f())return false;geometryRev++;return true;}
+
+ return {snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }
