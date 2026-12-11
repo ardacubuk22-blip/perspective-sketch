@@ -11,12 +11,13 @@ export function pagePoint(event,rect,page){
  const s=Math.min(rect.width/page.width,rect.height/page.height),ox=rect.left+(rect.width-page.width*s)/2,oy=rect.top+(rect.height-page.height*s)/2;
  return {x:clamp((event.clientX-ox)/s,0,page.width),y:clamp((event.clientY-oy)/s,0,page.height),pressure:event.pointerType==='pen'&&Number.isFinite(event.pressure)?clamp(event.pressure,0,1):.5};
 }
-export function createStudio({width=1200,height=1600}={}){
+export function createStudio({width=1200,height=1600,largeProject=false}={}){
+ const maxBytes=largeProject===true?6000000:3000000,maxPoints=largeProject===true?200000:100000,maxStrokes=largeProject===true?4000:2000;
  let style=null;
  let project={version:1,width,height,geometry:createGeometry({width,height}),grid:false,guide:true,assist:false,strokes:[]},redo=[],active=null,tool='pencil',dirty=false;
  const snap=()=>({project:copy(project),tool,active:active?copy(active):null,canUndo:project.strokes.length>0&&!active,canRedo:redo.length>0&&!active,dirty});
  function begin(id,point){
-  if(active||!Number.isInteger(id)||!validPoint(point,width,height)||project.strokes.length>=2000)return false;
+  if(active||!Number.isInteger(id)||!validPoint(point,width,height)||project.strokes.length>=maxStrokes)return false;
   active={id,tool,style:style?{...style}:null,raw:[copy(point)],points:[copy(point)],assisted:false,family:null,geometry:copy(project.geometry),assist:project.assist};return true;
  }
  function sample(id,point){
@@ -46,19 +47,19 @@ export function createStudio({width=1200,height=1600}={}){
  function reapply(){if(active||!redo.length)return false;project.strokes.push(redo.pop());dirty=true;return true;}
  function save(storage){
   if(active)return {ok:false,reason:'active-stroke'};
-  try{const raw=JSON.stringify(project);if(raw.length>3000000||project.strokes.reduce((n,s)=>n+s.raw.length+s.points.length,0)>100000)return {ok:false,reason:'size-limit'};storage.setItem(STORAGE_KEY,raw);dirty=false;return {ok:true};}catch(e){return {ok:false,reason:'storage-unavailable'};}
+  try{const raw=JSON.stringify(project);if(raw.length>maxBytes||project.strokes.reduce((n,s)=>n+s.raw.length+s.points.length,0)>maxPoints)return {ok:false,reason:'size-limit'};storage.setItem(STORAGE_KEY,raw);dirty=false;return {ok:true};}catch(e){return {ok:false,reason:'storage-unavailable'};}
  }
  function load(storage){
   if(active)return {ok:false,reason:'active-stroke'};
-  try{const raw=storage.getItem(STORAGE_KEY);if(raw==null)return {ok:false,reason:'missing'};if(raw.length>3000000)return {ok:false,reason:'size-limit'};const d=JSON.parse(raw);
-   if(d.version!==1||d.width!==width||d.height!==height||!d.geometry||![1,2,3,4,5].includes(d.geometry.mode)||!['grid','guide','assist'].every(k=>typeof d[k]==='boolean')||!Array.isArray(d.strokes)||d.strokes.length>2000)return {ok:false,reason:'invalid'};
+  try{const raw=storage.getItem(STORAGE_KEY);if(raw==null)return {ok:false,reason:'missing'};if(raw.length>maxBytes)return {ok:false,reason:'size-limit'};const d=JSON.parse(raw);
+   if(d.version!==1||d.width!==width||d.height!==height||!d.geometry||![1,2,3,4,5].includes(d.geometry.mode)||!['grid','guide','assist'].every(k=>typeof d[k]==='boolean')||!Array.isArray(d.strokes)||d.strokes.length>maxStrokes)return {ok:false,reason:'invalid'};
    const g=createGeometry({width,height,mode:d.geometry.mode});
    if(!Array.isArray(d.geometry.vps)||d.geometry.vps.length!==g.vps.length||!Number.isFinite(d.geometry.horizon)||!d.geometry.vps.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=-8*width&&v.x<=9*width&&v.y>=-8*height&&v.y<=9*height)||d.geometry.vps.slice(0,2).some(v=>v.y!==d.geometry.horizon)||d.geometry.horizon< -2*height||d.geometry.horizon>3*height|| (g.mode>=2&&g.mode<=3&&d.geometry.vps[1].x-d.geometry.vps[0].x<.08*width-1e-7)||(g.mode===3&&Math.abs(d.geometry.vps[2].y-d.geometry.horizon)<.1*height-1e-7))return {ok:false,reason:'invalid-geometry'};
    if(g.mode>=4&&(d.geometry.projection!==g.projection||d.geometry.horizon!==g.horizon||d.geometry.center?.x!==g.center.x||d.geometry.center?.y!==g.center.y||d.geometry.radius!==g.radius||d.geometry.width!==width||d.geometry.height!==height))return {ok:false,reason:'invalid-projection'};
    let total=0;
    const clean=[];for(const s of d.strokes){
     if(!s||!TOOLS.includes(s.tool)||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
-    total+=s.raw.length+s.points.length;if(total>100000)return {ok:false,reason:'size-limit'};
+    total+=s.raw.length+s.points.length;if(total>maxPoints)return {ok:false,reason:'size-limit'};
     clean.push({tool:s.tool,raw:s.raw.map(({x,y,pressure})=>({x,y,pressure})),points:s.points.map(({x,y,pressure})=>({x,y,pressure})),assisted:s.assisted,family:s.family,...(s.style?{style:{width:s.style.width,color:s.style.color}}:{})});
    }
    project={version:1,width,height,geometry:{...g,vps:d.geometry.vps.map(({x,y})=>({x,y})),horizon:d.geometry.horizon},grid:d.grid,guide:d.guide,assist:d.assist,strokes:clean};redo=[];dirty=false;return {ok:true};
