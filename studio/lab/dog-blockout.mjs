@@ -75,3 +75,40 @@ export function makeStudyDog(){
  }
  return validateDog(d);
 }
+
+// Oriented standing preset. Set WORLD centers first, then derive local transforms.
+// Each segment is elongated along the line joining its neighboring construction centers.
+export function makeStructureDog(){
+ const d=makeStudyDog(),w=worldParts(d),map=new Map(w.map(p=>[p.id,{center:[...p.center],angle:0,size:[...p.size]}]));
+ const set=(id,center,size)=>{const p=map.get(id);p.center=center;p.size=size;};
+ const segment=(id,a,b,width,depth,overlap=.08)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);const p=map.get(id);
+  p.center=a.map((x,i)=>(x+b[i])/2);p.angle=Math.atan2(-dx,dy);
+  // Ellipsoid axis is bidirectional; prefer the angle nearest the upright axis.
+  if(p.angle>Math.PI/2)p.angle-=Math.PI;if(p.angle< -Math.PI/2)p.angle+=Math.PI;
+  p.size=[width,l/2+overlap,depth];
+ };
+ for(const side of ['L','R']){
+  const z=side==='L'?.25:-.25,shoulder=[.42,1.49,z],elbow=[.39,.86,z],wrist=[.44,.22,z],
+   hip=[-.72,1.43,z],stifle=[-.43,.91,z],hock=[-.79,.48,z],toe=[-.67,.19,z];
+  segment('front-upper-'+side,shoulder,elbow,.155,.14,.12);
+  segment('front-lower-'+side,elbow,wrist,.10,.095,.10);
+  set('front-paw-'+side,[.51,.12,z],[.19,.12,.125]);
+  segment('hind-upper-'+side,hip,stifle,.245,.17,.13);
+  segment('hind-lower-'+side,stifle,hock,.15,.12,.12);
+  segment('hind-hock-'+side,hock,toe,.095,.09,.10);
+  set('hind-paw-'+side,[-.60,.12,z],[.19,.12,.125]);
+ }
+ for(const p of d.parts){
+  const t=map.get(p.id),par=map.get(p.parent);p.size=t.size;
+  p.rotation=[0,0,t.angle-(par?.angle||0)];
+  p.offset=par?mv(rot([0,0,-par.angle]),t.center.map((x,i)=>x-par.center[i])):t.center;
+ }
+ return validateDog(d);
+}
+// Conservative overlap witness along the line of centers; positive means actual shared interior.
+export function connectionMargin(a,b){
+ const delta=b.center.map((x,i)=>x-a.center[i]),dist=Math.hypot(...delta);if(dist<1e-9)return Math.min(...a.size,...b.size);
+ const axis=delta.map(x=>x/dist),reach=p=>{const local=p.size.map((r,j)=>axis.reduce((s,x,i)=>s+x*p.matrix[i][j],0)/r);
+ return p.shape==='box'?1/Math.max(...local.map(Math.abs)):1/Math.hypot(...local);};
+ return reach(a)+reach(b)-dist;
+}
