@@ -17,5 +17,5 @@ const a=await openLibrary(factory),b=await openLibrary(factory),r=record(id(1),'
 await a.create([r,q]);check((await b.list()).length===2,'two records');check((await a.read(r.id)).raw===r.raw,'original intact');
 const saved=await a.save(q.id,1,'{"new":2}');check(saved.rev===2,'revision');await rejects(()=>b.save(q.id,1,'wrong'),'revision-conflict');check((await b.read(q.id)).raw==='{"new":2}','stale overwrite prevented');
 await rejects(()=>a.create([record(id(3),'Atomic','{}'),r]),'duplicate');check(await a.read(id(3))===null,'atomic rollback');
-const big=record(id(4),'Recovery','x'.repeat(3100000));await a.create([big]);check((await b.read(big.id)).raw.length===3100000,'oversize archive');await rejects(()=>a.save(big.id,1,big.raw),'invalid-project');
+const big=record(id(4),'Recovery','x'.repeat(6100000));await a.create([big]);check((await b.read(big.id)).raw.length===6100000,'oversize archive');await rejects(()=>a.save(big.id,1,big.raw),'invalid-project');
 check((await a.list()).every(r=>!('raw' in r)),'metadata only list');a.close();b.close();console.log(n+' mocked transaction assertions passed');
