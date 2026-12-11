@@ -1,0 +1,35 @@
+name: Tablet lesson visual comparison
+on:
+  push:
+    branches: [chatgpt-tablet-visual-check]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: fc272261126ab95adbe4b2ae8ef24ee0a8d3b1bf
+          path: before
+          persist-credentials: false
+      - run: python -m pip install playwright pillow
+      - name: Start local servers
+        run: |
+          python -m http.server 8764 --bind 127.0.0.1 --directory before >/tmp/before.log 2>&1 &
+          python -m http.server 8765 --bind 127.0.0.1 --directory after >/tmp/after.log 2>&1 &
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8764/first-stroke/ >/dev/null && curl -fsS http://127.0.0.1:8765/first-stroke/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Capture actual lesson screens
+        run: python after/first-stroke/tests/tablet-visual-review.py visual-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-stroke-before-after
+          path: visual-report/
+          retention-days: 14
