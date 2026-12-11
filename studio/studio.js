@@ -3,7 +3,7 @@
 import { LINE_ROLES } from './line-roles.mjs';
 import { guideLines } from './studio-geometry.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
-import { PAPER, DEFAULT_WIDTH, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs';
 
 const PAGE = { width: 1200, height: 1600 };
 const PREFS_KEY = 'psst-ui-v1';
@@ -35,7 +35,7 @@ const HINTS = {
 };
 
 // ---------- preferences (tool settings, not artwork) ----------
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH }, color: '#2E3238', recent: [], stab: 30, press: 70 }, readPrefs());
+const prefs = Object.assign({ size: { ...DEFAULT_WIDTH }, color: '#2E3238', recent: [], stab: 30, press: 70, toured: false }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
@@ -43,66 +43,84 @@ function sanitizePrefs(p) {
   if (hex(p.color)) out.color = p.color.toUpperCase();
   if (Array.isArray(p.recent)) out.recent = p.recent.filter(hex).slice(0, 8);
   for (const k of ['stab', 'press']) if (Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100) out[k] = p[k];
+  if (p.toured === true) out.toured = true;
   return out;
 }
 function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* preferences are optional */ } }
 
 // ---------- view ----------
-const ui = { edit: false, selectedVP: 0, storageBlocked: false, sheet: null };
-let W = 1, H = 1, dpr = 1, T = { s: 1, ox: 0, oy: 0 }, X = { s: 1, ox: 0, oy: 0, minW: 1 };
+// One invertible document -> CSS-pixel affine V (uniform zoom, rotation, translation). Device pixels only at render.
+// View changes never touch the document, saved strokes, vanishing points or export.
+const ui = { edit: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
+let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
 let proj = studio.snapshot().project;
-let drag = null, liveQueued = false, saveTimer = 0;
+let drag = null, liveQueued = false, saveTimer = 0, idleTimer = 0;
+const mul = (M, N) => ({ a: M.a * N.a + M.c * N.b, b: M.b * N.a + M.d * N.b, c: M.a * N.c + M.c * N.d, d: M.b * N.c + M.d * N.d, e: M.a * N.e + M.c * N.f + M.e, f: M.b * N.e + M.d * N.f + M.f });
+const inv = (M) => { const k = M.a * M.d - M.b * M.c; return { a: M.d / k, b: -M.b / k, c: -M.c / k, d: M.a / k, e: (M.c * M.f - M.d * M.e) / k, f: (M.b * M.e - M.a * M.f) / k }; };
+const zoomOf = (M) => Math.hypot(M.a, M.b);
+const angleOf = (M) => Math.atan2(M.b, M.a);
+const apply = (M, x, y) => ({ x: M.a * x + M.c * y + M.e, y: M.b * x + M.d * y + M.f });
+const about = (cx, cy, k, rot) => { const a = k * Math.cos(rot), b = k * Math.sin(rot); return { a, b, c: -b, d: a, e: cx - a * cx + b * cy, f: cy - b * cx - a * cy }; };
 
-function computeView() {
-  const g = proj.geometry;
+function fitView(includeVPs) {
   let x0 = 0, y0 = 0, x1 = PAGE.width, y1 = PAGE.height;
-  if (ui.edit) {
-    for (const v of g.vps) {
+  if (includeVPs) {
+    for (const v of proj.geometry.vps) {
       x0 = Math.min(x0, Math.max(v.x, -1.6 * PAGE.width)); x1 = Math.max(x1, Math.min(v.x, 2.6 * PAGE.width));
       y0 = Math.min(y0, Math.max(v.y, -1.2 * PAGE.height)); y1 = Math.max(y1, Math.min(v.y, 2.2 * PAGE.height));
     }
     const px = (x1 - x0) * .06, py = (y1 - y0) * .06; x0 -= px; x1 += px; y0 -= py; y1 += py;
   }
-  const m = ui.edit ? 8 : 12;
-  const s = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
-  T = { s, ox: (W - (x1 - x0) * s) / 2 - x0 * s, oy: (H - (y1 - y0) * s) / 2 - y0 * s };
-  X = { s: T.s * dpr, ox: T.ox * dpr, oy: T.oy * dpr, minW: Math.max(1, dpr * .6) };
+  const m = includeVPs ? 8 : 12, s = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
+  return { a: s, b: 0, c: 0, d: s, e: (W - (x1 - x0) * s) / 2 - x0 * s, f: (H - (y1 - y0) * s) / 2 - y0 * s };
 }
-const toScreen = (p) => ({ x: p.x * T.s + T.ox, y: p.y * T.s + T.oy });
-function toDoc(e) { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.left - T.ox) / T.s, y: (e.clientY - r.top - T.oy) / T.s }; }
+const fitZoom = () => zoomOf(fitView(false));
+function setX() { X = { a: V.a * dpr, b: V.b * dpr, c: V.c * dpr, d: V.d * dpr, e: V.e * dpr, f: V.f * dpr, s: zoomOf(V) * dpr, minW: Math.max(1, dpr * .6) }; }
+function computeView() {
+  if (ui.edit) V = fitView(true); else if (!ui.userView) V = fitView(false);
+  setX();
+}
+const toScreen = (p) => apply(V, p.x, p.y);
+const localXY = (e) => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function toDoc(e) { const [x, y] = localXY(e); return apply(inv(V), x, y); }
 const onPage = (p) => p.x >= 0 && p.y >= 0 && p.x <= PAGE.width && p.y <= PAGE.height;
 const clampPage = (p) => ({ x: Math.min(PAGE.width, Math.max(0, p.x)), y: Math.min(PAGE.height, Math.max(0, p.y)) });
+const CORNERS = [[0, 0], [PAGE.width, 0], [PAGE.width, PAGE.height], [0, PAGE.height]];
 
 function resize() {
   if (drag) cancelDrag();
+  if (gesture) endGesture(false);
+  const keep = ui.userView && !ui.edit ? apply(inv(V), W / 2, H / 2) : null;   // keep the same spot centred
   const r = view.getBoundingClientRect();
   W = Math.max(1, r.width); H = Math.max(1, r.height);
   dpr = Math.min(window.devicePixelRatio || 1, 2);       // cap: the screen buffers stay ~20 MB on phones
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   for (const n of names) sizeCanvas(cv[n], pw, ph);
   sizeCanvas(selCache, pw, ph); sizeCanvas(scratch, pw, ph);
+  if (keep) { const q = apply(V, keep.x, keep.y); V = { ...V, e: V.e + W / 2 - q.x, f: V.f + H / 2 - q.y }; }
   computeView(); rebuild();
 }
 
 // ---------- rendering ----------
-const pageRectDev = () => [Math.round(X.ox), Math.round(X.oy), Math.round(PAGE.width * X.s), Math.round(PAGE.height * X.s)];
-function clipPage(c) { c.beginPath(); c.rect(...pageRectDev()); c.clip(); }
+function pagePath(c, M) { c.beginPath(); CORNERS.forEach(([x, y], i) => { const p = apply(M, x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
+function clipPage(c) { pagePath(c, X); c.clip(); }
 function selected() { return proj.layers.find((l) => l.id === proj.selectedLayerId); }
 function selIndex() { return proj.layers.findIndex((l) => l.id === proj.selectedLayerId); }
 
 function renderPaper() {
   const c = cx.paper; c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = C.stage; c.fillRect(0, 0, cv.paper.width, cv.paper.height);
-  const [x, y, w, h] = pageRectDev();
   c.save(); c.shadowColor = 'rgba(0,0,0,.18)'; c.shadowBlur = 12 * dpr; c.shadowOffsetY = 2 * dpr;
-  c.fillStyle = PAPER; c.fillRect(x, y, w, h); c.restore();
+  c.fillStyle = PAPER; pagePath(c, X); c.fill(); c.restore();
   if (proj.grid) {
+    const step = zoomOf(V) * GRID_STEP < 14 ? GRID_STEP * 4 : GRID_STEP;      // keep the grid readable when zoomed out
     c.save(); clipPage(c); c.strokeStyle = C.grid; c.lineWidth = LINE_ROLES.grid * dpr; c.beginPath();
-    for (let gx = GRID_STEP; gx < PAGE.width; gx += GRID_STEP) { const sx = Math.round(gx * X.s + X.ox) + .5; c.moveTo(sx, y); c.lineTo(sx, y + h); }
-    for (let gy = GRID_STEP; gy < PAGE.height; gy += GRID_STEP) { const sy = Math.round(gy * X.s + X.oy) + .5; c.moveTo(x, sy); c.lineTo(x + w, sy); }
+    const L = (x0, y0, x1, y1) => { const p = apply(X, x0, y0), q = apply(X, x1, y1); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); };
+    for (let gx = step; gx < PAGE.width; gx += step) L(gx, 0, gx, PAGE.height);
+    for (let gy = step; gy < PAGE.height; gy += step) L(0, gy, PAGE.width, gy);
     c.stroke(); c.restore();
   }
-  if (ui.edit) { c.strokeStyle = 'rgba(29,42,58,.35)'; c.lineWidth = dpr; c.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+  if (ui.edit) { c.strokeStyle = 'rgba(29,42,58,.35)'; c.lineWidth = dpr; pagePath(c, X); c.stroke(); }
 }
 function renderStack(which) {
   const c = cx[which], i = selIndex();
@@ -132,7 +150,7 @@ function renderGuides() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const L = (a, b) => { const p = toScreen(a), q = toScreen(b); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); };
   c.save();
-  if (!ui.edit) { c.beginPath(); c.rect(T.ox, T.oy, PAGE.width * T.s, PAGE.height * T.s); c.clip(); }
+  if (!ui.edit) { pagePath(c, V); c.clip(); }
   const lines = guideLines(g, g.mode === 1 ? 16 : 12);
   for (const fam of ['vp1', 'vp2', 'vp3']) {
     const fl = lines.filter((l) => l.family === fam); if (!fl.length) continue;
@@ -158,6 +176,8 @@ function renderGuides() {
 }
 function rebuild() {
   proj = studio.snapshot().project;
+  Vr = V; for (const n of names) cv[n].style.transform = '';
+  updateFitButton();
   renderPaper(); renderStack('below'); renderSelCache(); drawSel(); renderStack('above'); renderGuides(); syncUI();
 }
 const queueLive = () => { if (!liveQueued) { liveQueued = true; requestAnimationFrame(() => { liveQueued = false; drawSel(); }); } };
@@ -197,25 +217,84 @@ function scheduleSave() {
 function changed() { rebuild(); scheduleSave(); }
 
 // ---------- input ----------
+// Policy: one finger / pen / mouse draws. A second finger cancels the uncommitted stroke and starts
+// pinch-zoom, pan and rotate about the fingers' centre. Two-finger tap undoes, three-finger tap redoes.
+// After a stylus is seen, a single finger pans instead of drawing (palm and finger never leave ink).
+const touches = new Map();
+let gesture = null, penSeen = false, maxTouches = 0, tapStart = 0, tapMoved = 0;
 function cancelDrag() { if (!drag) return; if (drag.kind === 'draw') studio.cancel(drag.id); drag = null; drawSel(); syncUI(); }
 function pressureOf(e) {
   if (e.pointerType !== 'pen' || !Number.isFinite(e.pressure) || e.pressure <= 0) return .5;   // pen-up zero is not a taper
-  const k = prefs.press / 100;                       // 0 = no pressure response, 1 = full
+  const k = prefs.press / 100;
   return Math.min(1, Math.max(0, .5 + (e.pressure - .5) * k));
 }
 function nearestVP(e) {
-  const r = view.getBoundingClientRect(); let best = -1, bd = HIT;
+  const [ex, ey] = localXY(e); let best = -1, bd = HIT;
   proj.geometry.vps.forEach((v, i) => {
     const p = toScreen(v), px = Math.min(W - 16, Math.max(16, p.x)), py = Math.min(H - 16, Math.max(16, p.y));
-    const d = Math.hypot(e.clientX - r.left - px, e.clientY - r.top - py); if (d < bd) { bd = d; best = i; }
+    const d = Math.hypot(ex - px, ey - py); if (d < bd) { bd = d; best = i; }
   });
   return best;
 }
 const sheetOverlays = () => !matchMedia('(min-width: 900px)').matches;
+
+// Live view feedback: transform the already-rendered canvases on the GPU, re-render crisply when the motion stops.
+function showView() {
+  const D = mul(V, inv(Vr)), t = `matrix(${D.a},${D.b},${D.c},${D.d},${D.e},${D.f})`;
+  for (const n of names) cv[n].style.transform = t;
+  updateFitButton();
+}
+function settleSoon() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { setX(); rebuild(); }, 140); }
+function clampZoom(M, base) {
+  const z = zoomOf(M), lo = fitZoom() * .2, hi = fitZoom() * 24;
+  if (z >= lo && z <= hi) return M;
+  return base;
+}
+function snapRotation(M, cx, cy) {
+  const a = angleOf(M), q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+  if (Math.abs(a - q) > 4 * Math.PI / 180 || Math.abs(a - q) < 1e-9) return M;
+  return mul(about(cx, cy, 1, q - a), M);
+}
+function startGesture(kind, pointer) {
+  if (drag && drag.kind === 'draw') { studio.cancel(drag.id); drag = null; drawSel(); }   // never commit phantom ink
+  else if (drag) drag = null;
+  const pts = [...touches.values()];
+  gesture = { kind, pointer, V0: { ...V }, pts0: kind === 'pinch' ? pts.slice(0, 2).map((p) => ({ ...p })) : null, p0: null };
+  clearTimeout(idleTimer);
+}
+function updatePinch() {
+  const [p, q] = [...touches.values()], [p0, q0] = gesture.pts0;
+  const c0 = { x: (p0.x + q0.x) / 2, y: (p0.y + q0.y) / 2 }, c1 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  const k = Math.hypot(q.x - p.x, q.y - p.y) / Math.max(1, Math.hypot(q0.x - p0.x, q0.y - p0.y));
+  const rot = Math.atan2(q.y - p.y, q.x - p.x) - Math.atan2(q0.y - p0.y, q0.x - p0.x);
+  let M = mul({ a: 1, b: 0, c: 0, d: 1, e: c1.x - c0.x, f: c1.y - c0.y }, mul(about(c0.x, c0.y, k, rot), gesture.V0));
+  M = snapRotation(M, c1.x, c1.y);
+  V = clampZoom(M, V); ui.userView = true; showView();
+}
+function panBy(dx, dy) { V = { ...V, e: V.e + dx, f: V.f + dy }; ui.userView = true; showView(); }
+function zoomAt(cx, cy, k) { V = clampZoom(mul(about(cx, cy, k, 0), V), V); ui.userView = true; showView(); }
+function endGesture(rebuildNow = true) {
+  gesture = null;
+  if (rebuildNow) { setX(); rebuild(); }
+}
+function resetView() { if (drag) cancelDrag(); if (ui.edit) setEdit(false); ui.userView = false; computeView(); rebuild(); hint('View fitted to the page.'); }
+
 view.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'pen') penSeen = true;
+  if (e.pointerType === 'touch') {
+    const [x, y] = localXY(e); touches.set(e.pointerId, { x, y, x0: x, y0: y });
+    try { view.setPointerCapture(e.pointerId); } catch { /* already released */ }
+    if (touches.size === 1) { maxTouches = 1; tapStart = performance.now(); tapMoved = 0; }
+    maxTouches = Math.max(maxTouches, touches.size);
+    if (touches.size >= 2) { if (ui.sheet && sheetOverlays()) openSheet(null); startGesture('pinch'); return; }
+    if (penSeen && !ui.edit) { if (ui.sheet && sheetOverlays()) { openSheet(null); return; } startGesture('pan', e.pointerId); gesture.p0 = { x, y }; return; }
+  }
+  if (gesture) return;
+  if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && ui.spaceDown))) {
+    e.preventDefault(); const [x, y] = localXY(e); view.setPointerCapture(e.pointerId); startGesture('pan', e.pointerId); gesture.p0 = { x, y }; return;
+  }
   if (drag || (e.button !== undefined && e.button > 0)) return;
   if (ui.sheet && sheetOverlays()) { openSheet(null); return; }      // first tap closes the panel, like Procreate
-
   if (ui.edit) {
     const i = nearestVP(e); if (i < 0) return;
     ui.selectedVP = i; drag = { id: e.pointerId, kind: 'vp', index: i }; view.setPointerCapture(e.pointerId); renderGuides(); return;
@@ -228,13 +307,41 @@ view.addEventListener('pointerdown', (e) => {
   drag = { id: e.pointerId, kind: 'draw' }; view.setPointerCapture(e.pointerId); queueLive(); syncUI();
 });
 view.addEventListener('pointermove', (e) => {
+  if (touches.has(e.pointerId)) {
+    const [x, y] = localXY(e), old = touches.get(e.pointerId);
+    tapMoved = Math.max(tapMoved, Math.hypot(x - old.x0, y - old.y0));
+    touches.set(e.pointerId, { ...old, x, y });
+    if (gesture && gesture.kind === 'pinch') { if (touches.size >= 2) updatePinch(); return; }
+  }
+  if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) {
+    const [x, y] = localXY(e); panBy(x - gesture.p0.x, y - gesture.p0.y); gesture.p0 = { x, y }; return;
+  }
+  if (gesture) return;
   if (!drag || e.pointerId !== drag.id) return;
   if (drag.kind === 'vp') { if (studio.setVP(drag.index, toDoc(e))) { proj = studio.snapshot().project; renderGuides(); } return; }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   for (const ev of (evs.length ? evs : [e])) studio.sample(drag.id, { ...clampPage(toDoc(ev)), pressure: pressureOf(ev) });
   queueLive();
 });
+function touchUp(e, cancelled) {
+  if (!touches.has(e.pointerId)) return false;
+  touches.delete(e.pointerId);
+  if (gesture && gesture.kind === 'pinch') {
+    if (touches.size >= 2) { startGesture('pinch'); return true; }           // re-baseline with the remaining pair
+    if (touches.size === 0) {
+      const tap = !cancelled && performance.now() - tapStart < 300 && tapMoved < 12;
+      endGesture();
+      if (tap && maxTouches === 2 && studio.undo()) { changed(); hint('Undo (two-finger tap).'); }
+      else if (tap && maxTouches === 3 && studio.redo()) { changed(); hint('Redo (three-finger tap).'); }
+    }
+    return true;                                // remaining finger never starts drawing
+  }
+  if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) { endGesture(); return true; }
+  return false;
+}
 function finish(e) {
+  if (touchUp(e, false)) return;
+  if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) { endGesture(); return; }
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
@@ -245,10 +352,32 @@ function finish(e) {
   paintStroke(selCache.getContext('2d'), selected().strokes.at(-1), X);
   drawSel(); syncUI(); scheduleSave();
 }
+function cancelled(e) {
+  if (touchUp(e, true)) return;
+  if (gesture && gesture.pointer === e.pointerId) { endGesture(); return; }
+  if (drag && e.pointerId === drag.id) cancelDrag();
+}
 view.addEventListener('pointerup', finish);
-view.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) cancelDrag(); });
-view.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) cancelDrag(); });
+view.addEventListener('pointercancel', cancelled);
+view.addEventListener('lostpointercapture', (e) => { if (touches.has(e.pointerId) || (drag && e.pointerId === drag.id) || (gesture && gesture.pointer === e.pointerId)) cancelled(e); });
+
+// Trackpad and mouse: pinch (ctrl+wheel) zooms at the cursor, scroll pans. Space + drag or middle button pans.
+view.addEventListener('wheel', (e) => {
+  e.preventDefault(); if (drag) return;
+  const [x, y] = localXY(e), unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1;
+  if (e.ctrlKey || e.metaKey) zoomAt(x, y, Math.exp(-e.deltaY * unit * .0022));
+  else panBy(-(e.shiftKey ? e.deltaY : e.deltaX) * unit, -(e.shiftKey ? 0 : e.deltaY) * unit);
+  settleSoon();
+}, { passive: false });
+window.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === view) { ui.spaceDown = true; e.preventDefault(); } });
+window.addEventListener('keyup', (e) => { if (e.code === 'Space') ui.spaceDown = false; });
+
 view.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const zk = { '+': 1.25, '=': 1.25, '-': .8, '_': .8 }[e.key];
+  if (zk) { e.preventDefault(); zoomAt(W / 2, H / 2, zk); settleSoon(); return; }
+  if (e.key === '0') { e.preventDefault(); resetView(); return; }
+  if (e.key === '[' || e.key === ']') { e.preventDefault(); V = mul(about(W / 2, H / 2, 1, (e.key === ']' ? 15 : -15) * Math.PI / 180), V); ui.userView = true; showView(); settleSoon(); return; }
   if (!ui.edit) return;
   const g = proj.geometry;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.selectedVP = (ui.selectedVP + 1) % g.vps.length; renderGuides(); hint('Point ' + (ui.selectedVP + 1) + ' selected. Arrow keys move it.'); return; }
@@ -257,6 +386,12 @@ view.addEventListener('keydown', (e) => {
   const v = g.vps[ui.selectedVP];
   if (studio.setVP(ui.selectedVP, { x: v.x + d[0], y: v.y + d[1] })) { proj = studio.snapshot().project; computeView(); changed(); }
 });
+function updateFitButton() {
+  const b = $('fit'); if (!b) return;
+  const z = Math.round(zoomOf(V) / fitZoom() * 100), deg = Math.round(angleOf(V) * 180 / Math.PI);
+  b.hidden = !ui.userView || ui.edit;
+  $('fit-label').textContent = z + '%' + (deg ? ' · ' + deg + '°' : '');
+}
 
 // ---------- sheets ----------
 function openSheet(name) {
@@ -408,7 +543,7 @@ function drawBrushPreview() {
   for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push({ x: w * (.06 + .88 * u), y: h * (.5 + .3 * Math.sin(u * Math.PI * 2)), pressure: t === 'pencil' ? .5 + (Math.sin(u * Math.PI) - .5) * prefs.press / 100 : .5 }); }
   if (t === 'eraser') { g.fillStyle = 'rgba(46,50,56,.16)'; g.fillRect(0, 0, c.width, c.height); }
   const st = { tool: t === 'eraser' ? 'pen' : t, points: t === 'line' ? [pts[0], pts.at(-1)] : pts, style: { width: prefs.size[t], color: t === 'eraser' ? PAPER : prefs.color } };
-  paintStroke(g, st, { s, ox: 0, oy: 0, minW: X.minW });
+  paintStroke(g, st, affine(s, 0, 0, X.minW));
 }
 $('size').oninput = (e) => { const t = studio.snapshot().tool; prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
 $('size').onchange = writePrefs;
@@ -418,7 +553,11 @@ $('press').oninput = (e) => { prefs.press = +e.target.value; $('press-out').text
 $('press').onchange = writePrefs;
 
 // ---------- controls ----------
-function setEdit(on) { if (drag) cancelDrag(); ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[studio.snapshot().tool]); }
+function setEdit(on) {
+  if (drag) cancelDrag();
+  if (on && !ui.edit) ui.savedView = { V: { ...V }, user: ui.userView };
+  if (!on && ui.edit && ui.savedView) { V = ui.savedView.V; ui.userView = ui.savedView.user; ui.savedView = null; }
+  ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[studio.snapshot().tool]); }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
   if (drag) return; if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
@@ -433,6 +572,7 @@ for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('
   if (studio.setToggle(k, !proj[k])) { changed(); hint(k[0].toUpperCase() + k.slice(1) + (proj[k] ? ' on.' : ' off.')); }
 });
 $('edit').addEventListener('click', () => setEdit(!ui.edit));
+$('fit').addEventListener('click', resetView);
 $('undo').addEventListener('click', () => { if (studio.undo()) changed(); });
 $('redo').addEventListener('click', () => { if (studio.redo()) changed(); });
 window.addEventListener('keydown', (e) => {
@@ -486,7 +626,9 @@ if (!loaded.ok && loaded.reason !== 'missing') {
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
-if (!$('hint').textContent) hint(HINTS[studio.snapshot().tool]);
+if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.snapshot().tool] : 'Two fingers: zoom, move, rotate. Two-finger tap: undo.');
+if (!prefs.toured) { prefs.toured = true; writePrefs(); }
 if (new URLSearchParams(location.search).has('test')) {
-  window.__studio = { studio, X: () => ({ ...X }), T: () => ({ ...T }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE) };
+  window.__studio = { studio, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
+    toClient: (x, y) => { const r = view.getBoundingClientRect(), p = toScreen({ x, y }); return [r.left + p.x, r.top + p.y]; }, setView: (M) => { V = M; ui.userView = true; setX(); rebuild(); } };
 }

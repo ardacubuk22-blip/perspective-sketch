@@ -1,5 +1,6 @@
 // Studio renderer v0.3 (Claude, art direction). Pure canvas drawing; no app state.
-// All functions work in device pixels with a document->device transform X = {s, ox, oy}.
+// All functions work in device pixels with a document->device affine X = {a,b,c,d,e,f,s,minW}
+// (x' = a x + c y + e, y' = b x + d y + f; s = uniform scale). Rotation and zoom keep grain anchored to the paper.
 // Layers composite in isolation: each layer's ink and eraser commands are replayed into a transparent
 // scratch surface, then that surface is drawn once with the layer's opacity. Eraser never reaches other layers.
 
@@ -53,9 +54,10 @@ export function makeCanvas(w, h) {
 export function sizeCanvas(c, w, h) { if (c.width !== w) c.width = w; if (c.height !== h) c.height = h; }
 
 // ---------- paths ----------
+export const affine = (s, ox = 0, oy = 0, minW = 1) => ({ a: s, b: 0, c: 0, d: s, e: ox, f: oy, s, minW });
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, pressure: (a.pressure + b.pressure) / 2 });
 function smoothPath(c, pts, X) {
-  const P = (p) => [p.x * X.s + X.ox, p.y * X.s + X.oy];
+  const P = (p) => [X.a * p.x + X.c * p.y + X.e, X.b * p.x + X.d * p.y + X.f];
   c.beginPath(); c.moveTo(...P(pts[0]));
   if (pts.length === 2) { c.lineTo(...P(pts[1])); return; }
   for (let i = 1; i < pts.length - 1; i++) { const m = mid(pts[i], pts[i + 1]); c.quadraticCurveTo(...P(pts[i]), ...P(m)); }
@@ -63,7 +65,7 @@ function smoothPath(c, pts, X) {
 }
 function bounds(pts, X, pad) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of pts) { const x = p.x * X.s + X.ox, y = p.y * X.s + X.oy; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  for (const p of pts) { const x = X.a * p.x + X.c * p.y + X.e, y = X.b * p.x + X.d * p.y + X.f; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
   return { x: Math.floor(x0 - pad), y: Math.floor(y0 - pad), w: Math.ceil(x1 - x0 + 2 * pad) + 1, h: Math.ceil(y1 - y0 + 2 * pad) + 1 };
 }
 const widthOf = (st) => (st.style ? st.style.width : DEFAULT_WIDTH[st.tool] || 3);
@@ -85,7 +87,7 @@ function paintPencil(c, st, X) {
   s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, bw, bh);
   s.translate(-bx, -by);
   s.strokeStyle = '#000'; s.fillStyle = '#000'; s.lineCap = 'round'; s.lineJoin = 'round';
-  const P = (p) => [p.x * X.s + X.ox, p.y * X.s + X.oy];
+  const P = (p) => [X.a * p.x + X.c * p.y + X.e, X.b * p.x + X.d * p.y + X.f];
   // Each piece is a quadratic between midpoints, so curves stay smooth while width follows pressure.
   const pass = (wf) => {
     if (pts.length === 2) { s.lineWidth = wf(mid(pts[0], pts[1])); s.beginPath(); s.moveTo(...P(pts[0])); s.lineTo(...P(pts[1])); s.stroke(); return; }
@@ -106,7 +108,7 @@ function paintPencil(c, st, X) {
   // Grain: keep the stroke shape, take colour and alpha from the paper-anchored tile.
   s.globalCompositeOperation = 'source-in';
   const pat = grainPattern(s, st.style ? st.style.color : '#2E3238');
-  pat.setTransform(new DOMMatrix([X.s, 0, 0, X.s, X.ox, X.oy]));
+  pat.setTransform(new DOMMatrix([X.a, X.b, X.c, X.d, X.e, X.f]));
   s.fillStyle = pat; s.fillRect(bx, by, bw, bh);
   s.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = PENCIL_ALPHA * (st.alpha ?? 1);
@@ -128,7 +130,7 @@ export function paintStroke(c, st, X) {
   // Pen and ruler line: technical pen. Constant width (engineering line weight), crisp, fully opaque.
   c.strokeStyle = st.style ? st.style.color : '#1D2A3A';
   c.lineWidth = Math.max(widthOf(st) * X.s, X.minW);
-  if (st.tool === 'line') { c.lineCap = 'butt'; c.beginPath(); c.moveTo(pts[0].x * X.s + X.ox, pts[0].y * X.s + X.oy); c.lineTo(pts.at(-1).x * X.s + X.ox, pts.at(-1).y * X.s + X.oy); }
+  if (st.tool === 'line') { c.lineCap = 'butt'; const q0 = pts[0], q1 = pts.at(-1); c.beginPath(); c.moveTo(X.a * q0.x + X.c * q0.y + X.e, X.b * q0.x + X.d * q0.y + X.f); c.lineTo(X.a * q1.x + X.c * q1.y + X.e, X.b * q1.x + X.d * q1.y + X.f); }
   else smoothPath(c, pts, X);
   c.stroke(); c.restore();
 }
@@ -153,7 +155,7 @@ export function renderDocument(project, scale, page) {
   const w = Math.round(page.width * scale), h = Math.round(page.height * scale);
   const out = makeCanvas(w, h), oc = out.getContext('2d'), scratch = makeCanvas(w, h);
   oc.fillStyle = PAPER; oc.fillRect(0, 0, w, h);
-  compositeLayers(oc, project.layers, { s: scale, ox: 0, oy: 0, minW: 1 }, scratch);
+  compositeLayers(oc, project.layers, affine(scale), scratch);
   scratch.width = scratch.height = 1;     // release memory early
   return out;
 }

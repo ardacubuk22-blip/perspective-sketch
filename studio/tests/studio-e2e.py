@@ -22,8 +22,8 @@ async def run(p, w, h, touch):
     await pg.goto(BASE); await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(300)
     cdp = await ctx.new_cdp_session(pg) if touch else None
     async def geom():
-        T = await pg.evaluate('__studio.T()'); box = await pg.locator('#view').bounding_box()
-        return lambda x, y: (box['x'] + T['ox'] + x * T['s'], box['y'] + T['oy'] + y * T['s'])
+        M = await pg.evaluate('__studio.V()'); box = await pg.locator('#view').bounding_box()
+        return lambda x, y: (box['x'] + M['a'] * x + M['c'] * y + M['e'], box['y'] + M['b'] * x + M['d'] * y + M['f'])
     async def stroke(pts, steps=6, hold=None):
         S = await geom()
         seg = [S(*pts[0])]
@@ -139,6 +139,63 @@ async def run(p, w, h, touch):
         await sheet('color'); n0 = sum(len(l['strokes']) for l in (await saved())['layers'])
         await stroke([(300, 200), (500, 220)], 3)
         check(await pg.get_attribute('.bar [data-sheet=color]', 'aria-expanded') == 'false' and sum(len(l['strokes']) for l in (await saved())['layers']) == n0, f'{tag}: canvas tap closes panel without drawing')
+    # --- viewport: pinch zoom/rotate, pan, second-finger cancel, two-finger tap undo, wheel, keys
+    if touch:
+        nS = lambda: pg.evaluate('JSON.parse(localStorage.getItem("psst-project-v2")).layers.reduce((n,l)=>n+l.strokes.length,0)')
+        await pg.wait_for_timeout(650); n0 = await nS(); V0 = await pg.evaluate('__studio.V()')
+        exp0 = await pix(600, 700)
+        box = await pg.locator('#view').bounding_box(); cxp, cyp = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        async def two(seq):
+            for i, (a, b) in enumerate(seq):
+                typ = 'touchStart' if i == 0 else 'touchMove'
+                await cdp.send('Input.dispatchTouchEvent', {'type': typ, 'touchPoints': [{'x': a[0], 'y': a[1], 'id': 1}, {'x': b[0], 'y': b[1], 'id': 2}]})
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            await pg.wait_for_timeout(250)
+        # pinch out 2x while rotating 30 degrees about the centre
+        seq = []
+        for k in range(11):
+            t = k / 10; r = 40 + 40 * t; ang = math.radians(30 * t)
+            seq.append(((cxp - r * math.cos(ang), cyp - r * math.sin(ang)), (cxp + r * math.cos(ang), cyp + r * math.sin(ang))))
+        await two(seq)
+        V1 = await pg.evaluate('__studio.V()')
+        z = math.hypot(V1['a'], V1['b']) / math.hypot(V0['a'], V0['b']); rot = math.degrees(math.atan2(V1['b'], V1['a']) - math.atan2(V0['b'], V0['a']))
+        check(abs(z - 2) < .05 and abs(rot - 30) < 1, f'{tag}: pinch zooms 2x and rotates 30 deg (z {z:.2f}, {rot:.1f} deg)')
+        await pg.wait_for_timeout(650)
+        check(await nS() == n0, f'{tag}: pinch leaves no ink and does not change the drawing')
+        check(dist(await pix(600, 700), exp0) < 1, f'{tag}: export identical after zoom and rotation')
+        check(await pg.is_visible('#fit'), f'{tag}: fit button appears when the view changes')
+        # drawing in the rotated, zoomed view lands at the right document position
+        await tap('[data-tool=pen]'); await stroke([(560, 620), (640, 660)], 6); d = await saved()
+        q = d['layers'][[l['id'] for l in d['layers']].index(d['selectedLayerId'])]['strokes'][-1]['points']
+        check(abs(q[0]['x'] - 560) < 1.5 and abs(q[0]['y'] - 620) < 1.5 and abs(q[-1]['x'] - 640) < 1.5 and abs(q[-1]['y'] - 660) < 1.5, f'{tag}: stroke in rotated view maps to document exactly ({q[0]["x"]:.1f},{q[0]["y"]:.1f})')
+        n1 = await nS()
+        # second finger lands mid-stroke: the stroke is cancelled, never committed
+        S = await geom(); a = S(500, 500); bb = S(560, 540)
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': a[0], 'y': a[1], 'id': 1}]})
+        for k in range(1, 6): await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': a[0] + (bb[0] - a[0]) * k / 5, 'y': a[1] + (bb[1] - a[1]) * k / 5, 'id': 1}]})
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': bb[0], 'y': bb[1], 'id': 1}, {'x': bb[0] + 90, 'y': bb[1] + 40, 'id': 2}]})
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': bb[0] + 20, 'y': bb[1], 'id': 1}, {'x': bb[0] + 110, 'y': bb[1] + 40, 'id': 2}]})
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await pg.wait_for_timeout(700)
+        check(await nS() == n1, f'{tag}: second finger cancels uncommitted stroke (no phantom ink)')
+        # two-finger tap undoes the last stroke
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cxp - 30, 'y': cyp, 'id': 1}, {'x': cxp + 30, 'y': cyp, 'id': 2}]})
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await pg.wait_for_timeout(700)
+        check(await nS() == n1 - 1, f'{tag}: two-finger tap undoes')
+        # fit resets
+        await tap('#fit'); V2 = await pg.evaluate('__studio.V()')
+        check(abs(V2['b']) < 1e-9 and abs(V2['a'] - V0['a']) < 1e-6, f'{tag}: fit restores the page view')
+    else:
+        V0 = await pg.evaluate('__studio.V()'); S = await geom(); x, y = map(round, S(300, 400)); bx = await pg.locator('#view').bounding_box()
+        tx = ((V0['d'] * (x - bx['x'] - V0['e']) - V0['c'] * (y - bx['y'] - V0['f'])) / (V0['a'] * V0['d'] - V0['b'] * V0['c']))
+        await pg.mouse.move(x, y)
+        for _ in range(5): await pg.mouse.wheel(0, -60) if False else await pg.evaluate('([x,y])=>document.getElementById("view").dispatchEvent(new WheelEvent("wheel",{clientX:x,clientY:y,deltaY:-80,ctrlKey:true,bubbles:true,cancelable:true}))', [x, y])
+        await pg.wait_for_timeout(250); V1 = await pg.evaluate('__studio.V()')
+        doc = ((V1['d'] * (x - (await pg.locator('#view').bounding_box())['x'] - V1['e']) - V1['c'] * (y - (await pg.locator('#view').bounding_box())['y'] - V1['f'])) / (V1['a'] * V1['d'] - V1['b'] * V1['c']))
+        check(V1['a'] > V0['a'] * 1.5 and abs(doc - tx) < .05, f'{tag}: ctrl+wheel zooms about the cursor (doc x {doc:.2f})')
+        await pg.locator('#view').focus(); await pg.keyboard.press(']'); await pg.wait_for_timeout(250)
+        V2 = await pg.evaluate('__studio.V()'); check(abs(math.degrees(math.atan2(V2['b'], V2['a'])) - 15) < .01, f'{tag}: ] rotates 15 deg')
+        await pg.keyboard.press('0'); V3 = await pg.evaluate('__studio.V()')
+        check(abs(V3['b']) < 1e-9 and abs(V3['a'] - V0['a']) < 1e-6, f'{tag}: 0 fits the page')
     # --- exports
     await sheet('file')
     for btn, size in [('#export-1', (1200, 1600)), ('#export-2', (2400, 3200))]:
