@@ -34,4 +34,6 @@ jobs:
           path: |
             /tmp/dog-blockout-*.png
             /tmp/dog-model-*.png
+            /tmp/dog-side-*.png
+            /tmp/dog-front-*.png
           if-no-files-found: warn
