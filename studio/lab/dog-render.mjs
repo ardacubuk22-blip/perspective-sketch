@@ -1,0 +1,63 @@
+// Dependency-free WebGL mannequin renderer. Orthographic camera, depth-tested meshes and ID picking.
+import {worldParts} from './dog-blockout.mjs';
+const matVec=(m,v)=>m.map(row=>row.reduce((s,x,i)=>s+x*v[i],0));
+const norm=v=>{const l=Math.hypot(...v);return l>1e-12?v.map(x=>x/l):[0,1,0]};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+export function primitive(shape){
+ const out=[];
+ const tri=(a,b,c)=>{const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])out.push({v,n});};
+ if(shape==='box'){
+  for(const axis of [0,1,2])for(const sign of [-1,1]){
+   const a=(axis+1)%3,b=(axis+2)%3,points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>{const p=[0,0,0];p[axis]=sign;p[a]=x;p[b]=y;return p;});
+   if(sign<0)points.reverse();tri(points[0],points[1],points[2]);tri(points[0],points[2],points[3]);
+  }
+ }else if(shape==='ellipsoid'){
+  const point=(i,j)=>{const t=i*Math.PI/12,p=j*Math.PI/12;return [Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];};
+  for(let i=0;i<12;i++)for(let j=0;j<24;j++){const a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
+   // Normals from unit sphere, not degenerate pole triangles.
+   for(const v of [a,b,c,a,c,d])out.push({v,n:v});
+  }
+ }else throw Error('Unknown primitive');
+ return out;
+}
+const meshes={box:primitive('box'),ellipsoid:primitive('ellipsoid')};
+export function meshDog(d){
+ const data=[],parts=worldParts(d),bounds=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
+ for(let i=0;i<parts.length;i++){
+  const p=parts[i];const color=[1,3,5].map(k=>parseInt(p.color.slice(k,k+2),16)/255);
+  for(const {v,n} of meshes[p.shape]){
+   const pos=matVec(p.matrix,v.map((x,j)=>x*p.size[j])).map((x,j)=>x+p.center[j]),normal=norm(matVec(p.matrix,n.map((x,j)=>x/p.size[j])));
+   pos.forEach((x,j)=>{bounds[0][j]=Math.min(bounds[0][j],x);bounds[1][j]=Math.max(bounds[1][j],x);});
+   data.push(...pos,...normal,...color,i+1);
+  }
+ }
+ return {data:new Float32Array(data),ids:parts.map(p=>p.id),center:bounds[0].map((x,j)=>(x+bounds[1][j])/2),radius:Math.max(.1,Math.hypot(...sub(bounds[1],bounds[0]))/2)};
+}
+export function cameraBasis(yaw,pitch){const c=Math.cos,s=Math.sin;return [[c(yaw),0,s(yaw)],[-s(yaw)*s(pitch),c(pitch),c(yaw)*s(pitch)],[-s(yaw)*c(pitch),-s(pitch),c(yaw)*c(pitch)]];}
+export function createDogRenderer(canvas){
+ const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});
+ if(!gl)throw Error('WebGL is unavailable. Try a WebGL-enabled browser.');
+ const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
+ const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth;varying vec3 color;varying float part;void main(){vec3 p=pos-center;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,-dot(p,forward)*depth,1.0);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));color=col*light;part=id;}`);
+ const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;varying float part;uniform float selected,picking;void main(){if(picking>0.5){gl_FragColor=vec4(part/255.,0.,0.,1.);return;}vec3 c=color;if(abs(part-selected)<.1)c=mix(c,vec3(.18,.67,.62),.43);gl_FragColor=vec4(c,1.);}`);
+ const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+ const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ for(const [name,n,offset] of [['pos',3,0],['nor',3,12],['col',3,24],['id',1,36]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}
+ const u=Object.fromEntries(['center','right','up','forward','scale','depth','selected','picking'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ let mesh=null,last=null;
+ function setModel(d){mesh=meshDog(d);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
+ function draw(view,selected,picking=false){
+  if(!mesh||gl.isContextLost())return;last={view:{...view},selected};
+  const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  const [r,a,f]=cameraBasis(view.yaw,view.pitch),s=.88/mesh.radius,aspect=w/h;
+  gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);gl.disable(gl.BLEND);gl.clearColor(...(picking?[0,0,0,1]:[.94,.93,.90,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3fv(u.center,mesh.center);gl.uniform3fv(u.right,r);gl.uniform3fv(u.up,a);gl.uniform3fv(u.forward,f);
+  gl.uniform2f(u.scale,s/Math.max(1,aspect),s*Math.min(1,aspect));gl.uniform1f(u.depth,.95/mesh.radius);
+  gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
+ }
+ function pick(x,y){if(!last||!mesh||gl.isContextLost())return null;const {view,selected}=last,r=canvas.getBoundingClientRect();if(x<r.left||x>=r.right||y<r.top||y>=r.bottom)return null;
+  draw(view,selected,true);const p=new Uint8Array(4);gl.readPixels(Math.min(canvas.width-1,Math.floor((x-r.left)/r.width*canvas.width)),Math.min(canvas.height-1,Math.floor((r.bottom-y)/r.height*canvas.height)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);draw(view,selected);return mesh.ids[p[0]-1]||null;}
+ return {setModel,draw,pick};
+}
