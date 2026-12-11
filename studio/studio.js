@@ -3,6 +3,8 @@
 import { LINE_ROLES } from './line-roles.mjs';
 import { guideLines } from './studio-geometry.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
+import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
+import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs';
 
 const PAGE = { width: 1200, height: 1600 };
@@ -35,14 +37,20 @@ const HINTS = {
 };
 
 // ---------- preferences (tool settings, not artwork) ----------
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH }, color: '#2E3238', recent: [], stab: 30, press: 70, toured: false }, readPrefs());
+const IDENTITY = [[0, 0], [1, 1]];
+const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
+const prefs = Object.assign({ size: { ...DEFAULT_WIDTH }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
   if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH }; for (const k in DEFAULT_WIDTH) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= 60) out.size[k] = p.size[k]; }
   if (hex(p.color)) out.color = p.color.toUpperCase();
   if (Array.isArray(p.recent)) out.recent = p.recent.filter(hex).slice(0, 8);
-  for (const k of ['stab', 'press']) if (Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100) out[k] = p[k];
+  if (Number.isFinite(p.stab) && p.stab >= 0 && p.stab <= 100) out.stab = p.stab;
+  if (validatePressureCurve(p.curve)) out.curve = p.curve;
+  for (const k of ['fingerDraw', 'penPolicySet', 'snapAngle']) if (typeof p[k] === 'boolean') out[k] = p[k];
+  if (['line', 'rect', 'ellipse', 'circle', 'box'].includes(p.shape)) out.shape = p.shape;
+  if (Number.isFinite(p.boxDepth) && p.boxDepth >= 5 && p.boxDepth <= 60) out.boxDepth = p.boxDepth;
   if (p.toured === true) out.toured = true;
   return out;
 }
@@ -89,7 +97,7 @@ const CORNERS = [[0, 0], [PAGE.width, 0], [PAGE.width, PAGE.height], [0, PAGE.he
 
 function resize() {
   if (drag) cancelDrag();
-  if (gesture) endGesture(false);
+  gesture = null; if (touches.size) suppressTouches = true; if (tap) tap.eligible = false;
   const keep = ui.userView && !ui.edit ? apply(inv(V), W / 2, H / 2) : null;   // keep the same spot centred
   const r = view.getBoundingClientRect();
   W = Math.max(1, r.width); H = Math.max(1, r.height);
@@ -128,6 +136,15 @@ function renderStack(which) {
   const list = which === 'below' ? proj.layers.slice(0, i) : proj.layers.slice(i + 1);
   c.save(); clipPage(c); compositeLayers(c, list, X, scratch); c.restore();
 }
+// Incremental preview: keep the filtered points in the UI, truncate at replaceFrom, append the delta.
+const live = { token: null, cursor: 0, points: [] };
+function livePreview() {
+  const r = studio.previewSince(live.cursor, live.token);
+  if (!r) { live.token = null; live.cursor = 0; live.points = []; return null; }
+  if (r.token !== live.token) { live.token = r.token; live.points = []; }
+  live.points.length = r.replaceFrom; for (const q of r.points) live.points.push(q); live.cursor = r.count;
+  return { tool: r.tool, style: r.style, points: live.points, assisted: r.assisted, family: r.family };
+}
 function renderSelCache() { renderLayer(selCache.getContext('2d'), selected(), X); }
 function drawSel() {
   const l = selected(), c = cx.sel;
@@ -135,9 +152,11 @@ function drawSel() {
   cv.sel.style.display = l.visible ? '' : 'none';
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.sel.width, cv.sel.height);
   c.save(); clipPage(c); c.drawImage(selCache, 0, 0);
-  const a = studio.active();
+  const a = livePreview();
   if (a) paintStroke(c, a, X);       // eraser preview erases only this layer's copy
+  if (shapeDraft) for (const e of shapeDraft.edges) paintStroke(c, { tool: 'pen', points: e, style: shapeDraft.style }, X);
   c.restore();
+  if (shapeDraft && !shapeDraft.ok) { c.save(); c.setLineDash([6 * dpr, 5 * dpr]); c.strokeStyle = '#B3261E'; c.lineWidth = 1.5 * dpr; for (const e of shapeDraft.edges) { c.beginPath(); e.forEach((p, i) => { const q = apply(X, p.x, p.y); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); c.stroke(); } c.restore(); }
   if (a && a.tool === 'line' && a.assisted) {
     const q = toScreen(a.points[1]); c.fillStyle = FAMILY[a.family] || C.horizon;
     c.beginPath(); c.arc(q.x * dpr, q.y * dpr, 4.5 * dpr, 0, Math.PI * 2); c.fill();
@@ -184,12 +203,13 @@ const queueLive = () => { if (!liveQueued) { liveQueued = true; requestAnimation
 
 // ---------- UI sync ----------
 function syncUI() {
-  const sn = studio.snapshot(), tool = sn.tool;
+  const tool = studio.tool();
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!ui.edit && b.dataset.tool === tool));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
   $('edit').setAttribute('aria-pressed', String(ui.edit));
-  $('undo').disabled = !sn.canUndo; $('redo').disabled = !sn.canRedo;
+  $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
+  $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
   $('color-chip').style.background = prefs.color;
   view.classList.toggle('edit', ui.edit);
   applyStyle();
@@ -197,7 +217,7 @@ function syncUI() {
   if (ui.sheet === 'brush') renderBrushPanel();
 }
 function applyStyle() {
-  const t = studio.snapshot().tool;
+  const t = studio.tool();
   studio.setStyle({ width: prefs.size[t], color: t === 'eraser' ? '#000000' : prefs.color });
   const smooth = (t === 'pencil' || t === 'pen') ? prefs.stab / 100 : 0;
   studio.setSmoothing(smooth, smooth);
@@ -217,17 +237,24 @@ function scheduleSave() {
 function changed() { rebuild(); scheduleSave(); }
 
 // ---------- input ----------
-// Policy: one finger / pen / mouse draws. A second finger cancels the uncommitted stroke and starts
-// pinch-zoom, pan and rotate about the fingers' centre. Two-finger tap undoes, three-finger tap redoes.
-// After a stylus is seen, a single finger pans instead of drawing (palm and finger never leave ink).
+// Policy (explicit, user-configurable in Brush > "Draw with finger"):
+// - Pen and mouse always draw. A finger draws only when "Draw with finger" is on; otherwise one finger pans.
+// - When a stylus is first used, "Draw with finger" is switched off once and the user is told; they can switch it back.
+// - While a pen stroke is in progress, every touch is ignored (palm), never cancelling the pen.
+// - A second finger cancels an uncommitted *finger* stroke, then pinch/pan/rotate about the fingers' centre.
+// - Two-finger tap = undo, three-finger tap = redo: only for a quick tap (all fingers down within 160 ms,
+//   up within 300 ms, < 12 px movement) with no cancelled contact and no preceding finger stroke.
+const capture = (e) => { try { view.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } };
 const touches = new Map();
-let gesture = null, penSeen = false, maxTouches = 0, tapStart = 0, tapMoved = 0;
-function cancelDrag() { if (!drag) return; if (drag.kind === 'draw') studio.cancel(drag.id); drag = null; drawSel(); syncUI(); }
-function pressureOf(e) {
-  if (e.pointerType !== 'pen' || !Number.isFinite(e.pressure) || e.pressure <= 0) return .5;   // pen-up zero is not a taper
-  const k = prefs.press / 100;
-  return Math.min(1, Math.max(0, .5 + (e.pressure - .5) * k));
+let gesture = null, tap = null, suppressTouches = false;
+function cancelDrag() {
+  if (!drag) return;
+  if (drag.kind === 'draw') studio.cancel(drag.id);
+  if (drag.kind === 'vp' && drag.orig) studio.setVP(drag.index, drag.orig);   // roll back a half-moved point
+  if (drag.kind === 'shape') shapeDraft = null;
+  drag = null; proj = studio.snapshot().project; renderGuides(); drawSel(); syncUI();
 }
+const rawPressure = (e, last) => (e.pointerType === 'pen' && Number.isFinite(e.pressure) && e.pressure > 0 ? Math.min(1, e.pressure) : e.pointerType === 'pen' ? last : .5);
 function nearestVP(e) {
   const [ex, ey] = localXY(e); let best = -1, bd = HIT;
   proj.geometry.vps.forEach((v, i) => {
@@ -238,104 +265,130 @@ function nearestVP(e) {
 }
 const sheetOverlays = () => !matchMedia('(min-width: 900px)').matches;
 
-// Live view feedback: transform the already-rendered canvases on the GPU, re-render crisply when the motion stops.
+// Live view feedback: transform the rendered canvases on the GPU, re-render crisply when motion stops.
 function showView() {
   const D = mul(V, inv(Vr)), t = `matrix(${D.a},${D.b},${D.c},${D.d},${D.e},${D.f})`;
   for (const n of names) cv[n].style.transform = t;
   updateFitButton();
 }
-function settleSoon() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { setX(); rebuild(); }, 140); }
-function clampZoom(M, base) {
-  const z = zoomOf(M), lo = fitZoom() * .2, hi = fitZoom() * 24;
-  if (z >= lo && z <= hi) return M;
-  return base;
+function settleNow() { clearTimeout(idleTimer); if (V !== Vr) { setX(); rebuild(); } }
+function settleSoon() { clearTimeout(idleTimer); idleTimer = setTimeout(settleNow, 140); }
+const zoomLimits = () => [fitZoom() * .2, fitZoom() * 24];
+// Clamp the scale factor about the focal point, so pan and rotation keep working at the limits.
+function clampScale(z0, k) { const [lo, hi] = zoomLimits(); return Math.min(hi, Math.max(lo, z0 * k)) / z0; }
+const SNAP_IN = 4 * Math.PI / 180, SNAP_OUT = 7 * Math.PI / 180;
+function snapRotation(M, cx, cy, state) {
+  const a = angleOf(M), q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2), off = a - q;
+  if (state.snapped !== null && Math.abs(a - state.snapped) > Math.PI) state.snapped = null;
+  const target = state.snapped !== null && Math.abs(angleOf(mul(about(0, 0, 1, -state.snapped), M))) <= SNAP_OUT ? state.snapped
+    : Math.abs(off) <= SNAP_IN ? q : null;
+  state.snapped = target;
+  if (target === null) return M;
+  return mul(about(cx, cy, 1, target - a), M);
 }
-function snapRotation(M, cx, cy) {
-  const a = angleOf(M), q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
-  if (Math.abs(a - q) > 4 * Math.PI / 180 || Math.abs(a - q) < 1e-9) return M;
-  return mul(about(cx, cy, 1, q - a), M);
-}
-function startGesture(kind, pointer) {
-  if (drag && drag.kind === 'draw') { studio.cancel(drag.id); drag = null; drawSel(); }   // never commit phantom ink
-  else if (drag) drag = null;
-  const pts = [...touches.values()];
-  gesture = { kind, pointer, V0: { ...V }, pts0: kind === 'pinch' ? pts.slice(0, 2).map((p) => ({ ...p })) : null, p0: null };
+function startPinch() {
+  if (drag && drag.kind === 'draw') { studio.cancel(drag.id); drag = null; drawSel(); }  // never commit phantom ink (tap rules use time + movement)
+  else if (drag) cancelDrag();
+  const [p, q] = [...touches.values()];
+  gesture = { kind: 'pinch', V0: { ...V }, p0: { ...p }, q0: { ...q }, d0: Math.hypot(q.x - p.x, q.y - p.y), snap: { snapped: null } };
   clearTimeout(idleTimer);
 }
 function updatePinch() {
-  const [p, q] = [...touches.values()], [p0, q0] = gesture.pts0;
+  const [p, q] = [...touches.values()], { p0, q0, d0 } = gesture;
   const c0 = { x: (p0.x + q0.x) / 2, y: (p0.y + q0.y) / 2 }, c1 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-  const k = Math.hypot(q.x - p.x, q.y - p.y) / Math.max(1, Math.hypot(q0.x - p0.x, q0.y - p0.y));
-  const rot = Math.atan2(q.y - p.y, q.x - p.x) - Math.atan2(q0.y - p0.y, q0.x - p0.x);
-  let M = mul({ a: 1, b: 0, c: 0, d: 1, e: c1.x - c0.x, f: c1.y - c0.y }, mul(about(c0.x, c0.y, k, rot), gesture.V0));
-  M = snapRotation(M, c1.x, c1.y);
-  V = clampZoom(M, V); ui.userView = true; showView();
+  const usable = d0 >= 10;                                   // fingers almost on top of each other: pan only
+  const k = usable ? clampScale(zoomOf(gesture.V0), Math.hypot(q.x - p.x, q.y - p.y) / d0) : 1;
+  const rot = usable ? Math.atan2(q.y - p.y, q.x - p.x) - Math.atan2(q0.y - p0.y, q0.x - p0.x) : 0;
+  const M = mul({ a: 1, b: 0, c: 0, d: 1, e: c1.x - c0.x, f: c1.y - c0.y }, mul(about(c0.x, c0.y, k, rot), gesture.V0));
+  V = snapRotation(M, c1.x, c1.y, gesture.snap); ui.userView = true; showView();
 }
+function startPan(pointer, x, y) { gesture = { kind: 'pan', pointer, last: { x, y } }; clearTimeout(idleTimer); }
 function panBy(dx, dy) { V = { ...V, e: V.e + dx, f: V.f + dy }; ui.userView = true; showView(); }
-function zoomAt(cx, cy, k) { V = clampZoom(mul(about(cx, cy, k, 0), V), V); ui.userView = true; showView(); }
-function endGesture(rebuildNow = true) {
-  gesture = null;
-  if (rebuildNow) { setX(); rebuild(); }
-}
+function zoomAt(cx, cy, k) { k = clampScale(zoomOf(V), k); V = mul(about(cx, cy, k, 0), V); ui.userView = true; showView(); }
+function endGesture() { gesture = null; settleNow(); }
+function abortTouches() { if (gesture && gesture.kind === 'pinch') gesture = null; if (touches.size) suppressTouches = true; if (tap) tap.eligible = false; settleNow(); }
 function resetView() { if (drag) cancelDrag(); if (ui.edit) setEdit(false); ui.userView = false; computeView(); rebuild(); hint('View fitted to the page.'); }
+const penDrawing = () => drag && drag.pointerType === 'pen';
 
 view.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'pen') penSeen = true;
+  if (e.pointerType === 'pen' && !prefs.penPolicySet) {
+    prefs.penPolicySet = true; prefs.fingerDraw = false; writePrefs();
+    hint('Stylus detected: the pen draws, one finger moves the page. Change it in Brush.');
+  }
   if (e.pointerType === 'touch') {
     const [x, y] = localXY(e); touches.set(e.pointerId, { x, y, x0: x, y0: y });
-    try { view.setPointerCapture(e.pointerId); } catch { /* already released */ }
-    if (touches.size === 1) { maxTouches = 1; tapStart = performance.now(); tapMoved = 0; }
-    maxTouches = Math.max(maxTouches, touches.size);
-    if (touches.size >= 2) { if (ui.sheet && sheetOverlays()) openSheet(null); startGesture('pinch'); return; }
-    if (penSeen && !ui.edit) { if (ui.sheet && sheetOverlays()) { openSheet(null); return; } startGesture('pan', e.pointerId); gesture.p0 = { x, y }; return; }
+    capture(e)
+    if (suppressTouches || penDrawing()) return;            // palm on screen while the pen draws
+    const now = performance.now();
+    if (touches.size === 1) tap = { start: now, max: 1, moved: 0, eligible: true };
+    else if (tap) { tap.max = Math.max(tap.max, touches.size); if (now - tap.start > 160 || tap.moved > 12) tap.eligible = false; }
+    if (touches.size >= 2) { if (ui.sheet && sheetOverlays()) openSheet(null); startPinch(); return; }
+    if (!prefs.fingerDraw && !ui.edit) { if (ui.sheet && sheetOverlays()) { openSheet(null); return; } startPan(e.pointerId, x, y); return; }
   }
   if (gesture) return;
   if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && ui.spaceDown))) {
-    e.preventDefault(); const [x, y] = localXY(e); view.setPointerCapture(e.pointerId); startGesture('pan', e.pointerId); gesture.p0 = { x, y }; return;
+    e.preventDefault(); const [x, y] = localXY(e); capture(e); startPan(e.pointerId, x, y); return;
   }
   if (drag || (e.button !== undefined && e.button > 0)) return;
   if (ui.sheet && sheetOverlays()) { openSheet(null); return; }      // first tap closes the panel, like Procreate
+  settleNow();                                                         // never draw over a stale, transformed buffer
   if (ui.edit) {
     const i = nearestVP(e); if (i < 0) return;
-    ui.selectedVP = i; drag = { id: e.pointerId, kind: 'vp', index: i }; view.setPointerCapture(e.pointerId); renderGuides(); return;
+    ui.selectedVP = i; drag = { id: e.pointerId, kind: 'vp', index: i, orig: { ...proj.geometry.vps[i] }, pointerType: e.pointerType };
+    capture(e); renderGuides(); return;
   }
   const p = toDoc(e); if (!onPage(p)) return;
   const l = selected();
   if (!l.visible || l.locked) { hint(l.locked ? 'This layer is locked. Unlock it in Layers to draw.' : 'This layer is hidden. Show it in Layers to draw.'); return; }
+  const tool = studio.tool();
+  if (tool === 'line' && (prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist))) {
+    drag = { id: e.pointerId, kind: 'shape', start: p, pointerType: e.pointerType }; capture(e);
+    updateShape(p); return;
+  }
   applyStyle();
-  if (!studio.begin(e.pointerId, { ...p, pressure: pressureOf(e) })) { hint('This drawing has reached its size limit. Save a project file.'); return; }
-  drag = { id: e.pointerId, kind: 'draw' }; view.setPointerCapture(e.pointerId); queueLive(); syncUI();
+  studio.setPressureCurve(e.pointerType === 'pen' && tool === 'pencil' ? prefs.curve : IDENTITY);   // no fake pressure for mouse/finger
+  const pr = rawPressure(e, .5);
+  if (!studio.begin(e.pointerId, { ...p, pressure: pr }, { cssPerDoc: zoomOf(V), timeMs: e.timeStamp })) { hint('This drawing has reached its size limit. Save a project file.'); return; }
+  drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: pr }; capture(e); queueLive(); syncUI();
 });
 view.addEventListener('pointermove', (e) => {
   if (touches.has(e.pointerId)) {
-    const [x, y] = localXY(e), old = touches.get(e.pointerId);
-    tapMoved = Math.max(tapMoved, Math.hypot(x - old.x0, y - old.y0));
-    touches.set(e.pointerId, { ...old, x, y });
+    const [x, y] = localXY(e), t = touches.get(e.pointerId);
+    touches.set(e.pointerId, { ...t, x, y });
+    if (tap) tap.moved = Math.max(tap.moved, Math.hypot(x - t.x0, y - t.y0));
+    if (suppressTouches || (penDrawing() && !(drag && drag.id === e.pointerId))) return;
     if (gesture && gesture.kind === 'pinch') { if (touches.size >= 2) updatePinch(); return; }
   }
   if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) {
-    const [x, y] = localXY(e); panBy(x - gesture.p0.x, y - gesture.p0.y); gesture.p0 = { x, y }; return;
+    const [x, y] = localXY(e); panBy(x - gesture.last.x, y - gesture.last.y); gesture.last = { x, y }; return;
   }
-  if (gesture) return;
-  if (!drag || e.pointerId !== drag.id) return;
+  if (gesture || !drag || e.pointerId !== drag.id) return;
   if (drag.kind === 'vp') { if (studio.setVP(drag.index, toDoc(e))) { proj = studio.snapshot().project; renderGuides(); } return; }
+  if (drag.kind === 'shape') { updateShape(toDoc(e)); return; }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-  for (const ev of (evs.length ? evs : [e])) studio.sample(drag.id, { ...clampPage(toDoc(ev)), pressure: pressureOf(ev) });
+  for (const ev of (evs.length ? evs : [e])) {
+    const pr = rawPressure(ev, drag.lastPressure); drag.lastPressure = pr;
+    studio.sample(drag.id, { ...clampPage(toDoc(ev)), pressure: pr }, { timeMs: ev.timeStamp });
+  }
   queueLive();
 });
 function touchUp(e, cancelled) {
   if (!touches.has(e.pointerId)) return false;
   touches.delete(e.pointerId);
+  if (cancelled && tap) tap.eligible = false;                // a cancelled contact latches for the whole gesture
+  if (suppressTouches) { if (!touches.size) suppressTouches = false; return !(drag && drag.id === e.pointerId); }
+  if (penDrawing() && !(drag && drag.id === e.pointerId)) return true;
   if (gesture && gesture.kind === 'pinch') {
-    if (touches.size >= 2) { startGesture('pinch'); return true; }           // re-baseline with the remaining pair
+    if (touches.size >= 2) { startPinch(); return true; }    // re-baseline with the remaining pair
     if (touches.size === 0) {
-      const tap = !cancelled && performance.now() - tapStart < 300 && tapMoved < 12;
-      endGesture();
-      if (tap && maxTouches === 2 && studio.undo()) { changed(); hint('Undo (two-finger tap).'); }
-      else if (tap && maxTouches === 3 && studio.redo()) { changed(); hint('Redo (three-finger tap).'); }
+      const t = tap; tap = null; endGesture();
+      const quick = t && t.eligible && !cancelled && performance.now() - t.start < 300 && t.moved < 12;
+      if (quick && t.max === 2 && studio.undo()) { changed(); hint('Undo (two-finger tap).'); }
+      else if (quick && t.max === 3 && studio.redo()) { changed(); hint('Redo (three-finger tap).'); }
     }
-    return true;                                // remaining finger never starts drawing
+    return true;                                              // the remaining finger never starts drawing
   }
+  if (!touches.size) tap = null;
   if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) { endGesture(); return true; }
   return false;
 }
@@ -345,7 +398,8 @@ function finish(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
-  const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: pressureOf(e) });
+  if (d.kind === 'shape') { commitShapeDraft(); return; }
+  const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: rawPressure(e, d.lastPressure) }, { timeMs: e.timeStamp });
   if (!ok) { drawSel(); syncUI(); return; }
   // Incremental: only the new stroke is painted into the selected layer cache.
   proj = studio.snapshot().project;
@@ -359,7 +413,8 @@ function cancelled(e) {
 }
 view.addEventListener('pointerup', finish);
 view.addEventListener('pointercancel', cancelled);
-view.addEventListener('lostpointercapture', (e) => { if (touches.has(e.pointerId) || (drag && e.pointerId === drag.id) || (gesture && gesture.pointer === e.pointerId)) cancelled(e); });
+view.addEventListener('lostpointercapture', (e) => { if ((touches.has(e.pointerId) && !(drag && drag.id !== e.pointerId && penDrawing())) || (drag && e.pointerId === drag.id) || (gesture && gesture.pointer === e.pointerId)) cancelled(e); });
+window.addEventListener('blur', () => { if (drag) cancelDrag(); if (gesture) endGesture(); abortTouches(); });
 
 // Trackpad and mouse: pinch (ctrl+wheel) zooms at the cursor, scroll pans. Space + drag or middle button pans.
 view.addEventListener('wheel', (e) => {
@@ -371,9 +426,8 @@ view.addEventListener('wheel', (e) => {
 }, { passive: false });
 window.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === view) { ui.spaceDown = true; e.preventDefault(); } });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') ui.spaceDown = false; });
-
 view.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || drag) return;    // never change the view under an active stroke
   const zk = { '+': 1.25, '=': 1.25, '-': .8, '_': .8 }[e.key];
   if (zk) { e.preventDefault(); zoomAt(W / 2, H / 2, zk); settleSoon(); return; }
   if (e.key === '0') { e.preventDefault(); resetView(); return; }
@@ -391,6 +445,60 @@ function updateFitButton() {
   const z = Math.round(zoomOf(V) / fitZoom() * 100), deg = Math.round(angleOf(V) * 180 / Math.PI);
   b.hidden = !ui.userView || ui.edit;
   $('fit-label').textContent = z + '%' + (deg ? ' · ' + deg + '°' : '');
+}
+
+// ---------- precision shapes (ChatGPT studio-precision.mjs + atomic commitShape) ----------
+// Shapes commit as one undo step through the engine. Corners are separate edges so the pen never rounds them.
+let shapeDraft = null;
+const SHAPE_HINTS = {
+  line: 'Ruler: drag. Angle snap 15° is on (Brush).', rect: 'Rectangle: drag corner to corner.', ellipse: 'Ellipse: drag across its bounds.',
+  circle: 'Circle: drag from the centre outwards.', box: 'Box: drag from the front bottom corner — up for height, sideways for width.',
+};
+function boxEdges(a, b) {
+  const g = proj.geometry; if (g.mode > 3) return null;
+  const depthF = prefs.boxDepth / 100, w = (f) => { f = Math.min(.66, Math.max(.01, f)); return f / (1 - f); };
+  const anchor = { x: a.x, y: Math.max(a.y, b.y) }, h = Math.abs(b.y - a.y);
+  let x, y, z;
+  if (g.mode === 1) {
+    anchor.x = Math.min(a.x, b.x);
+    x = Math.max(.002, Math.abs(b.x - a.x) / g.width); y = Math.max(.002, h / g.height); z = w(depthF);
+  } else {
+    y = g.mode === 2 ? Math.max(.002, h / g.height) : w(h / Math.max(1, Math.abs(g.vps[2].y - anchor.y)));
+    const [v1, v2] = g.vps, dx = b.x - a.x;
+    const toward = (vp) => w(Math.abs(dx) / Math.max(1, Math.abs(vp.x - anchor.x)));
+    if ((dx >= 0) === (v2.x >= anchor.x)) { z = toward(v2); x = w(depthF); } else { x = toward(v1); z = w(depthF); }
+  }
+  if (![x, y, z].every((v) => v > 0 && v <= 2)) return null;
+  const box = perspectiveBox(g, anchor, { x, y, z });
+  return box ? box.edges.map((e) => e.points) : null;
+}
+function shapeEdges(a, b) {
+  switch (prefs.shape) {
+    case 'line': { const r = rulerLine(a, b, { angleStepDeg: 15 }); return r ? [r.points] : null; }
+    case 'rect': { const pts = rectangle({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, Math.abs(b.x - a.x), Math.abs(b.y - a.y)); return pts.length ? [0, 1, 2, 3].map((i) => [pts[i], pts[i + 1]]) : null; }
+    case 'ellipse': { const pts = ellipse({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 144); return pts.length ? [pts] : null; }
+    case 'circle': { const pts = circle(a, Math.hypot(b.x - a.x, b.y - a.y), 144); return pts.length ? [pts] : null; }
+    case 'box': return boxEdges(a, b);
+  }
+  return null;
+}
+function updateShape(p) {
+  const a = drag.start, edges = shapeEdges(a, p) || [];
+  const ok = edges.length > 0 && edges.every((e) => e.every(onPage));
+  shapeDraft = { edges, ok, style: { width: prefs.size.line, color: prefs.color } };
+  const m = measureLine(a, p);
+  hint(!edges.length ? 'Drag further to make the shape.' : !ok ? 'Part of the shape is off the page. It will not be drawn.' :
+    prefs.shape === 'line' ? `Length ${Math.round(edges[0][0] && measureLine(edges[0][0], edges[0][1]).documentLength)} · ${Math.round(measureLine(edges[0][0], edges[0][1]).angleDeg)}°` : SHAPE_HINTS[prefs.shape] + (m ? ` (${Math.round(m.documentLength)})` : ''));
+  queueLive();
+}
+function commitShapeDraft() {
+  const d = shapeDraft; shapeDraft = null;
+  if (!d || !d.edges.length) { drawSel(); return; }
+  if (!d.ok) { drawSel(); hint('Nothing drawn: the shape went off the page.'); return; }
+  const kind = { line: 'ruler', rect: 'rectangle', ellipse: 'ellipse', circle: 'circle', box: 'cuboid' }[prefs.shape];
+  const r = studio.commitShape({ kind, layerId: studio.selectedId(), edges: d.edges, style: d.style, geometryRevision: studio.geometryRevision(), tool: 'pen' });
+  if (!r.ok) { drawSel(); hint('Shape not drawn (' + r.reason + ').'); return; }
+  changed(); hint(prefs.shape === 'box' ? 'Box drawn as 12 edges. One undo removes it.' : 'Shape drawn. One undo removes it.');
 }
 
 // ---------- sheets ----------
@@ -470,7 +578,7 @@ function setColor(hex, keepHue) {
   const h = rgb2hsv(...hex2rgb(prefs.color)); if (keepHue !== undefined && h[1] === 0) h[0] = keepHue; hsv = h;
   prefs.recent = [prefs.color, ...prefs.recent.filter((c) => c !== prefs.color)].slice(0, 8);
   writePrefs();
-  if (studio.snapshot().tool === 'eraser') studio.setTool('pencil');
+  if (studio.tool() === 'eraser') studio.setTool('pencil');
   syncUI(); if (ui.sheet === 'color') renderColorPanel();
 }
 function previewColor() { prefs.color = rgb2hex(...hsv2rgb(...hsv)); $('hex').value = prefs.color; $('color-now').style.background = prefs.color; $('color-chip').style.background = prefs.color; drawSV(); }
@@ -518,46 +626,87 @@ function renderColorPanel() {
 
 // ---------- brush ----------
 function renderBrushPanel() {
-  const t = studio.snapshot().tool;
-  $('brush-title').textContent = TOOL_NAMES[t];
+  const t = studio.tool();
+  $('brush-title').textContent = t === 'line' ? 'Ruler and shapes' : TOOL_NAMES[t];
   $('size').value = prefs.size[t]; $('size-out').textContent = prefs.size[t];
   $('stab').value = prefs.stab; $('stab-out').textContent = prefs.stab + '%';
-  $('press').value = prefs.press; $('press-out').textContent = prefs.press + '%';
   $('f-stab').style.display = t === 'pencil' || t === 'pen' ? '' : 'none';
-  $('f-press').style.display = t === 'pencil' ? '' : 'none';
+  $('f-curve').hidden = t !== 'pencil';
+  $('f-shapes').hidden = t !== 'line';
+  for (const b of document.querySelectorAll('[data-shape]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.shape === prefs.shape));
+    b.disabled = b.dataset.shape === 'box' && proj.geometry.mode > 3;
+  }
+  $('snap-angle').setAttribute('aria-pressed', String(prefs.snapAngle));
+  $('f-depth').hidden = prefs.shape !== 'box' || t !== 'line';
+  $('depth').value = prefs.boxDepth; $('depth-out').textContent = prefs.boxDepth + '%';
+  $('finger-draw').setAttribute('aria-pressed', String(prefs.fingerDraw));
+  for (const b of document.querySelectorAll('[data-curve]')) b.setAttribute('aria-pressed', String(JSON.stringify(CURVES[b.dataset.curve]) === JSON.stringify(prefs.curve)));
   $('brush-note').textContent = {
-    pencil: 'Graphite with paper grain. With a stylus, pressure changes width and density. Stabiliser steadies shaky hands.',
+    pencil: 'Graphite with paper grain. With a stylus, the curve sets how pressure becomes width and darkness. Mouse and finger draw at even pressure.',
     pen: 'Technical pen: one even line weight, like a fineliner. Pressure is ignored on purpose.',
-    line: 'Ruler line with square ends. Turn on Assist to follow the perspective.',
+    line: prefs.shape === 'line' ? 'Straight line. Assist follows the perspective; with Assist off, angle snap locks to 15° steps.' : 'Each shape is one undo step. Corners stay sharp.',
     eraser: 'Erases only the selected layer.',
   }[t];
-  drawBrushPreview();
+  drawBrushPreview(); drawCurve();
 }
 function drawBrushPreview() {
   const c = $('brush-preview'), r = c.getBoundingClientRect(), d = dpr; if (!r.width) return;
   c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
-  const g = c.getContext('2d'), t = studio.snapshot().tool;
+  const g = c.getContext('2d'), t = studio.tool();
   g.fillStyle = PAPER; g.fillRect(0, 0, c.width, c.height);
-  // Preview at the true on-page scale, so the size you see is the size you draw.
+  // Preview at the true on-page scale, so the size you see is the size you draw. Pencil shows a stylus pressure ramp.
   const s = X.s, w = c.width / s, h = c.height / s, pts = [];
-  for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push({ x: w * (.06 + .88 * u), y: h * (.5 + .3 * Math.sin(u * Math.PI * 2)), pressure: t === 'pencil' ? .5 + (Math.sin(u * Math.PI) - .5) * prefs.press / 100 : .5 }); }
+  for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push({ x: w * (.06 + .88 * u), y: h * (.5 + .3 * Math.sin(u * Math.PI * 2)), pressure: t === 'pencil' ? mapPressure(Math.sin(u * Math.PI), prefs.curve) : .5 }); }
   if (t === 'eraser') { g.fillStyle = 'rgba(46,50,56,.16)'; g.fillRect(0, 0, c.width, c.height); }
   const st = { tool: t === 'eraser' ? 'pen' : t, points: t === 'line' ? [pts[0], pts.at(-1)] : pts, style: { width: prefs.size[t], color: t === 'eraser' ? PAPER : prefs.color } };
   paintStroke(g, st, affine(s, 0, 0, X.minW));
 }
-$('size').oninput = (e) => { const t = studio.snapshot().tool; prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
+// Pressure curve: endpoints pinned, one draggable middle point; presets; keyboard arrows move the point.
+function curveMid() { return prefs.curve.length === 3 ? prefs.curve[1] : [.5, .5]; }
+function drawCurve() {
+  const c = $('curve'); if ($('f-curve').hidden) return;
+  const r = c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); if (!r.width) return;
+  c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
+  const g = c.getContext('2d'), w = c.width, h = c.height, m = 10 * d, P = (x, y) => [m + x * (w - 2 * m), h - m - y * (h - 2 * m)];
+  g.fillStyle = '#FBFAF6'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(29,42,58,.15)'; g.lineWidth = d; g.beginPath(); g.moveTo(...P(0, 0)); g.lineTo(...P(1, 1)); g.stroke();
+  g.strokeStyle = '#1D2A3A'; g.lineWidth = 2 * d; g.beginPath();
+  for (let i = 0; i <= 40; i++) { const x = i / 40, q = P(x, mapPressure(x, prefs.curve)); i ? g.lineTo(...q) : g.moveTo(...q); }
+  g.stroke();
+  const [mx, my] = curveMid(); g.fillStyle = '#fff'; g.strokeStyle = '#1D2A3A'; g.beginPath(); g.arc(...P(mx, my), 7 * d, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#58616D'; g.font = `${11 * d}px system-ui`; g.fillText('light', m, h - 2 * d); g.textAlign = 'right'; g.fillText('firm', w - m, h - 2 * d);
+}
+function setCurve(c) { if (!validatePressureCurve(c)) return; prefs.curve = c; writePrefs(); renderBrushPanel(); }
+{
+  const c = $('curve'); let on = false;
+  const pick = (e) => { const r = c.getBoundingClientRect(), m = 10; const x = Math.min(.95, Math.max(.05, (e.clientX - r.left - m) / (r.width - 2 * m))), y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top - m) / (r.height - 2 * m))); prefs.curve = [[0, 0], [x, y], [1, 1]]; drawCurve(); drawBrushPreview(); };
+  c.addEventListener('pointerdown', (e) => { on = true; c.setPointerCapture(e.pointerId); pick(e); });
+  c.addEventListener('pointermove', (e) => { if (on) pick(e); });
+  c.addEventListener('pointerup', () => { if (on) { on = false; setCurve(prefs.curve); } });
+  c.addEventListener('pointercancel', () => { on = false; });
+  c.addEventListener('keydown', (e) => {
+    const [x, y] = curveMid(), d = { ArrowUp: [0, .05], ArrowDown: [0, -.05], ArrowLeft: [-.05, 0], ArrowRight: [.05, 0] }[e.key]; if (!d) return;
+    e.preventDefault(); setCurve([[0, 0], [Math.min(.95, Math.max(.05, x + d[0])), Math.min(1, Math.max(0, y + d[1]))], [1, 1]]);
+  });
+  for (const b of document.querySelectorAll('[data-curve]')) b.onclick = () => setCurve(CURVES[b.dataset.curve].map((q) => q.slice()));
+}
+for (const b of document.querySelectorAll('[data-shape]')) b.onclick = () => { prefs.shape = b.dataset.shape; writePrefs(); syncUI(); hint(SHAPE_HINTS[prefs.shape]); };
+$('snap-angle').onclick = () => { prefs.snapAngle = !prefs.snapAngle; writePrefs(); renderBrushPanel(); };
+$('finger-draw').onclick = () => { prefs.fingerDraw = !prefs.fingerDraw; prefs.penPolicySet = true; writePrefs(); renderBrushPanel(); hint(prefs.fingerDraw ? 'Finger draws. Two fingers move the page.' : 'Finger moves the page. Draw with the pen.'); };
+$('depth').oninput = (e) => { prefs.boxDepth = +e.target.value; $('depth-out').textContent = e.target.value + '%'; };
+$('depth').onchange = writePrefs;
+$('size').oninput = (e) => { const t = studio.tool(); prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
 $('size').onchange = writePrefs;
 $('stab').oninput = (e) => { prefs.stab = +e.target.value; $('stab-out').textContent = e.target.value + '%'; applyStyle(); };
 $('stab').onchange = writePrefs;
-$('press').oninput = (e) => { prefs.press = +e.target.value; $('press-out').textContent = e.target.value + '%'; drawBrushPreview(); };
-$('press').onchange = writePrefs;
 
 // ---------- controls ----------
 function setEdit(on) {
   if (drag) cancelDrag();
   if (on && !ui.edit) ui.savedView = { V: { ...V }, user: ui.userView };
   if (!on && ui.edit && ui.savedView) { V = ui.savedView.V; ui.userView = ui.savedView.user; ui.savedView = null; }
-  ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[studio.snapshot().tool]); }
+  ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[studio.tool()]); }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
   if (drag) return; if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
@@ -626,9 +775,12 @@ if (!loaded.ok && loaded.reason !== 'missing') {
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
-if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.snapshot().tool] : 'Two fingers: zoom, move, rotate. Two-finger tap: undo.');
+if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Two fingers: zoom, move, rotate. Two-finger tap: undo.');
 if (!prefs.toured) { prefs.toured = true; writePrefs(); }
 if (new URLSearchParams(location.search).has('test')) {
   window.__studio = { studio, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
-    toClient: (x, y) => { const r = view.getBoundingClientRect(), p = toScreen({ x, y }); return [r.left + p.x, r.top + p.y]; }, setView: (M) => { V = M; ui.userView = true; setX(); rebuild(); } };
+    screenPixels: () => ['below', 'sel', 'above'].map((n) => { const c = cv[n], d = cx[n].getImageData(0, 0, c.width, c.height).data; let h1 = 0, h2 = 0, nz = 0; for (let i = 0; i < d.length; i++) { h1 = (h1 + d[i] * (i % 9973 + 1)) % 2147483647; if (d[i]) nz++; } return [h1, nz, d.length]; }),
+    screenDiff: () => { const snap = ['below', 'sel', 'above'].map((n) => cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data.slice()); rebuild(); let max = 0, count = 0; ['below', 'sel', 'above'].forEach((n, k) => { const d = cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data, o = snap[k]; for (let i = 0; i < d.length; i++) { const df = Math.abs(d[i] - o[i]); if (df > max) max = df; if (df > 2) count++; } }); return { max, count }; },
+    exportHash: (scale) => { const c = renderDocument(studio.snapshot().project, scale, PAGE), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + d[i]) | 0; return h; },
+    prefs, toClient: (x, y) => { const r = view.getBoundingClientRect(), p = toScreen({ x, y }); return [r.left + p.x, r.top + p.y]; }, setView: (M) => { V = M; ui.userView = true; setX(); rebuild(); } };
 }
