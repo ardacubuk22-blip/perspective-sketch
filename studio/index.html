@@ -76,6 +76,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 .home{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;color:var(--ink)}
 .home:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7A4A12;background:#F6E7CF;border:1px solid #E5C995;border-radius:999px;padding:2px 8px;margin-left:4px;vertical-align:2px}
+.app[hidden]{display:none!important}
 .gate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--stage);padding:24px}
 .gate div{max-width:22rem;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(20,25,30,.12)}
 .gate h1{font-size:20px;margin:0 0 8px}.gate p{color:var(--muted);margin:0 0 16px}
@@ -207,15 +208,28 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   </div>
 </div>
 <script>
-// Child mode stays unchanged: the main app keeps its own state in ps-proto-v1 (read only here, never written).
-try { const s = JSON.parse(localStorage.getItem('ps-proto-v1') || 'null'); if (s && s.mode === 'kid') document.documentElement.dataset.kid = '1'; } catch (e) { /* unreadable: treat as adult, write nothing */ }
+// Do not read or write main-app state except for this read-only mode check.
+// Fresh visitors may try the free preview; unknown/corrupt mode is not silently adult.
+try {
+  const raw = localStorage.getItem('ps-proto-v1');
+  if (raw !== null) {
+    const s = JSON.parse(raw);
+    if (!s || typeof s !== 'object' || Array.isArray(s)) document.documentElement.dataset.gate = 'unknown';
+    else if (s.mode === 'kid') document.documentElement.dataset.gate = 'kid';
+    else if (s.mode !== 'adult' && s.mode !== null && s.mode !== undefined) document.documentElement.dataset.gate = 'unknown';
+  }
+} catch (_) { document.documentElement.dataset.gate = 'unknown'; }
 </script>
 <script type="module">
-if (document.documentElement.dataset.kid) {
-  const g = document.createElement('section'); g.className = 'gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-labelledby', 'gate-h');
-  g.innerHTML = '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>';
-  document.body.append(g);
-} else { import('./studio.js'); }
+if (document.documentElement.dataset.gate) {
+  const app = document.querySelector('.app');
+  app.hidden = true; app.inert = true; app.setAttribute('aria-hidden', 'true');
+  const g = document.createElement('main'); g.className = 'gate'; g.setAttribute('aria-labelledby', 'gate-h');
+  g.innerHTML = document.documentElement.dataset.gate === 'kid'
+    ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
+    : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
+  document.body.append(g); g.querySelector('a').focus();
+} else { import('./studio.js').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>
