@@ -53,9 +53,7 @@
         '<span class="v2-hero-cap"><small>START DRAWING</small><b>First Stroke</b></span>'+
         '<span class="v2-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>'+
       '</a>'+
-      '<a class="v2-next v2-studio-preview" style="text-decoration:none;box-sizing:border-box;min-height:44px" href="https://ardacubuk22-blip.github.io/perspective-sketch-beta/v2/studio/" aria-label="Open the free experimental drawing Studio">'+
-        '<small>NEW · FREE TEST PREVIEW</small><b>Perspective Studio</b><span>Try pencils, layers, perspective guides, zoom and rotation. Draw and tell us what you think. →</span>'+
-      '</a>'+
+      '<a class="v2-studio-preview" style="display:inline-flex;align-items:center;justify-self:start;min-height:44px;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px" href="https://ardacubuk22-blip.github.io/perspective-sketch-beta/v2/studio/">Perspective Studio (Beta)</a>'+
       '<div class="v2-grid">'+
         tile({title:'Draw along',sub:'Step by step',img:'free/img/kitchen-sketch.jpg',data:{act:'tab',tab:'draw'}})+
         tile({title:'Find the point',sub:'Game',svg:artPlay,data:{act:'vpstart'}})+
