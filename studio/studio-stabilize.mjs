@@ -14,3 +14,25 @@ export function stabilize(points,amount=0,pressureAmount=0){
  const last=points.at(-1);out.at(-1).x=last.x;out.at(-1).y=last.y;
  return out;
 }
+
+// v0.4: append-only causal filter; max lag is in CSS pixels, never device pixels.
+export function validatePressureCurve(curve){
+ return Array.isArray(curve)&&curve.length>=2&&curve.length<=16&&curve.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&(!i||(p[0]>curve[i-1][0]&&p[1]>=curve[i-1][1])))&&curve[0][0]===0&&curve[0][1]===0&&curve.at(-1)[0]===1&&curve.at(-1)[1]===1;
+}
+export function mapPressure(p,curve){
+ for(let i=1;i<curve.length;i++){const [x,y]=curve[i], [a,b]=curve[i-1];if(p<=x)return b+(y-b)*(p-a)/(x-a);}
+ return 1;
+}
+export function createIncrementalFilter({amount=0,pressureAmount=0,cssPerDoc=1,curve=[[0,0],[1,1]]}={}){
+ if(![amount,pressureAmount].every(v=>Number.isFinite(v)&&v>=0&&v<=1)||!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||!validatePressureCurve(curve))throw new RangeError('invalid filter');
+ const c=curve.map(p=>p.slice()), points=[];let rawLast=null;
+ function append(p){
+  const prev=points.at(-1),pressure=mapPressure(p.pressure,c);
+  const d=prev?Math.hypot(p.x-prev.x,p.y-prev.y):0;
+  const k=d?Math.min(12*amount/cssPerDoc,d*amount*.65)/d:0;
+  const q=Object.freeze({x:p.x+(prev?prev.x-p.x:0)*k,y:p.y+(prev?prev.y-p.y:0)*k,pressure:prev?pressure+(prev.pressure-pressure)*pressureAmount*.65:pressure});
+  points.push(q);rawLast={x:p.x,y:p.y};return q;
+ }
+ function finalize(){const out=points.slice();if(out.length){out[out.length-1]={...out.at(-1),...rawLast};}return out;}
+ return {append,finalize,count:()=>points.length,since:(n=0)=>points.slice(n)};
+}
