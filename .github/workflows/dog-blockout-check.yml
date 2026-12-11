@@ -1,7 +1,7 @@
 name: Dog blockout verification
 on:
   push:
-    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4, chatgpt-dog-direct-v5, chatgpt-dog-brush-v6, chatgpt-object-builder-v7]
+    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4, chatgpt-dog-direct-v5, chatgpt-dog-brush-v6, chatgpt-object-builder-v7, chatgpt-universal-studio-v8]
 permissions:
   contents: read
 jobs:
@@ -41,4 +41,5 @@ jobs:
             /tmp/dog-direct-*.png
             /tmp/dog-brush-*.png
             /tmp/object-builder-*.png
+            /tmp/universal-studio-*.png
           if-no-files-found: warn
