@@ -77,6 +77,7 @@ export function createLayerStudio({width=1200,height=1600}={}){
    core=replacement;layers=result;selected=sel;seq=next;past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
   }catch{return fail('storage-or-parse-error');}
  }
- return {snapshot,begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ // active(): cheap, non-cloning view of the in-progress stroke for per-frame preview (Claude; ChatGPT to review).
+ return {snapshot,active:activeStroke,selectedId:()=>selected,begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>core.setMode(m),setVP:(i,p)=>core.setVP(i,p)};
 }

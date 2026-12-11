@@ -1,0 +1,159 @@
+// Studio renderer v0.3 (Claude, art direction). Pure canvas drawing; no app state.
+// All functions work in device pixels with a document->device transform X = {s, ox, oy}.
+// Layers composite in isolation: each layer's ink and eraser commands are replayed into a transparent
+// scratch surface, then that surface is drawn once with the layer's opacity. Eraser never reaches other layers.
+
+export const PAPER = '#F7F4EC';
+export const DEFAULT_WIDTH = { pencil: 4, pen: 3, line: 3, eraser: 30 };
+const PENCIL_ALPHA = 0.86;           // graphite never reaches full ink density
+const GRAIN_TILE = 128;             // document units per grain tile (grain belongs to the paper, not the screen)
+
+// ---------- deterministic graphite grain ----------
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let grainAlpha = null;
+function grain() {
+  if (grainAlpha) return grainAlpha;
+  const n = GRAIN_TILE, r = rng(20261211), a = new Float32Array(n * n);
+  // Two octaves of tileable value noise for paper tooth, plus sparse bright pits where graphite skips.
+  const octave = (cell, amp) => {
+    const g = n / cell, v = Array.from({ length: g * g }, r);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const gx = x / cell, gy = y / cell, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+      const at = (i, j) => v[((j % g) * g) + (i % g)];
+      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx, bot = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx;
+      a[y * n + x] += (top + (bot - top) * sy) * amp;
+    }
+  };
+  // Fine paper tooth: small cells dominate, so the grain reads as graphite, not as blotches.
+  octave(4, .42); octave(2, .33); octave(1, .25);
+  for (let i = 0; i < a.length; i++) {
+    let v = .2 + .95 * a[i];                         // mean ~.68: paper shows through between tooth peaks
+    if (r() < .012) v *= .45;                        // rare single-unit pits
+    a[i] = Math.max(.12, Math.min(1, v));
+  }
+  return (grainAlpha = a);
+}
+const patternCache = new Map();
+function grainPattern(ctx, color) {
+  let p = patternCache.get(color);
+  if (p) return p;
+  const n = GRAIN_TILE, cv = makeCanvas(n, n), c = cv.getContext('2d'), img = c.createImageData(n, n), g = grain();
+  const rr = parseInt(color.slice(1, 3), 16), gg = parseInt(color.slice(3, 5), 16), bb = parseInt(color.slice(5, 7), 16);
+  for (let i = 0; i < n * n; i++) { img.data[i * 4] = rr; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = bb; img.data[i * 4 + 3] = Math.round(g[i] * 255); }
+  c.putImageData(img, 0, 0);
+  p = ctx.createPattern(cv, 'repeat'); patternCache.set(color, p);
+  return p;
+}
+
+export function makeCanvas(w, h) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(Math.max(1, w), Math.max(1, h)) : Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
+  return c;
+}
+export function sizeCanvas(c, w, h) { if (c.width !== w) c.width = w; if (c.height !== h) c.height = h; }
+
+// ---------- paths ----------
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, pressure: (a.pressure + b.pressure) / 2 });
+function smoothPath(c, pts, X) {
+  const P = (p) => [p.x * X.s + X.ox, p.y * X.s + X.oy];
+  c.beginPath(); c.moveTo(...P(pts[0]));
+  if (pts.length === 2) { c.lineTo(...P(pts[1])); return; }
+  for (let i = 1; i < pts.length - 1; i++) { const m = mid(pts[i], pts[i + 1]); c.quadraticCurveTo(...P(pts[i]), ...P(m)); }
+  c.lineTo(...P(pts.at(-1)));
+}
+function bounds(pts, X, pad) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { const x = p.x * X.s + X.ox, y = p.y * X.s + X.oy; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  return { x: Math.floor(x0 - pad), y: Math.floor(y0 - pad), w: Math.ceil(x1 - x0 + 2 * pad) + 1, h: Math.ceil(y1 - y0 + 2 * pad) + 1 };
+}
+const widthOf = (st) => (st.style ? st.style.width : DEFAULT_WIDTH[st.tool] || 3);
+
+// Pencil: opaque shape with pressure-driven width on a small scratch, then masked by paper-anchored grain.
+const pencilScratch = { cv: null };
+function paintPencil(c, st, X) {
+  const pts = st.points, base = Math.max(widthOf(st) * X.s, X.minW);
+  const wAt = (p) => Math.max(X.minW, base * (.55 + .9 * p.pressure));
+  const b = bounds(pts, X, base * 1.5 + 2);
+  const cw = c.canvas.width, ch = c.canvas.height;
+  // Clip the scratch box to the target so huge off-page strokes never allocate huge buffers.
+  const bx = Math.max(0, b.x), by = Math.max(0, b.y), bw = Math.min(cw, b.x + b.w) - bx, bh = Math.min(ch, b.y + b.h) - by;
+  if (bw <= 0 || bh <= 0) return;
+  if (!pencilScratch.cv) pencilScratch.cv = makeCanvas(bw, bh);
+  const S = pencilScratch.cv;
+  if (S.width < bw || S.height < bh) { S.width = Math.max(S.width, bw); S.height = Math.max(S.height, bh); }
+  const s = S.getContext('2d');
+  s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, bw, bh);
+  s.translate(-bx, -by);
+  s.strokeStyle = '#000'; s.fillStyle = '#000'; s.lineCap = 'round'; s.lineJoin = 'round';
+  const P = (p) => [p.x * X.s + X.ox, p.y * X.s + X.oy];
+  // Each piece is a quadratic between midpoints, so curves stay smooth while width follows pressure.
+  const pass = (wf) => {
+    if (pts.length === 2) { s.lineWidth = wf(mid(pts[0], pts[1])); s.beginPath(); s.moveTo(...P(pts[0])); s.lineTo(...P(pts[1])); s.stroke(); return; }
+    let from = pts[0];
+    for (let i = 1; i < pts.length; i++) {
+      const to = i === pts.length - 1 ? pts[i] : mid(pts[i], pts[i + 1]);
+      s.lineWidth = wf(pts[i]); s.beginPath(); s.moveTo(...P(from));
+      if (i === pts.length - 1) s.lineTo(...P(to)); else s.quadraticCurveTo(...P(pts[i]), ...P(to));
+      s.stroke(); from = to;
+    }
+  };
+  // Coverage map: the whole shape at partial cover (the grain then breaks up the edge),
+  // then a dense core whose width grows with pressure. Opaque passes, so joints never double up.
+  pass(wAt);
+  s.globalCompositeOperation = 'destination-out'; s.globalAlpha = .55; s.fillRect(bx, by, bw, bh);
+  s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
+  pass((p) => Math.max(X.minW * .8, wAt(p) * (.25 + .55 * p.pressure)));
+  // Grain: keep the stroke shape, take colour and alpha from the paper-anchored tile.
+  s.globalCompositeOperation = 'source-in';
+  const pat = grainPattern(s, st.style ? st.style.color : '#2E3238');
+  pat.setTransform(new DOMMatrix([X.s, 0, 0, X.s, X.ox, X.oy]));
+  s.fillStyle = pat; s.fillRect(bx, by, bw, bh);
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = PENCIL_ALPHA * (st.alpha ?? 1);
+  c.drawImage(S, 0, 0, bw, bh, bx, by, bw, bh);
+  c.globalAlpha = 1;
+}
+
+export function paintStroke(c, st, X) {
+  const pts = st.points;
+  if (!pts || pts.length < 2) return;
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (st.tool === 'pencil') { paintPencil(c, st, X); c.restore(); return; }
+  if (st.tool === 'eraser') {
+    c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000';
+    c.lineWidth = Math.max(widthOf(st) * X.s, X.minW);
+    smoothPath(c, pts, X); c.stroke(); c.restore(); return;
+  }
+  // Pen and ruler line: technical pen. Constant width (engineering line weight), crisp, fully opaque.
+  c.strokeStyle = st.style ? st.style.color : '#1D2A3A';
+  c.lineWidth = Math.max(widthOf(st) * X.s, X.minW);
+  if (st.tool === 'line') { c.lineCap = 'butt'; c.beginPath(); c.moveTo(pts[0].x * X.s + X.ox, pts[0].y * X.s + X.oy); c.lineTo(pts.at(-1).x * X.s + X.ox, pts.at(-1).y * X.s + X.oy); }
+  else smoothPath(c, pts, X);
+  c.stroke(); c.restore();
+}
+
+// Replay one layer into a transparent context (no opacity applied here).
+export function renderLayer(ctx, layer, X, extra) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  for (const st of layer.strokes) paintStroke(ctx, st, X);
+  if (extra) paintStroke(ctx, extra, X);
+}
+// Composite layers bottom-to-top into target with each layer's own opacity, using one reusable scratch.
+export function compositeLayers(target, layers, X, scratch) {
+  const sc = scratch.getContext('2d');
+  for (const l of layers) {
+    if (!l.visible || !l.strokes.length) continue;
+    renderLayer(sc, l, X);
+    target.globalAlpha = l.opacity; target.drawImage(scratch, 0, 0); target.globalAlpha = 1;
+  }
+}
+// Full document export, same replay path as the screen. scale 1 = 1200x1600.
+export function renderDocument(project, scale, page) {
+  const w = Math.round(page.width * scale), h = Math.round(page.height * scale);
+  const out = makeCanvas(w, h), oc = out.getContext('2d'), scratch = makeCanvas(w, h);
+  oc.fillStyle = PAPER; oc.fillRect(0, 0, w, h);
+  compositeLayers(oc, project.layers, { s: scale, ox: 0, oy: 0, minW: 1 }, scratch);
+  scratch.width = scratch.height = 1;     // release memory early
+  return out;
+}
