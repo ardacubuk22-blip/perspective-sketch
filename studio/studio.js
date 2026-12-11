@@ -948,6 +948,36 @@ $('new-project').onclick=()=>{
   const title=$('project-name').value.trim()||'Drawing '+new Date().toLocaleString();
   switchLibrary(null,createLayerStudio({...size,largeProject:true}),title);
 };
+// Read-only handoff: capture a sketch snapshot and send only a thumbnail + SHA-256 reference.
+const boxDialog=$('box-dialog'),boxFrame=$('box-frame');
+let boxReference=null,boxLaunch=0;
+function leaveBox(){
+ if(boxDialog.open&&!confirm('Return to the drawing? Save the 3D file first if you want to keep the model.'))return;
+ boxLaunch++;boxReference=null;boxFrame.removeAttribute('src');boxDialog.close();view.focus();
+}
+$('box-close').onclick=leaveBox;
+boxDialog.addEventListener('cancel',e=>{e.preventDefault();leaveBox();});
+window.addEventListener('message',e=>{
+ if(boxDialog.open&&boxReference&&e.origin===location.origin&&e.source===boxFrame.contentWindow&&e.data?.type==='psst-box-ready')
+  boxFrame.contentWindow.postMessage(boxReference,location.origin);
+});
+$('convert-3d').onclick=async()=>{
+ if(libraryBusy||drag||studio.snapshot().active||boxDialog.open)return;
+ const p=studio.snapshot().project;
+ if(!p.layers.some(l=>l.visible&&l.opacity>0&&l.strokes.some(s=>s.tool!=='eraser'))){hint('Draw a box or sketch before creating its 3D reference.');return;}
+ const launch=++boxLaunch;
+ boxReference=null;boxDialog.showModal();
+ try{
+  if(!globalThis.crypto?.subtle)throw Error('A secure browser origin is required for the sketch reference.');
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(p)))),b=>b.toString(16).padStart(2,'0')).join('');
+  if(launch!==boxLaunch||!boxDialog.open)return;
+  const size={width:p.width,height:p.height},c=renderDocument(p,Math.min(1,320/Math.max(p.width,p.height)),size);
+  const preview=c.toDataURL('image/png');c.width=c.height=1;
+  boxReference={type:'psst-sketch-reference',source:{kind:'studio-sketch',digest,title:(activeRecord?.title||'Current drawing').slice(0,80),...size},preview};
+  boxFrame.src='lab/index.html';
+ }catch(e){if(launch===boxLaunch){boxReference=null;boxDialog.close();hint('3D reference unavailable: '+e.message);}}
+};
+
 // Bounded, read-only visual gallery. Only committed snapshots are previewed.
 let galleryEpoch=0,galleryRows=[],galleryPage=0;
 const PAGE_CARDS=8,thumbCache=new Map();
