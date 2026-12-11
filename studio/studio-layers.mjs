@@ -71,9 +71,9 @@ export function createLayerStudio({width=1200,height=1600}={}){
  function redo(){if(activeId!==null||!future.length)return false;past.push(current());({layers,selected}=future.pop());dirty=true;return true;}
  function save(storage){
   if(activeId!==null)return {ok:false,reason:'active-stroke'};if(blocked)return {ok:false,reason:'unreadable-storage'};
-  try{const project=snapshot().project,raw=JSON.stringify(project);if(raw.length>MAX_BYTES||layers.flatMap(l=>l.strokes).reduce((n,s)=>n+s.raw.length+s.points.length,0)>100000)return {ok:false,reason:'size-limit'};
+  try{const project=snapshot().project,raw=JSON.stringify(project),all=layers.flatMap(l=>l.strokes),points=all.reduce((n,s)=>n+s.raw.length+s.points.length,0),usage=Math.max(raw.length/MAX_BYTES,points/100000,all.length/2000);if(usage>1)return {ok:false,reason:'size-limit'};
   storage.setItem(STORAGE_KEY,raw);dirty=false; // clear core dirty without writing v1 to real storage
-  core.save({setItem(){}});return {ok:true};}catch{return {ok:false,reason:'storage-unavailable'};}
+  core.save({setItem(){}});return {ok:true,usage};}catch{return {ok:false,reason:'storage-unavailable'};}
  }
  function load(storage){
   if(activeId!==null)return {ok:false,reason:'active-stroke'};
