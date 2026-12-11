@@ -21,10 +21,10 @@ for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>{if(axisD
 function draw(){const perspective=view.projection==='perspective';$('projection').value=view.cameraPreset||'ortho';$('projection').disabled=view.locked||!!axisDrag;$('fov').disabled=!perspective||view.locked||!!axisDrag;$('fov').value=String(view.fov);$('direct').disabled=perspective||!!axisDrag;$('camera-hint').textContent=perspective?'Perspective study · orbit changes vanishing points. Use orthographic for direct axis editing.':'Parallel projection · precise size and axis editing.';renderer?.draw(view,selected,false,axisDrag?.frame||null);drawHandles();drawGuides();$('lock').setAttribute('aria-pressed',String(view.locked));$('grid').setAttribute('aria-pressed',String(view.grid!==false));for(const b of document.querySelectorAll('[data-view],#fit,#zoom-in,#zoom-out'))b.disabled=view.locked||!!axisDrag;}
 function drawGuides(){
  const svg=$('guide-overlay'),key=$('guide-key'),perspective=view.projection==='perspective',active=guides&&perspective&&!!renderer;
- $('guide').disabled=!perspective||!renderer;$('guide').setAttribute('aria-pressed',String(active));svg.hidden=!active;key.hidden=!active;svg.replaceChildren();
+ $('guide').disabled=!perspective||!renderer;$('guide').setAttribute('aria-pressed',String(active));svg.toggleAttribute('hidden',!active);key.hidden=!active;svg.replaceChildren();
  if(!active)return;
  const fr=renderer.frame(view),part=sceneParts(scene).find(p=>p.id===selected)||null,g=buildGuides(fr,part);
- if(!g){svg.hidden=true;key.hidden=true;return;}
+ if(!g){svg.setAttribute('hidden','');key.hidden=true;return;}
  svg.setAttribute('viewBox','0 0 '+fr.width+' '+fr.height);
  const ns='http://www.w3.org/2000/svg',make=(tag,attrs,label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;svg.append(n);};
  const line=(l,color,dash,opacity)=>{if(l)make('line',{x1:l[0][0],y1:l[0][1],x2:l[1][0],y2:l[1][1],stroke:color,'stroke-width':1.25,'stroke-dasharray':dash,opacity,'vector-effect':'non-scaling-stroke'});};
