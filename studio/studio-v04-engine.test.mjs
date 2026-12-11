@@ -47,15 +47,15 @@ const rms=a=>Math.sqrt(a.reduce((n,v)=>n+v*v,0)/a.length);
 const metrics=[];
 for(const hz of [60,120,240])for(const amount of [0,.5,1]){
  const input=Array.from({length:hz+1},(_,i)=>P(i*240/hz,2*Math.sin(i/hz*18*2*Math.PI)));
- const f=createIncrementalFilter({amount,cssPerDoc:1});const out=input.map(p=>f.append(p));const skip=Math.ceil(hz*.1);
+ const f=createIncrementalFilter({amount,cssPerDoc:1});const out=input.map((p,i)=>f.append(p,1000*i/hz));const skip=Math.ceil(hz*.1);
  const jitterRaw=rms(input.slice(skip).map(p=>p.y)),jitter=rms(out.slice(skip).map(p=>p.y));
  const lag=rms(out.slice(skip).map((p,i)=>input[i+skip].x-p.x))*1000/240;
  const corner=createIncrementalFilter({amount,cssPerDoc:1});
- let ce=0;for(let i=0;i<=hz;i++){const x=Math.min(i,hz/2)*240/hz,y=Math.max(0,i-hz/2)*240/hz;const q=corner.append(P(x,y));if(i===hz/2)ce=Math.hypot(q.x-x,q.y-y);}
+ let ce=0;for(let i=0;i<=hz;i++){const x=Math.min(i,hz/2)*240/hz,y=Math.max(0,i-hz/2)*240/hz;const q=corner.append(P(x,y),1000*i/hz);if(i===hz/2)ce=Math.hypot(q.x-x,q.y-y);}
  let maxScaleError=0;
  for(const scale of [.2,1,24])for(const angle of [0,Math.PI/6,Math.PI/2]){
   const c=Math.cos(angle),s=Math.sin(angle),g=createIncrementalFilter({amount,cssPerDoc:scale});
-  for(let i=0;i<input.length;i++){const p=input[i],q=g.append(P((c*p.x+s*p.y)/scale,(-s*p.x+c*p.y)/scale));maxScaleError=Math.max(maxScaleError,Math.hypot(scale*(c*q.x-s*q.y)-out[i].x,scale*(s*q.x+c*q.y)-out[i].y));}
+  for(let i=0;i<input.length;i++){const p=input[i],q=g.append(P((c*p.x+s*p.y)/scale,(-s*p.x+c*p.y)/scale),1000*i/hz);maxScaleError=Math.max(maxScaleError,Math.hypot(scale*(c*q.x-s*q.y)-out[i].x,scale*(s*q.x+c*q.y)-out[i].y));}
  }
  check(maxScaleError<1e-8,'scale and rotation invariance');
  check(Math.hypot(f.finalize().at(-1).x-input.at(-1).x,f.finalize().at(-1).y-input.at(-1).y)<1e-9,'endpoint');
