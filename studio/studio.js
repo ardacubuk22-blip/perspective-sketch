@@ -624,6 +624,7 @@ function commitShapeDraft() {
 
 // ---------- sheets ----------
 function openSheet(name) {
+  if(ui.sheet==='file')closeGallery();
   if (ui.sheet === name) name = null;
   ui.sheet = name; renaming = null;
   for (const s of document.querySelectorAll('.sheet')) s.hidden = s.id !== 'sheet-' + name;
@@ -908,7 +909,7 @@ function activateRecord(row,engine,size){
   clearTimeout(saveTimer);clearTimeout(idleTimer);
   activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
   try{sessionStorage.setItem(SESSION_PROJECT,row.id);}catch{}
-  labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';$('project-list').hidden=true;openSheet(null);
+  labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';closeGallery();openSheet(null);
 }
 function decodeRecord(row){
   const size=recordSize(row);if(!size)throw Error('invalid-page');
@@ -947,19 +948,72 @@ $('new-project').onclick=()=>{
   const title=$('project-name').value.trim()||'Drawing '+new Date().toLocaleString();
   switchLibrary(null,createLayerStudio({...size,largeProject:true}),title);
 };
-$('my-projects').onclick=async()=>{
-  const box=$('project-list');box.hidden=!box.hidden;if(box.hidden)return;
-  box.textContent='Loading drawings…';
+// Bounded, read-only visual gallery. Only committed snapshots are previewed.
+let galleryEpoch=0,galleryRows=[],galleryPage=0;
+const PAGE_CARDS=8,thumbCache=new Map();
+function galleryAlive(epoch){return epoch===galleryEpoch&&ui.sheet==='file'&&!$('project-list').hidden;}
+function closeGallery(){galleryEpoch++;$('project-list').hidden=true;$('my-projects').setAttribute('aria-expanded','false');}
+function thumbKey(r){return r.id+':'+r.rev;}
+function cacheThumb(key,value){thumbCache.delete(key);thumbCache.set(key,value);while(thumbCache.size>24)thumbCache.delete(thumbCache.keys().next().value);}
+function projectThumb(row){
+  const {engine,size}=decodeRecord(row),p=engine.snapshot().project;
+  const scale=192/Math.max(size.width,size.height);
+  const rendered=renderDocument(p,scale,size),c=document.createElement('canvas');c.width=rendered.width;c.height=rendered.height;
+  c.getContext('2d').drawImage(rendered,0,0);rendered.width=rendered.height=1;
+  return {src:c.toDataURL('image/png'),size};
+}
+async function fillPreview(lib,row,slot,meta,epoch,manual=false){
+  if(!galleryAlive(epoch))return;
+  const key=thumbKey(row);
+  const show=value=>{
+    if(!galleryAlive(epoch))return;
+    const img=document.createElement('img');img.alt='';img.src=value.src;img.width=192;img.height=192;slot.replaceChildren(img);
+    meta.textContent=value.size.width+' × '+value.size.height;
+  };
+  if(thumbCache.has(key)){show(thumbCache.get(key));return;}
   try{
-    const rows=await (await library()).list();box.replaceChildren();
-    if(!rows.length)box.textContent='No separate drawings yet. New drawing keeps your current work.';
-    for(const row of rows){
-      const b=document.createElement('button');b.type='button';b.className='bordered';b.textContent=row.title+(row.id===activeRecord?.id?' · current':'');
-      b.disabled=row.id===activeRecord?.id;b.onclick=()=>switchLibrary(row.id);box.append(b);
-      const ex=document.createElement('button');ex.type='button';ex.className='bordered';ex.textContent='Backup';ex.setAttribute('aria-label','Backup '+row.title);
-      ex.onclick=async()=>{try{const r=await (await library()).read(row.id);if(!r)throw Error('missing-project');download(new Blob([r.raw],{type:'application/json'}),'perspective-sketch-'+r.id+'.json');hint('Backup prepared. Check your downloads.');}catch(e){hint('Backup failed · '+e.message);}};box.append(ex);
+    const rec=await lib.read(row.id);if(!galleryAlive(epoch))return;
+    if(!rec||rec.rev!==row.rev){slot.textContent='Updated elsewhere · reopen gallery';return;}
+    // Never automatically replay a very large drawing while browsing.
+    if(rec.raw.length>800000&&!manual){
+      const size=recordSize(rec);if(size)meta.textContent=size.width+' × '+size.height;
+      const b=document.createElement('button');b.type='button';b.className='bordered preview-request';b.textContent='Load preview';
+      b.onclick=()=>{b.disabled=true;b.textContent='Rendering…';requestAnimationFrame(()=>setTimeout(()=>fillPreview(lib,row,slot,meta,epoch,true),0));};
+      slot.replaceChildren(b);return;
     }
-  }catch(e){box.textContent='Drawing library unavailable · '+e.message;}
+    const value=projectThumb(rec);cacheThumb(key,value);show(value);
+  }catch{if(galleryAlive(epoch))slot.textContent='Preview unavailable · backup available';}
+}
+async function renderGallery(lib){
+  const epoch=++galleryEpoch,box=$('project-list');box.replaceChildren();
+  if(!galleryRows.length){box.textContent='No separate drawings yet. New drawing keeps your current work.';return;}
+  const grid=document.createElement('div');grid.className='project-grid';box.append(grid);
+  const tasks=[];
+  for(const row of galleryRows.slice(galleryPage*PAGE_CARDS,(galleryPage+1)*PAGE_CARDS)){
+    const card=document.createElement('article');card.className='project-card';card.dataset.projectId=row.id;
+    const slot=document.createElement('div');slot.className='project-thumb';slot.textContent='Loading preview…';
+    const b=document.createElement('button');b.type='button';b.className='project-open';b.textContent=row.title+(row.id===activeRecord?.id?' · current':'');
+    b.disabled=row.id===activeRecord?.id;b.onclick=()=>switchLibrary(row.id);
+    const meta=document.createElement('div');meta.className='project-meta';meta.textContent='Drawing';
+    const date=document.createElement('time');date.className='project-meta';date.dateTime=new Date(row.updated).toISOString();date.textContent=new Date(row.updated).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+    const ex=document.createElement('button');ex.type='button';ex.className='bordered project-backup';ex.textContent='Backup';ex.setAttribute('aria-label','Backup '+row.title);
+    ex.onclick=async()=>{try{const r=await lib.read(row.id);if(!r)throw Error('missing-project');download(new Blob([r.raw],{type:'application/json'}),'perspective-sketch-'+r.id+'.json');hint('Backup prepared. Check your downloads.');}catch(e){hint('Backup failed · '+e.message);}};
+    card.append(slot,b,meta,date,ex);grid.append(card);tasks.push([row,slot,meta]);
+  }
+  const nav=document.createElement('div');nav.className='gallery-nav';
+  const pages=Math.ceil(galleryRows.length/PAGE_CARDS);
+  const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');
+  prev.textContent='Previous';next.textContent='Next';prev.className=next.className='bordered';prev.disabled=galleryPage===0;next.disabled=galleryPage+1>=pages;label.textContent=(galleryPage+1)+' / '+pages;
+  prev.onclick=()=>{galleryPage--;renderGallery(lib);};next.onclick=()=>{galleryPage++;renderGallery(lib);};nav.append(prev,label,next);box.append(nav);
+  // Sequential previews, yield a frame between projects. No persistent image writes.
+  for(const [row,slot,meta] of tasks){await new Promise(r=>setTimeout(r,0));if(!galleryAlive(epoch))return;await fillPreview(lib,row,slot,meta,epoch);}
+}
+$('my-projects').onclick=async()=>{
+  const box=$('project-list');if(!box.hidden){closeGallery();return;}
+  box.hidden=false;$('my-projects').setAttribute('aria-expanded','true');box.textContent='Loading drawings…';
+  const epoch=++galleryEpoch;
+  try{const lib=await library(),rows=await lib.list();if(!galleryAlive(epoch))return;galleryRows=rows;galleryPage=0;await renderGallery(lib);}
+  catch(e){if(galleryAlive(epoch))box.textContent='Drawing library unavailable · '+e.message;}
 };
 window.addEventListener('keydown',e=>{if(libraryBusy){e.preventDefault();e.stopImmediatePropagation();}},true);
 window.addEventListener('beforeunload',e=>{if(activeRecord&&activeRecord.raw!==JSON.stringify(studio.snapshot().project)){e.preventDefault();e.returnValue='';}});
