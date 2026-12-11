@@ -59,6 +59,35 @@ async def main():
    await pg.locator('#redo').click();assert float(await pg.locator('#size0').input_value())==after
    await pg.locator('[data-view=three]').click();await canvas.scroll_into_view_if_needed()
    await pg.screenshot(path=f'/tmp/universal-studio-{w}.png')
+   # Perspective uses the same depth-tested renderer and picking; projection never changes scene JSON.
+   async with pg.expect_download() as event:await pg.locator('#save').click()
+   before=Path(await (await event.value).path()).read_bytes()
+   for projection in ['one','two','three']:
+    await pg.locator('#projection').select_option(projection)
+    assert await pg.locator('#direct').is_disabled()
+    assert await pg.locator('#handles').is_hidden()
+    assert await pg.locator('#fov').is_enabled()
+    await canvas.scroll_into_view_if_needed()
+    image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
+    assert len(image.getcolors(image.width*image.height))>10
+    await pg.screenshot(path=f'/tmp/universal-studio-perspective-{projection}-{w}.png')
+   await pg.locator('#grid').click();await canvas.scroll_into_view_if_needed()
+   image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
+   bg=image.getpixel((0,0));point=None
+   for y in range(0,image.height,4):
+    for x in range(0,image.width,4):
+     if sum(abs(a-b) for a,b in zip(image.getpixel((x,y)),bg))>80:point=(x,y);break
+    if point:break
+   assert point
+   await canvas.click(position={'x':point[0],'y':point[1]})
+   assert await pg.locator('#status').inner_text()=='Object selected.'
+   await pg.locator('#fov').select_option('70')
+   await pg.locator('#lock').click()
+   assert await pg.locator('#projection').is_disabled() and await pg.locator('#fov').is_disabled()
+   await pg.locator('#lock').click();await pg.locator('#projection').select_option('ortho')
+   assert await pg.locator('#direct').is_enabled()
+   async with pg.expect_download() as event:await pg.locator('#save').click()
+   assert Path(await (await event.value).path()).read_bytes()==before
    assert await pg.evaluate('localStorage.length===0 && sessionStorage.length===0')
    assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
    assert not errors,errors
