@@ -105,7 +105,7 @@ async def run(p, w, h, touch):
     async with pg.expect_download() as dl: await pg.click('#export')
     path = f'{OUT}/{tag}-export.png'; await (await dl.value).save_as(path)
     raw = open(path, 'rb').read(); check(png_size(raw) == (1200, 1600), f'{tag}: export is 1200x1600 PNG')
-    ok = await pg.evaluate('''async (u)=>{const r=await fetch(u);const b=await r.blob();const i=await createImageBitmap(b);return i.width===1200&&i.height===1600}''', 'data:image/png;base64,' + __import__('base64').b64encode(raw).decode())
+    ok = await pg.evaluate('''(u)=>new Promise(res=>{const i=new Image();i.onload=()=>res(i.naturalWidth===1200&&i.naturalHeight===1600);i.onerror=()=>res(false);i.src=u})''', 'data:image/png;base64,' + __import__('base64').b64encode(raw).decode())
     check(ok, f'{tag}: export decodes in browser')
     # corrupted storage is not overwritten
     await pg.evaluate('localStorage.setItem("psst-project-v1","{bad")'); await pg.reload(); await pg.wait_for_timeout(250)
