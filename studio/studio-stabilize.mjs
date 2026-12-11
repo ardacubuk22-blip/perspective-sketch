@@ -25,12 +25,16 @@ export function mapPressure(p,curve){
 }
 export function createIncrementalFilter({amount=0,pressureAmount=0,cssPerDoc=1,curve=[[0,0],[1,1]]}={}){
  if(![amount,pressureAmount].every(v=>Number.isFinite(v)&&v>=0&&v<=1)||!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||!validatePressureCurve(curve))throw new RangeError('invalid filter');
- const c=curve.map(p=>p.slice()), points=[];let rawLast=null;
- function append(p){
+ const c=curve.map(p=>p.slice()), points=[];let rawLast=null,lastTime=null;
+ // Time-aware retention, calibrated to the legacy 60Hz coefficient. Missing timestamps use 60Hz.
+ const retain=(v,dt)=>v===0?0:Math.pow(v*.65,dt/(1000/60));
+ function append(p,timeMs){
   const prev=points.at(-1),pressure=mapPressure(p.pressure,c);
+  const dt=Number.isFinite(timeMs)&&lastTime!==null&&timeMs>=lastTime?Math.max(.5,Math.min(100,timeMs-lastTime)):1000/60;
+  lastTime=Number.isFinite(timeMs)?timeMs:null;
   const d=prev?Math.hypot(p.x-prev.x,p.y-prev.y):0;
-  const k=d?Math.min(12*amount/cssPerDoc,d*amount*.65)/d:0;
-  const q=Object.freeze({x:p.x+(prev?prev.x-p.x:0)*k,y:p.y+(prev?prev.y-p.y:0)*k,pressure:prev?pressure+(prev.pressure-pressure)*pressureAmount*.65:pressure});
+  const k=d?Math.min(12*amount/cssPerDoc,d*retain(amount,dt))/d:0;
+  const q=Object.freeze({x:p.x+(prev?prev.x-p.x:0)*k,y:p.y+(prev?prev.y-p.y:0)*k,pressure:prev?pressure+(prev.pressure-pressure)*retain(pressureAmount,dt):pressure});
   points.push(q);rawLast={x:p.x,y:p.y};return q;
  }
  function finalize(){const out=points.slice();if(out.length){out[out.length-1]={...out.at(-1),...rawLast};}return out;}
