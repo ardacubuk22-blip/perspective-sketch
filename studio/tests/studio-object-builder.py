@@ -74,13 +74,16 @@ async def main():
    await pg.locator('#grid').click();await canvas.scroll_into_view_if_needed()
    image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
    bg=image.getpixel((0,0));point=None
-   for y in range(0,image.height,4):
-    for x in range(0,image.width,4):
-     if sum(abs(a-b) for a,b in zip(image.getpixel((x,y)),bg))>80:point=(x,y);break
+   # Pick a solid interior pixel, not a rasterized silhouette edge or rounded CSS corner.
+   bg=image.getpixel((image.width//2,2))
+   for y in range(10,image.height-10,4):
+    for x in range(10,image.width-10,4):
+     if all(sum(abs(a-b) for a,b in zip(image.getpixel((x+dx,y+dy)),bg))>80 for dx in [-3,0,3] for dy in [-3,0,3]):
+      point=(x,y);break
     if point:break
-   assert point
+   assert point,'No solid visible object interior'
    await canvas.click(position={'x':point[0],'y':point[1]})
-   assert await pg.locator('#status').inner_text()=='Object selected.'
+   assert await pg.locator('#status').inner_text()=='Object selected.',(point,image.size,await pg.locator('#status').inner_text())
    await pg.locator('#fov').select_option('70')
    await pg.locator('#lock').click()
    assert await pg.locator('#projection').is_disabled() and await pg.locator('#fov').is_disabled()
