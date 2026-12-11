@@ -52,15 +52,23 @@ export function fitCamera(mesh,view,aspect){
  const s=.90*Math.min(aspect/extent[0],1/extent[1])*zoom;
  return {x:s/aspect,y:s,depth:.95/extent[2]};
 }
+export function groundLines(){
+ const out=[],line=(a,b,c)=>{for(const p of [a,b])out.push(...p,0,1,0,...c,0);};
+ for(let i=-8;i<=8;i++){
+  const x=i*.25,c=i===0?[.52,.58,.53]:[.78,.78,.73];
+  line([x,0,-2],[x,0,2],c);line([-2,0,x],[2,0,x],c);
+ }
+ return new Float32Array(out);
+}
 export function createDogRenderer(canvas){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});
  if(!gl)throw Error('WebGL is unavailable. Try a WebGL-enabled browser.');
  const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
- const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth;varying vec3 color;varying float part;void main(){vec3 p=pos-center;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,-dot(p,forward)*depth,1.0);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));color=col*light;part=id;}`);
- const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;varying float part;uniform float selected,picking;void main(){if(picking>0.5){gl_FragColor=vec4(part/255.,0.,0.,1.);return;}vec3 c=color;if(abs(part-selected)<.1)c=mix(c,vec3(.18,.67,.62),.43);gl_FragColor=vec4(c,1.);}`);
+ const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth;varying vec3 color;varying float part;void main(){vec3 p=pos-center;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,-dot(p,forward)*depth,1.0);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));color=col*(id<.5?1.:light);part=id;}`);
+ const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;varying float part;uniform float selected,picking;void main(){if(picking>0.5){gl_FragColor=vec4(part/255.,0.,0.,1.);return;}vec3 c=color;if(part>.5&&abs(part-selected)<.1)c=mix(c,vec3(.18,.67,.62),.43);gl_FragColor=vec4(c,1.);}`);
  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
- const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
- for(const [name,n,offset] of [['pos',3,0],['nor',3,12],['col',3,24],['id',1,36]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}
+ const buffer=gl.createBuffer(),gridBuffer=gl.createBuffer(),grid=groundLines();gl.bindBuffer(gl.ARRAY_BUFFER,gridBuffer);gl.bufferData(gl.ARRAY_BUFFER,grid,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ function bind(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [name,n,offset] of [['pos',3,0],['nor',3,12],['col',3,24],['id',1,36]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}}bind(buffer);
  const u=Object.fromEntries(['center','right','up','forward','scale','depth','selected','picking'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let mesh=null,last=null;
  function setModel(d){mesh=meshDog(d);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
@@ -72,7 +80,7 @@ export function createDogRenderer(canvas){
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);gl.disable(gl.BLEND);gl.clearColor(...(picking?[0,0,0,1]:[.94,.93,.90,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(u.center,mesh.center);gl.uniform3fv(u.right,r);gl.uniform3fv(u.up,a);gl.uniform3fv(u.forward,f);
   gl.uniform2f(u.scale,fit.x,fit.y);gl.uniform1f(u.depth,fit.depth);
-  gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
+  gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);if(!picking&&view.grid!==false){bind(gridBuffer);gl.drawArrays(gl.LINES,0,grid.length/10);}bind(buffer);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
  }
  function pick(x,y){if(!last||!mesh||gl.isContextLost())return null;const {view,selected}=last,r=canvas.getBoundingClientRect();if(x<r.left||x>=r.right||y<r.top||y>=r.bottom)return null;
   draw(view,selected,true);const p=new Uint8Array(4);gl.readPixels(Math.min(canvas.width-1,Math.floor((x-r.left)/r.width*canvas.width)),Math.min(canvas.height-1,Math.floor((r.bottom-y)/r.height*canvas.height)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);draw(view,selected);return mesh.ids[p[0]-1]||null;}
