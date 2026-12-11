@@ -1,7 +1,7 @@
 name: Dog blockout verification
 on:
   push:
-    branches: [chatgpt-dog-blockout-core-v1]
+    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4]
 permissions:
   contents: read
 jobs:
