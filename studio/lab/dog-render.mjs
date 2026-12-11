@@ -1,4 +1,4 @@
-// Dependency-free WebGL mannequin renderer. Orthographic camera, depth-tested meshes and ID picking.
+// Shared WebGL renderer: orthographic and optional finite perspective camera; depth-tested meshes and ID picking.
 import {worldParts} from './dog-blockout.mjs';
 import {sceneParts} from './object-scene.mjs';
 const matVec=(m,v)=>m.map(row=>row.reduce((s,x,i)=>s+x*v[i],0));
@@ -61,8 +61,23 @@ export function fitCamera(mesh,view,aspect){
   }return e;
  });
  const zoom=Number.isFinite(view.zoom)?Math.max(.65,Math.min(2.25,view.zoom)):1;
+ if(view.projection==='perspective'){
+  const fov=Number.isFinite(view.fov)?Math.max(25,Math.min(80,view.fov)):50;
+  const tangent=Math.tan(fov*Math.PI/360);
+  const distance=extent[2]+Math.max(extent[0]/aspect,extent[1])/(.90*tangent)+.01;
+  const near=Math.min(distance*.01,(distance-extent[2])*.5),far=distance+Math.max(distance,extent[2]*2);
+  return {x:zoom/(distance*tangent*aspect),y:zoom/(distance*tangent),depth:0,
+   perspective:[1/distance,(far+near)/(far-near),-2*far*near/((far-near)*distance)]};
+ }
  const s=.90*Math.min(aspect/extent[0],1/extent[1])*zoom;
  return {x:s/aspect,y:s,depth:.95/extent[2]};
+}
+// CPU and GPU use identical homogeneous projection. Positive camera depth is toward the viewer.
+export function projectClip(p,fit){
+ const [x,y,z]=p;
+ if(!fit.perspective)return [x*fit.x,y*fit.y,-z*fit.depth,1];
+ const [inverse,a,b]=fit.perspective,w=1-z*inverse;
+ return [x*fit.x,y*fit.y,a*w+b,w];
 }
 export function groundLines(){
  const out=[],line=(a,b,c)=>{for(const p of [a,b])out.push(...p,0,1,0,...c,0);};
@@ -76,16 +91,16 @@ export function createDogRenderer(canvas){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});
  if(!gl)throw Error('WebGL is unavailable. Try a WebGL-enabled browser.');
  const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
- const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth;varying vec3 color;varying float part;void main(){vec3 p=pos-center;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,-dot(p,forward)*depth,1.0);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));color=col*(id<.5?1.:light);part=id;}`);
+ const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth;uniform vec3 perspective;varying vec3 color;varying float part;void main(){vec3 p=pos-center;float z=dot(p,forward);float w=1.0-z*perspective.x;float clipZ=perspective.x>0.0?perspective.y*w+perspective.z:-z*depth;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,clipZ,w);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));color=col*(id<.5?1.:light);part=id;}`);
  const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;varying float part;uniform float selected,picking;void main(){if(picking>0.5){gl_FragColor=vec4(part/255.,0.,0.,1.);return;}vec3 c=color;if(part>.5&&abs(part-selected)<.1)c=mix(c,vec3(.18,.67,.62),.43);gl_FragColor=vec4(c,1.);}`);
  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
  const buffer=gl.createBuffer(),gridBuffer=gl.createBuffer(),grid=groundLines();gl.bindBuffer(gl.ARRAY_BUFFER,gridBuffer);gl.bufferData(gl.ARRAY_BUFFER,grid,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  function bind(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [name,n,offset] of [['pos',3,0],['nor',3,12],['col',3,24],['id',1,36]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}}bind(buffer);
- const u=Object.fromEntries(['center','right','up','forward','scale','depth','selected','picking'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['center','right','up','forward','scale','depth','perspective','selected','picking'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let mesh=null,last=null;
  function setModel(d){mesh=d.format==='psst-object-scene-v1'?meshScene(d):meshDog(d);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
  function frame(view){if(!mesh)return null;const rect=canvas.getBoundingClientRect();return {center:[...mesh.center],basis:cameraBasis(view.yaw,view.pitch),fit:fitCamera(mesh,view,Math.max(1,rect.width)/Math.max(1,rect.height)),width:rect.width,height:rect.height};}
- function projectPoint(point,fr){if(!fr)return null;const d=point.map((v,i)=>v-fr.center[i]),dot=a=>a.reduce((s,v,i)=>s+v*d[i],0);return [fr.width*(1+dot(fr.basis[0])*fr.fit.x)/2,fr.height*(1-dot(fr.basis[1])*fr.fit.y)/2];}
+ function projectPoint(point,fr){if(!fr)return null;const d=point.map((v,i)=>v-fr.center[i]),dot=a=>a.reduce((s,v,i)=>s+v*d[i],0);const [x,y,,w]=projectClip(fr.basis.map(dot),fr.fit);return w>1e-8?[fr.width*(1+x/w)/2,fr.height*(1-y/w)/2]:null;}
  function draw(view,selected,picking=false,frozen=null){
   if(!mesh||gl.isContextLost())return;last={view:{...view},selected,frozen};
   const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
@@ -93,7 +108,7 @@ export function createDogRenderer(canvas){
   const fr=frozen||frame(view),[r,a,f]=fr.basis,fit=fr.fit;
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);gl.disable(gl.BLEND);gl.clearColor(...(picking?[0,0,0,1]:[.94,.93,.90,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(u.center,fr.center);gl.uniform3fv(u.right,r);gl.uniform3fv(u.up,a);gl.uniform3fv(u.forward,f);
-  gl.uniform2f(u.scale,fit.x,fit.y);gl.uniform1f(u.depth,fit.depth);
+  gl.uniform2f(u.scale,fit.x,fit.y);gl.uniform1f(u.depth,fit.depth);gl.uniform3fv(u.perspective,fit.perspective||[0,0,0]);
   gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);if(!picking&&view.grid!==false){bind(gridBuffer);gl.drawArrays(gl.LINES,0,grid.length/10);}bind(buffer);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
  }
  function pick(x,y){if(!last||!mesh||gl.isContextLost())return null;const {view,selected,frozen}=last,r=canvas.getBoundingClientRect();if(x<r.left||x>=r.right||y<r.top||y>=r.bottom)return null;
