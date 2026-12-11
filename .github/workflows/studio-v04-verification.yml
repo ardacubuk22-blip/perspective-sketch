@@ -1,0 +1,63 @@
+name: Studio v0.4 independent verification (no deployment)
+on:
+  push:
+    branches: [chatgpt-studio-v04-verification]
+    paths: ['.github/workflows/studio-v04-verification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d598bb861d8bf012dd115ef1e37b0b060da55d97
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Environment and exact commit
+        run: |
+          git rev-parse HEAD
+          uname -sm
+          node --version
+          python3 --version
+          /usr/bin/google-chrome --version
+      - run: node studio/studio-engine.test.mjs
+      - run: node studio/studio-style.test.mjs
+      - run: node studio/studio-layers.test.mjs
+      - run: python3 -m pip install playwright==1.51.0
+      - name: Browser tests on pinned files
+        run: |
+          python3 -m http.server 8765 > /tmp/studio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in {1..30}; do curl -fsS http://localhost:8765/studio/index.html >/dev/null && break; sleep 1; done
+          python3 studio/tests/studio-e2e.py http://localhost:8765/studio/index.html
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4e01baaa6e7581e1ee970d306640f001e36a02c5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Environment and exact commit
+        run: |
+          git rev-parse HEAD
+          uname -sm
+          node --version
+      - run: node studio/studio-engine.test.mjs
+      - run: node studio/studio-style.test.mjs
+      - run: node studio/studio-layers.test.mjs
+      - run: node studio/studio-precision.test.mjs
+      - run: node studio/studio-v04-engine.test.mjs
+      - run: node studio/studio-blend-oracle.test.mjs
