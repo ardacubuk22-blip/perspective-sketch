@@ -1,7 +1,7 @@
 name: Project manager verification
 on:
   push:
-    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2]
+    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1]
 permissions:
   contents: read
 jobs:
@@ -27,6 +27,8 @@ jobs:
           exit 1
       - name: Real IndexedDB and project manager
         run: python studio/tests/studio-library-e2e.py http://localhost:8765/studio/
+      - name: Studio 3D bridge browser regression
+        run: python studio/tests/studio-box-bridge.py http://localhost:8765/studio/
       - name: Existing Studio browser regression
         if: always()
         run: |
@@ -41,4 +43,6 @@ jobs:
             /tmp/project-manager.png
             /tmp/project-gallery-phone.png
             /tmp/project-gallery-small-phone.png
+            /tmp/studio-box-1024.png
+            /tmp/studio-box-393.png
           if-no-files-found: warn
