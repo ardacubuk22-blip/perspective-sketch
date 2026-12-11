@@ -76,7 +76,12 @@ async def main():
     await pg.locator('#projection').select_option(projection)
     await pg.locator('#guide').click()
     assert await pg.locator('#guide').get_attribute('aria-pressed')=='true'
+    assert await pg.locator('#guide-overlay').is_visible()
     assert await pg.locator('#guide-overlay line').count()>0
+    overlay=await pg.locator('#guide-overlay').bounding_box()
+    canvas_box=await canvas.bounding_box()
+    assert overlay and canvas_box and abs(overlay['width']-canvas_box['width'])<1 and abs(overlay['height']-canvas_box['height'])<1
+    assert await pg.locator('#guide-overlay').evaluate("el=>getComputedStyle(el).pointerEvents==='none'")
     assert 'VP' in await pg.locator('#guide-key').inner_text()
     grid=await pg.locator('#grid').get_attribute('aria-pressed')
     await pg.locator('#grid').click()
