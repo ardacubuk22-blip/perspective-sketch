@@ -5,57 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Studio · Perspective Sketch (beta)</title>
 <style>
-:root{--paper:#F7F4EC;--ink:#1D2A3A;--graphite:#3A3F47;--muted:#5B6470;--line:#D9D3C4;--accent:#2F6F8F;--stage:#E9E5DA}
+:root{--paper:#F7F4EC;--ink:#1D2A3A;--muted:#58616D;--line:#D6CFBF;--accent:#2F6F8F;--stage:#E6E2D7;--bar:#FFFFFF}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--stage);color:var(--ink);font:500 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-.app{display:grid;grid-template-rows:auto 1fr;min-height:100%}
-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
-header h1{font-size:16px;margin:0 12px 0 0;font-weight:700;letter-spacing:.01em}
-.group{display:flex;gap:6px;align-items:center;padding-right:10px;margin-right:4px;border-right:1px solid var(--line)}
-.group:last-child{border-right:0}
-button{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
-button:hover{border-color:var(--muted)}
+html,body{margin:0;height:100%;background:var(--stage);color:var(--ink);font:500 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+.app{display:flex;flex-direction:column;height:100dvh}
+.bar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--bar);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.title{font-weight:700;margin-right:6px}
+.sep{flex:0 0 1px;align-self:stretch;background:var(--line);margin:4px 4px}
+button{flex:0 0 auto;min-height:44px;min-width:44px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
 button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button:disabled{opacity:.45;cursor:default}
-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-main{display:grid;place-items:center;padding:16px;overflow:auto}
-.stage{position:relative;width:min(92vw,calc((100dvh - 150px) * .75),720px);aspect-ratio:3/4;background:var(--paper);box-shadow:0 2px 14px rgba(0,0,0,.14);border-radius:4px;touch-action:none}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.hint{margin:10px 0 0;color:var(--muted);font-size:13px;text-align:center}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (max-width:420px){header h1{width:100%}}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sw{width:44px;padding:0;display:grid;place-items:center}
+.sw i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.25);display:block}
+.sw[aria-pressed="true"]{background:#fff;border:3px solid var(--ink)}
+label.size{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;color:var(--muted)}
+input[type=range]{width:110px;accent-color:var(--ink)}
+main{flex:1;min-height:0;position:relative}
+#view{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+#view.edit{cursor:move}
+#view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.status{display:flex;justify-content:space-between;gap:8px;padding:0 12px;height:30px;align-items:center;flex:0 0 30px;color:var(--muted);font-size:12.5px;background:var(--bar);border-top:1px solid var(--line)}
+.status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#hint{flex:1 1 auto}#save{flex:0 1 auto;max-width:45%}
 </style>
 </head>
 <body>
 <div class="app">
-<header>
-  <h1>Studio <span style="font-weight:500;color:var(--muted)">· beta</span></h1>
-  <div class="group" role="group" aria-label="Tools">
-    <button id="t-pencil" aria-pressed="true" data-tool="pencil">Pencil</button>
-    <button id="t-pen" aria-pressed="false" data-tool="pen">Pen</button>
-    <button id="t-line" aria-pressed="false" data-tool="line">Line</button>
-    <button id="t-eraser" aria-pressed="false" data-tool="eraser">Eraser</button>
-  </div>
-  <div class="group" role="group" aria-label="Guides">
-    <button id="g-grid" aria-pressed="false">Grid</button>
-    <button id="g-guide" aria-pressed="true">Guide</button>
-    <button id="g-assist" aria-pressed="false">Assist</button>
-  </div>
-  <div class="group" role="group" aria-label="History">
-    <button id="undo" disabled>Undo</button>
-    <button id="redo" disabled>Redo</button>
-  </div>
-  <div class="group" role="group" aria-label="File">
+  <div class="bar" role="toolbar" aria-label="Drawing tools">
+    <span class="title">Studio</span>
+    <button data-tool="pencil">Pencil</button>
+    <button data-tool="pen">Pen</button>
+    <button data-tool="line">Line</button>
+    <button data-tool="eraser">Eraser</button>
+    <span class="sep"></span>
+    <label class="size">Size <input id="size" type="range" min="1" max="40" step="1" value="4"></label>
+    <span class="sep"></span>
+    <button class="sw" data-color="#2E3238" aria-label="Graphite"><i style="background:#2E3238"></i></button>
+    <button class="sw" data-color="#1D2A3A" aria-label="Blue-black ink"><i style="background:#1D2A3A"></i></button>
+    <button class="sw" data-color="#8A3B2E" aria-label="Sepia"><i style="background:#8A3B2E"></i></button>
+    <button class="sw" data-color="#2F6F8F" aria-label="Steel blue"><i style="background:#2F6F8F"></i></button>
+    <button class="sw" data-color="#4E6B3A" aria-label="Olive"><i style="background:#4E6B3A"></i></button>
+    <span class="sep"></span>
+    <button id="undo">Undo</button>
+    <button id="redo">Redo</button>
     <button id="export">Export PNG</button>
   </div>
-</header>
-<main>
-  <div>
-    <div class="stage" id="stage" role="img" aria-label="Drawing canvas. Use the pointer to draw with the selected tool.">
-    </div>
-    <p class="hint" id="hint">Drag the horizon dot to move the vanishing point. Assist snaps lines to guide rays.</p>
+  <div class="bar" role="toolbar" aria-label="Perspective">
+    <button data-mode="1" aria-label="1-point perspective">1P</button>
+    <button data-mode="2" aria-label="2-point perspective">2P</button>
+    <button data-mode="3" aria-label="3-point perspective">3P</button>
+    <button id="edit" aria-label="Move vanishing points">Points</button>
+    <span class="sep"></span>
+    <button data-toggle="grid">Grid</button>
+    <button data-toggle="guide">Guide</button>
+    <button data-toggle="assist">Assist</button>
   </div>
-</main>
+  <main><div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. In Move points mode, Tab selects a vanishing point and arrow keys move it."></div></main>
+  <div class="status"><span id="hint" aria-live="polite"></span><span id="save" aria-live="polite"></span></div>
 </div>
 <script type="module" src="studio.js"></script>
 </body>
