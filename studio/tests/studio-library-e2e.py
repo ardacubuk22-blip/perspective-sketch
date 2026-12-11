@@ -1,0 +1,31 @@
+# Run on a locally served candidate, NOT a user's production browser profile.
+import asyncio, sys, os
+from playwright.async_api import async_playwright
+BASE=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8765/studio/'
+async def main():
+ async with async_playwright() as p:
+  b=await p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
+  c=await b.new_context(viewport={'width':1024,'height':768});pg=await c.new_page()
+  await pg.goto(BASE+'?test');await pg.wait_for_function('!!window.__studio')
+  result=await pg.evaluate("""async()=>{
+   const {openLibrary,record}=await import('./studio-library.mjs');let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};const id=i=>'p-'+String(i).padStart(16,'0');
+   const a=await openLibrary(),b=await openLibrary(),r=record(id(1),'Old','{}'),q=record(id(2),'New','{}');await a.create([r,q]);check((await b.list()).length===2,'create');
+   await a.save(q.id,1,'{"v":2}');try{await b.save(q.id,1,'stale');throw Error('accepted stale')}catch(e){check(e.message==='revision-conflict','stale')};
+   check((await b.read(q.id)).raw==='{"v":2}','unchanged');
+   try{await a.create([record(id(3),'Atomic','{}'),r]);throw Error('accepted duplicate')}catch(e){check(e.name==='ConstraintError','duplicate')};
+   check(await a.read(id(3))===null,'rollback');a.close();b.close();return n;
+  }""")
+  await pg.evaluate("""()=>{const s=__studio.studio;s.begin(9,{x:100,y:100,pressure:.5});s.end(9,{x:200,y:200,pressure:.5});s.save(localStorage);}""")
+  original=await pg.evaluate("localStorage.getItem('psst-project-v2')")
+  await pg.click('[data-sheet=file]');await pg.click('#new-project')
+  await pg.wait_for_function("document.getElementById('save').textContent==='Saved in My drawings'")
+  assert await pg.evaluate("localStorage.getItem('psst-project-v2')")==original
+  assert await pg.evaluate('__studio.studio.snapshot().project.layers[0].strokes.length')==0
+  await pg.reload();await pg.wait_for_function('!!window.__studio')
+  assert await pg.evaluate('__studio.studio.snapshot().project.layers[0].strokes.length')==0
+  await pg.click('[data-sheet=file]');await pg.click('#my-projects')
+  await pg.get_by_role('button',name='Previous drawing',exact=True).click()
+  await pg.wait_for_function('__studio.studio.snapshot().project.layers[0].strokes.length===1')
+  assert await pg.evaluate("localStorage.getItem('psst-project-v2')")==original
+  await c.close();await b.close();print(f'{result} IndexedDB + 4 UI assertions passed')
+asyncio.run(main())
