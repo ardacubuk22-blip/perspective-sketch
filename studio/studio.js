@@ -1,6 +1,7 @@
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
+import {openLibrary,record} from './studio-library.mjs';
 import { guideLines } from './studio-geometry.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
@@ -26,7 +27,14 @@ function screenPage() {
 }
 // Older automated tests use the classic page; ?test&page=auto opts into screen-fitted pages.
 const QS = new URLSearchParams(location.search);
-let PAGE = savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
+const SESSION_PROJECT='psst-library-active-v1';
+let libraryPromise=null,activeRecord=null,bootRecord=null,bootFailed=false,libraryBusy=false,pendingLibrarySave=Promise.resolve();
+function library(){return libraryPromise||(libraryPromise=openLibrary().catch(e=>{libraryPromise=null;throw e;}));}
+let sessionId=null;
+try{sessionId=sessionStorage.getItem(SESSION_PROJECT);}catch{}
+if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
+function recordSize(r){try{const p=JSON.parse(r.raw);if([p.width,p.height].every(v=>Number.isFinite(v)&&v>0&&v<=8192))return {width:p.width,height:p.height};}catch{}return null;}
+let PAGE = (bootRecord&&recordSize(bootRecord)) || savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
 const PREFS_KEY = 'psst-ui-v1';
 let studio = createLayerStudio(PAGE);
 const $ = (id) => document.getElementById(id);
@@ -112,7 +120,7 @@ const localXY = (e) => { const r = view.getBoundingClientRect(); return [e.clien
 function toDoc(e) { const [x, y] = localXY(e); return apply(inv(V), x, y); }
 const onPage = (p) => p.x >= 0 && p.y >= 0 && p.x <= PAGE.width && p.y <= PAGE.height;
 const clampPage = (p) => ({ x: Math.min(PAGE.width, Math.max(0, p.x)), y: Math.min(PAGE.height, Math.max(0, p.y)) });
-const CORNERS = [[0, 0], [PAGE.width, 0], [PAGE.width, PAGE.height], [0, PAGE.height]];
+const corners = () => [[0,0],[PAGE.width,0],[PAGE.width,PAGE.height],[0,PAGE.height]];
 
 function resize() {
   if (drag) cancelDrag();
@@ -129,7 +137,7 @@ function resize() {
 }
 
 // ---------- rendering ----------
-function pagePath(c, M) { c.beginPath(); CORNERS.forEach(([x, y], i) => { const p = apply(M, x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
+function pagePath(c, M) { c.beginPath(); corners().forEach(([x, y], i) => { const p = apply(M, x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
 function clipPage(c) { pagePath(c, X); c.clip(); }
 function selected() { return proj.layers.find((l) => l.id === proj.selectedLayerId); }
 function selIndex() { return proj.layers.findIndex((l) => l.id === proj.selectedLayerId); }
@@ -309,10 +317,34 @@ function applyStyle() {
 const hint = (t) => { $('hint').textContent = t; };
 
 // ---------- persistence ----------
+function rawProject(engine=studio){
+  const snap=engine.snapshot();if(snap.active)throw Error('active-stroke');
+  const p=snap.project,raw=JSON.stringify(p);
+  // Validate without modifying the live engine or its saved data.
+  const probe=createLayerStudio({width:p.width,height:p.height}),r=probe.load({getItem:k=>k===STORAGE_KEY?raw:null});
+  if(!r.ok)throw Error(r.reason);
+  return raw;
+}
+function queueLibrarySave(raw){
+  const id=activeRecord.id;
+  pendingLibrarySave=pendingLibrarySave.catch(()=>{}).then(async()=>{
+    if(activeRecord?.id!==id)throw Error('project-changed');
+    activeRecord=await (await library()).save(id,activeRecord.rev,raw);
+    return activeRecord;
+  });
+  return pendingLibrarySave;
+}
 function scheduleSave() {
-  if (ui.storageBlocked) return;
+  if (ui.storageBlocked || libraryBusy) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    if(activeRecord){
+      if(studio.snapshot().active)return scheduleSave();
+      let raw;try{raw=rawProject();}catch(e){$('save').textContent='Not saved · '+e.message;return;}
+      $('save').textContent='Saving drawing…';
+      queueLibrarySave(raw).then(()=>{$('save').textContent='Saved in My drawings';},e=>{$('save').textContent='Not saved · '+(e.message==='revision-conflict'?'another tab edited this drawing. Export a copy.':e.message);});
+      return;
+    }
     let r; try { r = studio.save(localStorage); } catch { r = { ok: false, reason: 'storage-unavailable' }; }
     if (r.reason === 'active-stroke') return scheduleSave();
     $('save').textContent = r.ok ? (r.usage >= .8 ? 'Saved · drawing capacity '+Math.round(r.usage*100)+'%. Export a backup soon.' : 'Saved on this device') : r.reason === 'size-limit' ? 'Drawing too large to save here. Export a PNG to keep it.' : 'Not saved (' + r.reason + '). Save a project file.';
@@ -394,6 +426,7 @@ function resetView() { if (drag) cancelDrag(); if (ui.edit) setEdit(false); ui.u
 const penDrawing = () => drag && drag.pointerType === 'pen';
 
 view.addEventListener('pointerdown', (e) => {
+  if(libraryBusy)return;
   if (e.pointerType === 'pen' && !prefs.penPolicySet) {
     prefs.penPolicySet = true; prefs.fingerDraw = false; writePrefs();
     hint('Stylus detected: the pen draws, one finger moves the page. Change it in Brush.');
@@ -854,32 +887,82 @@ $('restore-file').onchange = async (e) => {
   const probe = createLayerStudio(size);                // validate first; never disturb current work on failure
   const r = probe.load(mem);
   if (!r.ok) { hint('Could not open this project (' + r.reason + '). Nothing was changed.'); return; }
-  // Import must not lift the protection of an unreadable on-device drawing.
-  const keepBlocked = ui.storageBlocked;
-  if (drag || gesture) { hint('Finish your current stroke or gesture before opening a project.'); return; }
-  studio = probe; PAGE = size; labelExports();
-  ui.storageBlocked = keepBlocked; proj = studio.snapshot().project; computeView(); changed();
-  if (keepBlocked) $('save').textContent = 'Autosave paused. Export a project file to keep your work.';
-  hint(keepBlocked ? 'Project opened. Earlier saved data protected; export a project file to keep changes.' : 'Project opened. Undo history starts fresh.'); openSheet(null);
+  // Open as a separate project; never replace the previous autosave or library record.
+  await switchLibrary(null,probe,'Imported drawing '+new Date().toLocaleString());
 };
 
+// Switching is explicit; original localStorage remains untouched.
+const makeId=()=> 'p-'+crypto.randomUUID();
+function activateRecord(row,engine,size){
+  clearTimeout(saveTimer);clearTimeout(idleTimer);
+  activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
+  try{sessionStorage.setItem(SESSION_PROJECT,row.id);}catch{}
+  labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';openSheet(null);
+}
+function decodeRecord(row){
+  const size=recordSize(row);if(!size)throw Error('invalid-page');
+  const engine=createLayerStudio(size),r=engine.load({getItem:k=>k===STORAGE_KEY?row.raw:null});
+  if(!r.ok)throw Error(r.reason);return {engine,size};
+}
+async function switchLibrary(target,newEngine=null,title='Drawing'){
+  if(libraryBusy||drag||gesture||touches.size||studio.snapshot().active){hint('Finish your stroke first.');return;}
+  // Keep all input frozen during the durable transaction; never replace live art on failure.
+  libraryBusy=true;clearTimeout(saveTimer);const root=document.querySelector('.app');if(root)root.inert=true;
+  try{
+    const lib=await library();
+    await pendingLibrarySave.catch(()=>{});
+    const currentRaw=rawProject();
+    if(activeRecord)await queueLibrarySave(currentRaw);
+    const archive=activeRecord?[]:[record(makeId(),'Previous drawing',currentRaw)];
+    let row,decoded;
+    if(newEngine){
+      const raw=rawProject(newEngine);
+      row=record(makeId(),title,raw);decoded=decodeRecord(row);
+      await lib.create([...archive,row]);
+    }else{
+      row=await lib.read(target);if(!row)throw Error('missing-project');
+      decoded=decodeRecord(row);if(archive.length)await lib.create(archive);
+    }
+    activateRecord(row,decoded.engine,decoded.size);
+    hint('Drawing opened. Previous artwork preserved.');
+  }catch(e){hint('Drawing not switched · '+e.message+'. Your current drawing is still open. Export a backup if needed.');}
+  finally{libraryBusy=false;if(root)root.inert=false;}
+}
+$('new-project').onclick=()=>{if(libraryBusy)return;const size=screenPage();switchLibrary(null,createLayerStudio(size),'Drawing '+new Date().toLocaleString());};
+$('my-projects').onclick=async()=>{
+  const box=$('project-list');box.hidden=!box.hidden;if(box.hidden)return;
+  box.textContent='Loading drawings…';
+  try{
+    const rows=await (await library()).list();box.replaceChildren();
+    if(!rows.length)box.textContent='No separate drawings yet. New drawing keeps your current work.';
+    for(const row of rows){
+      const b=document.createElement('button');b.type='button';b.className='bordered';b.textContent=row.title+(row.id===activeRecord?.id?' · current':'');
+      b.disabled=row.id===activeRecord?.id;b.onclick=()=>switchLibrary(row.id);box.append(b);
+    }
+  }catch(e){box.textContent='Drawing library unavailable · '+e.message;}
+};
+window.addEventListener('keydown',e=>{if(libraryBusy){e.preventDefault();e.stopImmediatePropagation();}},true);
 function labelExports() { $('export-1').textContent = `PNG ${PAGE.width} × ${PAGE.height}`; $('export-2').textContent = `PNG ${PAGE.width * 2} × ${PAGE.height * 2}`; }
 labelExports();
 
 // ---------- start ----------
-let loaded; try { loaded = studio.load(localStorage); } catch { loaded = { ok: false, reason: 'storage-unavailable' }; }
+let loaded;try{
+  if(bootRecord&&!bootFailed){const d=decodeRecord(bootRecord);studio=d.engine;PAGE=d.size;activeRecord=bootRecord;loaded={ok:true};}
+  else if(bootFailed){loaded={ok:false,reason:'library-unavailable'};}
+  else loaded=studio.load(localStorage);
+}catch{loaded={ok:false,reason:'storage-unavailable'};}
 if (!loaded.ok && loaded.reason !== 'missing') {
   ui.storageBlocked = true;
   $('save').textContent = 'Saved drawing could not be opened. Autosave paused.';
   hint('Your earlier drawing was not changed. Save a project file to keep new work.');
-} else if (loaded.ok) { $('save').textContent = loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
+} else if (loaded.ok) { $('save').textContent = activeRecord ? 'Saved in My drawings' : loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
 if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Studio preview. Two fingers: zoom, move, rotate. Two-finger tap: undo.');
 if (!prefs.toured) { prefs.toured = true; writePrefs(); }
 if (new URLSearchParams(location.search).has('test')) {
-  window.__studio = { studio, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
+  window.__studio = { get studio(){return studio;}, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
     screenPixels: () => ['below', 'sel', 'above'].map((n) => { const c = cv[n], d = cx[n].getImageData(0, 0, c.width, c.height).data; let h1 = 0, h2 = 0, nz = 0; for (let i = 0; i < d.length; i++) { h1 = (h1 + d[i] * (i % 9973 + 1)) % 2147483647; if (d[i]) nz++; } return [h1, nz, d.length]; }),
     screenDiff: () => { const snap = ['below', 'sel', 'above'].map((n) => cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data.slice()); rebuild(); let max = 0, count = 0; ['below', 'sel', 'above'].forEach((n, k) => { const d = cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data, o = snap[k]; for (let i = 0; i < d.length; i++) { const df = Math.abs(d[i] - o[i]); if (df > max) max = df; if (df > 2) count++; } }); return { max, count }; },
     exportHash: (scale) => { const c = renderDocument(studio.snapshot().project, scale, PAGE), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + d[i]) | 0; return h; },
