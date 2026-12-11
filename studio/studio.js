@@ -972,7 +972,9 @@ $('convert-3d').onclick=async()=>{
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(p)))),b=>b.toString(16).padStart(2,'0')).join('');
   if(launch!==boxLaunch||!boxDialog.open)return;
   const size={width:p.width,height:p.height},c=renderDocument(p,Math.min(1,320/Math.max(p.width,p.height)),size);
-  const preview=c.toDataURL('image/png');c.width=c.height=1;
+  const canvas=document.createElement('canvas');canvas.width=c.width;canvas.height=c.height;
+  canvas.getContext('2d').drawImage(c,0,0);c.width=c.height=1;
+  const preview=canvas.toDataURL('image/png');canvas.width=canvas.height=1;
   boxReference={type:'psst-sketch-reference',source:{kind:'studio-sketch',digest,title:(activeRecord?.title||'Current drawing').slice(0,80),...size},preview};
   boxFrame.src='lab/index.html';
  }catch(e){if(launch===boxLaunch){boxReference=null;boxDialog.close();hint('3D reference unavailable: '+e.message);}}
