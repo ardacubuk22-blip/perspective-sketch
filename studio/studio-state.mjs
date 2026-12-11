@@ -42,7 +42,7 @@ export function createStudio({width=1200,height=1600}={}){
  function reapply(){if(active||!redo.length)return false;project.strokes.push(redo.pop());dirty=true;return true;}
  function save(storage){
   if(active)return {ok:false,reason:'active-stroke'};
-  try{const raw=JSON.stringify(project);if(raw.length>3000000)return {ok:false,reason:'size-limit'};storage.setItem(STORAGE_KEY,raw);dirty=false;return {ok:true};}catch(e){return {ok:false,reason:'storage-unavailable'};}
+  try{const raw=JSON.stringify(project);if(raw.length>3000000||project.strokes.reduce((n,s)=>n+s.raw.length+s.points.length,0)>100000)return {ok:false,reason:'size-limit'};storage.setItem(STORAGE_KEY,raw);dirty=false;return {ok:true};}catch(e){return {ok:false,reason:'storage-unavailable'};}
  }
  function load(storage){
   if(active)return {ok:false,reason:'active-stroke'};
