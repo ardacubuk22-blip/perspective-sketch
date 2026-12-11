@@ -112,6 +112,15 @@ export function createLayerStudio({width=1200,height=1600}={}){
    count+=points.length*2;if(count>100000)return fail('size-limit');
    strokes.push({tool,raw:clone(points),points,assisted:false,family:null,...(style?{style:{width:style.width,color:style.color}}:{})});
   }
+  // Reject incomplete cuboids (12 unique segments, 8 vertices, degree 3, connected bipartite graph).
+  if(kind==='cuboid'){
+   const graph=new Map(),seen=new Set(),key=p=>p.x+','+p.y;
+   for(const s of strokes){if(s.points.length!==2)return fail('invalid-cuboid');const a=key(s.points[0]),b=key(s.points[1]),k=[a,b].sort().join('|');if(a===b||seen.has(k))return fail('invalid-cuboid');seen.add(k);if(!graph.has(a))graph.set(a,[]);if(!graph.has(b))graph.set(b,[]);graph.get(a).push(b);graph.get(b).push(a);}
+   if(graph.size!==8||[...graph.values()].some(v=>v.length!==3))return fail('invalid-cuboid');
+   const first=graph.keys().next().value,colors=new Map([[first,0]]),queue=[first];
+   while(queue.length){const a=queue.shift();for(const b of graph.get(a)){if(!colors.has(b)){colors.set(b,1-colors.get(a));queue.push(b);}else if(colors.get(a)===colors.get(b))return fail('invalid-cuboid');}}
+   if(colors.size!==8)return fail('invalid-cuboid');
+  }
   const all=layers.flatMap(l=>l.strokes);
   if(all.length+strokes.length>2000||all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>100000)return fail('size-limit');
   const next=layers.map(l=>l.id===layerId?{...l,strokes:[...l.strokes,...strokes]}:l);
