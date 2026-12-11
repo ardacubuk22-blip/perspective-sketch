@@ -16,7 +16,7 @@ const presets={
  chair:[['box','Seat',[0,.88,0],[.65,.09,.58],'#b69267'],['box','Back',[0,1.44,-.49],[.65,.5,.08],'#b69267'],...[-1,1].flatMap(x=>[-1,1].map(z=>['box','Leg '+x+' '+z,[x*.51,.395,z*.44],[.075,.395,.075],'#50675d']))],
  still:[['box','Plinth',[0,.08,0],[1.5,.08,.85],'#c9c2af'],['ellipsoid','Sphere',[-.85,.66,0],[.5,.5,.5],'#c59062'],['cylinder','Cylinder',[.2,.76,0],[.42,.6,.42],'#769e92'],['cone','Cone',[1,.66,0],[.42,.5,.42],'#b2a2bf']]
 };
-export function makePreset(name){
- if(name==='empty')return emptyScene();if(!Object.hasOwn(presets,name))throw Error('Unknown preset');
- let scene=emptyScene();for(const [shape,name,center,size,color] of presets[name]){scene=addObject(scene,shape);scene=editObject(scene,scene.objects.at(-1).id,{name,center,size,color});}return scene;
+export function makePreset(key){
+ if(key==='empty')return emptyScene();if(!Object.hasOwn(presets,key))throw Error('Unknown preset');
+ let scene=emptyScene();for(const [shape,name,center,size,color] of presets[key]){scene=addObject(scene,shape);scene=editObject(scene,scene.objects.at(-1).id,{name,center,size,color});}return scene;
 }
