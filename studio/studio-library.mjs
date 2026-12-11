@@ -1,6 +1,6 @@
 // Opt-in local project library. No access to legacy localStorage or cloud.
 export const DB_NAME='psst-library-v1';
-const validRaw=(r,max=3000000)=>typeof r==='string'&&r.length>0&&r.length<=max;
+const validRaw=(r,max=6000000)=>typeof r==='string'&&r.length>0&&r.length<=max;
 const validId=id=>typeof id==='string'&&/^p-[0-9a-f-]{16,64}$/i.test(id);
 export function record(id,title,raw,now=Date.now()){
  if(!validId(id)||!validRaw(raw,12000000)||typeof title!=='string'||!title.trim()||title.length>80||!Number.isFinite(now))throw Error('invalid-project');
