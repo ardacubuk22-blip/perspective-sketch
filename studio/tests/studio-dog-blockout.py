@@ -102,6 +102,30 @@ async def main():
    await canvas.scroll_into_view_if_needed()
    await pg.screenshot(path=f'/tmp/dog-direct-{width}.png')
    await pg.locator('#direct').click()
+   # Brush starts on a real foreground pixel and modifies only the picked volume.
+   await pg.locator('[data-view=side]').click()
+   if await pg.locator('#grid').get_attribute('aria-pressed')=='true':await pg.locator('#grid').click()
+   await pg.locator('#brush').click()
+   await canvas.scroll_into_view_if_needed()
+   image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
+   bg=image.getpixel((0,0));point=None
+   for y in range(image.height//3,image.height*2//3,3):
+    for x in range(image.width//3,image.width*2//3,3):
+     px=image.getpixel((x,y))
+     if sum(abs(px[i]-bg[i]) for i in range(3))>65:point=(x,y);break
+    if point:break
+   assert point
+   pos=await canvas.bounding_box();x=pos['x']+point[0];y=pos['y']+point[1]
+   await pg.mouse.move(x,y);await pg.mouse.down()
+   start=float(await pg.locator('#size0').input_value())
+   await pg.mouse.move(x+24,y,steps=6);await pg.mouse.up()
+   after=float(await pg.locator('#size0').input_value());assert after>start
+   await pg.locator('#undo').click();assert float(await pg.locator('#size0').input_value())==start
+   await pg.locator('#redo').click();assert float(await pg.locator('#size0').input_value())==after
+   await pg.locator('#brush').click()
+   await pg.locator('[data-view=three]').click()
+   await canvas.scroll_into_view_if_needed()
+   await pg.screenshot(path=f'/tmp/dog-brush-{width}.png')
    async with pg.expect_download() as event:await pg.locator('#save').click()
    raw=Path(await (await event.value).path()).read_bytes();d=json.loads(raw)
    assert len(d['parts'])==23
