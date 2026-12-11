@@ -189,10 +189,12 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     </section>
 
     <section class="sheet" id="sheet-file" hidden aria-label="Export and backup">
-      <div class="sh"><h2>Export</h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="sh"><h2>Drawings &amp; export</h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
       <div class="row"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
       <div class="row"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
-      <p class="muted">Your drawing is kept on this device only. Save a project file to move it or keep a backup.</p>
+      <div class="row"><button class="bordered" id="new-project">New drawing</button><button class="bordered" id="my-projects">My drawings</button></div>
+      <div class="row" id="project-list" hidden aria-live="polite"></div>
+      <p class="muted">New drawings are saved separately on this device. The original autosave is kept. Export project files for backup; browser storage is not permanent.</p>
     </section>
   </main>
   <div class="status"><span id="hint" aria-live="polite"></span><span id="save" aria-live="polite"></span></div>
