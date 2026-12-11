@@ -29,7 +29,7 @@ $('apply').onclick=()=>{try{const patch={color:$('color').value};for(const [key]
  }catch(e){say(e.message);}};
 for(const key of ['undo','redo'])$(key).onclick=()=>{const next=history[key](dog);if(next){dog=next;dirty=true;refresh();say('Edit '+(key==='undo'?'undone':'restored')+'.');}};
 $('lock').onclick=()=>{camera=lockView(camera,!camera.locked);gesture=null;draw();};
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{if(camera.locked)return;const v=b.dataset.view;camera={yaw:v==='side'?0:v==='front'?Math.PI/2:-.65,pitch:v==='three'?-.25:0,locked:false};draw();};
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{if(camera.locked)return;const v=b.dataset.view;camera={yaw:v==='side'?0:v==='front'?-Math.PI/2:-.65,pitch:v==='three'?-.25:0,locked:false};draw();};
 for(const [id,x,y] of [['left',-.2,0],['right',.2,0],['up',0,-.15],['down',0,.15]])$(id).onclick=()=>{camera=orbit(camera,x,y);draw();};
 canvas.onpointerdown=e=>{if(gesture||e.button!==0)return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);};
 canvas.onpointermove=e=>{const g=gesture;if(g?.id!==e.pointerId)return;if(Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>5)g.moved=true;if(g.moved&&!camera.locked){camera=orbit(camera,(e.clientX-g.x)*.008,(e.clientY-g.y)*.008);draw();}g.x=e.clientX;g.y=e.clientY;};
