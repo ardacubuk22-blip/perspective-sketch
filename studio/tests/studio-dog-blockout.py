@@ -25,6 +25,8 @@ async def main():
    await pg.goto(BASE);await pg.wait_for_function("document.querySelector('#part').options.length===23")
    await pg.locator('[data-view=side]').click()
    canvas=pg.locator('#view')
+   await pg.locator('#grid').click()
+   assert await pg.locator('#grid').get_attribute('aria-pressed')=='false'
    before=await canvas.screenshot();image=Image.open(io.BytesIO(before)).convert('RGB')
    assert len(image.getcolors(image.width*image.height))>20,'rendered mesh missing'
    # Pick an actual colored foreground pixel, not an arbitrary screen coordinate.
@@ -37,7 +39,14 @@ async def main():
    assert point
    await canvas.click(position={'x':point[0],'y':point[1]})
    assert (await pg.locator('#status').inner_text()).startswith('Selected ')
+   await pg.locator('#grid').click()
+   assert await pg.locator('#grid').get_attribute('aria-pressed')=='true'
+   assert await canvas.screenshot()!=before
    await pg.locator('#part').select_option('front-upper-L')
+   await pg.locator('[data-prop=rotation]').filter(has_text='Rotate').click()
+   assert await pg.locator('#rotation2').is_visible()
+   assert not await pg.locator('#size0').is_visible()
+   await pg.locator('#edit-tabs [data-prop=size]').click()
    await pg.locator('#size0').fill('0.25')
    await pg.locator('#color').fill('#446655')
    await pg.locator('#apply').click()
