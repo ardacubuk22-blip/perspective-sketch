@@ -761,8 +761,13 @@ $('restore-file').onchange = async (e) => {
   const probe = createLayerStudio(PAGE);                // validate first; never disturb current work on failure
   const r = probe.load(mem);
   if (!r.ok) { hint('Could not open this project (' + r.reason + '). Nothing was changed.'); return; }
-  studio.load(mem); ui.storageBlocked = false; proj = studio.snapshot().project; computeView(); changed();
-  hint('Project opened. Undo history starts fresh.'); openSheet(null);
+  // Import must not lift the protection of an unreadable on-device drawing.
+  const keepBlocked = ui.storageBlocked;
+  const loaded = studio.load(mem);
+  if (!loaded.ok) { hint('Could not open this project (' + loaded.reason + '). Nothing was changed.'); return; }
+  ui.storageBlocked = keepBlocked; proj = studio.snapshot().project; computeView(); changed();
+  if (keepBlocked) $('save').textContent = 'Autosave paused. Export a project file to keep your work.';
+  hint(keepBlocked ? 'Project opened. Earlier saved data protected; export a project file to keep changes.' : 'Project opened. Undo history starts fresh.'); openSheet(null);
 };
 
 // ---------- start ----------
