@@ -8,10 +8,16 @@ const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64;
 const validLayer=l=>l&&typeof l.id==='string'&&/^layer-[1-9][0-9]{0,8}$/.test(l.id)&&nameOK(l.name)&&typeof l.visible==='boolean'&&typeof l.locked==='boolean'&&Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=1&&Array.isArray(l.strokes);
 const storageFor=(v)=>({getItem:()=>JSON.stringify(v)});
 export function createLayerStudio({width=1200,height=1600}={}){
- let core=createV1({width,height}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,curve=[[0,0],[1,1]];
+ let core=createV1({width,height}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]];
  const current=()=>({layers,selected});
  const remember=()=>{past.push(current());if(past.length>MAX_HISTORY)past.shift();future=[];dirty=true;};
  const selectedLayer=()=>layers.find(l=>l.id===selected);
+ function fitsBudget(next){
+  let strokes=0,points=0;
+  for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;if(strokes>2000||points>100000)return false;}
+  const {strokes:unused,...fields}=core.snapshot().project;
+  return JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length<=MAX_BYTES;
+ }
  const meta=()=>{const l=selectedLayer();if(!l)return null;const {strokes,...m}=l;return {...m,strokeCount:strokes.length};};
  function previewSince(cursor=0,token=null){
   if(!live)return null;
@@ -26,16 +32,18 @@ export function createLayerStudio({width=1200,height=1600}={}){
   const s=core.snapshot(),{strokes,...base}=s.project;
   return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
- function begin(id,p,{cssPerDoc=1,timeMs}={}){const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
+ function begin(id,p,{cssPerDoc=1,timeMs}={}){lastCommitError=null;const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=2000||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
  function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p,timeMs);return true;}
  function cancel(id){if(!core.cancel(id))return false;activeId=null;live=null;return true;}
  function end(id,p,{timeMs}={}){
-  if(activeId!==id)return false;
+  lastCommitError=null;if(activeId!==id)return false;
   if(p)sample(id,p,{timeMs});const finished=live?.filter?.finalize();
   const ok=core.end(id);activeId=null;live=null;if(!ok)return false;
   const s=core.snapshot().project.strokes.at(-1);core.undo();
   if(finished)s.points=finished;
-  remember();layers=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,s]}:l);return true;
+  const next=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,s]}:l);
+  if(!fitsBudget(next)){lastCommitError='size-limit';return false;}
+  remember();layers=next;return true;
  }
  function setSmoothing(a,b=a){if(activeId!==null||![a,b].every(x=>Number.isFinite(x)&&x>=0&&x<=1))return false;amount=a;pressureAmount=b;return true;}
  function setPressureCurve(c){if(activeId!==null||!validatePressureCurve(c))return false;curve=c.map(p=>p.slice());return true;}
@@ -124,12 +132,11 @@ export function createLayerStudio({width=1200,height=1600}={}){
   const all=layers.flatMap(l=>l.strokes);
   if(all.length+strokes.length>2000||all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>100000)return fail('size-limit');
   const next=layers.map(l=>l.id===layerId?{...l,strokes:[...l.strokes,...strokes]}:l);
-  const {strokes:unused,...fields}=base;
-  if(JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length>MAX_BYTES)return fail('size-limit');
+  if(!fitsBudget(next))return fail('size-limit');
   remember();layers=next;return {ok:true,commandId:'shape-'+(++shapeSerial)};
  }
  function changeGeometry(f){if(!f())return false;geometryRev++;return true;}
 
- return {snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ return {lastCommitError:()=>lastCommitError,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }
