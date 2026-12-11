@@ -75,6 +75,33 @@ async def main():
    await canvas.scroll_into_view_if_needed()
    await pg.screenshot(path=f'/tmp/dog-blockout-{width}.png')
    await canvas.screenshot(path=f'/tmp/dog-model-{width}.png')
+   # Direct manipulation: one drag, one history entry, exact cancel and keyboard editing.
+   await pg.locator('#part').select_option('thorax')
+   await pg.locator('[data-view=side]').click()
+   await pg.locator('#direct').click()
+   axis=pg.locator('#handles [data-axis="0"]')
+   await axis.scroll_into_view_if_needed()
+   start=float(await pg.locator('#size0').input_value())
+   pos=await axis.bounding_box()
+   assert pos and await axis.is_enabled()
+   x=pos['x']+pos['width']/2;y=pos['y']+pos['height']/2
+   await pg.mouse.move(x,y);await pg.mouse.down();await pg.mouse.move(x+28,y,steps=6);await pg.mouse.up()
+   after=float(await pg.locator('#size0').input_value())
+   assert after>start
+   await pg.locator('#undo').click()
+   assert float(await pg.locator('#size0').input_value())==start
+   await pg.locator('#redo').click()
+   assert float(await pg.locator('#size0').input_value())==after
+   await axis.scroll_into_view_if_needed()
+   pos=await axis.bounding_box();x=pos['x']+pos['width']/2;y=pos['y']+pos['height']/2
+   await pg.mouse.move(x,y);await pg.mouse.down();await pg.mouse.move(x+20,y,steps=4);await pg.keyboard.press('Escape');await pg.mouse.up()
+   assert float(await pg.locator('#size0').input_value())==after
+   await axis.focus();await pg.keyboard.press('ArrowRight')
+   assert abs(float(await pg.locator('#size0').input_value())-after-.025)<1e-8
+   await pg.locator('[data-view=three]').click()
+   await canvas.scroll_into_view_if_needed()
+   await pg.screenshot(path=f'/tmp/dog-direct-{width}.png')
+   await pg.locator('#direct').click()
    async with pg.expect_download() as event:await pg.locator('#save').click()
    raw=Path(await (await event.value).path()).read_bytes();d=json.loads(raw)
    assert len(d['parts'])==23
