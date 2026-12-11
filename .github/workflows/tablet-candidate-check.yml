@@ -1,0 +1,38 @@
+name: Tablet candidate verification
+on:
+  push:
+    branches: [chatgpt-tablet-release-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Engine checks
+        run: |
+          set -eu
+          for f in studio/*.test.mjs; do
+            echo "::group::$f"
+            node "$f"
+            echo "::endgroup::"
+          done
+      - name: Browser dependencies
+        run: python -m pip install playwright pillow
+      - name: Local test origin
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/studio-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:8765/studio/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Studio browser regression
+        run: |
+          python studio/tests/studio-persp-ui.py http://localhost:8765/studio/index.html
+          python studio/tests/studio-e2e.py http://localhost:8765/studio/index.html
+          python studio/tests/studio-prod-compat.py http://localhost:8765
+          CHROME=/usr/bin/google-chrome python tests/legacy-studio-layout-01.py http://localhost:8765
