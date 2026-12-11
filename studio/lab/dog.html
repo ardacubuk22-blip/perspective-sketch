@@ -28,16 +28,16 @@ function drawHandles(){
  const fr=axisDrag?.frame||renderer.frame(camera);if(!fr)return;const a=partAxes(dog,selected,prop),center=renderer.projectPoint(a.center,fr);
  for(const b of handles.querySelectorAll('button')){const i=+b.dataset.axis,end=renderer.projectPoint(a.center.map((v,j)=>v+a.axes[i][j]),fr),v=end.map((x,j)=>x-center[j]),len=Math.hypot(...v),r=56+i*13;
   const x=center[0]+v[0]/Math.max(1,len)*r,y=center[1]+v[1]/Math.max(1,len)*r;
-  b.disabled=len<8||x<24||y<24||x>fr.width-24||y>fr.height-24;b.style.left=x+'px';b.style.top=y+'px';b._axis=v;
+  b.disabled=axisDrag?.axis===i?false:len<8||x<24||y<24||x>fr.width-24||y>fr.height-24;b.style.left=x+'px';b.style.top=y+'px';b._axis=v;
   if(!b.disabled){const line=document.createElementNS(ns,'line');for(const [k,v] of Object.entries({x1:center[0],y1:center[1],x2:x,y2:y,stroke:['#b34b43','#337c55','#426ba1'][i],'stroke-width':3,'stroke-linecap':'round'}))line.setAttribute(k,v);overlay.append(line);}
  }
 }
 function refresh(){renderer?.setModel(dog);fields();draw();}
 try{renderer=createDogRenderer(canvas);refresh();}catch(e){say(e.message);fields();draw();}
 new ResizeObserver(draw).observe(canvas);
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;say('Graphics context lost. Save your model or reload.');});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(axisDrag)finishAxis(false);renderer=null;drawHandles();say('Graphics context lost. Save your model or reload.');});
 canvas.addEventListener('webglcontextrestored',()=>{try{renderer=createDogRenderer(canvas);refresh();say('Graphics restored.');}catch(e){say(e.message);}});
-$('part').onchange=()=>{if(axisDrag)return;selected=$('part').value;fields();draw();};
+$('part').onchange=()=>{if(axisDrag){$('part').value=selected;return;}selected=$('part').value;fields();draw();};
 $('apply').onclick=()=>{if(axisDrag)return;try{const patch={color:$('color').value};for(const [key] of groups){patch[key]=[0,1,2].map(i=>{const n=$(key+i).valueAsNumber;return key==='rotation'?n*Math.PI/180:n;});}
  const next=editPart(dog,selected,patch,{mirror:$('mirror').checked});if(history.record(dog,next)){dog=next;dirty=true;refresh();say('Part updated: '+selected);}else say('No change.');
  }catch(e){say(e.message);}};
@@ -56,7 +56,7 @@ canvas.onpointerup=e=>{if(gesture?.id!==e.pointerId)return;const g=gesture;gestu
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)gesture=null;};
 $('save').onclick=()=>{if(axisDrag)return;const url=URL.createObjectURL(new Blob([JSON.stringify(dog)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dog-blockout.ps3d.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say('Model download requested. Verify the file before leaving.');};
 $('load').onclick=()=>{if(!axisDrag)$('file').click();};
-$('file').onchange=async()=>{const file=$('file').files[0];$('file').value='';if(!file)return;try{if(file.size>100000)throw Error('Model file too large');const next=validateDog(JSON.parse(await file.text()));if(dirty&&!confirm('Replace current model? Save it first if needed.'))return;dog=next;history.clear();dirty=false;refresh();say('Model reopened.');}catch(e){say(e.message);}};
+$('file').onchange=async()=>{const file=$('file').files[0];$('file').value='';if(!file)return;try{if(axisDrag)return;if(file.size>100000)throw Error('Model file too large');const next=validateDog(JSON.parse(await file.text()));if(dirty&&!confirm('Replace current model? Save it first if needed.'))return;dog=next;history.clear();dirty=false;refresh();say('Model reopened.');}catch(e){say(e.message);}};
 $('direct').onclick=()=>{if(axisDrag)return;direct=!direct;$('direct').setAttribute('aria-pressed',String(direct));draw();say(direct?'Choose Size, Move or Rotate; drag an X/Y/Z handle.':'Direct edit off.');};
 function finishAxis(commit){const g=axisDrag;if(!g)return;axisDrag=null;
  if(commit){if(history.record(g.before,dog)){dirty=true;say('Direct edit applied.');}}else{dog=g.before;say('Direct edit cancelled.');}
