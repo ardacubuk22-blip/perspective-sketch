@@ -190,24 +190,19 @@ function curved(g) {
   if (curvedCache.key !== key) curvedCache = { key, lines: curvedGuides(g, { density: 5, samples: 72 }), anchors: curvedAnchors(g) };
   return curvedCache;
 }
-function edgePoint(from, to, inset) {
-  // From an on-screen point along the ray toward an off-screen target, stop at the inset view rectangle.
-  const x0 = inset, y0 = inset, x1 = W - inset, y1 = H - inset, dx = to.x - from.x, dy = to.y - from.y;
-  let t = 1;
-  if (dx > 0) t = Math.min(t, (x1 - from.x) / dx); else if (dx < 0) t = Math.min(t, (x0 - from.x) / dx);
-  if (dy > 0) t = Math.min(t, (y1 - from.y) / dy); else if (dy < 0) t = Math.min(t, (y0 - from.y) / dy);
-  t = Math.max(0, t);
-  return { x: from.x + dx * t, y: from.y + dy * t };
-}
 function markerPos(g, i) {
-  const v = g.vps[i], p = toScreen(v), inset = 24;
-  if (p.x >= inset && p.x <= W - inset && p.y >= inset && p.y <= H - inset) return { ...p, off: false, to: p };
-  // Reference stays on the same line as the point: VP1/VP2 share the horizon; VP3 lies on the vertical through the page centre.
-  const ref = i < 2 ? toScreen({ x: PAGE.width / 2, y: g.horizon }) : toScreen({ x: PAGE.width / 2, y: PAGE.height / 2 });
-  const from = { x: Math.min(W - inset, Math.max(inset, ref.x)), y: Math.min(H - inset, Math.max(inset, ref.y)) };
-  // If the reference itself is off screen, slide it along the same line until it is visible.
-  const onLine = (ref.x === from.x && ref.y === from.y) ? from : edgePoint(p, ref, inset);
-  return { ...edgePoint(onLine, p, inset), off: true, to: p };
+  const p=toScreen(g.vps[i]), inset=Math.min(24,W/4,H/4), xmin=inset,xmax=W-inset,ymin=inset,ymax=H-inset;
+  if(p.x>=xmin&&p.x<=xmax&&p.y>=ymin&&p.y<=ymax)return {...p,off:false,to:p};
+  const r=i<2?toScreen({x:PAGE.width/2,y:g.horizon}):toScreen({x:PAGE.width/2,y:PAGE.height/2});
+  const dx=r.x-p.x,dy=r.y-p.y;
+  let lo=-Infinity,hi=Infinity;
+  for(const [x,d,a,b] of [[p.x,dx,xmin,xmax],[p.y,dy,ymin,ymax]]){
+    if(Math.abs(d)<1e-9){if(x<a||x>b){lo=1;hi=0;break;}}
+    else{const t1=(a-x)/d,t2=(b-x)/d;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));}
+  }
+  if(lo<=hi&&Number.isFinite(lo)&&Number.isFinite(hi)){const t=Math.max(lo,Math.min(hi,0));return {x:p.x+dx*t,y:p.y+dy*t,off:true,to:p};}
+  // No visible intersection: show a directional marker, never pretend it is on a visible horizon.
+  return {x:Math.max(xmin,Math.min(xmax,p.x)),y:Math.max(ymin,Math.min(ymax,p.y)),off:true,to:p,lineOutside:true};
 }
 function pill(c, x, y, text, col, align = 'left') {
   c.font = '600 11.5px system-ui, sans-serif';
@@ -223,7 +218,7 @@ function drawMarker(c, m, col, label, selected) {
     c.save(); c.translate(m.x, m.y); c.rotate(a); c.fillStyle = col;
     c.beginPath(); c.moveTo(11, 0); c.lineTo(-6, -8); c.lineTo(-2, 0); c.lineTo(-6, 8); c.closePath(); c.fill(); c.restore();
     const right = m.x > W / 2, below = m.y > H / 2;
-    pill(c, m.x + (right ? -16 : 16), m.y + (Math.abs(Math.cos(a)) > .5 ? (below ? -18 : 18) : 0), label, col, right ? 'right' : 'left');
+    pill(c, m.x + (right ? -16 : 16), m.y + (Math.abs(Math.cos(a)) > .5 ? (below ? -18 : 18) : 0), m.lineOutside ? label + ' · off view' : label, col, right ? 'right' : 'left');
     return;
   }
   c.fillStyle = 'rgba(255,255,255,.35)'; c.strokeStyle = col; c.lineWidth = 2;   // see-through: never hides the drawing
@@ -437,7 +432,7 @@ view.addEventListener('pointerdown', (e) => {
   studio.setPressureCurve(e.pointerType === 'pen' && tool === 'pencil' ? prefs.curve : IDENTITY);   // no fake pressure for mouse/finger
   const pr = rawPressure(e, .5);
   if (!studio.begin(e.pointerId, { ...p, pressure: pr }, { cssPerDoc: zoomOf(V), timeMs: e.timeStamp })) { hint('This drawing has reached its size limit. Save a project file.'); return; }
-  drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: pr, last: p }; capture(e); queueLive(); syncUI();
+  drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: pr, last: p, acceptedPressure: pr }; capture(e); queueLive(); syncUI();
 });
 view.addEventListener('pointermove', (e) => {
   if (touches.has(e.pointerId)) {
@@ -458,8 +453,8 @@ view.addEventListener('pointermove', (e) => {
   for (const ev of (evs.length ? evs : [e])) {
     const pr = rawPressure(ev, drag.lastPressure); drag.lastPressure = pr;
     const q = clampPage(toDoc(ev));
-    if (drag.last && Math.hypot(q.x - drag.last.x, q.y - drag.last.y) < minD) continue;   // near-duplicate sample
-    drag.last = q;
+    if (drag.last && Math.hypot(q.x - drag.last.x, q.y - drag.last.y) < minD && Math.abs(pr - drag.acceptedPressure) < .035) continue; // keep meaningful pressure changes
+    drag.last = q; drag.acceptedPressure = pr;
     studio.sample(drag.id, { ...q, pressure: pr }, { timeMs: ev.timeStamp });
   }
   queueLive();
@@ -492,7 +487,7 @@ function finish(e) {
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
   if (d.kind === 'shape') { commitShapeDraft(); return; }
   const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: rawPressure(e, d.lastPressure) }, { timeMs: e.timeStamp });
-  if (!ok) { drawSel(); syncUI(); return; }
+  if (!ok) { drawSel(); syncUI(); if(studio.lastCommitError()==='size-limit') hint('Drawing is full. Export a PNG and project backup before making room. Stroke not added.'); return; }
   // Incremental: only the new stroke is painted into the selected layer cache.
   proj = studio.snapshot().project;
   paintStroke(selCache.getContext('2d'), selected().strokes.at(-1), X);
@@ -852,7 +847,7 @@ $('backup').onclick = () => {
 $('restore').onclick = () => $('restore-file').click();
 $('restore-file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (f.size > 3000000) { hint('That file is too large to open.'); return; }
+  if (f.size > 12001000) { hint('That file is too large to open.'); return; }
   let data; try { data = JSON.parse(await f.text()); delete data.app; } catch { hint('That is not a Studio project file.'); return; }
   const mem = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(data) : null) };
   const size = [data?.width, data?.height].every((v) => Number.isFinite(v) && v > 0 && v <= 8192) ? { width: data.width, height: data.height } : PAGE;
@@ -861,9 +856,8 @@ $('restore-file').onchange = async (e) => {
   if (!r.ok) { hint('Could not open this project (' + r.reason + '). Nothing was changed.'); return; }
   // Import must not lift the protection of an unreadable on-device drawing.
   const keepBlocked = ui.storageBlocked;
-  if (size.width !== PAGE.width || size.height !== PAGE.height) { studio = createLayerStudio(size); PAGE = size; labelExports(); }
-  const loaded = studio.load(mem);
-  if (!loaded.ok) { hint('Could not open this project (' + loaded.reason + '). Nothing was changed.'); return; }
+  if (drag || gesture) { hint('Finish your current stroke or gesture before opening a project.'); return; }
+  studio = probe; PAGE = size; labelExports();
   ui.storageBlocked = keepBlocked; proj = studio.snapshot().project; computeView(); changed();
   if (keepBlocked) $('save').textContent = 'Autosave paused. Export a project file to keep your work.';
   hint(keepBlocked ? 'Project opened. Earlier saved data protected; export a project file to keep changes.' : 'Project opened. Undo history starts fresh.'); openSheet(null);
