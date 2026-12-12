@@ -1,6 +1,6 @@
 import asyncio,os,sys,json,io
 from pathlib import Path
-from PIL import Image
+from PIL import Image,ImageChops
 from playwright.async_api import async_playwright
 BASE=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8765/studio/lab/objects.html'
 async def main():
@@ -77,10 +77,17 @@ async def main():
    # Guide and grid independence; guides must not mutate scene or block picking.
    for projection in ['one','two','three']:
     await pg.locator('#projection').select_option(projection)
+    await canvas.scroll_into_view_if_needed()
+    viewport=pg.locator('.viewport');raw_off=await viewport.screenshot()
     await pg.locator('#guide').click()
     assert await pg.locator('#guide').get_attribute('aria-pressed')=='true'
     assert await pg.locator('#guide-overlay line').count()>0
     assert 'VP' in await pg.locator('#guide-key').inner_text()
+    await viewport.scroll_into_view_if_needed()
+    raw_on=await viewport.screenshot(path=f'/tmp/universal-studio-guide-overlay-{projection}-{w}.png')
+    off=Image.open(io.BytesIO(raw_off)).convert('RGB');on=Image.open(io.BytesIO(raw_on)).convert('RGB')
+    diff=ImageChops.difference(off,on)
+    assert diff.getbbox() is not None and sum(n for i,n in enumerate(diff.convert('L').histogram()) if i>12)>30,await pg.locator('#guide-overlay').evaluate('(e)=>({rect:e.getBoundingClientRect().toJSON(),display:getComputedStyle(e).display,visibility:getComputedStyle(e).visibility,svg:e.outerHTML.slice(0,1800)})')
     grid=await pg.locator('#grid').get_attribute('aria-pressed')
     await pg.locator('#grid').click()
     assert await pg.locator('#guide').get_attribute('aria-pressed')=='true'
