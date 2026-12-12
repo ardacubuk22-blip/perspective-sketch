@@ -78,3 +78,6 @@ body.map-mode{overflow:hidden}
 .city-menu-actions{position:absolute;right:0;z-index:5;display:grid;grid-template-columns:repeat(2,max-content);gap:3px;padding:5px;border-radius:10px;background:#253c40}
 .world-stage .city-plot[data-drop-target] .plot-hit{fill:#ffe28e44;stroke:#896633;stroke-width:5}
 @media(max-height:480px){.city-district-tools{top:auto;bottom:32px}.city-plot-drawer{left:auto;right:12px;width:min(36vw,300px);transform:none}}
+
+#app[data-city-mode=plots] .map-toast{top:calc(max(8px,env(safe-area-inset-top)) + 136px);max-width:min(420px,calc(100% - 92px))}
+@media(max-height:480px){#app[data-city-mode=plots] .map-toast{top:calc(max(8px,env(safe-area-inset-top)) + 94px)}}

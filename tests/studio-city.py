@@ -30,6 +30,9 @@ async def main():
    assert await pg.locator('[data-plot="0"] image').count()==1
    assert await pg.evaluate("""async()=>{const src=document.querySelector('[data-plot=\\"0\\"] image').getAttribute('href'),im=new Image();im.src=src;await im.decode();return im.naturalWidth>0&&im.naturalHeight>0}""")
    assert await pg.evaluate("!!localStorage.getItem('psst-project-v2')")
+   toast=await pg.locator('.map-toast').bounding_box()
+   tabs=await pg.locator('.city-district-tools').bounding_box()
+   assert toast['y']>=tabs['y']+tabs['height'],(toast,tabs)
    await pg.screenshot(path=f'/tmp/world-studio-{engine}.png')
    await pg.reload();await pg.locator('#expand').click();assert await pg.locator('[data-plot="0"] image').count()==1
    await choose_plot(0);await pg.locator('#city-plot-edit').click();await pg.locator('#build-move').click();await pg.locator('[data-place-on="5"]').click()
