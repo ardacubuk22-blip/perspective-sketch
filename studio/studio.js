@@ -1,3 +1,4 @@
+import {TRANSFER,validPlot,imageOK} from '../world/studio-bridge.mjs';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
@@ -872,6 +873,8 @@ async function exportPNG(scale) {
     download(blob, `perspective-sketch-${out.width}x${out.height}.png`); hint(`Exported ${out.width} × ${out.height} PNG.`);
   } catch { hint('Export failed (the device may be low on memory). Your drawing is safe; try the smaller size.'); }
 }
+const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
+if(validPlot(cityPlot)){ $('city-transfer-row').hidden=false; $('city-return').onclick=()=>{location.href='../world/?studioPlot='+cityPlot;}; $('city-send').onclick=()=>{try{const p=studio.snapshot().project;if(!p.layers.some(l=>l.visible!==false&&l.strokes.length)){hint('Draw something before sending it to the city.');return;}const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE),c=document.createElement('canvas');c.width=out.width;c.height=out.height;const ctx=c.getContext('2d');ctx.fillStyle='#f4f4f0';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(out,0,0);let image=c.toDataURL('image/jpeg',.78);if(!imageOK(image))image=c.toDataURL('image/jpeg',.5);c.width=c.height=1;if(!imageOK(image))throw Error('preview-size');sessionStorage.setItem(TRANSFER,JSON.stringify({version:1,plot:cityPlot,image}));location.href='../world/?studioPlot='+cityPlot;}catch{hint('Could not transfer preview. Your drawing remains in Studio.');}};}
 $('export-1').onclick = () => exportPNG(1);
 $('export-2').onclick = () => exportPNG(2);
 $('backup').onclick = () => {
