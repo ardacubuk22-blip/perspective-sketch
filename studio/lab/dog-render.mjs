@@ -7,29 +7,8 @@ const matVec=(m,v)=>m.map(row=>row.reduce((s,x,i)=>s+x*v[i],0));
 const norm=v=>{const l=Math.hypot(...v);return l>1e-12?v.map(x=>x/l):[0,1,0]};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
-export function primitive(shape){
- const out=[];
- const tri=(a,b,c)=>{const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])out.push({v,n});};
- if(shape==='box'){
-  for(const axis of [0,1,2])for(const sign of [-1,1]){
-   const a=(axis+1)%3,b=(axis+2)%3,points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>{const p=[0,0,0];p[axis]=sign;p[a]=x;p[b]=y;return p;});
-   if(sign<0)points.reverse();tri(points[0],points[1],points[2]);tri(points[0],points[2],points[3]);
-  }
- }else if(shape==='ellipsoid'){
-  const point=(i,j)=>{const t=i*Math.PI/12,p=j*Math.PI/12;return [Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];};
-  for(let i=0;i<12;i++)for(let j=0;j<24;j++){const a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
-   // Normals from unit sphere, not degenerate pole triangles.
-   for(const v of [a,b,c,a,c,d])out.push({v,n:v});
-  }
- }else if(shape==='cylinder'||shape==='cone'){
-  const ring=(j,y,r=1)=>[r*Math.cos(j*Math.PI/12),y,r*Math.sin(j*Math.PI/12)];
-  for(let j=0;j<24;j++){
-   const a=ring(j,-1),b=ring(j+1,-1),c=ring(j+1,1,shape==='cone'?0:1),d=ring(j,1,shape==='cone'?0:1);
-   tri(a,c,b);if(shape==='cylinder'){tri(a,d,c);tri([0,1,0],c,d);}tri([0,-1,0],a,b);
-  }
- }else throw Error('Unknown primitive');
- return out;
-}
+import {primitive} from './studio-primitives.mjs';
+export {primitive};
 const meshes=Object.fromEntries(['box','ellipsoid','cylinder','cone'].map(s=>[s,primitive(s)]));
 export function meshDog(d){
  return meshParts(worldParts(d));
@@ -120,7 +99,7 @@ export function createDogRenderer(canvas,{studioVisual=false}={}){
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);gl.disable(gl.BLEND);gl.clearColor(...(picking?[0,0,0,1]:(studioVisual?[.91,.93,.90,1]:[.94,.93,.90,1])));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(u.center,fr.center);gl.uniform3fv(u.right,r);gl.uniform3fv(u.up,a);gl.uniform3fv(u.forward,f);
   gl.uniform2f(u.scale,fit.x,fit.y);gl.uniform1f(u.depth,fit.depth);gl.uniform3fv(u.perspective,fit.perspective||[0,0,0]);
-  gl.uniform1f(u.artMaterial,0);gl.uniform1f(u.artLight,!picking&&art?LIGHTS.indexOf(art.light):0);gl.uniform1f(u.visual,studioVisual?1:0);gl.uniform1f(u.shadow,0);gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);if(!picking&&view.grid!==false){bind(gridBuffer);gl.drawArrays(gl.LINES,0,grid.length/10);if(studioVisual){bind(buffer);gl.uniform1f(u.shadow,1);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);gl.uniform1f(u.shadow,0);}}bind(buffer);if(!picking&&art){for(let i=0;i<mesh.parts.length;i++){const p=mesh.parts[i],range=mesh.ranges[i];gl.uniform1f(u.artMaterial,Math.max(0,MATERIALS.indexOf(art.materials[p.id]||'clay')));gl.uniform3fv(u.artCenter,p.center);for(const [j,key] of ['artX','artY','artZ'].entries())gl.uniform3fv(u[key],p.matrix.map(r=>r[j]));gl.drawArrays(gl.TRIANGLES,range.start,range.count);}if(artVertices){gl.uniform1f(u.artMaterial,0);gl.uniform1f(u.selected,0);bind(artBuffer);gl.depthFunc(gl.LEQUAL);gl.drawArrays(gl.TRIANGLES,0,artVertices);gl.depthFunc(gl.LESS);}}else gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
+  gl.uniform1f(u.artMaterial,0);gl.uniform1f(u.artLight,!picking&&art?LIGHTS.indexOf(art.light):0);gl.uniform1f(u.visual,studioVisual?1:0);gl.uniform1f(u.shadow,0);gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);if(!picking&&view.grid!==false){bind(gridBuffer);gl.drawArrays(gl.LINES,0,grid.length/10);if(studioVisual){bind(buffer);gl.uniform1f(u.shadow,1);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);gl.uniform1f(u.shadow,0);}}bind(buffer);if(!picking&&art){for(let i=0;i<mesh.parts.length;i++){const p=mesh.parts[i],range=mesh.ranges[i];gl.uniform1f(u.artMaterial,Math.max(0,MATERIALS.indexOf(art.materials[p.id]||'clay')));gl.uniform3fv(u.artCenter,p.center);for(const [j,key] of ['artX','artY','artZ'].entries())gl.uniform3fv(u[key],p.matrix.map(r=>r[j]));gl.drawArrays(gl.TRIANGLES,range.start,range.count);}if(artVertices){gl.uniform1f(u.artMaterial,0);gl.uniform1f(u.selected,0);bind(artBuffer);gl.depthFunc(gl.LEQUAL);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);gl.drawArrays(gl.TRIANGLES,0,artVertices);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthFunc(gl.LESS);}}else gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
  }
  function pick(x,y){if(!last||!mesh||gl.isContextLost())return null;const {view,selected,frozen}=last,r=canvas.getBoundingClientRect();if(x<r.left||x>=r.right||y<r.top||y>=r.bottom)return null;
   draw(view,selected,true,frozen);const p=new Uint8Array(4);gl.readPixels(Math.min(canvas.width-1,Math.floor((x-r.left)/r.width*canvas.width)),Math.min(canvas.height-1,Math.floor((r.bottom-y)/r.height*canvas.height)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);draw(view,selected,false,frozen);return mesh.ids[p[0]-1]||null;}
