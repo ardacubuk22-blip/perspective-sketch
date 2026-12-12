@@ -38,26 +38,53 @@ const shade=(hex,k)=>'#'+[1,3,5].map(i=>Math.round(Math.min(255,parseInt(hex.sli
 const coords=(p,yaw)=>project(p,yaw).slice(0,2).map(x=>x.toFixed(1)).join(' ');
 export function path3(p,yaw=.64){return 'M'+p.map(q=>coords(q,yaw)).join('L');}
 export function path2(p){return 'M'+p.map(q=>q.map(x=>x.toFixed(1)).join(' ')).join('L');}
-export function carArt(color=COLORS[0],yaw=.64){
- const faces=[],P=(x,y,z)=>[x,y,z],surface=(v,c,stroke='#26363a')=>faces.push({depth:v.reduce((n,p)=>n+project(p,yaw)[2],0)/v.length,svg:'<path d="'+path3(v,yaw)+'Z" fill="'+c+'" stroke="'+stroke+'" stroke-width="1.3" stroke-linejoin="round"/>'});
- const sideBody=[[-174,38],[-170,65],[-125,78],[-62,82],[65,81],[145,72],[174,57],[174,38],[155,27],[145,32],[140,53],[126,65],[105,66],[88,56],[80,32],[-80,32],[-88,56],[-105,66],[-126,65],[-140,53],[-145,32],[-157,27]];
- for(const z of [-59,59]){
-  surface(sideBody.map(([x,y])=>P(x,y,z)),shade(color,z===59?.8:.72));
+export const FINISHES=['satin','metallic','matte'];
+export const RIMS=['sport','classic','turbine'];
+export const LIGHTS=['studio','warm','night'];
+export const DESIGN_KEY='ps-car-design-v2';
+export function design(raw){return {finish:FINISHES.includes(raw?.finish)?raw.finish:'metallic',rims:RIMS.includes(raw?.rims)?raw.rims:'sport',light:LIGHTS.includes(raw?.light)?raw.light:'studio'};}
+export function carArt(color=COLORS[0],yaw=.64,options={},prefix='car'){
+ const d=design(options);color=COLORS.includes(color)?color:COLORS[0];prefix=/^[a-z][a-z0-9-]{0,20}$/.test(prefix)?prefix:'car';
+ const faces=[],P=(x,y,z)=>[x,y,z],depth=v=>v.reduce((n,p)=>n+project(p,yaw)[2],0)/v.length;
+ const surface=(v,c,edge='none',w=.6)=>faces.push({depth:depth(v),svg:'<path d="'+path3(v,yaw)+'Z" fill="'+c+'" stroke="'+edge+'" stroke-width="'+w+'" stroke-linejoin="round"/>'});
+ const curve=(v,c,w=1.4,bias=.1)=>faces.push({depth:depth(v)+bias,svg:'<path d="'+path3(v,yaw)+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'});
+ const ring=(x,z,r,y=32)=>Array.from({length:65},(_,i)=>P(x+r*Math.cos(i*Math.PI/32),y+r*Math.sin(i*Math.PI/32),z));
+ const grad=(id,a,b,c)=>'<linearGradient id="'+prefix+'-'+id+'" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="'+a+'"/><stop offset=".38" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient>';
+ const url=id=>'url(#'+prefix+'-'+id+')',lit=d.light==='warm'?1.13:d.light==='night'?.79:1,gloss=d.finish==='metallic'?1.48:d.finish==='satin'?1.25:1.10;
+ const defs='<defs>'+grad('paint',shade(color,gloss*lit),shade(color,lit),shade(color,.58*lit))+grad('top',shade(color,gloss*lit),shade(color,1.18*lit),shade(color,.88*lit))+grad('glass','#a3bec1','#4a6874','#233941')+grad('rim','#eef2ec','#9daaaa','#45565d')+grad('rubber','#445052','#273135','#111b20')+'</defs>';
+ // The original trace geometry is preserved. Rounded cross sections create bonnet, tail and shoulder surfaces.
+ const stations=[[-174,60,38,49],[-169,65,34,55],[-145,74,30,59],[-123,78,30,59],[-87,81,30,59],[-62,82,30,59],[20,82,30,59],[65,81,30,59],[94,81,30,59],[125,76,30,59],[145,72,30,57],[165,64,34,54],[174,57,38,49]];
+ const shell=(st,t)=>{const [x,top,bottom,w]=st;return P(x,top-(top-bottom)*(1-Math.cos(t))*.42,w*Math.sin(t));};
+ for(let i=0;i<stations.length-1;i++){for(let j=0;j<8;j++){const a=-Math.PI/2+j*Math.PI/8,b=a+Math.PI/8;surface([shell(stations[i],a),shell(stations[i+1],a),shell(stations[i+1],b),shell(stations[i],b)],url('top'));}}
+ // Wheel wells are cut into the continuous side silhouette rather than covering the tyre faces.
+ for(const side of [-1,1]){
+  const z=side*59,sideOutline=[P(-174,38,z),...stations.map(([x,y])=>P(x,y,z)),P(174,38,z),P(151,27,z)];
+  for(const x of [112,-112]){for(let j=0;j<=20;j++){const a=j*Math.PI/20;sideOutline.push(P(x+34*Math.cos(a),32+34*Math.sin(a),z));}if(x===112)sideOutline.push(P(-78,29,z));}
+  sideOutline.push(P(-151,27,z));surface(sideOutline,url('paint'),'#26383b',.8);
   for(const x of [-112,112]){
-   const z0=z*.79;surface(wheel(x,z0,32),'#202a2b');surface(wheel(x,z,32),'#293438');surface(wheel(x,z+Math.sign(z)*.5,22),'#bfc4be');surface(wheel(x,z+Math.sign(z),16),'#576667');
-   for(let j=0;j<5;j++){const a=j*Math.PI*2/5,rr=17;surface([P(x+3*Math.cos(a+.8),32+3*Math.sin(a+.8),z+Math.sign(z)*2),P(x+rr*Math.cos(a-.12),32+rr*Math.sin(a-.12),z+Math.sign(z)*2),P(x+rr*Math.cos(a+.12),32+rr*Math.sin(a+.12),z+Math.sign(z)*2)],'#d6d8d0');}
-   surface(wheel(x,z+Math.sign(z)*3,5),'#e8d7a8');
+   const outer=ring(x,z,31),inner=ring(x,z-side*13,31);
+   for(let i=0;i<64;i++)surface([outer[i],outer[i+1],inner[i+1],inner[i]],'#242f33');
+   surface(inner,'#172329');surface(outer,url('rubber'),'#142025',1);
+   surface(ring(x,z+side,23),url('rim'),'#202f36');surface(ring(x,z+side*2,18),'#26363c');
+   const spokes=d.rims==='classic'?10:d.rims==='turbine'?12:5;
+   for(let i=0;i<spokes;i++){const a=i*2*Math.PI/spokes,k=d.rims==='turbine'?.4:.1;surface([P(x+5*Math.cos(a),32+5*Math.sin(a),z+side*3),P(x+20*Math.cos(a+k-.07),32+20*Math.sin(a+k-.07),z+side*3),P(x+20*Math.cos(a+k+.09),32+20*Math.sin(a+k+.09),z+side*3),P(x+7*Math.cos(a+.45),32+7*Math.sin(a+.45),z+side*3)],url('rim'));}
+   surface(ring(x,z+side*4,6),'#d7ded9','#53636a');
   }
+  surface([P(-87,82,z),P(-55,122,side*44),P(42,126,side*44),P(94,81,z)],url('glass'),'#26383b',1);
+  curve([P(-10,124,side*44),P(-4,82,z)],'#26383b',3);
+  curve([P(-65,77,z+side),P(-65,38,z+side),P(69,38,z+side),P(81,77,z+side)],shade(color,.48),.9,1);
+  curve([P(-167,65,z),P(-108,72,z),P(20,73,z),P(145,65,z)],shade(color,1.48),1.4,2);
+  curve([P(-76,45,z+side),P(75,45,z+side)],shade(color,.57),2,1);
+  curve([P(29,68,z+side),P(44,68,z+side)],'#b8c2bc',1.6,1);
  }
- const strip=(a,b,y1,y2,c)=>surface([P(a,y1,-59),P(b,y2,-59),P(b,y2,59),P(a,y1,59)],c);
- strip(-170,-87,65,82,shade(color,1.16));strip(94,174,81,57,shade(color,1.23));
- surface([P(-87,82,-59),P(-55,122,-44),P(-55,122,44),P(-87,82,59)],'#617a80');
- surface([P(42,126,-44),P(94,81,-59),P(94,81,59),P(42,126,44)],'#759397');
- surface([P(-55,122,-44),P(42,126,-44),P(42,126,44),P(-55,122,44)],shade(color,1.28));
- for(const z of [-1,1])surface([P(-87,82,z*59),P(-55,122,z*44),P(42,126,z*44),P(94,81,z*59)],'#40565d');
- surface([P(174,57,-59),P(174,57,59),P(174,38,59),P(174,38,-59)],shade(color,.72));
- surface([P(174.5,50,-36),P(174.5,50,36),P(174.5,41,36),P(174.5,41,-36)],'#27383b');
- for(const z of [-1,1])surface([P(174.8,56,z*55),P(174.8,56,z*34),P(174.8,63,z*27),P(171,65,z*54)],'#f8e6b1');
- surface([P(-174,38,-59),P(-174,38,59),P(-170,65,59),P(-170,65,-59)],shade(color,.68));
- return faces.sort((a,b)=>a.depth-b.depth).map(x=>x.svg).join('');
+ surface([P(-87,82,-59),P(-55,122,-44),P(-55,122,44),P(-87,82,59)],url('glass'),'#344a50');
+ surface([P(42,126,-44),P(94,81,-59),P(94,81,59),P(42,126,44)],url('glass'),'#344a50');
+ surface([P(-55,122,-44),P(42,126,-44),P(42,126,44),P(-55,122,44)],url('top'),'#52605a',.7);
+ surface([P(174,57,-49),P(174,57,49),P(174,38,49),P(174,38,-49)],url('paint'),'#37494c');
+ surface([P(175,49,-34),P(175,49,34),P(175,39,34),P(175,39,-34)],'#17272d');
+ for(let i=-3;i<=3;i++)curve([P(176,40,i*8),P(176,48,i*8)],'#56686b',.9);
+ for(const side of [-1,1]){surface([P(174.8,56,side*49),P(174.8,56,side*30),P(170,64,side*23),P(168,65,side*51)],'#dce9e7','#526c73');curve([P(175,57,side*48),P(174.9,57,side*31)],'#fff8ce',2.4,1);}
+ surface([P(-174,38,-49),P(-174,38,49),P(-174,60,49),P(-174,60,-49)],url('paint'));
+ for(const side of [-1,1])curve([P(-175,55,side*24),P(-175,55,side*47)],'#ff9a83',3,1);
+ return defs+faces.sort((a,b)=>a.depth-b.depth).map(x=>x.svg).join('');
 }

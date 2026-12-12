@@ -1,7 +1,7 @@
 name: Guided car mission verification
 on:
   push:
-    branches: [chatgpt-guided-car-v14-1]
+    branches: [chatgpt-guided-car-v14-1, chatgpt-design-garage-v14-2]
 permissions:
   contents: read
 jobs:

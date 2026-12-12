@@ -23,11 +23,18 @@ async def main():
       await trace();await pg.wait_for_function("(n)=>JSON.parse(localStorage.getItem('ps-car-mission-v1')).part===n",arg=part+1)
       if step==0 and part==0:await pg.reload();await pg.locator('#guides path').wait_for()
      await pg.locator('#next').click()
-    await pg.locator('#swatches button').nth(1).click();await pg.locator('#rotate').click();await pg.locator('#next').click()
+    await pg.locator('#swatches button').nth(1).click();await pg.locator('#rotate').click();await pg.locator('.design-options summary').click()
+    before=await pg.locator('#reference').inner_html();await pg.locator('#rims').select_option('classic');assert before!=await pg.locator('#reference').inner_html()
+    await pg.locator('#finish').select_option('matte');await pg.locator('#light').select_option('warm');await pg.locator('#view-sketch').click();assert await pg.locator('#ink path').count()==6;assert not await pg.locator('#reference path').count()
+    await pg.screenshot(path=f'/tmp/car-original-sketch-{engine}-{w}.png',full_page=True)
+    async with pg.expect_download() as dl:await pg.locator('#export').click()
+    assert (await dl.value).suggested_filename=='my-car-sketch.svg'
+    await pg.locator('#view-sketch').click();await pg.locator('#next').click()
     assert await pg.locator('#continue').is_visible()
     await pg.screenshot(path=f'/tmp/car-reveal-{engine}-{w}.png',full_page=True)
     await pg.reload();await pg.locator('#continue').wait_for()
     assert await pg.evaluate("JSON.parse(localStorage.getItem('ps-car-mission-v1')).done")
+    assert await pg.locator('#rims').input_value()=='classic'
     assert not errors,errors
     await pg.locator('#continue').click();await pg.locator('.j14-play').wait_for();assert 'mission' in (await pg.locator('.j14-play').inner_text()).lower()
     await c.close();print('Car mission PASS',engine,w)

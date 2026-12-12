@@ -1,22 +1,23 @@
-import {COLORS,KEY,STEPS,targets,project,path2,path3,carArt,assess,fresh,validate,advance,next} from './engine.mjs';
-const $=id=>document.getElementById(id),svg=$('board');let s=fresh(),hint=false,yaw=.64,active=null;
+import {COLORS,KEY,STEPS,targets,project,path2,path3,carArt,assess,fresh,validate,advance,next,design,DESIGN_KEY} from './engine.mjs';
+const $=id=>document.getElementById(id),svg=$('board');let s=fresh(),hint=false,yaw=.64,active=null,sketch=false,options=design(null);try{options=design(JSON.parse(localStorage.getItem(DESIGN_KEY)))}catch{}
 try{s=validate(JSON.parse(localStorage.getItem(KEY)))}catch{}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(s));$('save-status').textContent='Progress saved on this device.'}catch{$('save-status').textContent='Progress is not saved · storage unavailable.'}}
 const say=t=>$('feedback').textContent=t;
 const stroke=(d,c,w,dash='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>';
 function render(){
  const finished=s.step===4,ready=!finished&&s.part===targets[s.step].length;
- $('title').textContent=finished?(s.done?'Your car is ready.':'Make it yours.'):STEPS[s.step].title;
+ $('title').textContent=finished?(sketch?'Your original sketch':s.done?'Your concept is ready.':'Customize your concept'):STEPS[s.step].title;
  $('count').textContent=String(s.step+1).padStart(2,'0')+' / 05';
- $('goal').innerHTML=carArt(s.color);
- $('reference').innerHTML=finished?carArt(s.color,yaw):'<g opacity="'+(hint?.45:.15)+'">'+carArt(s.color)+'</g>';
- $('ink').innerHTML=finished?'':s.strokes.map(p=>stroke(path2(p),'#30494c',3.3)).join('');
+ $('goal').innerHTML=carArt(s.color,.64,options,'goal');
+ $('reference').innerHTML=finished?(sketch?'':carArt(s.color,yaw,options,'board-car')):'<g opacity="'+(hint?.45:.18)+'">'+carArt(s.color,.64,options,'board-car')+'</g>';
+ svg.setAttribute('viewBox',innerWidth<=740&&!finished?'70 85 620 280':'0 0 760 450');
+ $('ink').innerHTML=finished&&!sketch?'':s.strokes.map(p=>stroke(path2(p),'#30494c',3.3)).join('');
  const t=finished||ready?null:targets[s.step][s.part];
  $('guides').innerHTML=t?stroke(path3(t),'#b77c2b',hint?5:3.2,'7 6')+'<circle cx="'+project(t[0])[0]+'" cy="'+project(t[0])[1]+'" r="6" fill="#c78c3b" stroke="#fff" stroke-width="2"/>':'';
  $('steps').innerHTML=[...STEPS.map(x=>x.title),'Colour & reveal'].map((x,i)=>'<div class="step '+(i<s.step||s.done?'done':i===s.step?'current':'')+'"><i>'+(i<s.step||s.done?'✓':i+1)+'</i><span>'+x+'</span></div>').join('');
- $('hint').textContent=finished?'Choose a body colour and turn the reference model. Your traced lines remain saved.':ready?'Good work. Continue to the next part.':STEPS[s.step].hint;
+ $('hint').textContent=finished?'Personalize the reference model, or view and save your own original traced lines.':ready?'Good work. Continue to the next part.':STEPS[s.step].hint;
  $('next').disabled=finished?s.done:!ready;$('next').textContent=finished?(s.done?'Mission complete ✓':'Finish design'):ready?'Next step →':'Complete highlighted line';
- $('palette').hidden=!finished;$('rotate').hidden=!finished;$('pen').disabled=finished;$('help').disabled=finished;$('erase').disabled=finished;$('undo').disabled=finished||s.strokes.length===0;
+ $('palette').hidden=!finished;$('rotate').hidden=!finished||sketch;$('view-sketch').hidden=!finished;$('export').hidden=!finished;$('view-sketch').setAttribute('aria-pressed',String(sketch));$('view-sketch').querySelector('span').textContent=sketch?'3D reference':'My sketch';for(const k of ['finish','rims','light'])$(k).value=options[k];$('pen').disabled=finished;$('help').disabled=finished;$('erase').disabled=finished;$('undo').disabled=finished||s.strokes.length===0;
  $('continue').hidden=!s.done;$('help').setAttribute('aria-pressed',String(hint));
  $('swatches').replaceChildren();for(const color of COLORS){const b=document.createElement('button');b.style.background=color;b.setAttribute('aria-label','Body colour '+color);b.setAttribute('aria-pressed',String(color===s.color));b.onclick=()=>{s={...s,color};save();render()};$('swatches').append(b);}
 }
@@ -33,5 +34,9 @@ $('erase').onclick=()=>{cancel();say('Current attempt cleared.');};
 $('undo').onclick=()=>{if(!s.strokes.length||s.step===4)return;cancel();if(s.part>0)s={...s,part:s.part-1,strokes:s.strokes.slice(0,-1)};else s={...s,step:s.step-1,part:targets[s.step-1].length-1,strokes:s.strokes.slice(0,-1)};save();render();say('Last line undone.');};
 $('next').onclick=()=>{if(s.step===4){s={...s,done:true};say('Mission complete! Your next adventure is ready.');}else{s=next(s);say(s.step===4?'Choose your own colour concept.':'Follow the new gold guide.');}save();render();};
 $('rotate').onclick=()=>{yaw=yaw>=2.4?.64:yaw+.36;render();};
+$('view-sketch').onclick=()=>{sketch=!sketch;render();say(sketch?'Your actual drawing, without the reference.':'Customizable reference model.');};
+for(const k of ['finish','rims','light'])$(k).onchange=()=>{options=design({...options,[k]:$(k).value});try{localStorage.setItem(DESIGN_KEY,JSON.stringify(options))}catch{say('Design settings are not saved.')}sketch=false;render();};
+$('export').onclick=()=>{const paths=s.strokes.map(p=>stroke(path2(p),'#30494c',3.3)).join(''),data='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 450"><rect width="760" height="450" fill="#f8f5ec"/>'+paths+'</svg>',url=URL.createObjectURL(new Blob([data],{type:'image/svg+xml'})),a=document.createElement('a');a.href=url;a.download='my-car-sketch.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say('Your original sketch download requested.');};
+window.addEventListener('resize',()=>{if(!active)render();});
 $('restart').onclick=()=>{if(confirm('Restart this car mission? Your other drawings will not change.')){cancel();s=fresh();yaw=.64;save();render();say('Follow the gold guide.');}};
 window.addEventListener('keydown',e=>{if(e.key==='Escape')cancel()});render();
