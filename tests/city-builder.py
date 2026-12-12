@@ -4,7 +4,21 @@ async def main():
  async with async_playwright() as p:
   for engine in ['chromium','webkit']:
    b=await (p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']) if engine=='chromium' else p.webkit.launch())
-   pg=await b.new_page(viewport={'width':393,'height':851})
+   ctx=await b.new_context(viewport={'width':393,'height':851},has_touch=engine=='chromium')
+   pg=await ctx.new_page()
+   cdp=await ctx.new_cdp_session(pg) if engine=='chromium' else None
+   async def drag_creation(x,y):
+    box=await pg.locator('#placement-card').bounding_box()
+    ox,oy=box['x']+box['width']/2,box['y']+box['height']/2
+    if cdp:
+     await cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':ox,'y':oy}]})
+     for i in range(1,11):
+      await cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':ox+(x-ox)*i/10,'y':oy+(y-oy)*i/10}]})
+     await cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    else:
+     await pg.mouse.move(ox,oy);await pg.mouse.down()
+     await pg.mouse.move(x,y,steps=10);await pg.mouse.up()
+
    errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
    await pg.goto('http://127.0.0.1:8765/world/')
    await pg.locator('#play').wait_for(state='attached')
@@ -33,9 +47,30 @@ async def main():
     for q in pts[1:]:await pg.mouse.move(*q)
     await pg.mouse.up();await pg.locator('#build-name').fill(f'House {i}')
     await pg.locator('#build-place').click()
+    await pg.locator('#placement-card').wait_for()
+    if i==0:
+     assert await pg.locator('#placement-map').is_visible()
+     assert await pg.locator('#placement-card svg path').count()>0
+     await pg.screenshot(path=f'/tmp/world-placement-{engine}.png')
+     await drag_creation(3,3)
+     assert not await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
+     assert await pg.locator('#placement-card').is_visible()
+     box=await pg.locator('[data-plot="0"] .plot-hit').bounding_box()
+     await drag_creation(box['x']+box['width']/2,box['y']+box['height']/2)
+    else:
+     await pg.locator(f'[data-place-on="{i}"]').click()
     assert await pg.locator('[data-city-art]').count()==i+1
    assert await pg.locator('[data-district="1"]').is_enabled()
-   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click();await pg.locator('[data-plot-choice="5"]').click()
+   snapshot=await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
+   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click()
+   async def drag_to_plot(id):
+    box=await pg.locator(f'[data-plot="{id}"] .plot-hit').bounding_box()
+    await drag_creation(box['x']+box['width']/2,box['y']+box['height']/2)
+   await drag_to_plot(1) # An occupied plot must not be overwritten.
+   assert await pg.locator('#placement-card').is_visible()
+   assert snapshot==await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
+   await drag_to_plot(5)
+   await pg.locator('[data-plot-choice="5"]').wait_for()
    assert await pg.locator('[data-plot="5"] [data-city-art]').count()==1
    assert await pg.locator('[data-plot="0"] [data-city-art]').count()==0
    await pg.screenshot(path=f'/tmp/world-builder-{engine}.png')
