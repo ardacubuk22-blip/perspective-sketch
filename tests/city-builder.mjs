@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';import {fresh,validate,place,move,unlocked,built,mapSVG,add} from '../world/builder.mjs';
+let s=fresh();const ink=[{color:'#263d40',width:7,points:[[10,20],[100,100],[100,20]]}];assert.equal(place(s,0,'test',ink,false),s);assert.equal(place(s,6,'test',ink,true),s);assert.equal(place(s,0,'',ink,true),s);assert.equal(add([], {...ink[0],color:'bad'}).length,0);
+for(let i=0;i<4;i++)s=place(s,i,'My art '+i,ink,true);assert.equal(built(s,0),4);assert.equal(unlocked(s,1,true),true);assert.equal(unlocked(s,2,true),false);
+assert.equal(move(s,0,1,true),s);assert.equal(move(s,0,7,true),s);s=move(s,0,5,true);assert.deepEqual(s.plots[5].ink,ink);assert.equal(s.plots[0],undefined);assert.equal(built(s,0),4);
+assert.deepEqual(validate(JSON.parse(JSON.stringify(s))),s);assert.equal((mapSVG(s,0).match(/data-city-art/g)||[]).length,4);
+s=place(s,6,'<img onerror="x">',ink,true);assert.ok(!mapSVG(s,1).includes('<img'));assert.equal(Object.keys(validate({version:1,plots:{0:{name:'x',ink:[{...ink[0],points:[[NaN,1],[2,4]]}]}}}).plots).length,0);console.log('City builder native PASS');
