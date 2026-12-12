@@ -23,6 +23,13 @@ async def main():
     assert await pg.locator('#world-missions').evaluate('e=>e===document.activeElement')
     assert await pg.locator('#expand').is_visible()
     assert await pg.evaluate("Math.abs(document.querySelector('.world-stage').getBoundingClientRect().height-innerHeight)<=2")
+    assert await pg.locator('.city-map text').count()==0
+    assert await pg.locator('.city-map').evaluate("svg=>{const v=svg.viewBox.baseVal,r=svg.getBoundingClientRect();return Math.abs(v.width/v.height-r.width/r.height)<.01}")
+    assert await pg.locator('.city-horizon-fill').evaluate("rect=>{const r=rect.getBoundingClientRect(),s=rect.ownerSVGElement.getBoundingClientRect();return r.top<s.top&&r.bottom>s.bottom&&r.left<s.left&&r.right>s.right}")
+    if w==393:
+     island=await pg.locator('.city-island').bounding_box()
+     assert island['width']>=w*.9 and island['x']>=0 and island['x']+island['width']<=w+1,island
+    await pg.locator('#world-missions').evaluate('e=>e.blur()')
     await pg.screenshot(path=f'/tmp/world-entry-{engine}-{w}.png')
     assert await pg.locator('[data-asset]').count()==0
     await pg.locator('#city-night').click();assert await pg.locator('.city-map.night').count()==1

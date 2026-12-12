@@ -1,6 +1,6 @@
 import {TRANSFER,transfer} from './studio-bridge.mjs';
 import * as B from './builder.mjs';
-import {cityArt} from './city.mjs';
+import {cityArt,cityViewport} from './city.mjs';
 import {briefing} from './briefing.mjs';
 import {KEY,MISSIONS,TARGETS,PALETTE,fresh,validate,dropped,current,completed,trace,importCar,addArt,undoArt,finishArt,exhibit,path,beginPractice,practiceTrace} from './engine.mjs';
 import {readStored,protect} from './recovery.mjs';
@@ -19,6 +19,12 @@ const paper='<rect width="640" height="380" fill="#f4f4f0"/><path d="M0 125H640"
 let mood='day';
 function frame(body,side){document.body.classList.remove('map-mode');app.onkeydown=null;app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
 function missionBrief(id){const b=briefing(id);return b?'<div class="brief"><span class="brief-mentor">Delara · Studio mentor</span><p>'+safe(b.line)+'</p><dl><div><dt>Draw</dt><dd>'+safe(b.goal)+'</dd></div><div><dt>Unlock</dt><dd>'+safe(b.reward)+'</dd></div></dl></div>':'<p>Your five missions are complete. Keep expanding your city with your own art.</p>';}
+function fitCityScene(){
+ if(screen!=='map')return;
+ const stage=app.querySelector('.world-stage'),svg=stage?.querySelector('.city-map');
+ if(svg)svg.setAttribute('viewBox',cityViewport(stage.clientWidth,stage.clientHeight).join(' '));
+}
+new ResizeObserver(fitCityScene).observe(app);
 function renderMap(){
   screen='map';active=null;practice=null;
   const id=current(s), m=MISSIONS.find(x=>x.id===id), n=MISSIONS.filter(x=>completed(s,x.id)).length;
@@ -40,6 +46,7 @@ function renderMap(){
         (done&&(q.id==='road'||q.id==='house')?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button>':'')+'</div>';
       }).join('')+'</div></section>'+
     '<button class="cta map-build" id="expand">Build your city →</button>';
+  fitCityScene();
   const toggle=$('world-missions'), drawer=$('world-drawer');
   function setDrawer(open){drawer.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)$('world-close').focus();else toggle.focus();}
   toggle.onclick=()=>setDrawer(drawer.hidden);$('world-close').onclick=()=>setDrawer(false);
@@ -47,7 +54,7 @@ function renderMap(){
   $('expand').onclick=()=>{if(growthGuard.ok)buildNotice='';moving=null;renderExpansion();};
   if($('world-gallery'))$('world-gallery').onclick=()=>{reward='';renderGallery();};
   for(const mode of ['day','night'])$('city-'+mode).onclick=()=>{
-    mood=mode;app.dataset.mood=mode;app.querySelector('.world-stage').innerHTML=cityArt(s,mode);
+    mood=mode;app.dataset.mood=mode;app.querySelector('.world-stage').innerHTML=cityArt(s,mode);fitCityScene();
     for(const key of ['day','night'])$('city-'+key).setAttribute('aria-pressed',String(key===mode));
   };
   $('play').onclick=()=>{reward='';if(id==='car'){location.href='../car-mission/?world=1';return;}if(id==='road'||id==='house')renderTrace(id);else if(id==='atelier')renderArt();else renderGallery();};
