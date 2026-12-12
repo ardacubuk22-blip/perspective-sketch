@@ -6,6 +6,8 @@ export const length=p=>p.slice(1).reduce((n,b,i)=>n+Math.hypot(b[0]-p[i][0],b[1]
 export function validStroke(a){return !!a&&COLORS.includes(a.color)&&[3,7,16].includes(a.width)&&Array.isArray(a.points)&&a.points.length>=2&&a.points.length<=128&&a.points.every(point)&&length(a.points)>=6;}
 export const fresh=()=>({version:1,plots:{}});
 export function validate(raw){const s=fresh();if(raw?.version!==1||!raw.plots||typeof raw.plots!=='object')return s;for(let id=0;id<18;id++){const p=raw.plots[id];if(p&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=48 ){if(imageOK(p.image))s.plots[id]={name:p.name.trim(),image:p.image};else if(Array.isArray(p.ink)&&p.ink.length>=1&&p.ink.length<=40&&p.ink.every(validStroke))s.plots[id]={name:p.name.trim(),ink:p.ink.map(a=>({color:a.color,width:a.width,points:a.points.map(q=>[...q])}))};}}return s;}
+// True when validate(raw) would discard a stored plot, so the original must be protected first.
+export function dropped(raw,s){if(!raw||typeof raw!=='object'||raw.version!==1||!raw.plots||typeof raw.plots!=='object')return true;return Object.keys(raw.plots).some(id=>raw.plots[id]&&!s.plots[id]);}
 export function built(s,d){return Object.keys(s.plots).filter(id=>Math.floor(Number(id)/6)===d).length;}
 export function unlocked(s,d,road){return road&&Number.isInteger(d)&&d>=0&&d<3&&(d===0||Array.from({length:d},(_,i)=>built(s,i)>=4).every(Boolean));}
 export function add(ink,a){return ink.length<40&&validStroke(a)?[...ink,{color:a.color,width:a.width,points:a.points.map(q=>[...q])}]:ink;}

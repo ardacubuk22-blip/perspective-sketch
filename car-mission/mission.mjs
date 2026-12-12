@@ -1,13 +1,17 @@
 import {COLORS,KEY,STEPS,targets,project,path2,path3,carArt,assess,fresh,validate,advance,next,design,DESIGN_KEY} from './engine.mjs';
 import {createCinema,shapeSettings,SHAPE_KEY} from './cinema.mjs';
+import {readStored,protect} from '../world/recovery.mjs';
+// True when validate() would discard stored car strokes (it resets the whole mission on any defect).
+const carDropped=(raw,st)=>!raw||typeof raw!=='object'||(Array.isArray(raw.strokes)?raw.strokes.length:0)>st.strokes.length||(raw.done===true&&st.done!==true);
 const $=id=>document.getElementById(id),svg=$('board');let s=fresh(),hint=false,yaw=.64,active=null,sketch=false,options=design(null);try{options=design(JSON.parse(localStorage.getItem(DESIGN_KEY)))}catch{}
-try{s=validate(JSON.parse(localStorage.getItem(KEY)))}catch{}
+const carStore=readStored(localStorage,KEY);s=validate(carStore.parsed);const carGuard=protect(localStorage,KEY,carStore,carStore.raw!==null&&carDropped(carStore.parsed,s));
+const carRepair=carGuard.backupKey?' A copy of the damaged save is kept on this device.':'';
 let cinema=null,loading=false,unavailable=false,wantCinema=true,form=shapeSettings(null);try{form=shapeSettings(JSON.parse(localStorage.getItem(SHAPE_KEY)))}catch{}
 function cinemaSync(){const show=s.step===4&&!sketch&&wantCinema&&!unavailable;$('cinema-mode').hidden=s.step!==4||sketch;$('cinema-mode').setAttribute('aria-pressed',String(show));$('fit-car').hidden=!show||!cinema;$('form-controls').hidden=!show||!cinema;for(const k of ['length','roof','width'])$('shape-'+k).value=form[k];if(!show){$('cinema').hidden=true;svg.removeAttribute('hidden');return;}if(cinema){svg.setAttribute('hidden','');$('cinema').hidden=false;cinema.update(s.color,options,form);return;}$('cinema').hidden=true;svg.removeAttribute('hidden');if(loading)return;loading=true;createCinema($('cinema'),()=>{unavailable=true;cinema?.dispose();cinema=null;cinemaSync();say('3D unavailable. Your illustrated model is still available.');}).then(c=>{cinema=c;loading=false;cinemaSync();}).catch(()=>{unavailable=true;loading=false;cinemaSync();say('3D unavailable. Using illustrated model.');});}
 const FREE_KEY='ps-car-free-details-v1',WIDTHS={pencil:1.2,ink:3.2,marker:9};let details=[];try{const raw=JSON.parse(localStorage.getItem(FREE_KEY));if(Array.isArray(raw)&&raw.length<=60)details=raw.filter(d=>d&&Object.hasOwn(WIDTHS,d.brush)&&/^#[0-9a-f]{6}$/i.test(d.color)&&Array.isArray(d.points)&&d.points.length>=2&&d.points.length<=512&&d.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=760&&p[1]>=0&&p[1]<=450));}catch{}
 function saveDetails(){try{localStorage.setItem(FREE_KEY,JSON.stringify(details));}catch{say('Detail strokes could not be saved. Export your sketch.');}}
 function detailPaths(){return details.map(d=>'<g opacity="'+(d.brush==='marker'?.45:1)+'">'+stroke(path2(d.points),d.color,WIDTHS[d.brush])+'</g>').join('');}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(s));$('save-status').textContent='Progress saved on this device.'}catch{$('save-status').textContent='Progress is not saved · storage unavailable.'}}
+function save(){if(!carGuard.ok){$('save-status').textContent='Saved progress could not be protected, so it was not overwritten.';return}try{localStorage.setItem(KEY,JSON.stringify(s));$('save-status').textContent='Progress saved on this device.'+carRepair}catch{$('save-status').textContent='Progress is not saved · storage unavailable.'}}
 const say=t=>$('feedback').textContent=t;
 const stroke=(d,c,w,dash='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>';
 const worldReturn=new URLSearchParams(location.search).get('world')==='1';
