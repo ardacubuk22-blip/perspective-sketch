@@ -1,0 +1,32 @@
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+ async with async_playwright() as p:
+  for engine in ['chromium','webkit']:
+   b=await (p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']) if engine=='chromium' else p.webkit.launch())
+   for mode in ['fresh','adult','kid']:
+    c=await b.new_context(viewport={'width':393,'height':851},service_workers='block')
+    await c.route('**/*',lambda route: route.continue_() if route.request.url.startswith('http://127.0.0.1:8765') else route.abort())
+    if mode!='fresh':
+     await c.add_init_script(f"if (!localStorage.getItem('ps-proto-v1')) localStorage.setItem('ps-proto-v1', JSON.stringify({{mode:'{mode}',gemsInit:true}}));")
+    pg=await c.new_page()
+    await pg.goto('http://127.0.0.1:8765/')
+    await pg.locator('#app').wait_for()
+    if mode=='kid':
+     await pg.wait_for_function("document.body.classList.contains('kid')")
+     assert await pg.locator('#ps-enter-world').count()==0
+    else:
+     await pg.locator('#ps-enter-world').wait_for()
+     await pg.screenshot(path=f'/tmp/world-entry-v18-{engine}-{mode}.png')
+     assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+     before=await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
+     await pg.locator('#ps-enter-world').click();await pg.locator('#play').wait_for()
+     assert '/world/' in pg.url
+     assert before==await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
+     await pg.locator('#play').click();await pg.locator('#board').wait_for()
+     await pg.goto('http://127.0.0.1:8765/?classic=1')
+     await pg.wait_for_function("document.body.dataset.screen")
+     assert await pg.locator('#ps-enter-world').count()==0
+    await c.close();print('World entry PASS',engine,mode)
+   await b.close()
+asyncio.run(main())

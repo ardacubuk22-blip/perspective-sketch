@@ -24,3 +24,6 @@ main{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(
 @media(max-width:740px){#app[data-screen=map] .scene .map-art{max-height:none}.city-controls{margin-top:5px}}
 
 .expand-cta{width:100%;margin:9px 0;background:#395a52;color:#fff0ce;font-weight:700}.expansion-map{display:block;width:100%;height:auto}.city-plot{cursor:pointer}.city-plot:focus-visible{outline:none}.city-plot:focus-visible .plot-hit,.city-plot:hover .plot-hit{stroke:#f7d17c;stroke-width:4}.city-plot.unavailable{opacity:.6;cursor:default}.district-tabs,.plot-buttons{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.district-tabs button[aria-pressed=true]{background:var(--gold);color:var(--ink)}.plot-buttons button{flex:1 1 44%;overflow-wrap:anywhere}#app[data-screen=builder] .build-board{max-height:none;height:auto;aspect-ratio:1;min-height:0}#app[data-screen=expansion] .expansion-map{max-height:none}#app[data-screen=builder] .panel>button,#app[data-screen=expansion] .panel>button{margin-top:7px;width:100%}
+
+/* Keep the next action visible before the mission list on short portrait screens. */
+@media(max-width:740px) and (max-height:800px){#app[data-screen=map] .scene .map-art{max-height:30dvh}#app[data-screen=map] .panel h1{font-size:clamp(25px,7vw,32px)}#app[data-screen=map] .progress{margin:6px 0 10px}}
