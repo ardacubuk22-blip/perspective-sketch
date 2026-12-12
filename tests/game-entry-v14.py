@@ -8,7 +8,7 @@ async def main():
     c=await b.new_context(viewport={'width':w,'height':h},service_workers='block',reduced_motion='reduce')
     await c.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8765/') else r.abort())
     pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
-    await pg.goto('http://127.0.0.1:8765/');await pg.locator('.j14-play').wait_for()
+    await pg.goto('http://127.0.0.1:8765/?foundation=1');await pg.locator('.j14-play').wait_for()
     assert await pg.locator('.j14-play').count()==1
     box=await pg.locator('.j14-play').bounding_box();assert box['height']>=44 and box['y']+box['height']<=h+1,(engine,w,h,box)
     assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

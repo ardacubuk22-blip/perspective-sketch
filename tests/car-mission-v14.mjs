@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import {targets,project,assess,fresh,advance,next,validate,carArt} from '../car-mission/engine.mjs';
+let s=fresh(),n=0;for(const group of targets){for(const p of group){const a=p.map(x=>project(x).slice(0,2));assert(assess(a,a).pass);assert(!assess([[0,0],[1,1],[2,2],[3,3]],a).pass);s=advance(s,a);assert.deepEqual(validate(s),s);n+=3;}s=next(s);}assert.equal(s.step,4);assert.equal(s.strokes.length,6);assert(carArt().includes('<path'));assert.equal(validate({...s,color:'bad'}).step,0);console.log('Car geometry/scoring PASS',n+4);
