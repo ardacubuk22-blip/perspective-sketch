@@ -1,7 +1,7 @@
 name: Guided car mission verification
 on:
   push:
-    branches: [chatgpt-guided-car-v14-1, chatgpt-design-garage-v14-2]
+    branches: [chatgpt-guided-car-v14-1, chatgpt-design-garage-v14-2, chatgpt-cinematic-garage-v14-3]
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,7 @@ jobs:
           exit 1
       - run: python tests/game-entry-v14.py
       - run: python tests/car-mission-v14.py
+      - run: python tests/car-cinema.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
