@@ -67,8 +67,6 @@ body.map-mode{overflow:hidden}
 .map-drawer[hidden]{display:none}.map-drawer-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.map-drawer-head h2{margin:0;font:500 25px Georgia,serif}.map-drawer-head button{min-width:44px}
 @media(max-height:480px){.map-rail{grid-auto-flow:column;align-items:start}.map-light{grid-auto-flow:column}}
 
-#app[data-screen=plot-start] .panel>button{width:100%;margin-top:7px}
-.plot-start-map .city-plot[data-drop-target] .plot-hit{fill:#ffda775c;stroke:#9b652b;stroke-width:5}
 
 .city-district-tools{position:absolute;z-index:3;display:flex;gap:3px;top:calc(max(8px,env(safe-area-inset-top)) + 82px);left:max(10px,env(safe-area-inset-left))}
 .city-district-tools button,.map-rail summary{background:#253d43;color:#fff3d5;font-size:12px;padding:6px;min-height:44px}

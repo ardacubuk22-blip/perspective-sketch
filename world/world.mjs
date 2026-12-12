@@ -77,10 +77,10 @@ function renderArt(){screen='atelier';frame(board(artSvg())+'<div class="tools" 
 function renderGallery(){screen='gallery';frame('<svg viewBox="0 0 640 380" class="artframe" role="img" aria-label="Your actual drawing"><rect width="640" height="380" fill="#f4f4f0"/>'+artSvg()+'</svg>','<span class="kicker">MISSION 05 · EXHIBITION</span><h1>'+(s.exhibit?safe(s.exhibit):'Exhibit your work')+'</h1><p>Your actual drawing, not an automatically generated replacement.</p>'+(s.exhibit?'<button id="export" class="cta">Save original artwork ↓</button>':'<label for="name">Artwork title</label><input id="name" type="text" maxlength="64" placeholder="My first artwork"><button id="publish" class="cta" style="margin-top:10px">Open my gallery →</button><p id="feedback" class="notice" role="status"></p>'));if(s.exhibit){$('export').onclick=()=>{const url=URL.createObjectURL(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380"><rect width="640" height="380" fill="#f4f4f0"/>'+artSvg()+'</svg>'],{type:'image/svg+xml'})),a=document.createElement('a');a.href=url;a.download='my-artist-world.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};}else $('publish').onclick=()=>{const n=exhibit(s,$('name').value);if(n===s){$('feedback').textContent='Give your artwork a title first.';return;}s=n;reward='Your gallery is open!';save();renderMap();};}
 
 function saveGrowth(n){if(!growthGuard.ok){buildNotice='Storage unavailable. Your saved city is unchanged.';return false}try{localStorage.setItem(B.KEY,JSON.stringify(n));growth=n;return true}catch{buildNotice='Storage unavailable. Your saved city is unchanged.';return false}}
-function selectPlot(id,quick=false){if(!B.unlocked(growth,district))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;draftImage=growth.plots[id]?.image||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';if(growth.plots[id]||quick)renderBuilder();else renderPlotStart();}
+function selectPlot(id){if(!B.unlocked(growth,district))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;draftImage=growth.plots[id]?.image||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
 const DISTRICT_ORIGIN=[755,20];
 function allowedPlot(id){return Number.isInteger(id)&&id>=district*6&&id<district*6+6&&B.unlocked(growth,district);}
-function renderExpansion(){
+function renderExpansion(remembered=null){
  screen='expansion';active=null;editing=null;selectedCityPlot=null;cityZoom=1;
  document.body.classList.add('map-mode');app.dataset.screen='map';app.dataset.cityMode='plots';app.dataset.mood=mood;$('home').hidden=true;
  const scene=B.mapSVG(growth,district,null,true).replace('<svg ','<svg x="'+DISTRICT_ORIGIN[0]+'" y="'+DISTRICT_ORIGIN[1]+'" width="660" height="510" ');
@@ -112,12 +112,12 @@ function renderExpansion(){
   if(el.dataset.plot!==undefined)el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(id);}};
  }
  for(const el of app.querySelectorAll('[data-district]'))el.onclick=()=>{const id=Number(el.dataset.district);if(B.unlocked(growth,id)){district=id;buildNotice='';renderExpansion();}};
- $('city-plot-edit').onclick=()=>{if(allowedPlot(selectedCityPlot))selectPlot(selectedCityPlot,true);};
+ $('city-plot-edit').onclick=()=>{if(allowedPlot(selectedCityPlot))selectPlot(selectedCityPlot);};
  $('city-plot-studio').onclick=()=>{if(studioAvailable()&&allowedPlot(selectedCityPlot)&&!growth.plots[selectedCityPlot]){editing=selectedCityPlot;openStudio();}};
  $('city-zoom-in').onclick=()=>zoom(.25);$('city-zoom-out').onclick=()=>zoom(-.25);
  $('city-fit').onclick=()=>{selectedCityPlot=null;cityZoom=1;$('city-plot-tools').hidden=true;$('city-plot-heading').textContent=B.DISTRICTS[district];$('city-plot-copy').textContent='Tap one of your available plots to zoom in.';app.querySelectorAll('[data-drop-target]').forEach(el=>el.removeAttribute('data-drop-target'));fitCityScene();};
  $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null)$('city-fit').click()};
- fitCityScene();
+ if(Number.isInteger(remembered)&&allowedPlot(remembered))choose(remembered);else fitCityScene();
 }
 function studioAvailable(){
  try{
@@ -126,17 +126,6 @@ function studioAvailable(){
   const s=JSON.parse(raw);
   return !!s&&typeof s==='object'&&!Array.isArray(s)&&(s.mode==null||s.mode==='adult');
  }catch{return false;}
-}
-function renderPlotStart(){
- screen='plot-start';const id=editing,pro=studioAvailable();
- const side='<span class="kicker">CITY BUILDER · PLOT '+(id%6+1)+'</span><h1>Make something for this plot.</h1>'+
-  (pro?'<p><b>Studio</b> gives you layers, perspective guides, custom colors and precision tools. Send your finished artwork back to this plot.</p><button id="build-studio" class="cta">Open Studio →</button>':'<p>Quick Sketch is ready for this plot.</p>')+
-  '<button id="quick-sketch" '+(pro?'':'class="cta"')+'>Quick Sketch</button><button id="plot-start-back">← Change plot</button>';
- frame('<div class="plot-start-map" inert aria-hidden="true">'+B.mapSVG(growth,district)+'</div>',side);
- app.querySelector('[data-plot="'+id+'"]')?.setAttribute('data-drop-target','');
- if(pro)$('build-studio').onclick=openStudio;
- $('quick-sketch').onclick=renderBuilder;$('plot-start-back').onclick=renderExpansion;
- window.scrollTo(0,0);(pro?$('build-studio'):$('quick-sketch')).focus({preventScroll:true});
 }
 function renderBuilder(){screen='builder';if(draftImage){renderStudioPreview();return;}frame('<div class="build-dock" aria-label="Drawing tools"><div class="tools" role="group" aria-label="Brushes" id="build-brushes"></div><div class="tools" role="group" aria-label="Colors" id="build-colors"></div><button id="build-undo" aria-label="Undo stroke">↶</button></div><svg class="board build-board" id="board" viewBox="0 0 640 640" tabindex="0" aria-label="Free city design canvas"><rect width="640" height="640" fill="#f4f4f0"/><path d="M0 240H640" stroke="#c7cec3" stroke-dasharray="7 7"/>'+B.inkSVG(draft)+'<path id="live" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>','<span class="kicker">DESIGN YOUR CITY · PLOT '+(editing%6+1)+'</span><h1>Draw your creation.</h1><p>Draw a house, sculpture, tree or anything you imagine. Your actual lines will appear on this plot as a 2D city illustration.</p><label for="build-name">Name your creation</label><input id="build-name" maxlength="48" type="text" value="'+safe(draftName)+'" placeholder="My design"><p class="notice" id="build-feedback" role="status">'+draft.length+' / 40 strokes</p><button class="cta" id="build-place" '+(!draft.length?'disabled':'')+' >Choose a plot →</button>'+(growth.plots[editing]?'<button id="build-move">Move saved creation</button>':'')+(studioAvailable()?'<button id="build-studio">Open professional studio ↗</button>':'')+'<button id="build-cancel">Back without saving</button>');
  if($('build-studio'))$('build-studio').onclick=()=>{const old=growth.plots[editing];if(JSON.stringify(draft)!==JSON.stringify(old?.ink||[])||draftName!==(old?.name||'')){ $('build-feedback').textContent='Save your quick drawing first, or return without saving before opening Studio.';return;}openStudio();};$('build-name').oninput=e=>draftName=e.target.value;for(const c of B.COLORS){const b=document.createElement('button');b.className='swatch';b.style.background=c;b.setAttribute('aria-label','Colour '+c);b.setAttribute('aria-pressed',String(c===buildColor));b.onclick=()=>{buildColor=c;renderBuilder();};$('build-colors').append(b);}for(const [w,n] of [[3,'Pencil'],[7,'Ink'],[16,'Marker']]){const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',String(buildWidth===w));b.onclick=()=>{buildWidth=w;renderBuilder();};$('build-brushes').append(b);} $('build-undo').disabled=!draft.length;$('build-undo').onclick=()=>{draft=draft.slice(0,-1);renderBuilder();};$('build-cancel').onclick=()=>{buildNotice='';renderExpansion();};if($('build-move'))$('build-move').onclick=()=>renderPlacement('move');$('build-place').onclick=()=>renderPlacement();
@@ -185,6 +174,6 @@ function renderPlacement(mode='new'){
  bindPlotDrag({handle:$('placement-card'),ghost:$('placement-ghost'),map,accept:isAvailable,onDrop:place,hint});
  $('placement-card').focus({preventScroll:true});
 }
-$('home').onclick=()=>{if(screen==='placement'){renderBuilder();}else if(screen==='builder'||screen==='plot-start'){buildNotice='';renderExpansion();}else renderMap();};renderMap();
-const returnPlot=new URLSearchParams(location.search).get('studioPlot');if(returnPlot!==null&&/^([0-9]|1[0-7])$/.test(returnPlot)){const id=Number(returnPlot),d=Math.floor(id/6);let incoming=null;try{incoming=transfer(JSON.parse(sessionStorage.getItem(TRANSFER)),id);sessionStorage.removeItem(TRANSFER);}catch{}history.replaceState(null,'',location.pathname);if(B.unlocked(growth,d)){district=d;selectPlot(id);if(incoming){draftImage=incoming.image;renderBuilder();}}}
+$('home').onclick=()=>{if(screen==='placement'){renderBuilder();}else if(screen==='builder'){buildNotice='';renderExpansion();}else renderMap();};renderMap();
+const returnPlot=new URLSearchParams(location.search).get('studioPlot');if(returnPlot!==null&&/^([0-9]|1[0-7])$/.test(returnPlot)){const id=Number(returnPlot),d=Math.floor(id/6);let incoming=null;try{incoming=transfer(JSON.parse(sessionStorage.getItem(TRANSFER)),id);sessionStorage.removeItem(TRANSFER);}catch{}history.replaceState(null,'',location.pathname);if(B.unlocked(growth,d)){district=d;if(incoming){editing=id;draft=[];draftName=growth.plots[id]?.name||'';draftImage=incoming.image;renderBuilder();}else renderExpansion(id);}}
 
