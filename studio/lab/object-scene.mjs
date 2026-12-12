@@ -13,9 +13,18 @@ export function validateScene(d){
  });return {format:d.format,nextId:d.nextId,objects};
 }
 const names={box:'Box',ellipsoid:'Sphere',cylinder:'Cylinder',cone:'Cone'};
+// Prefer compact, free ground positions for newly created default primitives.
+export function spawnCenter(scene){
+ const occupied=sceneParts(scene).map(p=>({x:p.center[0],z:p.center[2],rx:p.size.reduce((n,v,i)=>n+Math.abs(v*p.matrix[0][i]),0),rz:p.size.reduce((n,v,i)=>n+Math.abs(v*p.matrix[2][i]),0)}));
+ const candidates=[];for(let x=-9;x<=9;x++)for(let z=-9;z<=9;z++)candidates.push([x,z]);
+ candidates.sort((a,b)=>a[0]**2+a[1]**2-b[0]**2-b[1]**2||b[0]-a[0]||b[1]-a[1]);
+ for(const [i,j] of candidates){const x=i*1.15,z=j*1.15;if(occupied.every(p=>Math.abs(p.x-x)>=p.rx+.55||Math.abs(p.z-z)>=p.rz+.55))return [x,.45,z];}
+ // Retain bounded, explicit placement for unusually crowded scenes.
+ return [0,.45,0];
+}
 export function addObject(d,shape){
  const s=validateScene(d);if(!SHAPES.includes(shape)||s.objects.length>=LIMIT||s.nextId>1000000)throw Error('Cannot add object');
- const id='o'+s.nextId++,n=s.objects.length;s.objects.push({id,name:names[shape]+' '+id.slice(1),shape,center:[Math.min(6,n*.55),.45,0],size:[.45,.45,.45],rotation:[0,0,0],color:'#c9b8a0'});return validateScene(s);
+ const center=spawnCenter(s),id='o'+s.nextId++;s.objects.push({id,name:names[shape]+' '+id.slice(1),shape,center,size:[.45,.45,.45],rotation:[0,0,0],color:'#c9b8a0'});return validateScene(s);
 }
 export function editObject(d,id,patch){
  const s=validateScene(d),p=s.objects.find(p=>p.id===id);
