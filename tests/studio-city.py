@@ -5,12 +5,15 @@ async def main():
   for engine in ['chromium','webkit']:
    b=await (p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']) if engine=='chromium' else p.webkit.launch())
    pg=await b.new_page(viewport={'width':393,'height':851});errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+   async def choose_plot(id):
+    await pg.locator('#city-plot-menu summary').click()
+    await pg.locator(f'[data-plot-choice="{id}"]').click()
    await pg.goto('http://127.0.0.1:8765/world/')
-   await pg.locator('#expand').click();await pg.locator('[data-plot-choice="0"]').click()
+   await pg.locator('#expand').click();await choose_plot(0)
    assert await pg.locator('#board').count()==0
-   assert await pg.locator('#build-studio').is_visible()
+   assert await pg.locator('#city-plot-studio').is_visible()
    await pg.screenshot(path=f'/tmp/world-studio-entry-{engine}.png')
-   await pg.locator('#build-studio').click()
+   await pg.locator('#city-plot-studio').click()
    assert 'cityPlot=0' in pg.url
    view=pg.locator('#view');await view.wait_for()
    await pg.locator('#city-send-shortcut').wait_for()
@@ -29,12 +32,12 @@ async def main():
    assert await pg.evaluate("!!localStorage.getItem('psst-project-v2')")
    await pg.screenshot(path=f'/tmp/world-studio-{engine}.png')
    await pg.reload();await pg.locator('#expand').click();assert await pg.locator('[data-plot="0"] image').count()==1
-   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click();await pg.locator('[data-place-on="5"]').click()
+   await choose_plot(0);await pg.locator('#city-plot-edit').click();await pg.locator('#build-move').click();await pg.locator('[data-place-on="5"]').click()
    assert await pg.locator('[data-plot="5"] image').count()==1
    assert not errors,errors
    await pg.evaluate("localStorage.setItem('ps-proto-v1',JSON.stringify({mode:'kid'}))")
-   await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#expand').click();await pg.locator('[data-plot-choice="1"]').click()
-   assert await pg.locator('#build-studio').count()==0
-   assert await pg.locator('#quick-sketch').is_visible()
+   await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#expand').click();await choose_plot(1)
+   assert await pg.locator('#city-plot-studio').is_hidden()
+   assert await pg.locator('#city-plot-edit').is_visible()
    await b.close();print('Studio city browser PASS',engine)
 asyncio.run(main())

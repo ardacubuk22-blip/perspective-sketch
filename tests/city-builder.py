@@ -25,14 +25,27 @@ async def main():
    assert await pg.locator('#expand').is_visible()
    assert not await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
    await pg.locator('#expand').click()
+   initial_box=await pg.locator('.city-map').get_attribute('viewBox')
+   await pg.locator('#city-zoom-in').click()
+   assert initial_box!=await pg.locator('.city-map').get_attribute('viewBox')
+   await pg.locator('#city-fit').click()
+   assert initial_box==await pg.locator('.city-map').get_attribute('viewBox')
+   assert await pg.locator('.world-stage svg.expansion-map').count()==1
+   async def choose_plot(id):
+    await pg.locator('#city-plot-menu summary').click()
+    await pg.locator(f'[data-plot-choice="{id}"]').click()
    saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
    assert await pg.locator('[data-district="1"]').is_disabled()
    for i in range(4):
     if i==0:
      await pg.locator('[data-plot="0"] .plot-hit').click()
     else:
-     await pg.locator(f'[data-plot-choice="{i}"]').click()
-    await pg.locator('#quick-sketch').click()
+     await choose_plot(i)
+    assert await pg.locator('#city-plot-tools').is_visible()
+    if i==0:
+     assert initial_box!=await pg.locator('.city-map').get_attribute('viewBox')
+     await pg.screenshot(path=f'/tmp/world-district-zoom-{engine}.png')
+    await pg.locator('#city-plot-edit').click()
     await pg.locator('#board').scroll_into_view_if_needed()
     if i==0:
      assert await pg.locator('#build-brushes').is_visible()
@@ -63,7 +76,7 @@ async def main():
     assert await pg.locator('[data-city-art]').count()==i+1
    assert await pg.locator('[data-district="1"]').is_enabled()
    snapshot=await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
-   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click()
+   await choose_plot(0);await pg.locator('#city-plot-edit').click();await pg.locator('#build-move').click()
    async def drag_to_plot(id):
     box=await pg.locator(f'[data-plot="{id}"] .plot-hit').bounding_box()
     await drag_creation(box['x']+box['width']/2,box['y']+box['height']/2)
@@ -71,7 +84,7 @@ async def main():
    assert await pg.locator('#placement-card').is_visible()
    assert snapshot==await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
    await drag_to_plot(5)
-   await pg.locator('[data-plot-choice="5"]').wait_for()
+   await pg.locator('[data-plot-choice="5"]').wait_for(state='attached')
    assert await pg.locator('[data-plot="5"] [data-city-art]').count()==1
    assert await pg.locator('[data-plot="0"] [data-city-art]').count()==0
    await pg.screenshot(path=f'/tmp/world-builder-{engine}.png')
