@@ -9,3 +9,12 @@ const updated=place(room,5,'Facade',ink);assert.deepEqual(updated.plots[5].insid
 const moved=move(updated,5,0);assert.deepEqual(moved.plots[0].inside,ink);assert.equal(moved.plots[5],undefined);
 const broken={version:1,plots:{0:{name:'Broken inside',ink,inside:[{}]}}};assert(dropped(broken,validate(broken)));assert.deepEqual(validate(broken).plots[0].ink,ink);
 const {STUDIES,guide}=await import('../world/workshop.mjs');assert.equal(STUDIES.length,5);assert.equal(guide('blank'),'');assert.equal(guide('constructor'),'');assert.equal(guide('shop').includes('pointer-events="none"'),true);
+
+const tools=await import('../world/workshop-tools.mjs');
+assert.deepEqual(tools.toolPoints('line',[[0,0],[8,20],[12,24]]),[[0,0],[12,24]]);
+assert.deepEqual(tools.toolPoints('rect',[[0,0],[20,30]]),[[0,0],[20,0],[20,30],[0,30],[0,0]]);
+assert(tools.toolPoints('oval',[[0,0],[640,640]]).every(p=>p.every(x=>x>=0&&x<=640)));
+assert.equal(tools.eraseStroke(ink,[[50,50]]).length,0);
+assert.equal(tools.eraseStroke(ink,[[620,620]]),ink);
+const h=tools.newHistory();tools.editHistory(h,[],ink);assert.deepEqual(tools.stepHistory(h,'undo',ink),[]);
+assert.deepEqual(tools.stepHistory(h,'redo',[]),ink);

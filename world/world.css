@@ -71,3 +71,5 @@ body.map-mode{overflow:hidden}
 .study-picker select{font:inherit;min-height:44px;border:1px solid #799087;border-radius:9px;background:#344c50;color:var(--paper);padding:6px 10px;max-width:80%}
 #app[data-screen=interior] .build-board{max-height:none;height:auto;width:100%;aspect-ratio:1;min-height:0}
 #app[data-screen=interior] .panel button{margin-bottom:7px}
+
+#design-redo{min-width:44px;padding:5px}#design-tool{min-width:0;flex:1}

@@ -87,15 +87,21 @@ async def main():
    await pg.locator('#build-interior').click()
    assert await pg.locator('[data-study-guide="shop"]').count()==1
    await pg.locator('#inside-guide').click();assert await pg.locator('[data-study-guide]').count()==0
+   await pg.locator('#design-tool').select_option('rect')
    await pg.locator('#board').scroll_into_view_if_needed()
    bg=await pg.locator('#board').bounding_box()
    await pg.mouse.move(bg['x']+35,bg['y']+35);await pg.mouse.down()
    await pg.mouse.move(bg['x']+135,bg['y']+110,steps=7);await pg.mouse.up()
+   assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
+   await pg.locator('#inside-undo').click()
+   assert '0 / 40' in await pg.locator('#inside-feedback').inner_text()
+   await pg.locator('#design-redo').click()
+   assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
    await pg.screenshot(path=f'/tmp/world-workshop-interior-{engine}.png')
    await pg.locator('#inside-save').click();await pg.locator('#build-interior').wait_for()
    paired=await pg.evaluate("async()=>JSON.parse(localStorage.getItem((await import('/world/builder.mjs')).KEY)).plots[5]")
    assert len(paired['ink'])==1 and len(paired['inside'])==1
-   assert paired['ink']!=paired['inside']
+   assert paired['ink']!=paired['inside'] and len(paired['inside'][0]['points'])==5
    await pg.reload();await pg.locator('#expand').click()
    await pg.locator('[data-plot-choice="5"]').click();await pg.locator('#build-interior').click()
    assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
