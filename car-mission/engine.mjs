@@ -49,16 +49,16 @@ export function carArt(color=COLORS[0],yaw=.64,options={},prefix='car'){
  const surface=(v,c,edge='none',w=.6)=>faces.push({depth:depth(v),svg:'<path d="'+path3(v,yaw)+'Z" fill="'+c+'" stroke="'+edge+'" stroke-width="'+w+'" stroke-linejoin="round"/>'});
  const curve=(v,c,w=1.4,bias=.1)=>faces.push({depth:depth(v)+bias,svg:'<path d="'+path3(v,yaw)+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'});
  const ring=(x,z,r,y=32)=>Array.from({length:65},(_,i)=>P(x+r*Math.cos(i*Math.PI/32),y+r*Math.sin(i*Math.PI/32),z));
- const grad=(id,a,b,c)=>'<linearGradient id="'+prefix+'-'+id+'" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="'+a+'"/><stop offset=".38" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient>';
+ const grad=(id,a,b,c)=>'<linearGradient id="'+prefix+'-'+id+'" '+(['rim','rubber'].includes(id)?'x1="0" y1="0" x2=".15" y2="1"':'gradientUnits="userSpaceOnUse" x1="330" y1="100" x2="410" y2="340"')+'><stop stop-color="'+a+'"/><stop offset=".38" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient>';
  const url=id=>'url(#'+prefix+'-'+id+')',lit=d.light==='warm'?1.13:d.light==='night'?.79:1,gloss=d.finish==='metallic'?1.48:d.finish==='satin'?1.25:1.10;
  const defs='<defs>'+grad('paint',shade(color,gloss*lit),shade(color,lit),shade(color,.58*lit))+grad('top',shade(color,gloss*lit),shade(color,1.18*lit),shade(color,.88*lit))+grad('glass','#a3bec1','#4a6874','#233941')+grad('rim','#eef2ec','#9daaaa','#45565d')+grad('rubber','#445052','#273135','#111b20')+'</defs>';
  // The original trace geometry is preserved. Rounded cross sections create bonnet, tail and shoulder surfaces.
  const stations=[[-174,60,38,49],[-169,65,34,55],[-145,74,30,59],[-123,78,30,59],[-87,81,30,59],[-62,82,30,59],[20,82,30,59],[65,81,30,59],[94,81,30,59],[125,76,30,59],[145,72,30,57],[165,64,34,54],[174,57,38,49]];
- const shell=(st,t)=>{const [x,top,bottom,w]=st;return P(x,top-(top-bottom)*(1-Math.cos(t))*.42,w*Math.sin(t));};
+ const shell=(st,t)=>{const [x,top,bottom,w]=st;return P(x,top+6*Math.cos(t),w*Math.sin(t));};
  for(let i=0;i<stations.length-1;i++){for(let j=0;j<8;j++){const a=-Math.PI/2+j*Math.PI/8,b=a+Math.PI/8;surface([shell(stations[i],a),shell(stations[i+1],a),shell(stations[i+1],b),shell(stations[i],b)],url('top'));}}
  // Wheel wells are cut into the continuous side silhouette rather than covering the tyre faces.
  for(const side of [-1,1]){
-  const z=side*59,sideOutline=[P(-174,38,z),...stations.map(([x,y])=>P(x,y,z)),P(174,38,z),P(151,27,z)];
+  const z=side*59,sideOutline=[P(-174,38,z),...stations.map(([x,y,bottom,w])=>P(x,y,side*w)),P(174,38,z),P(151,27,z)];
   for(const x of [112,-112]){for(let j=0;j<=20;j++){const a=j*Math.PI/20;sideOutline.push(P(x+34*Math.cos(a),32+34*Math.sin(a),z));}if(x===112)sideOutline.push(P(-78,29,z));}
   sideOutline.push(P(-151,27,z));surface(sideOutline,url('paint'),'#26383b',.8);
   for(const x of [-112,112]){
