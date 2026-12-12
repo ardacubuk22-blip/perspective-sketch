@@ -25,13 +25,18 @@ async def main():
      assert '/world/' in pg.url
      assert before==await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
      assert not await pg.evaluate("!!window.__welcomeSpoken")
+     assert await pg.get_by_role('button',name='Sakineh, World guide').locator('svg').is_visible()
      await pg.locator('#world-welcome').click()
      await pg.locator('#welcome-dialog').wait_for()
-     assert 'dream city for artists' in await pg.evaluate("window.__welcomeSpoken")
+     assert 'Sakineh' in await pg.evaluate("window.__welcomeSpoken")
+     assert await pg.locator('#welcome-dialog[data-speaking]').count()==1
+     await pg.emulate_media(reduced_motion='reduce')
+     assert await pg.locator('#welcome-dialog .sakineh-mouth').evaluate('e=>getComputedStyle(e).animationName')=='none'
      await pg.screenshot(path=f'/tmp/world-welcome-{engine}-{mode}.png')
      await pg.locator('#welcome-close').click()
      assert await pg.evaluate("window.__welcomeStopped")
      assert await pg.locator('#welcome-dialog').is_hidden()
+     assert await pg.locator('#world-welcome').evaluate('e=>e===document.activeElement')
      await pg.locator('#world-missions').click()
      await pg.locator('.brief').get_by_text('Delara · Studio mentor').wait_for()
      assert 'A road for your district' in (await pg.locator('.brief').inner_text())

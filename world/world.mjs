@@ -1,4 +1,4 @@
-import {WELCOME,wireWelcome} from './welcome.mjs';
+import {WELCOME,wireWelcome,sakinehAvatar} from './welcome.mjs';
 import {bindPlotDrag} from './placement.mjs';
 import {TRANSFER,transfer} from './studio-bridge.mjs';
 import * as B from './builder.mjs';
@@ -37,8 +37,8 @@ function renderMap(){
     '<div class="map-progress label" aria-label="Chapter progress"><b>'+n+' / 5</b></div>'+
     (reward?'<p class="map-toast notice" role="status">✓ '+safe(reward)+'</p>':'')+
     '<nav class="map-rail" aria-label="World tools">'+
+      '<button id="world-welcome" class="world-guide-button" aria-haspopup="dialog" aria-controls="welcome-dialog" aria-label="Sakineh, World guide">'+sakinehAvatar()+'<span>Sakineh</span></button>'+
       '<button id="world-missions" aria-expanded="false" aria-controls="world-drawer">Missions</button>'+
-      '<button id="world-welcome" aria-haspopup="dialog">Welcome</button>'+
       (!m?'<button id="world-gallery">Gallery</button>':'')+
       '<div class="map-light" role="group" aria-label="City lighting"><button id="city-day" aria-pressed="'+(mood==='day')+'" aria-label="Day">☀</button><button id="city-night" aria-pressed="'+(mood==='night')+'" aria-label="Night">☾</button></div></nav>'+
     '<section class="map-drawer panel" id="world-drawer" aria-labelledby="world-drawer-title" hidden>'+
@@ -51,7 +51,7 @@ function renderMap(){
         (done&&(q.id==='road'||q.id==='house')?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button>':'')+'</div>';
       }).join('')+'</div></section>'+
     '<button class="cta map-build" id="expand">Build your city →</button>'+
-    '<dialog class="welcome-story" id="welcome-dialog" aria-labelledby="welcome-title"><p class="kicker">DELARA · STUDIO MENTOR</p>'+
+    '<dialog class="welcome-story" id="welcome-dialog" aria-labelledby="welcome-title"><div class="welcome-character">'+sakinehAvatar()+'<p class="kicker">SAKINEH · WORLD GUIDE</p></div>'+
     '<h2 id="welcome-title">A world made by artists</h2><p>'+safe(WELCOME)+'</p>'+
     '<p id="welcome-status" role="status"></p><div class="welcome-actions"><button id="welcome-play">Play voice</button>'+
     '<button class="cta" id="welcome-close">Back to the map</button></div></dialog>';

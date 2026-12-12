@@ -74,3 +74,13 @@ body.map-mode{overflow:hidden}
 .welcome-story #welcome-status:empty{display:none}
 .welcome-story .welcome-actions{display:flex;gap:7px;flex-wrap:wrap}
 .welcome-story .welcome-actions .cta{width:auto;flex:1;margin:0}
+
+.map-rail .world-guide-button{display:grid;justify-items:center;gap:2px;border-color:#aa946a;padding:4px 6px 5px;min-width:53px;font-size:9px;line-height:1.05;font-weight:650}
+.world-guide-button .sakineh-face{width:43px;height:43px;display:block}
+.welcome-character{display:flex;align-items:center;gap:10px}
+.welcome-character .sakineh-face{display:block;width:60px;height:60px;flex-shrink:0}
+.sakineh-mouth{opacity:0;transform-box:fill-box;transform-origin:center}
+[data-speaking] .sakineh-mouth{opacity:1;animation:sakineh-speech .32s ease-in-out alternate infinite}
+[data-speaking] .sakineh-smile{opacity:0}
+@keyframes sakineh-speech{from{transform:scaleY(.55)}to{transform:scaleY(1.24)}}
+@media(prefers-reduced-motion:reduce){[data-speaking] .sakineh-mouth{animation:none}}
