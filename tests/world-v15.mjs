@@ -15,3 +15,10 @@ for(const id of ['road','house']){
  assert.equal(JSON.stringify(s),snapshot);
 }
 console.log('Independent practice PASS');
+
+const {briefing}=await import('../world/briefing.mjs');
+for(const id of ['road','house','car','atelier','gallery']){
+ const b=briefing(id);
+ if(!b.line||!b.goal||!b.reward||!Object.isFrozen(b)) throw Error('Invalid briefing: '+id);
+}
+if(briefing(null)||briefing('constructor')) throw Error('Unexpected briefing');
