@@ -13,3 +13,12 @@ main{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(
 #app[data-screen=road] .progress,#app[data-screen=house] .progress{margin:5px 0 7px}
 #app[data-screen=road] .notice,#app[data-screen=house] .notice{min-height:0;margin:5px 0}
 }
+
+/* Living city is local SVG: no WebGL requirement, external textures or motion timers. */
+.city-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
+.city-mode{display:flex;gap:4px}.city-mode button{min-width:64px}.city-mode button[aria-pressed=true]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.city-map .lamp-glow{opacity:0}.city-map.night .lamp-glow{opacity:.25}.city-map.night .city-asset{filter:brightness(.86) saturate(.85)}
+.city-car{animation:car-breathe 6s ease-in-out infinite alternate}.city-cloud{animation:cloud-drift 18s ease-in-out infinite alternate}
+@keyframes car-breathe{from{transform:translateX(-5px)}to{transform:translateX(5px)}}@keyframes cloud-drift{from{transform:translateX(0)}to{transform:translateX(25px)}}
+@media(prefers-reduced-motion:reduce){.city-car,.city-cloud{animation:none}}
+@media(max-width:740px){#app[data-screen=map] .scene .map-art{max-height:none}.city-controls{margin-top:5px}}
