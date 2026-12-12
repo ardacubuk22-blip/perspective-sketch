@@ -28,6 +28,16 @@ async def main():
   car_keys=await car.evaluate("()=>Object.keys(localStorage).filter(k=>k.includes('-recovery-v1'))")
   assert len(car_keys)>=1,car_keys
   assert not car_errors,car_errors
+  # Detail strokes: one invalid brush is filtered on load; the original must be copied before any save.
+  DAMAGED_DETAILS='[{"brush":"pencil","color":"#123456","points":[[1,1],[2,2]]},{"brush":"bogus","color":"#123456","points":[[1,1],[2,2]]}]'
+  await car.evaluate("([k,v])=>localStorage.setItem(k,v)",['ps-car-free-details-v1',DAMAGED_DETAILS])
+  await car.reload();await car.wait_for_load_state()
+  det_raw=await car.evaluate("()=>localStorage.getItem('ps-car-free-details-v1')")
+  assert det_raw==DAMAGED_DETAILS,'damaged detail strokes were rewritten on load'
+  det_keys=await car.evaluate("()=>Object.keys(localStorage).filter(k=>k.startsWith('ps-car-free-details-v1-recovery'))")
+  assert len(det_keys)==1,det_keys
+  assert await car.evaluate("k=>localStorage.getItem(k)",det_keys[0])==DAMAGED_DETAILS
+  assert not car_errors,car_errors
   await b.close()
  print('Data guard browser PASS')
 asyncio.run(main())

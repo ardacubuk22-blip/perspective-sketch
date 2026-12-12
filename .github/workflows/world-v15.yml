@@ -1,7 +1,7 @@
 name: Perspective World chapter verification
 on:
   push:
-    branches: [chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1, chatgpt-world-mobile-v15-2, chatgpt-living-city-v15-3, chatgpt-car-mobile-v15-4, chatgpt-city-builder-v16, chatgpt-city-studio-v17, chatgpt-world-entry-v18, chatgpt-world-briefings-v19, claude-data-guard-v17-1]
+    branches: [chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1, chatgpt-world-mobile-v15-2, chatgpt-living-city-v15-3, chatgpt-car-mobile-v15-4, chatgpt-city-builder-v16, chatgpt-city-studio-v17, chatgpt-world-entry-v18, chatgpt-world-briefings-v19, claude-data-guard-v17-1, claude-car-details-guard-v17-2]
 permissions:
   contents: read
 jobs:
