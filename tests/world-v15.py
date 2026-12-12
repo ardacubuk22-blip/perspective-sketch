@@ -16,6 +16,13 @@ async def main():
     for mid in ['road','house']:
      await pg.locator('#play').click()
      targets=await pg.evaluate("async id=>(await import('/world/engine.mjs')).TARGETS[id]",mid)
+     if w==393:
+      box=await pg.locator('#board').bounding_box()
+      assert box['height']>=400,box
+      assert await pg.evaluate("document.querySelector('#board').getScreenCTM().a >= .7")
+      for line in targets:
+       assert await pg.evaluate("""line=>{const b=document.querySelector('#board'),r=b.getBoundingClientRect(),m=b.getScreenCTM();return line.every(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return p.x>=r.left+2&&p.x<=r.right-2&&p.y>=r.top+2&&p.y<=r.bottom-2})}""",line)
+      await pg.screenshot(path=f'/tmp/world-mobile-{mid}-{engine}-{w}.png')
      for t in targets:await draw(t)
      await pg.locator('#play').wait_for()
      await pg.reload();await pg.locator('#play').wait_for()
