@@ -20,3 +20,21 @@ export function makePreset(key){
  if(key==='empty')return emptyScene();if(!Object.hasOwn(presets,key))throw Error('Unknown preset');
  let scene=emptyScene();for(const [shape,name,center,size,color] of presets[key]){scene=addObject(scene,shape);scene=editObject(scene,scene.objects.at(-1).id,{name,center,size,color});}return scene;
 }
+
+// Invert the projected movement of a world axis at the selected point.
+// The camera frame is frozen during a gesture; avoid the eye plane and vanishing singularity.
+export function perspectiveAxisDelta(center,axis,fr,dx,dy){
+ if(!fr?.fit?.perspective||![dx,dy,...center,...axis].every(Number.isFinite))return 0;
+ const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),q=center.map((v,i)=>v-fr.center[i]),[x,y,z]=fr.basis.map(a=>dot(a,q)),[ax,ay,az]=fr.basis.map(a=>dot(a,axis));
+ const inv=fr.fit.perspective[0],w=1-z*inv,dw=-az*inv;
+ if(w<.001)return 0;
+ const sx=fr.width*.5*fr.fit.x,sy=-fr.height*.5*fr.fit.y;
+ const derivative=[sx*(ax*w-x*dw)/(w*w),sy*(ay*w-y*dw)/(w*w)];
+ const length=Math.hypot(...derivative);if(length<1e-4)return 0;
+ const along=(dx*derivative[0]+dy*derivative[1])/length;
+ // Bound movement to the portion of the axis with positive depth and within document scale.
+ const lo=dw>0?Math.max(-40,-.9*w/dw):-40,hi=dw<0?Math.min(40,-.9*w/dw):40;
+ const project=t=>length*t*w/(w+t*dw);
+ const distance=clamp(along,project(lo),project(hi)),den=length*w-distance*dw;
+ return den>1e-10?clamp(distance*w/den,lo,hi):0;
+}
