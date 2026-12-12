@@ -6,7 +6,12 @@ async def main():
    b=await (p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']) if engine=='chromium' else p.webkit.launch())
    for w,h in [(393,851),(1280,800)]:
     c=await b.new_context(viewport={'width':w,'height':h},service_workers='block');pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
-    await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#play').wait_for();await pg.screenshot(path=f'/tmp/world-entry-{engine}-{w}.png')
+    # Always start on the real homepage in a new, empty browser context.
+    await pg.goto('http://127.0.0.1:8765/')
+    await pg.locator('#ps-enter-world').click()
+    await pg.locator('#play').wait_for()
+    assert await pg.evaluate("!localStorage.getItem('ps-world-chapter-v1') && !localStorage.getItem('ps-car-mission-v1')")
+    await pg.screenshot(path=f'/tmp/world-entry-{engine}-{w}.png')
     assert await pg.locator('[data-asset]').count()==0
     await pg.locator('#city-night').click();assert await pg.locator('.city-map.night').count()==1
     assert await pg.locator('#city-night').get_attribute('aria-pressed')=='true'
@@ -27,7 +32,15 @@ async def main():
       for line in targets:
        assert await pg.evaluate("""line=>{const b=document.querySelector('#board'),r=b.getBoundingClientRect(),m=b.getScreenCTM();return line.every(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return p.x>=r.left+2&&p.x<=r.right-2&&p.y>=r.top+2&&p.y<=r.bottom-2})}""",line)
       await pg.screenshot(path=f'/tmp/world-mobile-{mid}-{engine}-{w}.png')
-     for t in targets:await draw(t)
+     for t in targets:
+      await draw(t)
+      if mid=='road' and t==targets[0]:
+       assert '1 / 2' in await pg.locator('.label').inner_text()
+       saved_first=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+       await pg.reload()
+       await pg.locator('#play').click()
+       assert '1 / 2' in await pg.locator('.label').inner_text()
+       assert saved_first==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
      await pg.locator('#play').wait_for()
      await pg.reload();await pg.locator('#play').wait_for()
     assert await pg.locator('[data-asset="road"]').count()==1
@@ -49,9 +62,20 @@ async def main():
      assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
     await pg.screenshot(path=f'/tmp/world-rewards-{engine}-{w}.png')
     await pg.locator('#play').click();assert 'world=1' in pg.url
-    # Seed validated car completion to test the cross-module bridge; the car UI has its separate regression suite.
-    await pg.evaluate("""async()=>{const m=await import('/car-mission/engine.mjs');let s=m.fresh();for(const g of m.targets){for(const t of g)s=m.advance(s,t.map(q=>m.project(q).slice(0,2)));s=m.next(s)}localStorage.setItem(m.KEY,JSON.stringify({...s,done:true}))}""")
-    await pg.reload();await pg.locator('#continue').click();await pg.locator('#play').wait_for()
+    # Draw the six real car traces; never inject completed progress into storage.
+    await pg.locator('#board').wait_for()
+    assert not await pg.evaluate("localStorage.getItem('ps-car-mission-v1')")
+    for step in range(4):
+     targets=await pg.evaluate("async step=>{const m=await import('/car-mission/engine.mjs');return m.targets[step].map(t=>t.map(q=>m.project(q).slice(0,2)))}",step)
+     for part,t in enumerate(targets):
+      await draw(t)
+      assert await pg.evaluate("JSON.parse(localStorage.getItem('ps-car-mission-v1')).part")==part+1
+     await pg.locator('#next').click()
+    await pg.locator('#next').click()  # Confirm the finished car before returning.
+    await pg.locator('#continue').click()
+    await pg.locator('#play').wait_for()
+    assert await pg.locator('[data-asset=car]').count()==1
+    assert 'Artist Atelier' in await pg.locator('#play').inner_text()
     await pg.locator('#play').click()
     for i in range(3):await draw([[50,50+i*30],[90,80+i*30],[130,50+i*30],[170,90+i*30],[210,50+i*30]])
     assert await pg.locator('#undo-art').is_enabled();await pg.locator('#finish').click();await pg.locator('#play').click();await pg.locator('#name').fill('My first art');await pg.locator('#publish').click()
@@ -65,6 +89,13 @@ async def main():
     await pg.emulate_media(reduced_motion='reduce')
     assert await pg.locator('.city-car').evaluate("(e)=>getComputedStyle(e).animationName")=='none'
     await pg.reload();await pg.locator('#play').click();assert 'My first art' in await pg.locator('h1').inner_text()
+    async with pg.expect_download() as download_info:
+     await pg.locator('#export').click()
+    download=await download_info.value
+    assert download.suggested_filename=='my-artist-world.svg'
+    with open(await download.path(),encoding='utf-8') as art:
+     from xml.etree import ElementTree
+     assert len(ElementTree.parse(art).findall('{http://www.w3.org/2000/svg}path'))==3
     assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     assert not errors,errors
     await c.close();print('World browser PASS',engine,w)
