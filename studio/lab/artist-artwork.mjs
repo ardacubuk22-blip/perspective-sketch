@@ -40,3 +40,6 @@ export function markMesh(art,parts=sceneParts(art.scene)){
  for(let i=0;i<10;i++){const ring=j=>point(m.uv[0]+m.radius*Math.cos(j*Math.PI/5),m.uv[1]+m.radius*Math.sin(j*Math.PI/5));for(const v of [c,ring(i),ring(i+1)])out.push(...v,...normal,...color,id);}
  }return new Float32Array(out);
 }
+
+// Eraser removes only dabs intersecting its face-local footprint; scene remains untouched.
+export function eraseMarks(marks,hit,radius){return marks.filter(m=>m.id!==hit.id||m.axis!==hit.axis||m.sign!==hit.sign||Math.hypot(m.uv[0]-hit.uv[0],m.uv[1]-hit.uv[1])>m.radius+radius);}

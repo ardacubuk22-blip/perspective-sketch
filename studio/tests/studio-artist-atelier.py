@@ -30,7 +30,18 @@ async def main():
    async with pg.expect_download() as event:await pg.locator('#save').click()
    raw=Path(await (await event.value).path()).read_bytes();d=json.loads(raw)
    assert d['format']=='psst-artist-v1' and d['materials']['o2']=='wood' and len(d['marks'])>0,d
-   await pg.locator('#undo').click();await pg.locator('#redo').click()
+   await pg.locator('#undo').click()
+   async with pg.expect_download() as event:await pg.locator('#save').click()
+   assert not json.loads(Path(await (await event.value).path()).read_bytes())['marks']
+   await pg.locator('#redo').click()
+   async with pg.expect_download() as event:await pg.locator('#save').click()
+   assert Path(await (await event.value).path()).read_bytes()==raw
+   await pg.locator('#brush-type').select_option('eraser');await pg.locator('#radius').fill('.18');await canvas.scroll_into_view_if_needed()
+   box=await canvas.bounding_box();x=box['x']+point[0];y=box['y']+point[1]
+   await pg.mouse.move(x,y);await pg.mouse.down();await pg.mouse.move(x+16,y+6,steps=5);await pg.mouse.up()
+   async with pg.expect_download() as event:await pg.locator('#save').click()
+   assert len(json.loads(Path(await (await event.value).path()).read_bytes())['marks'])<len(d['marks'])
+   await pg.locator('#undo').click()
    await pg.locator('#light').select_option('warm')
    await pg.locator('#orbit').click();await canvas.scroll_into_view_if_needed()
    box=await canvas.bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']/2
