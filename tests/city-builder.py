@@ -8,9 +8,9 @@ async def main():
    errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
    await pg.goto('http://127.0.0.1:8765/world/')
    await pg.locator('#play').wait_for()
-   assert await pg.locator('#expand').count()==0
-   await pg.evaluate("""async()=>{const m=await import('/world/engine.mjs');let s=m.fresh();for(const t of m.TARGETS.road)s=m.trace(s,'road',t);localStorage.setItem(m.KEY,JSON.stringify(s))}""")
-   await pg.reload();await pg.locator('#expand').click()
+   assert await pg.locator('#expand').is_visible()
+   assert not await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+   await pg.locator('#expand').click()
    saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
    assert await pg.locator('[data-district="1"]').is_disabled()
    for i in range(4):
@@ -19,6 +19,15 @@ async def main():
     else:
      await pg.locator(f'[data-plot-choice="{i}"]').click()
     await pg.locator('#board').scroll_into_view_if_needed()
+    if i==0:
+     assert await pg.locator('#build-brushes').is_visible()
+     assert await pg.locator('#build-colors').is_visible()
+     undo=await pg.locator('#build-undo').bounding_box()
+     colors=await pg.locator('#build-colors').bounding_box()
+     board=await pg.locator('#board').bounding_box()
+     assert undo['y']+undo['height']<=colors['y']+1
+     assert colors['y']+colors['height']<=board['y']+1
+     await pg.screenshot(path=f'/tmp/world-free-canvas-{engine}.png')
     pts=await pg.evaluate("""()=>[[100,300],[180,160],[260,300],[260,420],[100,420],[100,300]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(document.querySelector('#board').getScreenCTM());return [p.x,p.y]})""")
     await pg.mouse.move(*pts[0]);await pg.mouse.down()
     for q in pts[1:]:await pg.mouse.move(*q)
@@ -32,6 +41,7 @@ async def main():
    await pg.screenshot(path=f'/tmp/world-builder-{engine}.png')
    await pg.reload();await pg.locator('#expand').click()
    assert await pg.locator('[data-city-art]').count()==4
+   assert saved is None
    assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
    await pg.locator('[data-district="1"]').click();assert await pg.locator('[data-city-art]').count()==0
    assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

@@ -35,3 +35,12 @@ main{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(
 .brief dl{display:grid;gap:3px;margin:0;font-size:.79rem;line-height:1.25}
 .brief dl div{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:4px}
 .brief dt{font-weight:700}.brief dd{margin:0}
+
+.world-create{margin-block:4px 7px}
+.world-learn{display:block;width:100%;margin-bottom:8px}
+.build-dock{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;margin:0 0 8px}
+.build-dock #build-colors{grid-area:2 / 1 / 3 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+.build-dock #build-undo{grid-area:1 / 2;min-width:44px}
+.build-dock .tools{margin:0;gap:3px}
+.build-dock button{min-height:44px}
+.build-dock .swatch{width:44px;min-height:44px;height:44px}
