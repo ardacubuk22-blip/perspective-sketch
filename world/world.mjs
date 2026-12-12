@@ -1,6 +1,6 @@
 import {TRANSFER,transfer} from './studio-bridge.mjs';
 import * as B from './builder.mjs';
-import {cityArt} from './city.mjs';
+import {cityArt,cityViewport} from './city.mjs';
 import {briefing} from './briefing.mjs';
 import {KEY,MISSIONS,TARGETS,PALETTE,fresh,validate,dropped,current,completed,trace,importCar,addArt,undoArt,finishArt,exhibit,path,beginPractice,practiceTrace} from './engine.mjs';
 import {readStored,protect} from './recovery.mjs';
@@ -17,10 +17,49 @@ const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const stroke=(p,c,w=3,d='')=>'<path d="'+path(p)+'" stroke="'+c+'" stroke-width="'+w+'" fill="none" stroke-linecap="round" stroke-linejoin="round" '+(d?'stroke-dasharray="'+d+'"':'')+'/>';
 const paper='<rect width="640" height="380" fill="#f4f4f0"/><path d="M0 125H640" stroke="#b6bfb7" stroke-dasharray="6 6"/>';
 let mood='day';
-function city(){return cityArt(s,mood)+'<div class="city-controls"><div class="city-mode" role="group" aria-label="City lighting"><button id="city-day" aria-pressed="'+(mood==='day')+'">Day</button><button id="city-night" aria-pressed="'+(mood==='night')+'">Night</button></div><span>'+MISSIONS.filter(m=>completed(s,m.id)).length+' / 5 built</span></div>';}
-function frame(body,side){app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
+function frame(body,side){document.body.classList.remove('map-mode');app.onkeydown=null;app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
 function missionBrief(id){const b=briefing(id);return b?'<div class="brief"><span class="brief-mentor">Delara · Studio mentor</span><p>'+safe(b.line)+'</p><dl><div><dt>Draw</dt><dd>'+safe(b.goal)+'</dd></div><div><dt>Unlock</dt><dd>'+safe(b.reward)+'</dd></div></dl></div>':'<p>Your five missions are complete. Keep expanding your city with your own art.</p>';}
-function renderMap(){screen='map';active=null;practice=null;const id=current(s),m=MISSIONS.find(x=>x.id===id),n=MISSIONS.filter(x=>completed(s,x.id)).length;frame(city(),'<span class="kicker">YOUR WORLD · 01</span>'+(reward?'<p class="notice" role="status">✓ '+safe(reward)+'</p>':'')+'<h1>'+(id?'Every world begins with a line.':'Your district is alive.')+'</h1>'+missionBrief(id)+'<div class="label"><span>Chapter progress</span><b>'+n+' / 5</b></div><div class="progress"><i style="width:'+n*20+'%"></i></div><button class="cta" id="play">'+(m?'Play · '+m.name:'Visit your gallery')+' →</button><div class="chain" aria-label="Chapter mission path">'+MISSIONS.map((q,i)=>'<div class="mission '+(completed(s,q.id)?'done':id===q.id?'active':'')+'"><i>'+(completed(s,q.id)?'✓':i+1)+'</i><div><b>'+q.name+'</b><small>'+(completed(s,q.id)?'Unlocked':q.id===id?q.skill:'Locked · complete earlier mission')+'</small></div>'+((q.id==='road'||q.id==='house')&&completed(s,q.id)?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button>':'')+'</div>').join('')+'</div>');{const b=document.createElement('button');b.id='expand';b.className='cta world-create';b.textContent='Build your city →';const play=$('play');play.className='world-learn';if(m)play.textContent='Learn · '+m.name+' →';play.before(b);b.onclick=()=>{buildNotice='';moving=null;renderExpansion();};}for(const mode of ['day','night'])$('city-'+mode).onclick=()=>{mood=mode;renderMap();$('city-'+mode).focus();};$('play').onclick=()=>{reward='';if(id==='car'){location.href='../car-mission/?world=1';return;}if(id==='road'||id==='house')renderTrace(id);else if(id==='atelier')renderArt();else renderGallery();};for(const b of app.querySelectorAll('[data-practice]'))b.onclick=()=>{practice=beginPractice(s,b.dataset.practice);if(practice){reward='';renderTrace(practice.id);}};}
+function fitCityScene(){
+ if(screen!=='map')return;
+ const stage=app.querySelector('.world-stage'),svg=stage?.querySelector('.city-map');
+ if(svg)svg.setAttribute('viewBox',cityViewport(stage.clientWidth,stage.clientHeight).join(' '));
+}
+new ResizeObserver(fitCityScene).observe(app);
+function renderMap(){
+  screen='map';active=null;practice=null;
+  const id=current(s), m=MISSIONS.find(x=>x.id===id), n=MISSIONS.filter(x=>completed(s,x.id)).length;
+  document.body.classList.add('map-mode');app.dataset.screen='map';app.dataset.mood=mood;$('home').hidden=true;
+  app.innerHTML='<div class="world-stage">'+cityArt(s,mood)+'</div>'+
+    '<div class="map-progress label" aria-label="Chapter progress"><b>'+n+' / 5</b></div>'+
+    (reward?'<p class="map-toast notice" role="status">✓ '+safe(reward)+'</p>':'')+
+    '<nav class="map-rail" aria-label="World tools">'+
+      '<button id="world-missions" aria-expanded="false" aria-controls="world-drawer">Missions</button>'+
+      (!m?'<button id="world-gallery">Gallery</button>':'')+
+      '<div class="map-light" role="group" aria-label="City lighting"><button id="city-day" aria-pressed="'+(mood==='day')+'" aria-label="Day">☀</button><button id="city-night" aria-pressed="'+(mood==='night')+'" aria-label="Night">☾</button></div></nav>'+
+    '<section class="map-drawer panel" id="world-drawer" aria-labelledby="world-drawer-title" hidden>'+
+      '<div class="map-drawer-head"><h2 id="world-drawer-title">Missions</h2><button id="world-close" aria-label="Close missions">×</button></div>'+
+      missionBrief(id)+'<button class="world-learn" id="play">'+(m?'Learn · '+m.name:'Visit your gallery')+' →</button>'+
+      '<div class="chain" aria-label="Chapter mission path">'+MISSIONS.map((q,i)=>{
+        const done=completed(s,q.id);
+        return '<div class="mission '+(done?'done':id===q.id?'active':'')+'"><i>'+(done?'✓':i+1)+'</i><div><b>'+q.name+'</b>'+
+        (done?'':'<small>'+(q.id===id?q.skill:'Locked')+'</small>')+'</div>'+
+        (done&&(q.id==='road'||q.id==='house')?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button>':'')+'</div>';
+      }).join('')+'</div></section>'+
+    '<button class="cta map-build" id="expand">Build your city →</button>';
+  fitCityScene();
+  const toggle=$('world-missions'), drawer=$('world-drawer');
+  function setDrawer(open){drawer.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)$('world-close').focus();else toggle.focus();}
+  toggle.onclick=()=>setDrawer(drawer.hidden);$('world-close').onclick=()=>setDrawer(false);
+  app.onkeydown=e=>{if(e.key==='Escape'&&!drawer.hidden){e.preventDefault();setDrawer(false);}};
+  $('expand').onclick=()=>{if(growthGuard.ok)buildNotice='';moving=null;renderExpansion();};
+  if($('world-gallery'))$('world-gallery').onclick=()=>{reward='';renderGallery();};
+  for(const mode of ['day','night'])$('city-'+mode).onclick=()=>{
+    mood=mode;app.dataset.mood=mode;app.querySelector('.world-stage').innerHTML=cityArt(s,mode);fitCityScene();
+    for(const key of ['day','night'])$('city-'+key).setAttribute('aria-pressed',String(key===mode));
+  };
+  $('play').onclick=()=>{reward='';if(id==='car'){location.href='../car-mission/?world=1';return;}if(id==='road'||id==='house')renderTrace(id);else if(id==='atelier')renderArt();else renderGallery();};
+  for(const b of app.querySelectorAll('[data-practice]'))b.onclick=()=>{practice=beginPractice(s,b.dataset.practice);if(practice){reward='';renderTrace(practice.id);}};
+}
 const portrait=window.matchMedia('(max-width: 740px) and (orientation: portrait)');
 function fitBoard(){const b=$('board');if(!b)return;const box=screen==='builder'?'0 0 640 640':portrait.matches?(screen==='house'?'90 -65 440 550':screen==='road'?'65 -85 510 640':'0 0 640 380'):'0 0 640 380';b.setAttribute('viewBox',box);b.style.aspectRatio=box.split(' ').slice(2).join(' / ');}
 portrait.addEventListener('change',()=>{if(!active)fitBoard();});

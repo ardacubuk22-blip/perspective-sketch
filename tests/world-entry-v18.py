@@ -20,9 +20,10 @@ async def main():
      await pg.screenshot(path=f'/tmp/world-entry-v18-{engine}-{mode}.png')
      assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
      before=await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
-     await pg.locator('#ps-enter-world').click();await pg.locator('#play').wait_for()
+     await pg.locator('#ps-enter-world').click();await pg.locator('#play').wait_for(state='attached')
      assert '/world/' in pg.url
      assert before==await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
+     await pg.locator('#world-missions').click()
      await pg.locator('.brief').get_by_text('Delara · Studio mentor').wait_for()
      assert 'A road for your district' in (await pg.locator('.brief').inner_text())
      await pg.locator('#play').click();await pg.locator('#board').wait_for()
