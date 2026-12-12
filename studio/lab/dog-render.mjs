@@ -1,6 +1,7 @@
 // Shared WebGL renderer: orthographic and optional finite perspective camera; depth-tested meshes and ID picking.
 import {worldParts} from './dog-blockout.mjs';
 import {sceneParts} from './object-scene.mjs';
+import {gridSpec} from './visual-interaction.mjs';
 const matVec=(m,v)=>m.map(row=>row.reduce((s,x,i)=>s+x*v[i],0));
 const norm=v=>{const l=Math.hypot(...v);return l>1e-12?v.map(x=>x/l):[0,1,0]};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -87,18 +88,26 @@ export function groundLines(){
  }
  return new Float32Array(out);
 }
-export function createDogRenderer(canvas){
+export function adaptiveGround(mesh){
+ const {cx,cz,step,half}=gridSpec(mesh),out=[],e=half*step;
+ const line=(a,b,c)=>{for(const p of [a,b])out.push(...p,0,1,0,...c,0);};
+ for(let i=-half;i<=half;i++){
+  const x=cx+i*step,z=cz+i*step,c=i%5===0?[.65,.72,.68]:[.79,.83,.79];
+  line([x,0,cz-e],[x,0,cz+e],c);line([cx-e,0,z],[cx+e,0,z],c);
+ }return new Float32Array(out);
+}
+export function createDogRenderer(canvas,{studioVisual=false}={}){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});
  if(!gl)throw Error('WebGL is unavailable. Try a WebGL-enabled browser.');
  const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
- const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth;uniform vec3 perspective;varying vec3 color;varying float part;void main(){vec3 p=pos-center;float z=dot(p,forward);float w=1.0-z*perspective.x;float clipZ=perspective.x>0.0?perspective.y*w+perspective.z:-z*depth;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,clipZ,w);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));color=col*(id<.5?1.:light);part=id;}`);
- const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;varying float part;uniform float selected,picking;void main(){if(picking>0.5){gl_FragColor=vec4(part/255.,0.,0.,1.);return;}vec3 c=color;if(part>.5&&abs(part-selected)<.1)c=mix(c,vec3(.18,.67,.62),.43);gl_FragColor=vec4(c,1.);}`);
+ const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos,nor,col;attribute float id;uniform vec3 center,right,up,forward;uniform vec2 scale;uniform float depth,visual,shadow;uniform vec3 perspective;varying vec3 color;varying float part,height;void main(){height=pos.y;vec3 world=pos;if(shadow>.5){world=vec3(pos.x-max(0.,pos.y)*.5,.003,pos.z-max(0.,pos.y)*.75);}vec3 p=world-center;float z=dot(p,forward);float w=1.0-z*perspective.x;float clipZ=perspective.x>0.0?perspective.y*w+perspective.z:-z*depth;gl_Position=vec4(dot(p,right)*scale.x,dot(p,up)*scale.y,clipZ,w);float light=.53+.47*max(0.,dot(normalize(nor),normalize(vec3(.4,.8,.6))));if(visual>.5){vec3 n=normalize(nor);light=.47+.43*max(0.,dot(n,normalize(vec3(.4,.8,.6))))+.10*max(0.,dot(n,normalize(vec3(-.8,.35,-.5))));}color=col*(id<.5?1.:light);part=id;}`);
+ const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color;varying float part,height;uniform float selected,picking,shadow,visual;void main(){if(shadow>.5){if(height<0.)discard;gl_FragColor=vec4(.73,.77,.72,1.);return;}if(picking>0.5){gl_FragColor=vec4(part/255.,0.,0.,1.);return;}vec3 c=color;if(part>.5&&abs(part-selected)<.1)c=mix(c,vec3(.18,.67,.62),visual>.5?.24:.43);gl_FragColor=vec4(c,1.);}`);
  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
- const buffer=gl.createBuffer(),gridBuffer=gl.createBuffer(),grid=groundLines();gl.bindBuffer(gl.ARRAY_BUFFER,gridBuffer);gl.bufferData(gl.ARRAY_BUFFER,grid,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ const buffer=gl.createBuffer(),gridBuffer=gl.createBuffer();let grid=groundLines();gl.bindBuffer(gl.ARRAY_BUFFER,gridBuffer);gl.bufferData(gl.ARRAY_BUFFER,grid,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  function bind(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [name,n,offset] of [['pos',3,0],['nor',3,12],['col',3,24],['id',1,36]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}}bind(buffer);
- const u=Object.fromEntries(['center','right','up','forward','scale','depth','perspective','selected','picking'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['center','right','up','forward','scale','depth','perspective','selected','picking','visual','shadow'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let mesh=null,last=null;
- function setModel(d){mesh=d.format==='psst-object-scene-v1'?meshScene(d):meshDog(d);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
+ function setModel(d){mesh=d.format==='psst-object-scene-v1'?meshScene(d):meshDog(d);if(studioVisual){grid=adaptiveGround(mesh);gl.bindBuffer(gl.ARRAY_BUFFER,gridBuffer);gl.bufferData(gl.ARRAY_BUFFER,grid,gl.STATIC_DRAW);}gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);}
  function frame(view){if(!mesh)return null;const rect=canvas.getBoundingClientRect();return {center:[...mesh.center],basis:cameraBasis(view.yaw,view.pitch),fit:fitCamera(mesh,view,Math.max(1,rect.width)/Math.max(1,rect.height)),width:rect.width,height:rect.height};}
  function projectPoint(point,fr){if(!fr)return null;const d=point.map((v,i)=>v-fr.center[i]),dot=a=>a.reduce((s,v,i)=>s+v*d[i],0);const [x,y,,w]=projectClip(fr.basis.map(dot),fr.fit);return w>1e-8?[fr.width*(1+x/w)/2,fr.height*(1-y/w)/2]:null;}
  function draw(view,selected,picking=false,frozen=null){
@@ -106,10 +115,10 @@ export function createDogRenderer(canvas){
   const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   const fr=frozen||frame(view),[r,a,f]=fr.basis,fit=fr.fit;
-  gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);gl.disable(gl.BLEND);gl.clearColor(...(picking?[0,0,0,1]:[.94,.93,.90,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);gl.disable(gl.BLEND);gl.clearColor(...(picking?[0,0,0,1]:(studioVisual?[.91,.93,.90,1]:[.94,.93,.90,1])));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(u.center,fr.center);gl.uniform3fv(u.right,r);gl.uniform3fv(u.up,a);gl.uniform3fv(u.forward,f);
   gl.uniform2f(u.scale,fit.x,fit.y);gl.uniform1f(u.depth,fit.depth);gl.uniform3fv(u.perspective,fit.perspective||[0,0,0]);
-  gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);if(!picking&&view.grid!==false){bind(gridBuffer);gl.drawArrays(gl.LINES,0,grid.length/10);}bind(buffer);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
+  gl.uniform1f(u.visual,studioVisual?1:0);gl.uniform1f(u.shadow,0);gl.uniform1f(u.selected,mesh.ids.indexOf(selected)+1);gl.uniform1f(u.picking,picking?1:0);if(!picking&&view.grid!==false){bind(gridBuffer);gl.drawArrays(gl.LINES,0,grid.length/10);if(studioVisual){bind(buffer);gl.uniform1f(u.shadow,1);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);gl.uniform1f(u.shadow,0);}}bind(buffer);gl.drawArrays(gl.TRIANGLES,0,mesh.data.length/10);
  }
  function pick(x,y){if(!last||!mesh||gl.isContextLost())return null;const {view,selected,frozen}=last,r=canvas.getBoundingClientRect();if(x<r.left||x>=r.right||y<r.top||y>=r.bottom)return null;
   draw(view,selected,true,frozen);const p=new Uint8Array(4);gl.readPixels(Math.min(canvas.width-1,Math.floor((x-r.left)/r.width*canvas.width)),Math.min(canvas.height-1,Math.floor((r.bottom-y)/r.height*canvas.height)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);draw(view,selected,false,frozen);return mesh.ids[p[0]-1]||null;}

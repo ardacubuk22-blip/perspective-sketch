@@ -1,7 +1,7 @@
 name: Dog blockout verification
 on:
   push:
-    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4, chatgpt-dog-direct-v5, chatgpt-dog-brush-v6, chatgpt-object-builder-v7, chatgpt-universal-studio-v8, chatgpt-perspective-camera-v9, chatgpt-perspective-guide-v10]
+    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4, chatgpt-dog-direct-v5, chatgpt-dog-brush-v6, chatgpt-object-builder-v7, chatgpt-universal-studio-v8, chatgpt-perspective-camera-v9, chatgpt-perspective-guide-v10, chatgpt-visual-interaction-v11]
 permissions:
   contents: read
 jobs:

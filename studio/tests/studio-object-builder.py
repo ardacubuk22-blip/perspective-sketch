@@ -64,7 +64,7 @@ async def main():
    before=Path(await (await event.value).path()).read_bytes()
    for projection in ['one','two','three']:
     await pg.locator('#projection').select_option(projection)
-    assert await pg.locator('#direct').is_disabled()
+    assert await pg.locator('#direct').is_enabled()
     assert await pg.locator('#handles').is_hidden()
     assert await pg.locator('#fov').is_enabled()
     await canvas.scroll_into_view_if_needed()
@@ -100,6 +100,21 @@ async def main():
    assert point,'No solid visible object interior'
    await canvas.click(position={'x':point[0],'y':point[1]})
    assert await pg.locator('#status').inner_text()=='Object selected.',(point,image.size,await pg.locator('#status').inner_text())
+   # Perspective direct move, then undo: preserve the exact previous document.
+   await pg.locator('#projection').select_option('two')
+   await pg.locator('#objects').select_option('o2')
+   await pg.locator('[data-prop=center]').click()
+   await pg.locator('#direct').click()
+   axis=pg.locator('#handles [data-axis="0"]')
+   await axis.scroll_into_view_if_needed()
+   old=float(await pg.locator('#center0').input_value())
+   pos=await axis.bounding_box();assert pos and await axis.is_enabled()
+   x=pos['x']+pos['width']/2;y=pos['y']+pos['height']/2
+   await pg.mouse.move(x,y);await pg.mouse.down();await pg.mouse.move(x+20,y,steps=5);await pg.mouse.up()
+   assert abs(float(await pg.locator('#center0').input_value())-old)>0.001
+   await pg.locator('#undo').click()
+   assert float(await pg.locator('#center0').input_value())==old
+   await pg.locator('#direct').click()
    await pg.locator('#fov').select_option('70')
    await pg.locator('#lock').click()
    assert await pg.locator('#projection').is_disabled() and await pg.locator('#fov').is_disabled()
