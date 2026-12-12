@@ -24,7 +24,7 @@ async def main():
      assert '/world/' in pg.url
      assert before==await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
      await pg.locator('.brief').get_by_text('Delara · Studio mentor').wait_for()
-     assert 'first six city plots' in (await pg.locator('.brief').inner_text())
+     assert 'A road for your district' in (await pg.locator('.brief').inner_text())
      await pg.locator('#play').click();await pg.locator('#board').wait_for()
      await pg.goto('http://127.0.0.1:8765/?classic=1')
      await pg.wait_for_function("document.body.dataset.screen")
