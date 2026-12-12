@@ -26,13 +26,16 @@ async def main():
    canvas=pg.locator('#view');await canvas.scroll_into_view_if_needed()
    image=Image.open(io.BytesIO(await canvas.screenshot())).convert('RGB')
    assert len(image.getcolors(image.width*image.height))>10
-   bg=image.getpixel((0,0));point=None
-   for y in range(0,image.height,4):
-    for x in range(0,image.width,4):
-     if sum(abs(a-b) for a,b in zip(image.getpixel((x,y)),bg))>80:point=(x,y);break
+   bg=image.getpixel((image.width//2,2));point=None
+   await canvas.screenshot(path=f'/tmp/object-builder-pick-{w}.png')
+   for y in range(10,image.height-10,4):
+    for x in range(10,image.width-10,4):
+     if all(sum(abs(a-b) for a,b in zip(image.getpixel((x+dx,y+dy)),bg))>65 for dx in [-3,0,3] for dy in [-3,0,3]):
+      point=(x,y);break
     if point:break
-   assert point;await canvas.click(position={'x':point[0],'y':point[1]})
-   assert await pg.locator('#status').inner_text()=='Object selected.'
+   assert point,'No solid foreground interior'
+   await canvas.click(position={'x':point[0],'y':point[1]})
+   assert await pg.locator('#status').inner_text()=='Object selected.',(point,image.size,bg,await pg.locator('#status').inner_text())
    await pg.locator('#grid').click();await pg.locator('[data-view=three]').click()
    await canvas.scroll_into_view_if_needed();await pg.screenshot(path=f'/tmp/object-builder-{w}.png')
    async with pg.expect_download() as event:await pg.locator('#save').click()
