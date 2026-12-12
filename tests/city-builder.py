@@ -102,6 +102,11 @@ async def main():
    paired=await pg.evaluate("async()=>JSON.parse(localStorage.getItem((await import('/world/builder.mjs')).KEY)).plots[5]")
    assert len(paired['ink'])==1 and len(paired['inside'])==1
    assert paired['ink']!=paired['inside'] and len(paired['inside'][0]['points'])==5
+   # Simulate a still-open older release writing only to the old city key.
+   old=await ctx.new_page()
+   await old.goto('http://127.0.0.1:8765/world/')
+   await old.evaluate("localStorage.setItem('ps-city-builder-v1', JSON.stringify({version:1,plots:{}}))")
+   await old.close()
    await pg.reload();await pg.locator('#expand').click()
    await pg.locator('[data-plot-choice="5"]').click();await pg.locator('#build-interior').click()
    assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()

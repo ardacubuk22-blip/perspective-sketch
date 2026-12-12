@@ -1,5 +1,5 @@
 import {imageOK} from './studio-bridge.mjs';
-export const KEY='ps-city-builder-v1', DISTRICTS=['Garden Quarter','Design Avenue','Creative Heights'], COLORS=['#263d40','#a63f36','#456f83','#66836b','#bd9051','#744c7c','#d9c6a3'];
+export const KEY='ps-city-builder-v2', LEGACY_KEY='ps-city-builder-v1', DISTRICTS=['Garden Quarter','Design Avenue','Creative Heights'], COLORS=['#263d40','#a63f36','#456f83','#66836b','#bd9051','#744c7c','#d9c6a3'];
 const validId=id=>Number.isInteger(id)&&id>=0&&id<18;
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=640);
 export const length=p=>p.slice(1).reduce((n,b,i)=>n+Math.hypot(b[0]-p[i][0],b[1]-p[i][1]),0);

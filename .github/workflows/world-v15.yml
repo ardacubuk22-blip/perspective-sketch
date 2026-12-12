@@ -17,6 +17,7 @@ jobs:
           node-version: '22'
       - run: node tests/world-v15.mjs
       - run: node tests/city-builder.mjs
+      - run: node tests/city-storage.mjs
       - run: node tests/studio-city.mjs
       - run: node tests/data-guard.mjs
       - run: python -m pip install playwright
