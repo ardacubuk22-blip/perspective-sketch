@@ -23,7 +23,7 @@ async def main():
     saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
     await pg.locator('[data-practice="road"]').click()
     assert 'PRACTICE' in await pg.locator('.kicker').inner_text()
-    await draw([[0,0],[10,10],[20,20],[30,30]])
+    await draw([[100,60],[130,60],[160,60],[190,60],[220,60]])
     assert 'Try again' in await pg.locator('#feedback').inner_text()
     await pg.locator('#home').click()
     assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
