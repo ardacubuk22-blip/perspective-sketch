@@ -1,7 +1,7 @@
 name: Dog blockout verification
 on:
   push:
-    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4, chatgpt-dog-direct-v5, chatgpt-dog-brush-v6, chatgpt-object-builder-v7, chatgpt-universal-studio-v8, chatgpt-perspective-camera-v9, chatgpt-perspective-guide-v10, chatgpt-visual-interaction-v11]
+    branches: [chatgpt-dog-blockout-core-v1, chatgpt-dog-structure-v4, chatgpt-dog-direct-v5, chatgpt-dog-brush-v6, chatgpt-object-builder-v7, chatgpt-universal-studio-v8, chatgpt-perspective-camera-v9, chatgpt-perspective-guide-v10, chatgpt-visual-interaction-v11, chatgpt-artist-material-v12]
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,8 @@ jobs:
         run: python studio/tests/studio-dog-blockout.py
       - name: Independent object builder browser tests
         run: python studio/tests/studio-object-builder.py
+      - name: Artist atelier browser tests
+        run: python studio/tests/studio-artist-atelier.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -42,4 +44,5 @@ jobs:
             /tmp/dog-brush-*.png
             /tmp/object-builder-*.png
             /tmp/universal-studio-*.png
+            /tmp/artist-atelier-*.png
           if-no-files-found: warn

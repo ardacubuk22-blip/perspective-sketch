@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {makeArt,validateArt,cameraRay,hitBox,markMesh,MARK_LIMIT} from './lab/artist-artwork.mjs';
+import {makePreset} from './lab/object-tools.mjs';
+import {sceneParts} from './lab/object-scene.mjs';
+const scene=makePreset('house'),art=makeArt(scene),part=sceneParts(scene)[1],original=JSON.stringify(scene);
+const fr={center:part.center,basis:[[1,0,0],[0,1,0],[0,0,1]],fit:{x:1,y:1,depth:.5},width:400,height:400};
+const m=hitBox(part,cameraRay(fr,200,200));assert.equal(m.id,part.id);assert.equal(m.axis,2);assert.equal(m.sign,1);assert.deepEqual(m.uv,[0,0]);
+const mark={id:m.id,axis:m.axis,sign:m.sign,uv:m.uv,radius:.05,color:'#ff0000'},a=validateArt({...art,marks:[mark],materials:{[m.id]:'wood'},light:'warm'});
+assert.equal(markMesh(a).length,300);assert.ok(markMesh(a).every(Number.isFinite));assert.equal(JSON.stringify(a.scene),original);
+assert.deepEqual(validateArt(JSON.parse(JSON.stringify(a))),a);
+for(const bad of [{...a,light:'other'},{...a,materials:{o999:'wood'}},{...a,marks:[{...mark,uv:[2,0]}]},{...a,marks:[{...mark,radius:0}]},{...a,marks:Array(MARK_LIMIT+1).fill(mark)}])assert.throws(()=>validateArt(bad));
+assert.equal(hitBox(part,cameraRay(fr,5000,5000)),null);
+const perspective={...fr,fit:{x:1,y:1,perspective:[.2,1,0]}};assert.equal(hitBox(part,cameraRay(perspective,200,200)).axis,2);
+console.log('Artist artwork geometry, validation and compatibility PASS');
