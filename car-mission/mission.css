@@ -7,3 +7,6 @@
 /* SVG elements do not implement HTMLElement.hidden; explicit mutually exclusive view state. */
 #board[hidden],#cinema[hidden]{display:none!important}
 #cinema{height:clamp(320px,62vh,680px)}@media(max-width:740px){#cinema{height:clamp(260px,43dvh,390px)}}@media(max-height:500px) and (min-width:741px){#cinema{height:220px}}
+
+.drawing-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}#zoom-guide{font-size:12px;padding:7px 9px}#guide-progress{margin:4px 0;color:#e8cc94;font-size:13px;font-weight:650}
+@media(max-width:740px) and (orientation:portrait){body[data-drawing=true] #board{height:clamp(330px,52dvh,465px)}body[data-drawing=true] .stage{padding:5px}body[data-drawing=true] h1{font-size:clamp(21px,6vw,28px)}.drawing-actions button{padding:6px 7px;font-size:11px}.drawing-actions{gap:4px}.stage-top>div:first-child{min-width:0}body[data-drawing=true] aside{gap:6px}body[data-drawing=true] #restart{font-size:11px}}

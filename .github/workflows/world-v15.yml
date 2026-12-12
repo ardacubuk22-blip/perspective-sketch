@@ -1,7 +1,7 @@
 name: Perspective World chapter verification
 on:
   push:
-    branches: [chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1, chatgpt-world-mobile-v15-2, chatgpt-living-city-v15-3]
+    branches: [chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1, chatgpt-world-mobile-v15-2, chatgpt-living-city-v15-3, chatgpt-car-mobile-v15-4]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,7 @@ jobs:
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/world-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/ >/dev/null && exit 0; sleep 1; done
           exit 1
+      - run: python tests/car-mobile-v15.py
       - run: python tests/world-v15.py
       - uses: actions/upload-artifact@v4
         if: always()

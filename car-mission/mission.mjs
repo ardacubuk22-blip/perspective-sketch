@@ -12,6 +12,9 @@ const say=t=>$('feedback').textContent=t;
 const stroke=(d,c,w,dash='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>';
 const worldReturn=new URLSearchParams(location.search).get('world')==='1';
 if(worldReturn){$('continue').href='../world/';$('continue').textContent='Return to your world →';document.querySelector('header>a').href='../world/';}
+let focusGuide=true;
+const mobile=matchMedia('(max-width:740px) and (orientation:portrait)');
+function fitGuide(t,finished){const zoom=mobile.matches&&!finished&&!!t;const b=$('zoom-guide');b.hidden=!zoom;b.textContent=focusGuide?'Full car':'Zoom guide';b.setAttribute('aria-pressed',String(focusGuide));if(zoom&&focusGuide){const pts=t.map(p=>project(p)),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),w=Math.max(245,x1-x0+72),h=Math.max(280,y1-y0+72,w*.8);svg.setAttribute('viewBox',[(x0+x1-w)/2,(y0+y1-h)/2,w,h].join(' '));}else svg.setAttribute('viewBox',innerWidth<=740&&!finished?'70 85 620 280':'0 0 760 450');}
 function render(){
  const finished=s.step===4,ready=!finished&&s.part===targets[s.step].length;
  document.querySelector('.eyebrow').textContent=finished?(sketch?'YOUR ORIGINAL DRAWING':'3D DESIGN REFERENCE'):'YOUR DRAWING';
@@ -19,9 +22,9 @@ function render(){
  $('count').textContent=String(s.step+1).padStart(2,'0')+' / 05';
  $('goal').innerHTML=carArt(s.color,.64,options,'goal');
  $('reference').innerHTML=finished?(sketch?'':carArt(s.color,yaw,options,'board-car')):'<g opacity="'+(hint?.45:.18)+'">'+carArt(s.color,.64,options,'board-car')+'</g>';
- svg.setAttribute('viewBox',innerWidth<=740&&!finished?'70 85 620 280':'0 0 760 450');
+ document.body.dataset.drawing=String(!finished);
  $('ink').innerHTML=finished&&!sketch?'':s.strokes.map(p=>stroke(path2(p),'#30494c',3.3)).join('')+(finished&&sketch?detailPaths():'');
- const t=finished||ready?null:targets[s.step][s.part];
+ const t=finished||ready?null:targets[s.step][s.part];fitGuide(t,finished);$('guide-progress').hidden=finished;$('guide-progress').textContent=finished?'':ready?'All lines in this step complete ✓':s.step===0?'Wheel '+(s.part+1)+' of 2 · '+(s.part===0?'rear wheel':'front wheel'):'Line '+(s.part+1)+' of '+targets[s.step].length;
  $('guides').innerHTML=t?stroke(path3(t),'#b77c2b',hint?5:3.2,'7 6')+'<circle cx="'+project(t[0])[0]+'" cy="'+project(t[0])[1]+'" r="6" fill="#c78c3b" stroke="#fff" stroke-width="2"/>':'';
  $('steps').innerHTML=[...STEPS.map(x=>x.title),'Colour & reveal'].map((x,i)=>'<div class="step '+(i<s.step||s.done?'done':i===s.step?'current':'')+'"><i>'+(i<s.step||s.done?'✓':i+1)+'</i><span>'+x+'</span></div>').join('');
  $('hint').textContent=finished?'Personalize the reference model, or view and save your own original traced lines.':ready?'Good work. Continue to the next part.':STEPS[s.step].hint;
@@ -36,7 +39,8 @@ svg.onpointermove=e=>{if(active?.id!==e.pointerId)return;const p=pos(e);if(!p)re
 function cancel(){active=null;$('live').removeAttribute('d');}
 svg.onpointercancel=svg.onlostpointercapture=e=>{if(active?.id===e.pointerId)cancel();};
 svg.onpointerup=e=>{if(active?.id!==e.pointerId)return;const a=active,points=a.points,p=pos(e);if(p&&points.length<512)points.push(p);cancel();if(a.free){if(points.length>=2){details.push({brush:a.brush,color:a.color,points:points.map(p=>p.map(v=>Math.round(v*10)/10))});saveDetails();render();say('Your own detail added.');}return;}const result=assess(points,targets[s.step][s.part].map(q=>project(q).slice(0,2))),n=advance(s,points);
- if(n===s){say('Try again · '+Math.round(result.coverage*100)+'% of guide covered. Follow the gold path.');return;}s=n;save();render();say(s.part===targets[s.step].length?'Nice work! Step complete.':'Great line! Trace the next gold guide.');};
+ if(n===s){say(s.step===0&&result.coverage<.1?'Trace the highlighted '+(s.part===0?'rear':'front')+' wheel. The other wheel is not active.':'Try again · '+Math.round(result.coverage*100)+'% of active guide covered. Follow the gold path.');return;}s=n;save();render();say(s.part===targets[s.step].length?'Nice work! Step complete.':'Great line! Trace the next gold guide.');};
+$('zoom-guide').onclick=()=>{focusGuide=!focusGuide;render();say(focusGuide?'Zoomed to the active guide.':'Full car view.');};
 $('help').onclick=()=>{hint=!hint;render();say(hint?'Hint on: the full design is more visible.':'Hint off.');};
 $('pen').onclick=()=>say('Pen ready. Trace the gold guide.');
 $('erase').onclick=()=>{cancel();say('Current attempt cleared.');};
