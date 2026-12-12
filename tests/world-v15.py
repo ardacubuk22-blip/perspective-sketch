@@ -7,6 +7,10 @@ async def main():
    for w,h in [(393,851),(1280,800)]:
     c=await b.new_context(viewport={'width':w,'height':h},service_workers='block');pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
     await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#play').wait_for();await pg.screenshot(path=f'/tmp/world-entry-{engine}-{w}.png')
+    assert await pg.locator('[data-asset]').count()==0
+    await pg.locator('#city-night').click();assert await pg.locator('.city-map.night').count()==1
+    assert await pg.locator('#city-night').get_attribute('aria-pressed')=='true'
+    await pg.locator('#city-day').click();assert await pg.locator('.city-map.day').count()==1
     async def draw(points):
      await pg.locator('#board').scroll_into_view_if_needed()
      pts=await pg.evaluate("""p=>p.map(([x,y])=>{const q=new DOMPoint(x,y).matrixTransform(document.querySelector('#board').getScreenCTM());return [q.x,q.y]})""",points)
@@ -26,6 +30,9 @@ async def main():
      for t in targets:await draw(t)
      await pg.locator('#play').wait_for()
      await pg.reload();await pg.locator('#play').wait_for()
+    assert await pg.locator('[data-asset="road"]').count()==1
+    assert await pg.locator('[data-asset="house"]').count()==1
+    assert await pg.locator('[data-asset="car"]').count()==0
     # Replaying a completed mission must not change persistent chapter data.
     saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
     await pg.locator('[data-practice="road"]').click()
@@ -49,6 +56,14 @@ async def main():
     for i in range(3):await draw([[50,50+i*30],[90,80+i*30],[130,50+i*30],[170,90+i*30],[210,50+i*30]])
     assert await pg.locator('#undo-art').is_enabled();await pg.locator('#finish').click();await pg.locator('#play').click();await pg.locator('#name').fill('My first art');await pg.locator('#publish').click()
     assert '5 / 5' in await pg.locator('.label').inner_text();await pg.screenshot(path=f'/tmp/world-finished-{engine}-{w}.png')
+    assert await pg.locator('[data-asset]').count()==5
+    saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+    await pg.locator('#city-night').click()
+    assert await pg.locator('.city-map.night [data-asset]').count()==5
+    assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+    await pg.screenshot(path=f'/tmp/world-night-{engine}-{w}.png')
+    await pg.emulate_media(reduced_motion='reduce')
+    assert await pg.locator('.city-car').evaluate("(e)=>getComputedStyle(e).animationName")=='none'
     await pg.reload();await pg.locator('#play').click();assert 'My first art' in await pg.locator('h1').inner_text()
     assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     assert not errors,errors
