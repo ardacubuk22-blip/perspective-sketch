@@ -8,9 +8,9 @@ async def main():
   b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
   c=await b.new_context(viewport={'width':393,'height':851},service_workers='block');pg=await c.new_page();errors=[]
   pg.on('pageerror',lambda e:errors.append(str(e)))
-  await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#play').wait_for()
+  await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#play').wait_for(state='attached')
   await pg.evaluate("([k,v])=>localStorage.setItem(k,v)",['ps-world-chapter-v1',DAMAGED_CHAPTER])
-  await pg.reload();await pg.locator('#play').wait_for()
+  await pg.reload();await pg.locator('#play').wait_for(state='attached')
   raw=await pg.evaluate("()=>localStorage.getItem('ps-world-chapter-v1')")
   assert raw==DAMAGED_CHAPTER,'damaged chapter store was rewritten on load'
   keys=await pg.evaluate("()=>Object.keys(localStorage).filter(k=>k.includes('-recovery-v1'))")

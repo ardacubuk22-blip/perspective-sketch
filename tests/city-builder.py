@@ -21,7 +21,7 @@ async def main():
 
    errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
    await pg.goto('http://127.0.0.1:8765/world/')
-   await pg.locator('#play').wait_for()
+   await pg.locator('#play').wait_for(state='attached')
    assert await pg.locator('#expand').is_visible()
    assert not await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
    await pg.locator('#expand').click()
@@ -61,7 +61,16 @@ async def main():
      await pg.locator(f'[data-place-on="{i}"]').click()
     assert await pg.locator('[data-city-art]').count()==i+1
    assert await pg.locator('[data-district="1"]').is_enabled()
-   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click();await pg.locator('[data-place-on="5"]').click()
+   snapshot=await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
+   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click()
+   async def drag_to_plot(id):
+    box=await pg.locator(f'[data-plot="{id}"] .plot-hit').bounding_box()
+    await drag_creation(box['x']+box['width']/2,box['y']+box['height']/2)
+   await drag_to_plot(1) # An occupied plot must not be overwritten.
+   assert await pg.locator('#placement-card').is_visible()
+   assert snapshot==await pg.evaluate("async()=>localStorage.getItem((await import('/world/builder.mjs')).KEY)")
+   await drag_to_plot(5)
+   await pg.locator('[data-plot-choice="5"]').wait_for()
    assert await pg.locator('[data-plot="5"] [data-city-art]').count()==1
    assert await pg.locator('[data-plot="0"] [data-city-art]').count()==0
    await pg.screenshot(path=f'/tmp/world-builder-{engine}.png')
