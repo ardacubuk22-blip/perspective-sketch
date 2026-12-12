@@ -1,8 +1,8 @@
-export const WELCOME='Welcome to Perspective World, a dream city for artists to build together. I’m Sakineh, your guide. Learn the tools through short drawing exercises, then put your own ideas on the map. Start with a line and see where it takes you.';
+export const WELCOME='Welcome to Perspective World, a dream city for artists to build together. I’m Delara, your guide. Learn the tools through short drawing exercises, then put your own ideas on the map. Start with a line and see where it takes you.';
 
 // An original UI character, not a portrait or likeness.
-export function sakinehAvatar(){
- return '<svg class="sakineh-face" viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+
+export function delaraAvatar(){
+ return '<svg class="delara-face" viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+
  '<circle cx="32" cy="32" r="30" fill="#203b40" stroke="#e5c77c" stroke-width="2"/>'+
  '<path d="M13 56c1-9 9-15 19-15s18 6 19 15c-11 8-27 8-38 0Z" fill="#78aa9f"/>'+
  '<path d="M20 45c5 8 18 9 24 0l-2 11-10 3-10-3z" fill="#e2a767"/>'+
@@ -12,8 +12,8 @@ export function sakinehAvatar(){
  '<path d="M18 19c3-5 11-9 19-7-6 0-9 3-12 6Z" fill="#5c4440"/>'+
  '<circle cx="26" cy="30" r="2.3" fill="#242c31"/><circle cx="38" cy="30" r="2.3" fill="#242c31"/>'+
  '<circle cx="22" cy="35" r="2.5" fill="#d8887d" opacity=".83"/><circle cx="42" cy="35" r="2.5" fill="#d8887d" opacity=".83"/>'+
- '<path class="sakineh-smile" d="M28 36q4 5 8 0" fill="none" stroke="#643e39" stroke-width="1.8" stroke-linecap="round"/>'+
- '<ellipse class="sakineh-mouth" cx="32" cy="37.5" rx="3" ry="2.3" fill="#643e39"/>'+
+ '<path class="delara-smile" d="M28 36q4 5 8 0" fill="none" stroke="#643e39" stroke-width="1.8" stroke-linecap="round"/>'+
+ '<ellipse class="delara-mouth" cx="32" cy="37.5" rx="3" ry="2.3" fill="#643e39"/>'+
  '<path d="M51 10v9m-4.5-4.5h9" stroke="#f5d17c" stroke-width="2" stroke-linecap="round"/></svg>';
 }
 

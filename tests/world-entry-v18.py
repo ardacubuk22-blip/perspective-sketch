@@ -25,13 +25,13 @@ async def main():
      assert '/world/' in pg.url
      assert before==await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
      assert not await pg.evaluate("!!window.__welcomeSpoken")
-     assert await pg.get_by_role('button',name='Sakineh, World guide').locator('svg').is_visible()
+     assert await pg.get_by_role('button',name='Delara, World guide').locator('svg').is_visible()
      await pg.locator('#world-welcome').click()
      await pg.locator('#welcome-dialog').wait_for()
-     assert 'Sakineh' in await pg.evaluate("window.__welcomeSpoken")
+     assert 'Delara' in await pg.evaluate("window.__welcomeSpoken")
      assert await pg.locator('#welcome-dialog[data-speaking]').count()==1
      await pg.emulate_media(reduced_motion='reduce')
-     assert await pg.locator('#welcome-dialog .sakineh-mouth').evaluate('e=>getComputedStyle(e).animationName')=='none'
+     assert await pg.locator('#welcome-dialog .delara-mouth').evaluate('e=>getComputedStyle(e).animationName')=='none'
      await pg.screenshot(path=f'/tmp/world-welcome-{engine}-{mode}.png')
      await pg.locator('#welcome-close').click()
      assert await pg.evaluate("window.__welcomeStopped")
