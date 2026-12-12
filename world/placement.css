@@ -1,0 +1,12 @@
+.placement-stage .expansion-map{max-height:none}
+.placement-tray{display:flex;align-items:center;gap:10px;margin-top:8px}
+.placement-tray p{margin:0;color:var(--muted);line-height:1.3}
+#placement-card{flex:0 0 82px;height:82px;touch-action:none;user-select:none;cursor:grab;padding:4px;background:#f4f4f0;color:#263d40}
+#placement-card:active{cursor:grabbing}
+#placement-card svg,.placement-ghost svg{display:block;width:100%;height:100%;pointer-events:none}
+.placement-ghost{position:fixed;z-index:20;inset:0 auto auto 0;width:68px;height:68px;border-radius:9px;background:#f4f4f0;border:2px solid var(--gold);box-shadow:0 5px 18px #182b32aa;pointer-events:none}
+.placement-ghost[hidden]{display:none}
+.placement-stage .city-plot[data-drop-target] .plot-hit{stroke:#8b4d1d;stroke-width:6;fill:#ffec8950}
+#app[data-screen=placement] .panel h1{font-size:clamp(25px,6vw,36px)}
+#app[data-screen=placement] .panel .notice:empty{display:none}
+#app[data-screen=placement] .panel button{margin-top:6px}

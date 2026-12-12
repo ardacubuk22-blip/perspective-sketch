@@ -15,13 +15,13 @@ async def main():
    # Open the real export panel and transfer the rendered source drawing.
    await pg.locator('[data-sheet="file"]').first.click()
    await pg.locator('#city-send').click()
-   await pg.locator('#build-name').fill('Studio artwork');await pg.locator('#build-place').click()
+   await pg.locator('#build-name').fill('Studio artwork');await pg.locator('#build-place').click();await pg.locator('[data-place-on="0"]').click()
    assert await pg.locator('[data-plot="0"] image').count()==1
    assert await pg.evaluate("""async()=>{const src=document.querySelector('[data-plot=\\"0\\"] image').getAttribute('href'),im=new Image();im.src=src;await im.decode();return im.naturalWidth>0&&im.naturalHeight>0}""")
    assert await pg.evaluate("!!localStorage.getItem('psst-project-v2')")
    await pg.screenshot(path=f'/tmp/world-studio-{engine}.png')
    await pg.reload();await pg.locator('#expand').click();assert await pg.locator('[data-plot="0"] image').count()==1
-   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click();await pg.locator('[data-plot-choice="5"]').click()
+   await pg.locator('[data-plot-choice="0"]').click();await pg.locator('#build-move').click();await pg.locator('[data-place-on="5"]').click()
    assert await pg.locator('[data-plot="5"] image').count()==1
    assert not errors,errors
    await b.close();print('Studio city browser PASS',engine)
