@@ -27,3 +27,11 @@ main{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(
 
 /* Keep the next action visible before the mission list on short portrait screens. */
 @media(max-width:740px) and (max-height:800px){#app[data-screen=map] .scene .map-art{max-height:30dvh}#app[data-screen=map] .panel h1{font-size:clamp(25px,7vw,32px)}#app[data-screen=map] .progress{margin:6px 0 10px}}
+
+/* Chapter mentor: text only, no extra interaction or motion. */
+.brief{margin:10px 0 14px;padding:8px 0 8px 11px;border-inline-start:2px solid #d6b575}
+.brief .brief-mentor{display:block;font-size:.72rem;letter-spacing:.03em;font-weight:700}
+.brief p{margin:3px 0 6px;line-height:1.25}
+.brief dl{display:grid;gap:3px;margin:0;font-size:.79rem;line-height:1.25}
+.brief dl div{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:4px}
+.brief dt{font-weight:700}.brief dd{margin:0}
