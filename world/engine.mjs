@@ -32,6 +32,8 @@ export function addArt(s,a){if(!s.car||s.art.length>=80||!goodArt(a)||s.exhibit)
 export function undoArt(s){return current(s)==='atelier'&&s.art.length?{...s,art:s.art.slice(0,-1)}:s;}
 export function finishArt(s){return current(s)==='atelier'&&s.art.length>=3?{...s,studioDone:true}:s;}
 export function exhibit(s,title){return current(s)==='gallery'&&typeof title==='string'&&title.trim()&&title.trim().length<=64?{...s,exhibit:title.trim()}:s;}
+// True when validate(raw) would discard anything that was stored, so the original must be protected first.
+export function dropped(raw,s){if(!raw||typeof raw!=='object'||raw.version!==1)return true;const n=k=>Array.isArray(raw[k])?raw[k].length:0;return n('road')>s.road.length||n('house')>s.house.length||n('art')>s.art.length||(!!raw.car&&!s.car)||(raw.studioDone===true&&!s.studioDone)||(typeof raw.exhibit==='string'&&raw.exhibit.trim().length>0&&!s.exhibit);}
 export const path=p=>'M'+p.map(q=>q.map(x=>x.toFixed(1)).join(' ')).join('L');
 
 /* Practice is deliberately transient and never writes chapter progress. */
