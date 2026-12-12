@@ -7,7 +7,7 @@ async def main():
    pg=await b.new_page(viewport={'width':393,'height':851})
    errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
    await pg.goto('http://127.0.0.1:8765/world/')
-   await pg.locator('#play').wait_for()
+   await pg.locator('#play').wait_for(state='attached')
    assert await pg.locator('#expand').is_visible()
    assert not await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
    await pg.locator('#expand').click()

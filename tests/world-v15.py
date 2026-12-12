@@ -9,8 +9,20 @@ async def main():
     # Always start on the real homepage in a new, empty browser context.
     await pg.goto('http://127.0.0.1:8765/')
     await pg.locator('#ps-enter-world').click()
-    await pg.locator('#play').wait_for()
+    async def open_missions():
+     if not await pg.locator('#world-drawer').is_visible():
+      await pg.locator('#world-missions').click()
+    await pg.locator('#play').wait_for(state='attached')
     assert await pg.evaluate("!localStorage.getItem('ps-world-chapter-v1') && !localStorage.getItem('ps-car-mission-v1')")
+    assert await pg.locator('#world-drawer').is_hidden()
+    await pg.locator('#world-missions').focus()
+    await pg.keyboard.press('Enter')
+    assert await pg.locator('#world-drawer').is_visible()
+    await pg.keyboard.press('Escape')
+    assert await pg.locator('#world-drawer').is_hidden()
+    assert await pg.locator('#world-missions').evaluate('e=>e===document.activeElement')
+    assert await pg.locator('#expand').is_visible()
+    assert await pg.evaluate("Math.abs(document.querySelector('.world-stage').getBoundingClientRect().height-innerHeight)<=2")
     await pg.screenshot(path=f'/tmp/world-entry-{engine}-{w}.png')
     assert await pg.locator('[data-asset]').count()==0
     await pg.locator('#city-night').click();assert await pg.locator('.city-map.night').count()==1
@@ -23,7 +35,7 @@ async def main():
      for q in pts[1:]:await pg.mouse.move(*q)
      await pg.mouse.up()
     for mid in ['road','house']:
-     await pg.locator('#play').click()
+     await open_missions();await pg.locator('#play').click()
      targets=await pg.evaluate("async id=>(await import('/world/engine.mjs')).TARGETS[id]",mid)
      if w==393:
       box=await pg.locator('#board').bounding_box()
@@ -38,30 +50,30 @@ async def main():
        assert '1 / 2' in await pg.locator('.label').inner_text()
        saved_first=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
        await pg.reload()
-       await pg.locator('#play').click()
+       await open_missions();await pg.locator('#play').click()
        assert '1 / 2' in await pg.locator('.label').inner_text()
        assert saved_first==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
-     await pg.locator('#play').wait_for()
-     await pg.reload();await pg.locator('#play').wait_for()
+     await pg.locator('#play').wait_for(state='attached')
+     await pg.reload();await pg.locator('#play').wait_for(state='attached')
     assert await pg.locator('[data-asset="road"]').count()==1
     assert await pg.locator('[data-asset="house"]').count()==1
     assert await pg.locator('[data-asset="car"]').count()==0
     # Replaying a completed mission must not change persistent chapter data.
     saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
-    await pg.locator('[data-practice="road"]').click()
+    await open_missions();await pg.locator('[data-practice="road"]').click()
     assert 'PRACTICE' in await pg.locator('.kicker').inner_text()
     await draw([[100,60],[130,60],[160,60],[190,60],[220,60]])
     assert 'Try again' in await pg.locator('#feedback').inner_text()
     await pg.locator('#home').click()
     assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
     for mid in ['road','house']:
-     await pg.locator(f'[data-practice="{mid}"]').click()
+     await open_missions();await pg.locator(f'[data-practice="{mid}"]').click()
      targets=await pg.evaluate("async id=>(await import('/world/engine.mjs')).TARGETS[id]",mid)
      for t in targets:await draw(t)
      assert 'Practice complete' in await pg.locator('.notice').inner_text()
      assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
     await pg.screenshot(path=f'/tmp/world-rewards-{engine}-{w}.png')
-    await pg.locator('#play').click();assert 'world=1' in pg.url
+    await open_missions();await pg.locator('#play').click();assert 'world=1' in pg.url
     # Draw the six real car traces; never inject completed progress into storage.
     await pg.locator('#board').wait_for()
     assert not await pg.evaluate("localStorage.getItem('ps-car-mission-v1')")
@@ -73,12 +85,12 @@ async def main():
      await pg.locator('#next').click()
     await pg.locator('#next').click()  # Confirm the finished car before returning.
     await pg.locator('#continue').click()
-    await pg.locator('#play').wait_for()
+    await pg.locator('#play').wait_for(state='attached')
     assert await pg.locator('[data-asset=car]').count()==1
     assert 'Artist Atelier' in await pg.locator('#play').inner_text()
-    await pg.locator('#play').click()
+    await open_missions();await pg.locator('#play').click()
     for i in range(3):await draw([[50,50+i*30],[90,80+i*30],[130,50+i*30],[170,90+i*30],[210,50+i*30]])
-    assert await pg.locator('#undo-art').is_enabled();await pg.locator('#finish').click();await pg.locator('#play').click();await pg.locator('#name').fill('My first art');await pg.locator('#publish').click()
+    assert await pg.locator('#undo-art').is_enabled();await pg.locator('#finish').click();await open_missions();await pg.locator('#play').click();await pg.locator('#name').fill('My first art');await pg.locator('#publish').click()
     assert '5 / 5' in await pg.locator('.label').inner_text();await pg.screenshot(path=f'/tmp/world-finished-{engine}-{w}.png')
     assert await pg.locator('[data-asset]').count()==5
     saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
@@ -88,7 +100,7 @@ async def main():
     await pg.screenshot(path=f'/tmp/world-night-{engine}-{w}.png')
     await pg.emulate_media(reduced_motion='reduce')
     assert await pg.locator('.city-car').evaluate("(e)=>getComputedStyle(e).animationName")=='none'
-    await pg.reload();await pg.locator('#play').click();assert 'My first art' in await pg.locator('h1').inner_text()
+    await pg.reload();await open_missions();await pg.locator('#play').click();assert 'My first art' in await pg.locator('h1').inner_text()
     async with pg.expect_download() as download_info:
      await pg.locator('#export').click()
     download=await download_info.value
