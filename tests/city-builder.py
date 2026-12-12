@@ -22,6 +22,11 @@ async def main():
     if i==0:
      assert await pg.locator('#build-brushes').is_visible()
      assert await pg.locator('#build-colors').is_visible()
+     undo=await pg.locator('#build-undo').bounding_box()
+     colors=await pg.locator('#build-colors').bounding_box()
+     board=await pg.locator('#board').bounding_box()
+     assert undo['y']+undo['height']<=colors['y']+1
+     assert colors['y']+colors['height']<=board['y']+1
      await pg.screenshot(path=f'/tmp/world-free-canvas-{engine}.png')
     pts=await pg.evaluate("""()=>[[100,300],[180,160],[260,300],[260,420],[100,420],[100,300]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(document.querySelector('#board').getScreenCTM());return [p.x,p.y]})""")
     await pg.mouse.move(*pts[0]);await pg.mouse.down()
