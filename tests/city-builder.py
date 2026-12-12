@@ -32,6 +32,7 @@ async def main():
      await pg.locator('[data-plot="0"] .plot-hit').click()
     else:
      await pg.locator(f'[data-plot-choice="{i}"]').click()
+    await pg.locator('#quick-sketch').click()
     await pg.locator('#board').scroll_into_view_if_needed()
     if i==0:
      assert await pg.locator('#build-brushes').is_visible()

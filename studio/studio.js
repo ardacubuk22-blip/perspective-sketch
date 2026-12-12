@@ -876,10 +876,12 @@ async function exportPNG(scale) {
 const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
 if(validPlot(cityPlot)){
  $('city-transfer-row').hidden=false;
+ document.documentElement.classList.add('city-context');
+ const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent='Send to plot '+(cityPlot%6+1);
  let leavingCity=false;
  async function leaveCity(send){
   if(leavingCity)return;
-  leavingCity=true;$('city-send').disabled=$('city-return').disabled=true;
+  leavingCity=true;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=true;
   try{
    const snap=studio.snapshot(),p=snap.project,raw=JSON.stringify(p);
    if(snap.active||ui.storageBlocked||libraryBusy)throw Error('finish-and-save');
@@ -897,9 +899,9 @@ if(validPlot(cityPlot)){
    }else sessionStorage.removeItem(TRANSFER);
    location.href='../world/?studioPlot='+cityPlot;
   }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
-  finally{leavingCity=false;$('city-send').disabled=$('city-return').disabled=false;}
+  finally{leavingCity=false;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=false;}
  }
- $('city-return').onclick=()=>leaveCity(false);$('city-send').onclick=()=>leaveCity(true);
+ $('city-return').onclick=()=>leaveCity(false);$('city-send').onclick=shortcut.onclick=()=>leaveCity(true);
 }
 $('export-1').onclick = () => exportPNG(1);
 $('export-2').onclick = () => exportPNG(2);
