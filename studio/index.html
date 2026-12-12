@@ -45,6 +45,7 @@ main{position:relative;min-height:0}
 .sheet h2{font-size:15px;margin:0;flex:1}
 .sh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+#city-transfer-row[hidden]{display:none!important}
 .project-fields{display:grid;gap:6px;margin:12px 0;font-size:13px}
 .project-fields input,.project-fields select{box-sizing:border-box;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:white;color:#272a2d;padding:8px;font:inherit}
 #project-list[hidden]{display:none}
@@ -220,7 +221,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-file" hidden aria-label="Export and backup">
       <div class="sh"><h2><span class="export-heading">Drawings &amp; export</span><span class="gallery-heading">My drawings</span></h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
+      <div class="row file-options" id="city-transfer-row" hidden><button class="bordered" id="city-send">Send artwork to city</button><button class="bordered" id="city-return">Back to city plot</button></div><div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
       <div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
       <div class="row file-options"><button class="bordered" id="convert-3d">Create 3D box from sketch</button></div><div class="row file-options"><a class="bordered" id="universal-3d-link" href="lab/workspace.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;text-decoration:none;color:inherit">3D Studio · Preview ↗</a></div><div class="row file-options"><a class="bordered" id="dog-lab-link" href="lab/dog.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;text-decoration:none;color:inherit">Dog Blockout Lab · Preview ↗</a></div><div class="project-fields">
         <label for="project-name">Drawing name</label><input id="project-name" maxlength="80" placeholder="Untitled drawing">

@@ -1,3 +1,4 @@
+import {TRANSFER,validPlot,imageOK} from '../world/studio-bridge.mjs';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
@@ -871,6 +872,34 @@ async function exportPNG(scale) {
     if (!blob) throw new Error('empty');
     download(blob, `perspective-sketch-${out.width}x${out.height}.png`); hint(`Exported ${out.width} × ${out.height} PNG.`);
   } catch { hint('Export failed (the device may be low on memory). Your drawing is safe; try the smaller size.'); }
+}
+const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
+if(validPlot(cityPlot)){
+ $('city-transfer-row').hidden=false;
+ let leavingCity=false;
+ async function leaveCity(send){
+  if(leavingCity)return;
+  leavingCity=true;$('city-send').disabled=$('city-return').disabled=true;
+  try{
+   const snap=studio.snapshot(),p=snap.project,raw=JSON.stringify(p);
+   if(snap.active||ui.storageBlocked||libraryBusy)throw Error('finish-and-save');
+   if(send&&!p.layers.some(l=>l.visible!==false&&l.strokes.length)){hint('Draw something before sending it to the city.');return;}
+   clearTimeout(saveTimer);
+   if(activeRecord){await pendingLibrarySave.catch(()=>{});if(activeRecord.raw!==raw)await queueLibrarySave(raw);}
+   else {const result=studio.save(localStorage);if(!result.ok)throw Error('not-saved');}
+   if(JSON.stringify(studio.snapshot().project)!==raw)throw Error('drawing-changed');
+   if(send){
+    const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE),c=document.createElement('canvas');c.width=out.width;c.height=out.height;
+    const ctx=c.getContext('2d');ctx.fillStyle='#f4f4f0';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(out,0,0);
+    let image=c.toDataURL('image/jpeg',.78);if(!imageOK(image))image=c.toDataURL('image/jpeg',.5);c.width=c.height=1;
+    if(!imageOK(image))throw Error('preview-size');
+    sessionStorage.setItem(TRANSFER,JSON.stringify({version:1,plot:cityPlot,image}));
+   }else sessionStorage.removeItem(TRANSFER);
+   location.href='../world/?studioPlot='+cityPlot;
+  }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
+  finally{leavingCity=false;$('city-send').disabled=$('city-return').disabled=false;}
+ }
+ $('city-return').onclick=()=>leaveCity(false);$('city-send').onclick=()=>leaveCity(true);
 }
 $('export-1').onclick = () => exportPNG(1);
 $('export-2').onclick = () => exportPNG(2);
