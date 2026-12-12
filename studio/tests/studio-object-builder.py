@@ -106,7 +106,7 @@ async def main():
    # Perspective direct move, then undo: preserve the exact previous document.
    await pg.locator('#projection').select_option('two')
    await pg.locator('#objects').select_option('o2')
-   await pg.locator('[data-prop=center]').click()
+   await pg.locator('#tabs button[data-prop=center]').click()
    await pg.locator('#direct').click()
    axis=pg.locator('#handles [data-axis="0"]')
    await axis.scroll_into_view_if_needed()
