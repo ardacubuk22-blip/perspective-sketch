@@ -5,7 +5,7 @@ DAMAGED_CHAPTER = '{"version":1,"road":[[[NaN,NaN]]],"house":[[[1,1],[2,2]]]'  #
 DAMAGED_CAR = '{"version":1,"step":1,"part":0,"color":"#a63f36","done":false,"strokes":[[[1,1],[2,2]]]}'
 async def main():
  async with async_playwright() as p:
-  b=await p.chromium.launch(args=['--no-sandbox'])
+  b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
   c=await b.new_context(viewport={'width':393,'height':851},service_workers='block');pg=await c.new_page();errors=[]
   pg.on('pageerror',lambda e:errors.append(str(e)))
   await pg.goto('http://127.0.0.1:8765/world/');await pg.locator('#play').wait_for()
