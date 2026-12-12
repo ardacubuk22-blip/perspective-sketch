@@ -19,6 +19,20 @@ async def main():
      for t in targets:await draw(t)
      await pg.locator('#play').wait_for()
      await pg.reload();await pg.locator('#play').wait_for()
+    # Replaying a completed mission must not change persistent chapter data.
+    saved=await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+    await pg.locator('[data-practice="road"]').click()
+    assert 'PRACTICE' in await pg.locator('.kicker').inner_text()
+    await draw([[0,0],[10,10],[20,20],[30,30]])
+    assert 'Try again' in await pg.locator('#feedback').inner_text()
+    await pg.locator('#home').click()
+    assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+    for mid in ['road','house']:
+     await pg.locator(f'[data-practice="{mid}"]').click()
+     targets=await pg.evaluate("async id=>(await import('/world/engine.mjs')).TARGETS[id]",mid)
+     for t in targets:await draw(t)
+     assert 'Practice complete' in await pg.locator('.notice').inner_text()
+     assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
     await pg.screenshot(path=f'/tmp/world-rewards-{engine}-{w}.png')
     await pg.locator('#play').click();assert 'world=1' in pg.url
     # Seed validated car completion to test the cross-module bridge; the car UI has its separate regression suite.

@@ -33,3 +33,14 @@ export function undoArt(s){return current(s)==='atelier'&&s.art.length?{...s,art
 export function finishArt(s){return current(s)==='atelier'&&s.art.length>=3?{...s,studioDone:true}:s;}
 export function exhibit(s,title){return current(s)==='gallery'&&typeof title==='string'&&title.trim()&&title.trim().length<=64?{...s,exhibit:title.trim()}:s;}
 export const path=p=>'M'+p.map(q=>q.map(x=>x.toFixed(1)).join(' ')).join('L');
+
+/* Practice is deliberately transient and never writes chapter progress. */
+export function beginPractice(s,id){
+ return Object.hasOwn(TARGETS,id)&&completed(s,id)?{id,lines:[]}:null;
+}
+export function practiceTrace(practice,p){
+ if(!practice||!Object.hasOwn(TARGETS,practice.id)||!Array.isArray(practice.lines))return practice;
+ const target=TARGETS[practice.id][practice.lines.length];
+ if(!target||!validPoints(p)||!assess(p,target,12).pass)return practice;
+ return {...practice,lines:[...practice.lines,p.map(q=>[...q])]};
+}
