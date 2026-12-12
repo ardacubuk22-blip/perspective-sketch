@@ -10,6 +10,8 @@ function detailPaths(){return details.map(d=>'<g opacity="'+(d.brush==='marker'?
 function save(){try{localStorage.setItem(KEY,JSON.stringify(s));$('save-status').textContent='Progress saved on this device.'}catch{$('save-status').textContent='Progress is not saved · storage unavailable.'}}
 const say=t=>$('feedback').textContent=t;
 const stroke=(d,c,w,dash='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>';
+const worldReturn=new URLSearchParams(location.search).get('world')==='1';
+if(worldReturn){$('continue').href='../world/';$('continue').textContent='Return to your world →';document.querySelector('header>a').href='../world/';}
 function render(){
  const finished=s.step===4,ready=!finished&&s.part===targets[s.step].length;
  document.querySelector('.eyebrow').textContent=finished?(sketch?'YOUR ORIGINAL DRAWING':'3D DESIGN REFERENCE'):'YOUR DRAWING';
