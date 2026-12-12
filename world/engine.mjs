@@ -9,12 +9,12 @@ export const MISSIONS=Object.freeze([
 const line=(a,b)=>Array.from({length:33},(_,i)=>a.map((x,j)=>x+(b[j]-x)*i/32));
 export const TARGETS={
  road:[line([100,340],[320,125]),line([540,340],[320,125])],
- house:[line([125,185],[265,185]),line([265,185],[265,320]),line([125,185],[125,320]),line([125,320],[265,320]),line([265,185],[500,100]),line([265,320],[500,100]),line([125,185],[500,100])]
+ house:[line([125,185],[265,185]),line([265,185],[265,320]),line([125,185],[125,320]),line([125,320],[265,320]),line([265,185],[382.5,155]),line([265,320],[382.5,222.5]),line([125,185],[312.5,155]),line([312.5,155],[382.5,155]),line([382.5,155],[382.5,222.5])]
 };
 export const PALETTE=['#31474c','#a63f36','#456f83','#66836b','#bd9051','#744c7c'];
 const finitePoint=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=640&&p[1]>=0&&p[1]<=380;
 const validPoints=p=>Array.isArray(p)&&p.length>=4&&p.length<=256&&p.every(finitePoint);
-export const fresh=()=>({version:1,road:[],house:[],car:null,art:[],exhibit:null});
+export const fresh=()=>({version:1,road:[],house:[],car:null,art:[],studioDone:false,exhibit:null});
 export function artLength(p){return p.slice(1).reduce((n,b,i)=>n+Math.hypot(b[0]-p[i][0],b[1]-p[i][1]),0);}
 function goodArt(a){return a&&PALETTE.includes(a.color)&&[2,5,12].includes(a.width)&&validPoints(a.points)&&artLength(a.points)>=8;}
 export function validate(raw){const s=fresh();if(raw?.version!==1)return s;
@@ -22,11 +22,14 @@ export function validate(raw){const s=fresh();if(raw?.version!==1)return s;
  if(s.road.length!==TARGETS.road.length)s.house=[];
  if(s.house.length===TARGETS.house.length&&raw.car){const c=validateCar(raw.car);if(c.done&&c.step===4&&c.strokes.length===6)s.car=c;}
  if(s.car&&Array.isArray(raw.art))s.art=raw.art.slice(0,80).filter(goodArt).map(a=>({color:a.color,width:a.width,points:a.points.map(p=>[...p])}));
- if(s.art.length>=3&&typeof raw.exhibit==='string'&&raw.exhibit.trim().length>0&&raw.exhibit.length<=64)s.exhibit=raw.exhibit.trim();return s;}
-export function current(s){return s.road.length<TARGETS.road.length?'road':s.house.length<TARGETS.house.length?'house':!s.car?'car':s.art.length<3?'atelier':!s.exhibit?'gallery':null;}
+ s.studioDone=s.art.length>=3&&raw.studioDone===true;
+ if(s.studioDone&&typeof raw.exhibit==='string'&&raw.exhibit.trim().length>0&&raw.exhibit.length<=64)s.exhibit=raw.exhibit.trim();return s;}
+export function current(s){return s.road.length<TARGETS.road.length?'road':s.house.length<TARGETS.house.length?'house':!s.car?'car':!s.studioDone?'atelier':!s.exhibit?'gallery':null;}
 export function completed(s,id){const i=MISSIONS.findIndex(m=>m.id===id),j=MISSIONS.findIndex(m=>m.id===current(s));return i>=0&&(j<0||i<j);}
 export function trace(s,id,p){if(current(s)!==id||!TARGETS[id]||!validPoints(p)||!assess(p,TARGETS[id][s[id].length],12).pass)return s;return {...s,[id]:[...s[id],p.map(q=>q.map(x=>Math.round(x*10)/10))]};}
 export function importCar(s,raw){if(current(s)!=='car')return s;const c=validateCar(raw);return c.done&&c.step===4&&c.strokes.length===6?{...s,car:c}:s;}
 export function addArt(s,a){if(!s.car||s.art.length>=80||!goodArt(a)||s.exhibit)return s;return {...s,art:[...s.art,{color:a.color,width:a.width,points:a.points.map(p=>[...p])}]};}
+export function undoArt(s){return current(s)==='atelier'&&s.art.length?{...s,art:s.art.slice(0,-1)}:s;}
+export function finishArt(s){return current(s)==='atelier'&&s.art.length>=3?{...s,studioDone:true}:s;}
 export function exhibit(s,title){return current(s)==='gallery'&&typeof title==='string'&&title.trim()&&title.trim().length<=64?{...s,exhibit:title.trim()}:s;}
 export const path=p=>'M'+p.map(q=>q.map(x=>x.toFixed(1)).join(' ')).join('L');

@@ -21,12 +21,12 @@ async def main():
      await pg.reload();await pg.locator('#play').wait_for()
     await pg.screenshot(path=f'/tmp/world-rewards-{engine}-{w}.png')
     await pg.locator('#play').click();assert 'world=1' in pg.url
-    # Complete actual car engine targets (native validation is also independently tested).
+    # Seed validated car completion to test the cross-module bridge; the car UI has its separate regression suite.
     await pg.evaluate("""async()=>{const m=await import('/car-mission/engine.mjs');let s=m.fresh();for(const g of m.targets){for(const t of g)s=m.advance(s,t.map(q=>m.project(q).slice(0,2)));s=m.next(s)}localStorage.setItem(m.KEY,JSON.stringify({...s,done:true}))}""")
     await pg.reload();await pg.locator('#continue').click();await pg.locator('#play').wait_for()
     await pg.locator('#play').click()
     for i in range(3):await draw([[50,50+i*30],[90,80+i*30],[130,50+i*30],[170,90+i*30],[210,50+i*30]])
-    await pg.locator('#finish').click();await pg.locator('#play').click();await pg.locator('#name').fill('My first art');await pg.locator('#publish').click()
+    assert await pg.locator('#undo-art').is_enabled();await pg.locator('#finish').click();await pg.locator('#play').click();await pg.locator('#name').fill('My first art');await pg.locator('#publish').click()
     assert '5 / 5' in await pg.locator('.label').inner_text();await pg.screenshot(path=f'/tmp/world-finished-{engine}-{w}.png')
     await pg.reload();await pg.locator('#play').click();assert 'My first art' in await pg.locator('h1').inner_text()
     assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
