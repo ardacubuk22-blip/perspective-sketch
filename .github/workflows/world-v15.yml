@@ -1,7 +1,7 @@
 name: Perspective World chapter verification
 on:
   push:
-    branches: [chatgpt-perspective-world-v15]
+    branches: [chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1]
 permissions:
   contents: read
 jobs:
