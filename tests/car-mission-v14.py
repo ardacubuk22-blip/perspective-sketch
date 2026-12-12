@@ -26,6 +26,9 @@ async def main():
     await pg.locator('#swatches button').nth(1).click();await pg.locator('#rotate').click();await pg.locator('.design-options summary').click()
     before=await pg.locator('#reference').inner_html();await pg.locator('#rims').select_option('classic');assert before!=await pg.locator('#reference').inner_html()
     await pg.locator('#finish').select_option('matte');await pg.locator('#light').select_option('warm');await pg.locator('#view-sketch').click();assert await pg.locator('#ink path').count()==6;assert not await pg.locator('#reference path').count()
+    await pg.locator('#free-brush').select_option('marker');await pg.locator('#board').scroll_into_view_if_needed();box=await pg.locator('#board').bounding_box();x=box['x']+box['width']*.45;y=box['y']+box['height']*.45
+    await pg.mouse.move(x,y);await pg.mouse.down();await pg.mouse.move(x+25,y+12,steps=10);await pg.mouse.up();assert await pg.locator('#ink path').count()==7
+    assert await pg.evaluate("JSON.parse(localStorage.getItem('ps-car-free-details-v1')).length===1")
     await pg.screenshot(path=f'/tmp/car-original-sketch-{engine}-{w}.png',full_page=True)
     async with pg.expect_download() as dl:await pg.locator('#export').click()
     assert (await dl.value).suggested_filename=='my-car-sketch.svg'
