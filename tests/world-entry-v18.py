@@ -7,6 +7,7 @@ async def main():
    for mode in ['fresh','adult','kid']:
     c=await b.new_context(viewport={'width':393,'height':851},service_workers='block')
     await c.route('**/*',lambda route: route.continue_() if route.request.url.startswith('http://127.0.0.1:8765') else route.abort())
+    await c.add_init_script("Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:u=>window.__welcomeSpoken=u.text,cancel:()=>window.__welcomeStopped=true}});window.SpeechSynthesisUtterance=class {constructor(t){this.text=t}};")
     if mode!='fresh':
      await c.add_init_script(f"if (!localStorage.getItem('ps-proto-v1')) localStorage.setItem('ps-proto-v1', JSON.stringify({{mode:'{mode}',gemsInit:true}}));")
     pg=await c.new_page()
@@ -23,6 +24,14 @@ async def main():
      await pg.locator('#ps-enter-world').click();await pg.locator('#play').wait_for(state='attached')
      assert '/world/' in pg.url
      assert before==await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
+     assert not await pg.evaluate("!!window.__welcomeSpoken")
+     await pg.locator('#world-welcome').click()
+     await pg.locator('#welcome-dialog').wait_for()
+     assert 'dream city for artists' in await pg.evaluate("window.__welcomeSpoken")
+     await pg.screenshot(path=f'/tmp/world-welcome-{engine}-{mode}.png')
+     await pg.locator('#welcome-close').click()
+     assert await pg.evaluate("window.__welcomeStopped")
+     assert await pg.locator('#welcome-dialog').is_hidden()
      await pg.locator('#world-missions').click()
      await pg.locator('.brief').get_by_text('Delara · Studio mentor').wait_for()
      assert 'A road for your district' in (await pg.locator('.brief').inner_text())

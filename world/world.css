@@ -66,3 +66,11 @@ body.map-mode{overflow:hidden}
 #app[data-screen=map] .map-drawer{position:absolute;z-index:4;top:calc(max(8px,env(safe-area-inset-top)) + 52px);bottom:calc(max(5px,env(safe-area-inset-bottom)) + 87px);right:max(10px,env(safe-area-inset-right));width:min(88vw,355px);overflow:auto;border-radius:15px;background:#24383c;box-shadow:0 12px 42px #0f2129aa;overscroll-behavior:contain}
 .map-drawer[hidden]{display:none}.map-drawer-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.map-drawer-head h2{margin:0;font:500 25px Georgia,serif}.map-drawer-head button{min-width:44px}
 @media(max-height:480px){.map-rail{grid-auto-flow:column;align-items:start}.map-light{grid-auto-flow:column}}
+
+.welcome-story{border:1px solid #7c988d;border-radius:18px;background:#24383c;color:#fff4dd;width:min(91vw,420px);padding:22px;box-shadow:0 15px 60px #101e24aa}
+.welcome-story::backdrop{background:#10232bb0}
+.welcome-story h2{margin:5px 0;font:500 31px/1.12 Georgia,serif}
+.welcome-story p{line-height:1.45}
+.welcome-story #welcome-status:empty{display:none}
+.welcome-story .welcome-actions{display:flex;gap:7px;flex-wrap:wrap}
+.welcome-story .welcome-actions .cta{width:auto;flex:1;margin:0}

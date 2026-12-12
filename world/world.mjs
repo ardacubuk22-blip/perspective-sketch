@@ -1,3 +1,4 @@
+import {WELCOME,wireWelcome} from './welcome.mjs';
 import {bindPlotDrag} from './placement.mjs';
 import {TRANSFER,transfer} from './studio-bridge.mjs';
 import * as B from './builder.mjs';
@@ -17,8 +18,9 @@ sync();window.addEventListener('pageshow',()=>{sync();if(screen==='map')renderMa
 const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stroke=(p,c,w=3,d='')=>'<path d="'+path(p)+'" stroke="'+c+'" stroke-width="'+w+'" fill="none" stroke-linecap="round" stroke-linejoin="round" '+(d?'stroke-dasharray="'+d+'"':'')+'/>';
 const paper='<rect width="640" height="380" fill="#f4f4f0"/><path d="M0 125H640" stroke="#b6bfb7" stroke-dasharray="6 6"/>';
-let mood='day';
-function frame(body,side){document.body.classList.remove('map-mode');app.onkeydown=null;app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
+let mood='day',stopWelcome=null;
+window.addEventListener('pagehide',()=>stopWelcome?.());
+function frame(body,side){stopWelcome?.();stopWelcome=null;document.body.classList.remove('map-mode');app.onkeydown=null;app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
 function missionBrief(id){const b=briefing(id);return b?'<div class="brief"><span class="brief-mentor">Delara · Studio mentor</span><p>'+safe(b.line)+'</p><dl><div><dt>Draw</dt><dd>'+safe(b.goal)+'</dd></div><div><dt>Unlock</dt><dd>'+safe(b.reward)+'</dd></div></dl></div>':'<p>Your five missions are complete. Keep expanding your city with your own art.</p>';}
 function fitCityScene(){
  if(screen!=='map')return;
@@ -27,6 +29,7 @@ function fitCityScene(){
 }
 new ResizeObserver(fitCityScene).observe(app);
 function renderMap(){
+  stopWelcome?.();stopWelcome=null;
   screen='map';active=null;practice=null;
   const id=current(s), m=MISSIONS.find(x=>x.id===id), n=MISSIONS.filter(x=>completed(s,x.id)).length;
   document.body.classList.add('map-mode');app.dataset.screen='map';app.dataset.mood=mood;$('home').hidden=true;
@@ -35,6 +38,7 @@ function renderMap(){
     (reward?'<p class="map-toast notice" role="status">✓ '+safe(reward)+'</p>':'')+
     '<nav class="map-rail" aria-label="World tools">'+
       '<button id="world-missions" aria-expanded="false" aria-controls="world-drawer">Missions</button>'+
+      '<button id="world-welcome" aria-haspopup="dialog">Welcome</button>'+
       (!m?'<button id="world-gallery">Gallery</button>':'')+
       '<div class="map-light" role="group" aria-label="City lighting"><button id="city-day" aria-pressed="'+(mood==='day')+'" aria-label="Day">☀</button><button id="city-night" aria-pressed="'+(mood==='night')+'" aria-label="Night">☾</button></div></nav>'+
     '<section class="map-drawer panel" id="world-drawer" aria-labelledby="world-drawer-title" hidden>'+
@@ -46,10 +50,17 @@ function renderMap(){
         (done?'':'<small>'+(q.id===id?q.skill:'Locked')+'</small>')+'</div>'+
         (done&&(q.id==='road'||q.id==='house')?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button>':'')+'</div>';
       }).join('')+'</div></section>'+
-    '<button class="cta map-build" id="expand">Build your city →</button>';
+    '<button class="cta map-build" id="expand">Build your city →</button>'+
+    '<dialog class="welcome-story" id="welcome-dialog" aria-labelledby="welcome-title"><p class="kicker">DELARA · STUDIO MENTOR</p>'+
+    '<h2 id="welcome-title">A world made by artists</h2><p>'+safe(WELCOME)+'</p>'+
+    '<p id="welcome-status" role="status"></p><div class="welcome-actions"><button id="welcome-play">Play voice</button>'+
+    '<button class="cta" id="welcome-close">Back to the map</button></div></dialog>';
   fitCityScene();
   const toggle=$('world-missions'), drawer=$('world-drawer');
   function setDrawer(open){drawer.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)$('world-close').focus();else toggle.focus();}
+  stopWelcome=wireWelcome({opener:$('world-welcome'),dialog:$('welcome-dialog'),play:$('welcome-play'),
+    close:$('welcome-close'),status:$('welcome-status'),stopOther:()=>{drawer.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+
   toggle.onclick=()=>setDrawer(drawer.hidden);$('world-close').onclick=()=>setDrawer(false);
   app.onkeydown=e=>{if(e.key==='Escape'&&!drawer.hidden){e.preventDefault();setDrawer(false);}};
   $('expand').onclick=()=>{if(growthGuard.ok)buildNotice='';moving=null;renderExpansion();};
