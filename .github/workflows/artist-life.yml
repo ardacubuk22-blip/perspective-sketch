@@ -1,0 +1,27 @@
+name: Artist Life verification
+on:
+  push:
+    branches: [chatgpt-artist-life-world]
+  pull_request:
+    paths: ['world/artist-life.mjs','world/world.mjs','world/world.css','tests/artist-life-world.py']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/life-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - run: python tests/artist-street-view.py
+      - run: python tests/artist-life-world.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artist-life-browser
+          path: /tmp/artist-life-*.png
