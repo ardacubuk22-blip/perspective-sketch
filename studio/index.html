@@ -130,6 +130,18 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 @media (max-width:340px){.title .tag{display:none}}
 #box-dialog{width:min(960px,calc(100% - 16px));height:min(900px,calc(100% - 16px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bar)}
 #box-dialog[open]{display:flex;flex-direction:column}#box-dialog::backdrop{background:#1d2a3a88}#box-dialog .sh{padding:6px 12px;margin:0;border-bottom:1px solid var(--line)}#box-frame{flex:1;min-height:0;border:0;width:100%}
+/* Keep every touch target accessible without horizontal scrolling on narrow devices. */
+@media(max-width:550px){
+ .bar.top,.bar.bottom{flex-wrap:wrap;overflow-x:hidden;justify-content:center;gap:2px;padding-inline:3px}
+ .bar.top .title{display:none}
+ .bar.top>button,.bar.top>a.home,.bar.bottom>button{padding-inline:0;flex:0 0 44px;min-width:44px;max-width:44px}
+ .bar.top #open-project-shortcut,.bar.top [data-sheet=file],.bar.top #city-back-shortcut,.bar.top #city-send-shortcut{flex:0 0 auto;max-width:none;padding-inline:6px}
+ .bar.top [data-sheet=file] .file-label{display:none}
+ .bar.top [data-sheet=file] svg{display:block}
+ .bar.bottom .sep{display:none}
+ /* Gallery is a dedicated focus surface, not restricted by the wrapped drawing bars. */
+ #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
+}
 </style>
 </head>
 <body>
@@ -227,7 +239,16 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
         <div class="field" id="f-depth" hidden><label for="depth">Box depth</label><input id="depth" type="range" min="5" max="60" step="1"><output id="depth-out"></output></div>
       </div>
       <div class="row"><button class="bordered" id="finger-draw">Draw with finger</button></div>
-      <p class="muted" id="brush-note"></p>
+      <p class="muted" id="brush-note"></p><fieldset style="border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:8px;min-width:0"><legend>Smart Bucket · preview</legend><div class="field"><label for="bucket-tolerance">Tolerance</label><input id="bucket-tolerance" type="range" min="0" max="64" value="24"><span></span></div><button class="bordered" id="bucket-start" type="button">Tap to fill</button><p class="muted">Fill a closed, simple region using the selected color. Holes, open regions and complex outlines are rejected.</p></fieldset>
+      <fieldset style="border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:8px;min-width:0"><legend>Perspective Repeat</legend><div class="field"><label for="repeat-preset">Pattern</label><select id="repeat-preset" style="min-width:0;width:100%;min-height:44px;font:inherit"><option value="window">Windows</option><option value="door">Arched doors</option><option value="column">Columns</option><option value="tile">Tiles</option><option value="baluster">Railing balusters</option><option value="custom">Last filled shape</option></select><span></span></div><div class="field"><label for="repeat-columns">Columns</label><input id="repeat-columns" type="number" min="1" max="16" value="6"><span></span></div><div class="field"><label for="repeat-rows">Rows</label><input id="repeat-rows" type="number" min="1" max="16" value="8"><span></span></div><div class="field"><label for="repeat-gap">Inset %</label><input id="repeat-gap" type="number" min="5" max="45" value="18"><span></span></div><button class="bordered" id="repeat-start" type="button">Select facade</button><p class="muted">Tap four corners in order, starting at top left. Preview and repeat the selected pattern in perspective.</p></fieldset>
+      <fieldset style="border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:8px;min-width:0"><legend>Painting tools</legend><div class="row" style="flex-wrap:wrap"><button class="bordered" data-art-tool="soft" type="button">Soft brush</button><button class="bordered" data-art-tool="gradient-linear" type="button">Linear gradient</button><button class="bordered" data-art-tool="gradient-radial" type="button">Radial gradient</button></div><p class="muted">Use the selected color. Gradients fade to transparent over the page; work on a separate layer to adjust intensity.</p></fieldset>
+      <fieldset style="border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:8px;min-width:0">
+        <legend>Shadow tools</legend>
+        <div class="field"><label for="shadow-color">Color</label><input type="color" id="shadow-color" value="#34465b" style="min-height:44px;width:100%"><span></span></div>
+        <div class="field"><label for="shadow-opacity">Intensity</label><input id="shadow-opacity" type="range" min="10" max="80" value="40"><output id="shadow-opacity-out">40%</output></div>
+        <div class="row"><button class="bordered" id="shadow-area" type="button">Cast shadow</button><button class="bordered" id="shadow-pencil" type="button">Graphite shade</button></div>
+        <p class="muted">Creates a new layer above the selected one. Cast shadow fills a polygon; Graphite shade uses the textured pencil. Edit layer opacity anytime.</p>
+      </fieldset>
     </section>
 
     <section class="sheet" id="sheet-persp" hidden aria-label="Perspective and guides">
@@ -292,7 +313,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=canvas-fit-3').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=integrated-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>
