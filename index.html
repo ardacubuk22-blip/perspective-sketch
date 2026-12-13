@@ -3789,6 +3789,56 @@ function playExtras(){
  return '<section class="r-play-extra"><div class="r-section-head"><h2>Daily practice</h2><small>'+S.streak+' day streak</small></div><div class="r-rows">'+(q.done?'<div class="r-foundation-done"><span class="r-done-icon">'+routeIcon('check')+'</span><span><b>Daily mission complete</b><small>Keep practising at your pace</small></span></div>':routeRow('calendar',title,desc,act,go))+routeRow('calendar','30-day challenge',S.days.length+' / 30 days completed','tab','data-tab="challenge"')+routeRow('club','Pencil Club','Community and drawing prompts','tab','data-tab="talk"')+routeRow('studio','Artist Shop','Visit the supply shop with your earned gems','artistshop')+'</div></section>';
 }
 
+
+/* Artist Journey V1 — optional recommendations; shared lesson completion, no new account or storage schema. */
+const AJ_PATHS=Object.freeze({
+  general:Object.freeze({title:'Sketch Artist',ids:Object.freeze(['box1','box2','tree','dog','bookshelf']),project:'Draw a still life from objects around you.'}),
+  architecture:Object.freeze({title:'Architect',ids:Object.freeze(['road','room','stairs','box2','street']),project:'Design an artist studio with a street-facing facade.'})
+});
+function ajPlan(goal,course,library,done){
+  if(!Object.prototype.hasOwnProperty.call(AJ_PATHS,goal))return null;
+  const path=AJ_PATHS[goal],items=path.ids.map(id=>{
+    const i=course.findIndex(l=>l.id===id),lib=i<0,j=lib?library.findIndex(l=>l.id===id):i,l=(lib?library:course)[j];
+    return l&&!l.pro?{lesson:l,index:j,lib,done:!!(done&&done[id])}:null;
+  }).filter(Boolean);
+  if(items.length!==path.ids.length)return null;
+  return {path,items,next:items.find(x=>!x.done)||null,count:items.filter(x=>x.done).length};
+}
+// A paper checkpoint is a step reference, never saved digital ink or a skill score.
+function ajCheckpoint(item){
+  if(S.mode!=='adult'||S.artistPaperEnabled!==true||!item||item.done)return null;
+  const saved=S.artistPaperV1;
+  if(!saved||typeof saved!=='object'||Array.isArray(saved)||!Object.prototype.hasOwnProperty.call(saved,item.lesson.id))return null;
+  const s=saved[item.lesson.id];
+  return Number.isInteger(s)&&s>0&&s<item.lesson.steps.length?s:null;
+}
+function ajRememberPaper(){
+  if(S.mode!=='adult'||S.artistPaperEnabled!==true||view.name!=='lesson'||!view.ajPaper)return;
+  const l=curL(),plan=ajPlan(S.learningGoal,LESSONS,LIB,S.done);
+  if(!plan||!plan.items.some(x=>x.lesson.id===l.id&&!x.done))return;
+  const previous=S.artistPaperV1;
+  const next={};
+  // Only keep known, bounded lesson IDs; never persist drawing content.
+  for(const id of new Set(Object.values(AJ_PATHS).flatMap(x=>x.ids))){
+    const n=previous&&Object.prototype.hasOwnProperty.call(previous,id)?previous[id]:null;
+    const lesson=LESSONS.find(x=>x.id===id)||LIB.find(x=>x.id===id);
+    if(lesson&&Number.isInteger(n)&&n>0&&n<lesson.steps.length)next[id]=n;
+  }
+  if(view.s>0&&view.s<l.steps.length)next[l.id]=view.s;else delete next[l.id];
+  S.artistPaperV1=next;save();
+}
+function artistJourney(){
+  if(S.mode!=='adult')return '';
+  const plan=ajPlan(S.learningGoal,LESSONS,LIB,S.done);
+  const choose='<button class="btn ghost small" data-act="ajchoose" data-goal="general" aria-pressed="'+(S.learningGoal==='general')+'">Sketch Artist</button> <button class="btn ghost small" data-act="ajchoose" data-goal="architecture" aria-pressed="'+(S.learningGoal==='architecture')+'">Architect</button>';
+  if(!plan)return '<details class="course-reveal r-roadmap"><summary><span class="r-row-copy"><b>Explore a specialist path</b><small>Optional · keep your current progress</small></span></summary><div style="padding:12px">'+choose+'</div></details>';
+  const n=plan.next,checkpoint=ajCheckpoint(n);
+  const action=x=>'data-act="'+(x.lib?'lib':'open')+'" data-i="'+x.index+'"';
+  const primary=n?(checkpoint!==null?'<button class="btn primary wide" data-act="ajresume">Resume paper · Step '+(checkpoint+1)+' →</button><p class="fine2">Use your original paper drawing. No digital ink is stored here.</p>':'<button class="btn primary wide" '+action(n)+'> '+esc(LT(n.lesson))+' →</button>'):'<a class="btn primary wide" href="./studio/" style="display:grid;place-items:center;text-decoration:none">Open Studio →</a>';
+  return '<section id="artist-journey" aria-labelledby="aj-title" style="padding:16px 14px;margin:12px 0;border:1px solid #b8c8bc;border-radius:14px"><p class="eyebrow">YOUR CREATIVE PATH</p><h2 id="aj-title" tabindex="-1">'+plan.path.title+'</h2><p class="fine2">'+plan.count+' / '+plan.items.length+' lessons completed · Your pace</p>'+ (n?'<p>Next: '+esc(LT(n.lesson))+'</p>':'<p>Try your own project: '+esc(plan.path.project)+'</p>')+primary+'<details style="margin-top:12px"><summary>View path &amp; switch</summary><ol style="padding-left:24px">'+plan.items.map(x=>'<li style="margin:5px 0"><button class="btn ghost small" '+action(x)+' style="white-space:normal;text-align:left;min-height:44px">'+esc(LT(x.lesson))+(x.done?' · Completed':'')+'</button></li>').join('')+'</ol><p class="fine2">Final project: '+esc(plan.path.project)+'</p>'+choose+'<p><button class="btn ghost small" data-act="ajmemory" aria-pressed="'+(S.artistPaperEnabled===true)+'">'+(S.artistPaperEnabled===true?'Forget saved paper steps':'Remember paper steps on this device')+'</button></p><p class="fine2">Switching does not erase lessons. You can always draw freely in Studio.</p></details><p><a class="btn ghost small" id="aj-skill-check" href="./learning/assessment-preview.html">Optional skill check &amp; Artist DNA</a></p></section>';
+}
+/* End Artist Journey V1 */
+
 function vLearn(){
   if(isKid()){const k=kidMap(),h=header();return k.startsWith(h)?h+acHero()+k.slice(h.length):acHero()+k}
   const ni=nextIdx(),q=quest(),P=PATH();
@@ -3807,7 +3857,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const n=fdSaved();
-  return header()+warn+learnHeading(P)+acHero()+(n<5?fdCard():learnFoundationDone()+hero)+`<details class="course-reveal r-roadmap" ${view.courseOpen?'open':''}><summary><span class="r-row-icon">${routeIcon('roadmap')}</span><span class="r-row-copy"><b>Learning roadmap</b><small>${PUNITS().length} chapters · ${P.length} lessons</small></span><span class="r-arrow" aria-hidden="true">›</span></summary>${units}</details>`;
+  return header()+warn+learnHeading(P)+acHero()+(n<5?fdCard():learnFoundationDone()+artistJourney()+(ajPlan(S.learningGoal,LESSONS,LIB,S.done)?'':hero))+`<details class="course-reveal r-roadmap" ${view.courseOpen?'open':''}><summary><span class="r-row-icon">${routeIcon('roadmap')}</span><span class="r-row-copy"><b>Learning roadmap</b><small>${PUNITS().length} chapters · ${P.length} lessons</small></span><span class="r-arrow" aria-hidden="true">›</span></summary>${units}</details>`;
 
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
@@ -5600,16 +5650,19 @@ function vTrend(){const v=view,sc=v.sc||{match:0,smooth:0,first:0,secs:0,total:0
    <div class="tre-pick">${c.map(z=>`<button class="tre-card" data-act="${z.act}" data-i="${z.i}"><span class="paper">${art(z.l,z.l.steps.length-1,'thumb')}</span>${z.l.pro&&!isPro()?`<i class="tre-lock">${I.lock}</i>`:''}<b>${esc(LT(z.l))}</b></button>`).join('')}</div>
    <button class="btn ghost" data-act="trendclose">See my results</button></div>`}
 
-function openLesson(i,lib){
+function openLesson(i,lib,paperStep=null){
   const l=(lib?LIB:PATH())[i];
   if(l.pro&&!isPro()){openPaywall();return}
-  photoURL=null;track('open/'+l.id);view={name:'lesson',i,s:0,lib:!!lib};render(true);
-  if(S.drawMode!=='paper'){const b=document.createElement('button');b.dataset.act='trace';b.hidden=true;app.appendChild(b);b.click()}
+  photoURL=null;track('open/'+l.id);const resume=Number.isInteger(paperStep)&&paperStep>0&&paperStep<l.steps.length;view={name:'lesson',i,s:resume?paperStep:0,lib:!!lib,ajPaper:resume||S.drawMode==='paper'};render(true);
+  if(!resume&&S.drawMode!=='paper'){const b=document.createElement('button');b.dataset.act='trace';b.hidden=true;app.appendChild(b);b.click()}
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
   if(a==='closesheet'){if(el.classList.contains('scrim')&&e.target!==el)return;closePaywall();return}
+  if(a==='ajmemory'){if(S.mode!=='adult'||view.name!=='learn')return;S.artistPaperEnabled=S.artistPaperEnabled!==true;if(!S.artistPaperEnabled)delete S.artistPaperV1;save();render(false);document.getElementById('aj-title')?.focus();return}
+  if(a==='ajresume'){if(S.mode!=='adult'||view.name!=='learn')return;const plan=ajPlan(S.learningGoal,LESSONS,LIB,S.done),item=plan?.next,s=ajCheckpoint(item);if(s!==null)openLesson(item.index,item.lib,s);return}
+  if(a==='ajchoose'){if(S.mode!=='adult'||view.name!=='learn'||!Object.prototype.hasOwnProperty.call(AJ_PATHS,el.dataset.goal))return;S.learningGoal=el.dataset.goal;save();render(false);document.getElementById('aj-title')?.focus();return}
   if(a==='setupopen'){setupDraft={step:0,path:S.learningPath||(isKid()?'kid':'general'),goal:null,level:null};view={name:'setup'};render(true);return}
   if(a==='setupcancel'){view={name:'learn'};render(true);return}
   if(a==='setupselect'){const d=setupDraft,key=['path','goal','level'][d.step],value=el.dataset.value;if(setupChoices(d).some(o=>o[0]===value)){if(d[key]!==value){d[key]=value;if(d.step===0){d.goal=null;d.level=null}if(d.step===1)d.level=null}render(false,true);document.querySelector('.setup-choice.selected')?.focus()}return}
@@ -5644,9 +5697,9 @@ document.addEventListener('click',e=>{
     toast(isKid()?'Kids mode: simple words and a fun voice':'Welcome! Start with lesson 1');return}
   if(a==='voice'){S.voice=!S.voice;save();if(!S.voice)hush();render(false,!S.voice);return}
   if(a==='testvoice'){play(isKid()?'k-test':'a-test',true);return}
-  if(a==='prev'){view.s=Math.max(0,view.s-1);render();return}
+  if(a==='prev'){view.s=Math.max(0,view.s-1);ajRememberPaper();render();return}
   if(a==='replay'){const c=document.getElementById('canvas');const l=curL();c.innerHTML=art(l,view.s,'step');narrate(l,view.s);return}
-  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',brush:S.brush||'pencil',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace'});track('trace/open/'+l.id);render(true);
+  if(a==='trace'){hush&&hush();const l=curL();if(!el.hidden&&S.drawMode==='paper'){S.drawMode='screen';save()}tr={l,s:view.s||0,strokes:[],undo:[],redo:[],color:TR_COLS[0],size:2.5,tool:'pen',brush:S.brush||'pencil',ruler:!trHasCurve(l,view.s||0),autoOff:trHasCurve(l,view.s||0),tex:null,stepDone:false,acc:{},first:{},clean:true,t0:Date.now(),reg:null};view=Object.assign({},view,{name:'trace',ajPaper:false});track('trace/open/'+l.id);render(true);
     trRegions(l).then(r=>{if(tr&&tr.l===l){tr.reg=r;const n=document.querySelector('.tr-n');if(n)n.textContent=(tr.s+1)+'/'+trN()}});return}
   if(a==='trfit'){tr.vb=null;const sv=document.getElementById('trsvg');if(sv)sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.hidden=true;return}
   if(['alopen','alfromstudio','alcity','alback','almission','aldisplay','alclear','alanswer','aldraw','alclaim'].includes(a)){alAction(a,el);return}
@@ -5767,7 +5820,7 @@ document.addEventListener('click',e=>{
   if(a==='trrot'){const d=document.documentElement;const go=()=>{try{screen.orientation.lock('landscape').catch(()=>toast('Turn your phone sideways'))}catch(e){toast('Turn your phone sideways')}};try{if(d.requestFullscreen)d.requestFullscreen().then(go,()=>toast('Turn your phone sideways'));else toast('Turn your phone sideways')}catch(e){toast('Turn your phone sideways')}return}
   if(a==='trwatch'){trDemoStep();if(tr&&!tr.l.noaudio)narrate(tr.l,tr.s);return}
   if(a==='trgoal'){el.classList.toggle('big');return}
-  if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
+  if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s,ajPaper:true});ajRememberPaper();render(true);return}
   if(a==='trclose'){const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
   if(a==='trredo'){if(tr&&tr.redo.length){tr.undo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.redo.pop());trPaint()}return}
@@ -5785,9 +5838,9 @@ document.addEventListener('click',e=>{
   if(a==='trendgo'){view.stage=view.stage==='score'?(view.streakUp?'streak':'next'):'next';render(true);return}
   if(a==='trendclose'){view=Object.assign({},view,{name:'complete'});render(true);return}
   if(a==='next'){const l=curL();
-    if(view.s<l.steps.length-1){view.s++;render();return}
+    if(view.s<l.steps.length-1){view.s++;ajRememberPaper();render();return}
     const before=earned();let gained=0,g=0;S.doneAt=S.doneAt||{};S.doneAt[l.id]=today();if(!S.done[l.id]){S.done[l.id]=true;gained=20;S.xp+=gained;g=gemsFor(l);S.gems+=g}
-    const up=bumpStreak();const qd=questDone(view.lib?'lib':'lesson',l.id);save();track('done/'+l.id);view={name:'complete',i:view.i,lib:view.lib,gained,gems:g,quest:qd,badges:newBadges(before),streakUp:up};render(true);return}
+    if(S.mode==='adult'&&S.artistPaperV1&&typeof S.artistPaperV1==='object'&&Object.prototype.hasOwnProperty.call(S.artistPaperV1,l.id))delete S.artistPaperV1[l.id];const up=bumpStreak();const qd=questDone(view.lib?'lib':'lesson',l.id);save();track('done/'+l.id);view={name:'complete',i:view.i,lib:view.lib,gained,gems:g,quest:qd,badges:newBadges(before),streakUp:up};render(true);return}
   if(a==='copy'){const txt=document.getElementById('tagtext').textContent;
     const fallback=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('tagtext'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Copy it from here.')};
     try{navigator.clipboard.writeText(txt).then(()=>toast('Tags copied'),fallback)}catch(err){fallback()}return}
