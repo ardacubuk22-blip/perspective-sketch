@@ -11,7 +11,7 @@ with sync_playwright() as p:
             page = browser.new_page(viewport={"width":w,"height":h}, device_scale_factor=1, has_touch=w<800)
             errors, external = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("request", lambda r: external.append(r.url) if not r.url.startswith(BASE) else None)
+            page.on("request", lambda r: external.append(r.url) if not r.url.startswith(BASE) and not r.url.startswith("blob:"+BASE.split("/world/")[0]+"/") else None)
             page.goto(BASE)
             page.locator("#scene [data-id='tower']").wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -46,6 +46,7 @@ with sync_playwright() as p:
             assert page.locator("#next").is_disabled()
             assert page.locator("#scene [data-family]").count() == 12
             assert page.locator("#save-study").is_disabled()
+            page.locator("#scene").scroll_into_view_if_needed()
             box=page.locator("#scene").bounding_box()
             page.mouse.move(box["x"]+box["width"]*.35,box["y"]+box["height"]*.35)
             page.mouse.down()
