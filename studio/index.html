@@ -112,6 +112,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 .palname{font-size:12px;color:var(--muted);margin:10px 0 4px}
 .fitbtn{position:absolute;right:10px;top:10px;z-index:4;background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);font-variant-numeric:tabular-nums;font-size:13px}
 .fitbtn[hidden]{display:none}
+#edit-done{left:10px;right:auto;font-weight:700}
 #view canvas{transform-origin:0 0;will-change:transform}
 .home{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;color:var(--ink)}
 .home:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
@@ -172,6 +173,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   <main>
     <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate. In Fill Area: arrows move the cursor, Space adds a corner, Enter fills."></div>
     <div class="area-controls" id="area-controls" role="group" aria-label="Fill area controls" hidden><button type="button" class="bordered" id="area-apply">Fill</button><button type="button" class="bordered" id="area-back">Last point</button><button type="button" class="bordered" id="area-cancel">Cancel</button></div>
+    <button type="button" id="edit-done" class="fitbtn" hidden>Done</button>
     <button id="fit" class="fitbtn" hidden aria-label="Fit page to screen"><svg class="i"><use href="#i-fit"/></svg><span id="fit-label"></span></button>
 
     <section class="sheet" id="sheet-layers" hidden aria-label="Layers">
@@ -284,7 +286,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=city-object-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=canvas-fit-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>
