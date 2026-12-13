@@ -6,6 +6,7 @@ on:
       - 'shared-street/frog-camera/**'
       - 'tests/frog-camera.mjs'
       - 'tests/frog-facade.mjs'
+      - 'tests/frog-street.mjs'
       - 'tests/frog-camera-browser.py'
       - '.github/workflows/frog-camera.yml'
 permissions:
@@ -21,6 +22,7 @@ jobs:
       - run: node tests/frog-camera.mjs
       - run: node --check shared-street/frog-camera/lab.mjs
       - run: node tests/frog-facade.mjs
+      - run: node tests/frog-street.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
