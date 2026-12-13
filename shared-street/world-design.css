@@ -1,0 +1,25 @@
+section{border-top:1px solid #d8cfbe;margin-top:18px;padding-top:6px}
+h2{font-size:clamp(21px,3.4vw,28px)}h3{font:600 21px Georgia,serif;margin:2px 0}
+.rules{padding-left:20px;max-width:70ch}.rules li{margin:6px 0}
+.zooms{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+figure{margin:0}figcaption{font-size:14px;color:#4a5a54;margin-top:6px}
+svg.map{width:100%;height:auto;aspect-ratio:1.6;display:block;border-radius:14px;border:1px solid #c9bfa8;background:#d9e3c4}
+svg.map .map-label{font:600 19px Georgia,serif;fill:#23332f}svg.map .map-label.minor{font:italic 13px Georgia,serif;fill:#3f5049}
+svg.map .plot-label{font:12px system-ui,sans-serif;fill:#4a5a54}svg.map .map-note{font:italic 15px Georgia,serif;fill:#4a5a54}
+svg.map[data-zoom=overview] .lod-d,svg.map[data-zoom=overview] .lod-s,svg.map[data-zoom=overview] .plot-label{display:none}
+
+svg.map[data-zoom=district] .lod-s,svg.map:not([data-zoom=overview]) .map-note{display:none}
+.plot-anatomy{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.plot-anatomy svg{width:100%;max-width:420px;height:auto;display:block;border-radius:12px}
+.board-note{font:italic 14px Georgia,serif;fill:#23332f}.board-credit{font:10px system-ui,sans-serif;fill:#4a5a54}
+.swatches{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.swatches li,.chips li{display:flex;align-items:center;gap:8px;font-size:14px}.swatches svg{width:28px;height:28px;flex:none}.swatches code{font-size:12px;color:#4a5a54;margin-left:auto}
+.boards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.board{background:#fffdf8;border:1px solid #d8cfbe;border-radius:14px;overflow:hidden}.board>svg{width:100%;height:auto;display:block}.board>div{padding:10px 14px 12px}
+.board p{margin:4px 0;font-size:15px}.board .mood{font:italic 16px Georgia,serif;color:#23332f}
+.chips{list-style:none;padding:0;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px 14px}.chips svg{width:14px;height:14px}
+table{border-collapse:collapse;width:100%;max-width:720px;font-size:15px}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid #e3dccc;vertical-align:top}
+
+svg.map[data-zoom=overview] .lod-near,svg.map:not([data-zoom=overview]) .lod-o,svg.map[data-zoom=overview] .map-label.minor{display:none}
+svg.map .big .map-label{font-size:32px!important}
+@media(max-width:600px){svg.map[data-zoom=overview] .map-note{display:none}}

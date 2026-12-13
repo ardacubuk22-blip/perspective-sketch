@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><link rel="stylesheet" href="./world-preview.css"><link rel="stylesheet" href="./world-design.css"><title>Artist World — Visual language v1</title></head>
+<body><main>
+<header><a href="./world-preview.html">← District map</a><span>WORLD-01 · ART DIRECTION</span></header>
+<h1>Artist World — visual language v1</h1>
+<p class="intro">One paper, one sun, one watercolor hand. The system paints ground, water, streets and parks. Every building comes from an artist.</p>
+
+<section aria-labelledby="h-rules"><h2 id="h-rules">Five rules</h2>
+<ol class="rules">
+<li><b>Infrastructure by the system, architecture by artists.</b> Plots stay blank sheets until an artist publishes. No generated buildings, not even as filler.</li>
+<li><b>One sun, north-west.</b> Every tree, plot and future artwork casts its soft shadow down-right at the same angle and opacity.</li>
+<li><b>Same drawing at every zoom.</b> City, neighborhood and street views are one map; closer views only reveal more marks (lamps, flowers, paving joints, plot guides).</li>
+<li><b>Watercolor without filters.</b> Each area is three flat layers: base wash, lighter offset wash, soft rim. No blur, no textures, no images.</li>
+<li><b>A district is ground + path + accent + one motif.</b> Paper, ink, water, roads and light never change, so every district still feels like one city.</li>
+</ol></section>
+
+<section aria-labelledby="h-zoom"><h2 id="h-zoom">Three views, one map</h2>
+<div class="zooms">
+<figure><svg class="map" data-zoom="overview" data-view="0 0 1200 640" role="img" aria-label="City overview: river, central avenue, Central Green and two districts"></svg><figcaption><b>City overview</b> · districts read as colour fields, names on paper chips, details hidden.</figcaption></figure>
+<figure><svg class="map" data-zoom="district" data-view="30 110 540 450" role="img" aria-label="Garden Street neighborhood with six empty plots, hedges, flowers and lamps"></svg><figcaption><b>Neighborhood</b> · plots, trees, lamps, flower borders.</figcaption></figure>
+<figure><svg class="map" data-zoom="street" data-view="162 308 275 172" role="img" aria-label="Street view of Garden Street sidewalk, brick walks and an empty plot with perspective guides"></svg><figcaption><b>Street</b> · paving joints, lamp glow, the plot's horizon and vanishing-point guide.</figcaption></figure>
+<figure><svg class="map" data-zoom="district" data-view="630 110 540 450" role="img" aria-label="Modern District neighborhood with paving grid, reflecting pool and columnar trees"></svg><figcaption><b>Modern District</b> · same city, different motif.</figcaption></figure>
+</div></section>
+
+<section aria-labelledby="h-plot"><h2 id="h-plot">The construction plot</h2>
+<div class="plot-anatomy">
+<figure><svg id="plot-empty" viewBox="0 0 240 190" role="img" aria-label="Empty plot: a blank sheet with corner stakes, a horizon line and a vanishing point guide"></svg><figcaption><b>Empty</b> · blank sheet, four pencil stakes, faint horizon and vanishing point: an invitation to draw.</figcaption></figure>
+<figure><svg id="plot-published" viewBox="0 0 240 190" role="img" aria-label="Published plot placeholder: a framed area where the artist's own drawing appears"></svg><figcaption><b>Published</b> · the artist's own image fills the declared footprint, with the shared shadow and a small credit. Nothing is drawn by the system.</figcaption></figure>
+</div></section>
+
+<section aria-labelledby="h-palette"><h2 id="h-palette">Shared palette</h2><ul id="palette" class="swatches"></ul></section>
+
+<section aria-labelledby="h-districts"><h2 id="h-districts">Six district identities</h2>
+<p class="intro">Garden Street exists as an invited pilot. Modern District is planned. The other four are direction only: nothing is built or open.</p>
+<div id="boards" class="boards"></div></section>
+
+<section aria-labelledby="h-perf"><h2 id="h-perf">Performance budget</h2>
+<table><thead><tr><th>Item</th><th>Budget</th><th>Now</th></tr></thead><tbody id="budget"></tbody></table></section>
+<p class="foot">Design reference only. No data, storage, network, ownership or registry change. Districts, plot IDs and camera remain ChatGPT's WORLD-01 framework.</p>
+</main><script type="module" src="./world-design.mjs"></script></body></html>

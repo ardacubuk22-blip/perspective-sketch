@@ -1,11 +1,12 @@
 name: Artist World district framework
 on:
   push:
-    branches: [chatgpt-world-districts-v1]
+    branches: [chatgpt-world-districts-v1, claude-world-art-v1]
   pull_request:
     paths:
       - 'shared-street/world-*'
       - 'tests/world-districts.*'
+      - 'tests/world-art.py'
       - '.github/workflows/world-districts.yml'
 permissions:
   contents: read
@@ -29,8 +30,14 @@ jobs:
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/shared-street/world-preview.html >/dev/null && break; sleep 1; done
           python tests/world-districts.py
+          mkdir -p /tmp/world-art && SHOT_DIR=/tmp/world-art python tests/world-art.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: world-district-preview
           path: /tmp/world-district-*.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-art-screens
+          path: /tmp/world-art/*.png
