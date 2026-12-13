@@ -16,6 +16,13 @@ async def exercise(browser,engine):
  await pg.mouse.move(90,340);await pg.mouse.down();await pg.mouse.move(183,405,steps=6);await pg.mouse.up()
  assert start!=await pg.locator('.metro-map').get_attribute('viewBox')
  await pg.locator('#city-fit').click();assert start==await pg.locator('.metro-map').get_attribute('viewBox')
+ if engine=='chromium':
+  touch=await pg.context.new_cdp_session(pg)
+  await touch.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':90,'y':310,'id':1},{'x':180,'y':370,'id':2}]})
+  await touch.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':56,'y':277,'id':1},{'x':235,'y':420,'id':2}]})
+  await touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  assert float((await pg.locator('.metro-map').get_attribute('viewBox')).split()[2])<float(start.split()[2])*.8
+  await pg.locator('#city-fit').click()
  await choose(0);await pg.locator('#city-plot-studio').click()
  await pg.locator('[data-tool=pen]').click()
  r=await pg.locator('#view').bounding_box()

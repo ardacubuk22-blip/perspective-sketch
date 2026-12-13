@@ -174,7 +174,7 @@ function openBuildingImport(id){
 function adjustObject(id,map){
  if(!allowedPlot(id)||!growth.plots[id])return;
  const card=$('city-pose'),stage=map.parentElement,[x,y]=cityLot(id);
- const group=map.querySelector('[data-plot="'+id+'"] [data-city-art]');
+ const lot=map.querySelector('[data-plot="'+id+'"]'),group=lot?.querySelector('[data-city-art]');
  if(!group)return;
  const prior=pose(growth.plots[id].pose);let next={...prior},dragging=null;
  Object.assign(camera,{x,y:y-70,zoom:4.5});fitCityScene();
@@ -186,8 +186,13 @@ function adjustObject(id,map){
  '</div><p id="pose-status" role="status"></p><div class="pose-actions"><button id="pose-cancel">Cancel</button><button id="pose-reset">Reset</button><button class="cta" id="pose-save">Save placement</button></div>';
  card.hidden=false;
  const NS='http://www.w3.org/2000/svg',handles=document.createElementNS(NS,'g');handles.setAttribute('class','pose-handles');map.append(handles);
+ const show=placement=>{
+  group.setAttribute('transform',objectTransform(x,y,placement));
+  const shadow=lot.querySelector('.object-contact');
+  if(shadow){shadow.setAttribute('cx',x+placement.x);shadow.setAttribute('cy',y+placement.y+2);shadow.setAttribute('rx',24*placement.scale/100);}
+ };
  const update=()=>{
-  group.setAttribute('transform',objectTransform(x,y,next));
+  show(next);
   const r=Math.max(70,72*next.scale/100),ny=Math.min(-68,-96*next.scale*next.depth/10000);
   handles.setAttribute('transform','translate('+(x+next.x)+' '+(y+next.y)+') rotate('+next.angle+')');
   handles.innerHTML='<path d="M'+(-r)+' '+ny+'H'+r+'V10H'+(-r)+'Z" fill="transparent" class="move-area" data-grip="move"/><g data-grip="scale"><circle cx="'+r+'" cy="'+ny+'" r="33" class="grip-hit"/><circle cx="'+r+'" cy="'+ny+'" r="11"/><path d="m'+(r-4)+' '+(ny+4)+' 8 -8m-5 0h5v5"/></g><g data-grip="angle"><circle cx="'+(-r)+'" cy="'+ny+'" r="33" class="grip-hit"/><circle cx="'+(-r)+'" cy="'+ny+'" r="11"/><path d="M'+(-r-4)+' '+ny+'a4 4 0 1 1 3 4m-3 -4v-5m0 5h5"/></g>';
@@ -218,7 +223,7 @@ function adjustObject(id,map){
   el.onkeydown=e=>{const d={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];if(d&&e.shiftKey){e.preventDefault();next=pose({...next,x:next.x+d[0],y:next.y+d[1]});update();}};
  }
  $('pose-reset').onclick=()=>{next={...POSE};update();};
- $('pose-cancel').onclick=()=>{handles.remove();card.hidden=true;stage.classList.remove('fitting-object');$('city-plot-tools').hidden=false;$('city-plot-copy').textContent=copy;group.setAttribute('transform',objectTransform(x,y,prior));$('city-fit-object').focus();};
+ $('pose-cancel').onclick=()=>{handles.remove();card.hidden=true;stage.classList.remove('fitting-object');$('city-plot-tools').hidden=false;$('city-plot-copy').textContent=copy;show(prior);$('city-fit-object').focus();};
  $('pose-save').onclick=()=>{const state=B.setPose(growth,id,next);if(state===growth||!saveGrowth(state)){$('pose-status').textContent=buildNotice||'This plot cannot be edited.';return;}buildNotice='Placement saved.';renderExpansion(id);$('city-fit-object').focus();};
  update();$('pose-save').focus({preventScroll:true});
 }

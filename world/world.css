@@ -139,3 +139,5 @@ body.map-mode{width:100%;min-width:0;overflow:hidden;overscroll-behavior:none}
 .place-metro{display:block;width:100%;height:auto;touch-action:pan-y;border-radius:9px}
 .map-mode{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .metro-map[data-close] .metro-labels{display:none}
+.metro-map .city-plot[data-drop-target] .plot-hit{stroke-width:2.5;stroke-dasharray:5 3;fill:#ffe28e25}
+.fitting-object .metro-map .city-plot[data-drop-target] .plot-hit{fill:none}

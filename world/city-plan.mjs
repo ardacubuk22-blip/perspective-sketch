@@ -1,4 +1,4 @@
-import {DISTRICTS,unlocked,cityObject} from './builder.mjs';
+import {unlocked,cityObject} from './builder.mjs';
 const W=216,H=188;
 const project=(u,v)=>[650+u-v*.56,140+u*.30+v*.54];
 const n=(x)=>Math.round(x*10)/10;
@@ -38,7 +38,7 @@ function buildingLot(g,id,interactive=true){
  const shape=quad(u,v,78,46);
  return `<g class="city-plot ${p?'occupied':'vacant'}" data-plot="${id}" role="button" tabindex="${allowed&&interactive?'0':'-1'}" aria-disabled="${!allowed}" aria-label="${nameText(p?'Adjust '+p.name:'Build on plot '+(id%6+1))}">
  ${face(shape,p?'#d4bf92':'#afba91','stroke="#6c826c" stroke-width="1.4"')}
- ${p?cityObject(p,x,y):allowed?`<circle cx="${x}" cy="${y}" r="15" fill="#f2e6bc" stroke="#617e6c"/><path d="M${x-6} ${y}h12m-6 -6v12" stroke="#375c54" stroke-width="2.5"/>`:''}
+ ${p?'<ellipse class="object-contact" cx="'+(x+(p.pose?.x||0))+'" cy="'+(y+(p.pose?.y||0)+2)+'" rx="'+(24*(p.pose?.scale||100)/100)+'" ry="6" fill="#394c3b" opacity=".19" pointer-events="none"/>'+cityObject(p,x,y):allowed?`<circle cx="${x}" cy="${y}" r="15" fill="#f2e6bc" stroke="#617e6c"/><path d="M${x-6} ${y}h12m-6 -6v12" stroke="#375c54" stroke-width="2.5"/>`:''}
  ${face(shape,'transparent','class="plot-hit"')}
  </g>`;
 }
