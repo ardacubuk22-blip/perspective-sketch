@@ -5820,7 +5820,7 @@ document.addEventListener('click',e=>{
   if(a==='trrot'){const d=document.documentElement;const go=()=>{try{screen.orientation.lock('landscape').catch(()=>toast('Turn your phone sideways'))}catch(e){toast('Turn your phone sideways')}};try{if(d.requestFullscreen)d.requestFullscreen().then(go,()=>toast('Turn your phone sideways'));else toast('Turn your phone sideways')}catch(e){toast('Turn your phone sideways')}return}
   if(a==='trwatch'){trDemoStep();if(tr&&!tr.l.noaudio)narrate(tr.l,tr.s);return}
   if(a==='trgoal'){el.classList.toggle('big');return}
-  if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
+  if(a==='trpaper'){S.drawMode='paper';save();toast(isKid()?'Paper mode: draw on your own paper':'Paper mode on. Switch back with "Draw on screen".');const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s,ajPaper:true});ajRememberPaper();render(true);return}
   if(a==='trclose'){const s=tr?Math.min(tr.s,tr.l.steps.length-1):0;tr=null;view=Object.assign({},view,{name:'lesson',s});render(true);return}
   if(a==='trundo'){if(tr&&tr.undo.length){tr.redo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.undo.pop());tr.clean=false;trPaint()}return}
   if(a==='trredo'){if(tr&&tr.redo.length){tr.undo.push(JSON.stringify(tr.strokes));tr.strokes=JSON.parse(tr.redo.pop());trPaint()}return}
