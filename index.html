@@ -3806,14 +3806,14 @@ function ajPlan(goal,course,library,done){
 }
 // A paper checkpoint is a step reference, never saved digital ink or a skill score.
 function ajCheckpoint(item){
-  if(S.mode!=='adult'||!item||item.done)return null;
+  if(S.mode!=='adult'||S.artistPaperEnabled!==true||!item||item.done)return null;
   const saved=S.artistPaperV1;
   if(!saved||typeof saved!=='object'||Array.isArray(saved)||!Object.prototype.hasOwnProperty.call(saved,item.lesson.id))return null;
   const s=saved[item.lesson.id];
   return Number.isInteger(s)&&s>0&&s<item.lesson.steps.length?s:null;
 }
 function ajRememberPaper(){
-  if(S.mode!=='adult'||view.name!=='lesson'||!view.ajPaper)return;
+  if(S.mode!=='adult'||S.artistPaperEnabled!==true||view.name!=='lesson'||!view.ajPaper)return;
   const l=curL(),plan=ajPlan(S.learningGoal,LESSONS,LIB,S.done);
   if(!plan||!plan.items.some(x=>x.lesson.id===l.id&&!x.done))return;
   const previous=S.artistPaperV1;
@@ -3835,7 +3835,7 @@ function artistJourney(){
   const n=plan.next,checkpoint=ajCheckpoint(n);
   const action=x=>'data-act="'+(x.lib?'lib':'open')+'" data-i="'+x.index+'"';
   const primary=n?(checkpoint!==null?'<button class="btn primary wide" data-act="ajresume">Resume paper · Step '+(checkpoint+1)+' →</button><p class="fine2">Use your original paper drawing. No digital ink is stored here.</p>':'<button class="btn primary wide" '+action(n)+'> '+esc(LT(n.lesson))+' →</button>'):'<a class="btn primary wide" href="./studio/" style="display:grid;place-items:center;text-decoration:none">Open Studio →</a>';
-  return '<section id="artist-journey" aria-labelledby="aj-title" style="padding:16px 14px;margin:12px 0;border:1px solid #b8c8bc;border-radius:14px"><p class="eyebrow">YOUR CREATIVE PATH</p><h2 id="aj-title" tabindex="-1">'+plan.path.title+'</h2><p class="fine2">'+plan.count+' / '+plan.items.length+' lessons completed · Your pace</p>'+ (n?'<p>Next: '+esc(LT(n.lesson))+'</p>':'<p>Try your own project: '+esc(plan.path.project)+'</p>')+primary+'<details style="margin-top:12px"><summary>View path &amp; switch</summary><ol style="padding-left:24px">'+plan.items.map(x=>'<li style="margin:5px 0"><button class="btn ghost small" '+action(x)+' style="white-space:normal;text-align:left;min-height:44px">'+esc(LT(x.lesson))+(x.done?' · Completed':'')+'</button></li>').join('')+'</ol><p class="fine2">Final project: '+esc(plan.path.project)+'</p>'+choose+'<p class="fine2">Switching does not erase lessons. You can always draw freely in Studio.</p></details></section>';
+  return '<section id="artist-journey" aria-labelledby="aj-title" style="padding:16px 14px;margin:12px 0;border:1px solid #b8c8bc;border-radius:14px"><p class="eyebrow">YOUR CREATIVE PATH</p><h2 id="aj-title" tabindex="-1">'+plan.path.title+'</h2><p class="fine2">'+plan.count+' / '+plan.items.length+' lessons completed · Your pace</p>'+ (n?'<p>Next: '+esc(LT(n.lesson))+'</p>':'<p>Try your own project: '+esc(plan.path.project)+'</p>')+primary+'<details style="margin-top:12px"><summary>View path &amp; switch</summary><ol style="padding-left:24px">'+plan.items.map(x=>'<li style="margin:5px 0"><button class="btn ghost small" '+action(x)+' style="white-space:normal;text-align:left;min-height:44px">'+esc(LT(x.lesson))+(x.done?' · Completed':'')+'</button></li>').join('')+'</ol><p class="fine2">Final project: '+esc(plan.path.project)+'</p>'+choose+'<p><button class="btn ghost small" data-act="ajmemory" aria-pressed="'+(S.artistPaperEnabled===true)+'">'+(S.artistPaperEnabled===true?'Forget saved paper steps':'Remember paper steps on this device')+'</button></p><p class="fine2">Switching does not erase lessons. You can always draw freely in Studio.</p></details></section>';
 }
 /* End Artist Journey V1 */
 
@@ -5660,6 +5660,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
   if(a==='closesheet'){if(el.classList.contains('scrim')&&e.target!==el)return;closePaywall();return}
+  if(a==='ajmemory'){if(S.mode!=='adult'||view.name!=='learn')return;S.artistPaperEnabled=S.artistPaperEnabled!==true;if(!S.artistPaperEnabled)delete S.artistPaperV1;save();render(false);document.getElementById('aj-title')?.focus();return}
   if(a==='ajresume'){if(S.mode!=='adult'||view.name!=='learn')return;const plan=ajPlan(S.learningGoal,LESSONS,LIB,S.done),item=plan?.next,s=ajCheckpoint(item);if(s!==null)openLesson(item.index,item.lib,s);return}
   if(a==='ajchoose'){if(S.mode!=='adult'||view.name!=='learn'||!Object.prototype.hasOwnProperty.call(AJ_PATHS,el.dataset.goal))return;S.learningGoal=el.dataset.goal;save();render(false);document.getElementById('aj-title')?.focus();return}
   if(a==='setupopen'){setupDraft={step:0,path:S.learningPath||(isKid()?'kid':'general'),goal:null,level:null};view={name:'setup'};render(true);return}
