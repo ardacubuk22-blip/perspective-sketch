@@ -1,0 +1,30 @@
+name: Creative Universe verification
+on:
+  push:
+    branches: [chatgpt-creative-universe-home]
+  pull_request:
+    paths: ['index.html','tests/creative-universe.py','tests/world-entry-v18.py','.github/workflows/creative-universe.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/cu-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - run: python tests/creative-universe.py
+      - run: python tests/world-entry-v18.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: creative-universe-browser
+          path: /tmp/cu-*.png
+          if-no-files-found: warn

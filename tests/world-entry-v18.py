@@ -11,7 +11,7 @@ async def main():
     if mode!='fresh':
      await c.add_init_script(f"if (!localStorage.getItem('ps-proto-v1')) localStorage.setItem('ps-proto-v1', JSON.stringify({{mode:'{mode}',gemsInit:true}}));")
     pg=await c.new_page()
-    await pg.goto('http://127.0.0.1:8765/')
+    await pg.goto('http://127.0.0.1:8765/?legacy-home=1')
     await pg.locator('#app').wait_for()
     if mode=='kid':
      await pg.wait_for_function("document.body.classList.contains('kid')")
