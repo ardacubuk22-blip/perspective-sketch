@@ -1,5 +1,6 @@
 // Independent convergence assessment, experimental; no persistence or telemetry.
 import {recommendPractice} from './adaptive-engine.mjs';
+import {artistDNA} from './artist-dna.mjs';
 export const TASKS=Object.freeze({"room-a":{"vp":[210,95],"starts":[[25,25],[25,225],[395,225]]},"room-b":{"vp":[145,140],"starts":[[30,30],[390,35],[390,230]]}});
 // Deep-freeze task geometry to prevent accidental mutation by the UI.
 for(const task of Object.values(TASKS)){Object.freeze(task.vp);task.starts.forEach(Object.freeze);Object.freeze(task.starts);Object.freeze(task);}
@@ -41,6 +42,7 @@ export function makeAssessmentSession({mode,consent}={}){
       return result;
     },
     recommendation(){return recommendPractice({mode,consent,lessonId:'room',evidence:[...attempts.values()]});},
+    profile(){return artistDNA([...attempts.values()]);},
     forget(){attempts.clear();},
     count(){return attempts.size;}
   });
