@@ -49,7 +49,7 @@ export async function drawingPreview(raw){
   const project=engine.snapshot().project;
   if(!project.layers.some(l=>l.visible&&l.strokes.length))return null;
   const canvas=renderDocument(project,192/Math.max(width,height),{width,height});
-  const src=canvas.toDataURL('image/png');canvas.width=canvas.height=1;return src;
+  const preview=document.createElement('canvas');preview.width=canvas.width;preview.height=canvas.height;preview.getContext('2d').drawImage(canvas,0,0);const src=preview.toDataURL('image/png');canvas.width=canvas.height=preview.width=preview.height=1;return src;
  }catch{return null}
 }
 export async function citySnapshot(storage){
