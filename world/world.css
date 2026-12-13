@@ -141,3 +141,10 @@ body.map-mode{width:100%;min-width:0;overflow:hidden;overscroll-behavior:none}
 .metro-map[data-close] .metro-labels{display:none}
 .metro-map .city-plot[data-drop-target] .plot-hit{stroke-width:2.5;stroke-dasharray:5 3;fill:#ffe28e25}
 .fitting-object .metro-map .city-plot[data-drop-target] .plot-hit{fill:none}
+
+.road-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.road-options button{min-height:48px}
+#road-why,#world-road-practice,#road-check-hint,#road-check-back,#road-check-next{min-height:44px;margin-top:8px}
+#road-why-text[hidden]{display:none}
+#road-check-feedback:empty{display:none}
+#road-check-hint{margin-right:6px}
