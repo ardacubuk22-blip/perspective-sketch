@@ -16,6 +16,7 @@ async def verify(browser,name):
    await expect(p.locator('#start')).to_be_visible()
    await p.locator('#start').click()
    await expect(p.locator('#board')).to_be_visible()
+   assert not await p.locator('#dna-panel').evaluate('(el)=>el.open')
    await expect(p.locator('#dna-skills li')).to_have_count(6)
    await expect(p.locator('#dna-skills li').first).to_contain_text('Not measured yet')
    await p.screenshot(path=f'/tmp/assessment-{name}-before.png',full_page=True)
@@ -34,7 +35,15 @@ async def verify(browser,name):
    await expect(p.locator('#feedback')).to_contain_text('own Studio drawing')
    await expect(p.locator('#dna-skills li').first).to_contain_text('2 of 2 layouts checked')
    await expect(p.get_by_text('Not measured yet',exact=True)).to_have_count(5)
+   await p.locator('#dna-title').click()
+   await expect(p.locator('#dna-skills li').first).to_be_visible()
    await p.screenshot(path=f'/tmp/assessment-{name}-after.png',full_page=True)
+   for w,h in [(320,568),(768,1024),(1280,800)]:
+    await p.set_viewport_size({'width':w,'height':h})
+    assert await p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert await p.locator('#evaluate').evaluate('(el)=>el.getBoundingClientRect().height>=44')
+    await p.screenshot(path=f'/tmp/assessment-{name}-{w}.png',full_page=True)
+   await p.set_viewport_size({'width':393,'height':851})
    await p.locator('#forget').click()
    await expect(p.locator('#start')).to_be_visible()
    assert await p.evaluate("localStorage.getItem('ps-proto-v1')")==seed
