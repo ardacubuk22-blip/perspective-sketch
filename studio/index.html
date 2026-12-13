@@ -139,6 +139,8 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  .bar.top [data-sheet=file] .file-label{display:none}
  .bar.top [data-sheet=file] svg{display:block}
  .bar.bottom .sep{display:none}
+ /* Gallery is a dedicated focus surface, not restricted by the wrapped drawing bars. */
+ #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
 </head>
@@ -302,7 +304,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=canvas-fit-5').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=canvas-fit-6').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>
