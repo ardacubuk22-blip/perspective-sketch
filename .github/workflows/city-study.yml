@@ -27,6 +27,7 @@ jobs:
           node tests/city-study-local-art.mjs
           node tests/city-study-architecture.mjs
           node tests/city-study-placement.mjs
+          node tests/city-study-lighting.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -42,6 +43,7 @@ jobs:
           python tests/city-study-local-art.py
           python tests/city-study-architecture.py
           python tests/city-study-placement.py
+          python tests/city-study-lighting.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
