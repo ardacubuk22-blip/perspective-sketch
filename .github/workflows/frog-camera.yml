@@ -6,6 +6,7 @@ on:
       - 'shared-street/frog-camera/**'
       - 'tests/frog-camera.mjs'
       - 'tests/frog-facade.mjs'
+      - 'tests/frog-camera-browser.py'
       - '.github/workflows/frog-camera.yml'
 permissions:
   contents: read
@@ -20,3 +21,20 @@ jobs:
       - run: node tests/frog-camera.mjs
       - run: node --check shared-street/frog-camera/lab.mjs
       - run: node tests/frog-facade.mjs
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: |
+          python -m http.server 8765 > /tmp/frog-server.log 2>&1 &
+          python tests/frog-camera-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frog-camera-captures
+          path: artifacts/frog-camera/
