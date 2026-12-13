@@ -3834,7 +3834,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const n=fdSaved();
-  return header()+warn+learnHeading(P)+acHero()+(n<5?fdCard():learnFoundationDone()+artistJourney()+hero)+`<details class="course-reveal r-roadmap" ${view.courseOpen?'open':''}><summary><span class="r-row-icon">${routeIcon('roadmap')}</span><span class="r-row-copy"><b>Learning roadmap</b><small>${PUNITS().length} chapters · ${P.length} lessons</small></span><span class="r-arrow" aria-hidden="true">›</span></summary>${units}</details>`;
+  return header()+warn+learnHeading(P)+acHero()+(n<5?fdCard():learnFoundationDone()+artistJourney()+(ajPlan(S.learningGoal,LESSONS,LIB,S.done)?'':hero))+`<details class="course-reveal r-roadmap" ${view.courseOpen?'open':''}><summary><span class="r-row-icon">${routeIcon('roadmap')}</span><span class="r-row-copy"><b>Learning roadmap</b><small>${PUNITS().length} chapters · ${P.length} lessons</small></span><span class="r-arrow" aria-hidden="true">›</span></summary>${units}</details>`;
 
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
