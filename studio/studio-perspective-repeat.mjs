@@ -35,14 +35,23 @@ const presets=Object.freeze({
  baluster:[[.14,0],[.86,0],[.74,.16],[.61,.28],[.72,.45],[.68,.66],[.59,.8],[.87,1],[.13,1],[.41,.8],[.32,.66],[.28,.45],[.39,.28],[.26,.16]]
 });
 export const REPEAT_PRESETS=Object.freeze(Object.keys(presets));
-export function facadeRepeat(q,columns,rows,inset=.18,preset='window'){
- if(!REPEAT_PRESETS.includes(preset))return null;
+export function facadeRepeat(q,columns,rows,inset=.18,preset='window',custom=null){
+ if(!REPEAT_PRESETS.includes(preset)&&preset!=='custom')return null;
+ if(preset==='custom'&&(!Array.isArray(custom)||custom.length<3||custom.length>64||!custom.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))))return null;
  if(preset==='window')return facadeWindows(q,columns,rows,inset);
  if(!Number.isInteger(columns)||!Number.isInteger(rows)||columns<1||rows<1||columns>16||rows>16||columns*rows>256||!Number.isFinite(inset)||inset<.05||inset>.45)return null;
  const map=facadeMap(q);if(!map)return null;
- const shape=presets[preset],span=1-2*inset,out=[];
+ const shape=preset==='custom'?custom:presets[preset],span=1-2*inset,out=[];
  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
   out.push(shape.map(([x,y])=>map((i+inset+x*span)/columns,(j+inset+y*span)/rows)));
  }
  return out;
+}
+
+// Capture the latest artist-created filled polygon, normalized to its bounding box.
+export function normalizeMotif(points){
+ if(!Array.isArray(points)||points.length<3||points.length>64||!points.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)))return null;
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+ if(w<=EPS||h<=EPS)return null;
+ return points.map(p=>[(p.x-x)/w,(p.y-y)/h]);
 }
