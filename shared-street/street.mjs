@@ -1,4 +1,4 @@
-import {cityPlan,cityDistrict} from '../world/city-plan.mjs';
+import {cityPlan,cityDistrict,cityLot} from '../world/city-plan.mjs';
 import {cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 import {localBuildingImage} from '../world/city-object.mjs';
 import {streetClient} from './client.mjs?v=garden-explore-1';
@@ -25,7 +25,7 @@ $('studio-view').onclick=()=>{
 };
 $('walk-mode').onclick=()=>{if(camera.mode==='walk')camera.reset();else camera.walkMode();explorerState()};
 $('walk-prev').onclick=()=>camera.step(-1);$('walk-next').onclick=()=>camera.step(1);
-$('walk-to').onclick=()=>{if(validPlot(chosen)){camera.stroll(chosen);explorerState();$('map').focus({preventScroll:true})}};
+$('walk-to').onclick=()=>{if(validPlot(chosen)){camera.stroll(chosen,cityLot(chosen));explorerState();$('map').scrollIntoView({block:'center'});$('map').focus({preventScroll:true})}};
 function stewards(reset=false){
  const editable=detailsReady&&loaded&&api.signed()&&canPublish()&&streetRights?.steward===true;
  $('landscape').hidden=!editable;

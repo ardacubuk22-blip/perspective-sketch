@@ -58,9 +58,11 @@ export function explore(host,center,announce=()=>{}){
   if(announceStep)announce('Walking stop '+(i+1)+' of '+stops.length+'.');
  }
  function step(n){walk((stop+n+stops.length)%stops.length)}
- function stroll(i){
+ function stroll(i,building){
   const target=doorStop(i);if(target===undefined)return;
-  walk(target,false);announce('At the entrance to plot '+(i+1)+'.');
+  walk(target,false);
+  if(building){const at=stops[target];z=1.9;move((at[0]+building[0])/2,(at[1]+building[1])/2-45);}
+  announce('At the entrance to plot '+(i+1)+'.');
  }
  const position=()=>{const r=svg?.getBoundingClientRect();return Math.min((r?.width||1)/384,(r?.height||1)/264)*z||1};
  const point=e=>[e.clientX,e.clientY];
