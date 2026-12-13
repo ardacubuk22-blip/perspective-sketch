@@ -17,7 +17,7 @@ export function areaStorage(storage){
    // Once there is a protected version, legacy writes can never affect it.
    const same=snapshot[0]!==null?snapshot[0]===now[0]:snapshot.every((v,i)=>v===now[i]);
    if(!same){lastError='stale';throw Error('drawing-changed');}
-   const hasFill=JSON.parse(raw).layers.some(l=>l.strokes.some(s=>s.tool==='fill'));
+   const hasFill=JSON.parse(raw).layers.some(l=>l.strokes.some(s=>['fill','soft','gradient-linear','gradient-radial'].includes(s.tool)));
    const key=hasFill||snapshot[0]!==null?AREA_KEY:V2;
    storage.setItem(key,raw);snapshot=[...now];snapshot[key===AREA_KEY?0:1]=raw;
   },
