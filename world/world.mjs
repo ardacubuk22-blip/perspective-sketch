@@ -1,11 +1,11 @@
 import {readModels} from './perspective-city/model-placement.mjs';
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
 import {cameraBox,wireCamera} from './city-camera.mjs';
-import {streetView} from './street-view.mjs';
+import {streetView} from './street-view.mjs?v=street-learning-1';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
 import {openCityStorage} from './city-storage.mjs?v=city-object-1';
 import {DESIGN_TOOLS,toolPoints,eraseStroke,newHistory,editHistory,stepHistory} from './workshop-tools.mjs';
-import {STUDIES,guide} from './workshop.mjs';
+import {STUDIES,guide} from './workshop.mjs?v=street-learning-1';
 import {WELCOME,wireWelcome,delaraAvatar} from './welcome.mjs';
 import {bindPlotDrag} from './placement.mjs';
 import {TRANSFER,transfer,validProject,studioAvailable} from './studio-bridge.mjs?v=city-object-1';
@@ -103,26 +103,28 @@ function saveGrowth(n){
  buildNotice=result==='changed'?'This city was changed in another tab. Nothing was overwritten.':'Storage is unavailable. Your saved city is unchanged.';
  return false;
 }
-function selectPlot(id){if(!allowedPlot(id))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;study='blank';designTool='free';buildHistory=newHistory();insideHistory=newHistory();draftImage=growth.plots[id]?.image||null;draftProject=growth.plots[id]?.project||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
+function selectPlot(id,initialStudy='blank'){if(!allowedPlot(id))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;study=initialStudy;designTool='free';buildHistory=newHistory();insideHistory=newHistory();draftImage=growth.plots[id]?.image||null;draftProject=growth.plots[id]?.project||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
 function allowedPlot(id){return Number.isInteger(id)&&id>=district*6&&id<district*6+6&&B.unlocked(growth,district);}
-let streetStop=0,streetFrog=false,streetPortrait=null;
+let streetStop=0,streetFrog=false,streetPortrait=null,streetGuide=false,streetBuild=false;
 function paintStreet(force=false){
  const stage=app.querySelector('.street-stage');if(!stage)return;
  const portrait=stage.clientWidth<stage.clientHeight;
  if(!force&&portrait===streetPortrait)return;streetPortrait=portrait;
- stage.innerHTML=streetView(growth,district,streetStop,streetFrog,portrait);
+ stage.innerHTML=streetView(growth,district,streetStop,streetFrog,portrait,streetGuide);
  cutLegacyImages(stage);
 }
 function renderStreet(){
- screen='street';active=null;editing=null;selectedCityPlot=null;app.onkeydown=null;
+ screen='street';active=null;editing=null;selectedCityPlot=null;app.onkeydown=null;streetBuild=false;
+ const vacant=Array.from({length:6},(_,i)=>district*6+i).filter(id=>!growth.plots[id]);
  document.body.classList.add('map-mode');app.dataset.screen='street';delete app.dataset.cityMode;app.dataset.mood=mood;$('home').hidden=true;
  app.innerHTML='<div class="world-stage street-stage"></div><div class="map-progress label">Street '+(streetStop+1)+' / 3</div>'+
  '<nav class="map-rail" aria-label="Street camera"><button id="street-back">City map</button><button id="street-eye" aria-pressed="'+!streetFrog+'">Eye level</button><button id="street-frog" aria-pressed="'+streetFrog+'">Low view</button></nav>'+
- '<section class="street-controls" aria-label="Walk along your street"><h2>'+safe(B.DISTRICTS[district])+'</h2><p id="street-status" aria-live="polite">Explore your own artwork from '+(streetFrog?'a low viewpoint':'eye level')+'.</p><div><button id="street-prev" aria-label="Previous street position" '+(streetStop===0?'disabled':'')+'>←</button><button id="street-next" aria-label="Next street position" '+(streetStop===2?'disabled':'')+'>Walk forward →</button></div></section>';
+ '<section class="street-controls" aria-label="Walk along your street"><h2>'+safe(B.DISTRICTS[district])+'</h2><p id="street-status" aria-live="polite">Explore your own artwork from '+(streetFrog?'a low viewpoint':'eye level')+'.</p><div><button id="street-guide" aria-pressed="'+streetGuide+'">Perspective guide</button></div>'+(vacant.length?'<div class="street-build"><label for="street-plot">Empty plot</label><select id="street-plot">'+vacant.map(id=>'<option value="'+id+'">Plot '+(id%6+1)+'</option>').join('')+'</select><button id="street-build">Draw here →</button></div>':'<p>All six plots have artwork.</p>')+'<div><button id="street-prev" aria-label="Previous street position" '+(streetStop===0?'disabled':'')+'>←</button><button id="street-next" aria-label="Next street position" '+(streetStop===2?'disabled':'')+'>Walk forward →</button></div></section>';
  paintStreet(true);
  $('street-back').onclick=()=>{renderExpansion();$('city-street').focus()};
  const change=(id,fn)=>$(id).onclick=()=>{fn();renderStreet();const b=$(id);if(b.disabled)$(id==='street-next'?'street-prev':'street-next').focus();else b.focus()};
- change('street-eye',()=>streetFrog=false);change('street-frog',()=>streetFrog=true);
+ change('street-eye',()=>streetFrog=false);change('street-frog',()=>streetFrog=true);change('street-guide',()=>streetGuide=!streetGuide);
+ if($('street-build'))$('street-build').onclick=()=>{const id=Number($('street-plot').value);if(!allowedPlot(id)||growth.plots[id]||moving!==null)return;streetBuild=true;selectPlot(id,streetFrog?'street-low':'street-eye');};
  change('street-prev',()=>streetStop=Math.max(0,streetStop-1));change('street-next',()=>streetStop=Math.min(2,streetStop+1));
  app.onkeydown=e=>{if(e.key==='Escape')$('street-back').click()};
 }
@@ -174,7 +176,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
  $('city-study-plot').onclick=()=>{if(allowedPlot(selectedCityPlot)&&growth.plots[selectedCityPlot])location.href='perspective-city/?plot='+selectedCityPlot;};
  $('city-model-plot').onclick=()=>{if(allowedPlot(selectedCityPlot))location.href='perspective-city/?plot='+selectedCityPlot+'&model=1';};
  $('city-import').onclick=()=>openBuildingImport(selectedCityPlot);
- $('city-fit').onclick=()=>renderExpansion();$('city-street').onclick=()=>{streetStop=0;streetFrog=false;renderStreet()};
+ $('city-fit').onclick=()=>renderExpansion();$('city-street').onclick=()=>{streetStop=0;streetFrog=false;streetGuide=false;renderStreet()};
  $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null){if(!$('city-pose').hidden)$('pose-cancel').click();else $('city-fit').click();}};
  if(Number.isInteger(remembered)&&allowedPlot(remembered))choose(remembered);
  else if(focusDistrict){const [x,y]=cityDistrict(district);Object.assign(camera,{x,y,zoom:2.6});fitCityScene();}
@@ -257,7 +259,7 @@ function adjustObject(id,map){
 const canOpenStudio=()=>studioAvailable(localStorage);
 function renderBuilder(){screen='builder';if(draftImage){renderStudioPreview();return;}frame('<div class="study-picker"><label for="study-mode">Guide</label><select id="study-mode">'+STUDIES.map(([id,label])=>'<option value="'+id+'" '+(study===id?'selected':'')+'>'+label+'</option>').join('')+'</select></div>'+structureTools(buildHistory)+'<div class="build-dock" aria-label="Drawing tools"><div class="tools" role="group" aria-label="Brushes" id="build-brushes"></div><div class="tools" role="group" aria-label="Colors" id="build-colors"></div><button id="build-undo" aria-label="Undo stroke">↶</button></div><svg class="board build-board" id="board" viewBox="0 0 640 640" tabindex="0" aria-label="Free city design canvas"><rect width="640" height="640" fill="#f4f4f0"/>'+guide(study)+B.inkSVG(draft)+'<path id="live" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>','<span class="kicker">DESIGN YOUR CITY · PLOT '+(editing%6+1)+'</span><h1>Draw your creation.</h1><p>Draw a house, sculpture, tree or anything you imagine. Your actual lines will appear on this plot as a 2D city illustration.</p><label for="build-name">Name your creation</label><input id="build-name" maxlength="48" type="text" value="'+safe(draftName)+'" placeholder="My design"><p class="notice" id="build-feedback" role="status">'+draft.length+' / 40 strokes</p><button class="cta" id="build-place" '+(!draft.length?'disabled':'')+' >Choose a plot →</button>'+(growth.plots[editing]?'<button id="build-interior">Design interior</button><button id="build-move">Move saved creation</button>':'')+(canOpenStudio()&&!growth.plots[editing]?'<button id="build-studio">Open professional studio ↗</button>':'')+'<button id="build-cancel">Back without saving</button>');
  $('study-mode').onchange=e=>{study=e.target.value;renderBuilder();$('study-mode').focus();};if($('build-interior'))$('build-interior').onclick=openInterior;
- if($('build-studio'))$('build-studio').onclick=()=>{const old=growth.plots[editing];if(JSON.stringify(draft)!==JSON.stringify(old?.ink||[])||draftName!==(old?.name||'')){ $('build-feedback').textContent='Save your quick drawing first, or return without saving before opening Studio.';return;}openStudio();};$('build-name').oninput=e=>draftName=e.target.value;for(const c of B.COLORS){const b=document.createElement('button');b.className='swatch';b.style.background=c;b.setAttribute('aria-label','Colour '+c);b.setAttribute('aria-pressed',String(c===buildColor));b.onclick=()=>{buildColor=c;renderBuilder();};$('build-colors').append(b);}for(const [w,n] of [[3,'Pencil'],[7,'Ink'],[16,'Marker']]){const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',String(buildWidth===w));b.onclick=()=>{buildWidth=w;renderBuilder();};$('build-brushes').append(b);} $('build-undo').disabled=!draft.length;$('build-undo').onclick=()=>{draft=draft.slice(0,-1);renderBuilder();};$('build-cancel').onclick=()=>{buildNotice='';renderExpansion();};if($('build-move'))$('build-move').onclick=()=>renderPlacement('move');$('build-place').onclick=()=>renderPlacement();
+ if($('build-studio'))$('build-studio').onclick=()=>{const old=growth.plots[editing];if(JSON.stringify(draft)!==JSON.stringify(old?.ink||[])||draftName!==(old?.name||'')){ $('build-feedback').textContent='Save your quick drawing first, or return without saving before opening Studio.';return;}openStudio();};$('build-name').oninput=e=>draftName=e.target.value;for(const c of B.COLORS){const b=document.createElement('button');b.className='swatch';b.style.background=c;b.setAttribute('aria-label','Colour '+c);b.setAttribute('aria-pressed',String(c===buildColor));b.onclick=()=>{buildColor=c;renderBuilder();};$('build-colors').append(b);}for(const [w,n] of [[3,'Pencil'],[7,'Ink'],[16,'Marker']]){const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',String(buildWidth===w));b.onclick=()=>{buildWidth=w;renderBuilder();};$('build-brushes').append(b);} $('build-undo').disabled=!draft.length;$('build-undo').onclick=()=>{draft=draft.slice(0,-1);renderBuilder();};$('build-cancel').onclick=()=>{buildNotice='';if(streetBuild)renderStreet();else renderExpansion();};if($('build-move'))$('build-move').onclick=()=>renderPlacement('move');$('build-place').onclick=()=>renderPlacement();
  wireDesign(buildHistory,()=>draft,v=>draft=v,renderBuilder,'build');}
 function openStudio(){
  if(!canOpenStudio()||!allowedPlot(editing))return;
@@ -348,7 +350,7 @@ function renderPlacement(mode='new'){
    if(n===growth){hint('That plot is not available.');return}
    if(!saveGrowth(n)){hint(buildNotice);return}
    buildNotice=move?'Artwork moved.':'Artwork placed. Tap Adjust placement to fit it.';
-   renderExpansion(id);
+   if(streetBuild&&!move){streetStop=Math.floor((id%6)/2);renderStreet();$('street-status').textContent='Your artwork is now part of this street.';$('street-back').focus();}else renderExpansion(id);
  }
  $('placement-cancel').onclick=renderBuilder;
  const map=$('placement-map');cutLegacyImages(map);
@@ -363,7 +365,7 @@ function renderPlacement(mode='new'){
  bindPlotDrag({handle:$('placement-card'),ghost:$('placement-ghost'),map,accept:isAvailable,onDrop:place,hint});
  $('placement-card').focus({preventScroll:true});
 }
-$('home').onclick=()=>{if(screen==='placement'||screen==='interior'){renderBuilder();}else if(screen==='builder'){buildNotice='';renderExpansion();}else renderMap();};renderMap();
+$('home').onclick=()=>{if(screen==='placement'||screen==='interior'){renderBuilder();}else if(screen==='builder'){buildNotice='';if(streetBuild)renderStreet();else renderExpansion();}else renderMap();};renderMap();
 const returnPlot=new URLSearchParams(location.search).get('studioPlot');if(returnPlot!==null&&/^([0-9]|1[0-7])$/.test(returnPlot)){const id=Number(returnPlot),d=Math.floor(id/6);let incoming=null;try{incoming=transfer(JSON.parse(sessionStorage.getItem(TRANSFER)),id);sessionStorage.removeItem(TRANSFER);}catch{}history.replaceState(null,'',location.pathname);if(B.unlocked(growth,d)){district=d;if(incoming&&canOpenStudio()&&(incoming.update?growth.plots[id]?.project===incoming.project:!growth.plots[id])){
  editing=id;draft=[];draftName=growth.plots[id]?.name||'';draftImage=incoming.image;draftProject=incoming.project;renderBuilder();
  }else{
