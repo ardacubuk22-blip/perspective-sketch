@@ -1,0 +1,35 @@
+name: Road learning quality
+on:
+  push:
+    branches: [chatgpt-road-learning-v1]
+  pull_request:
+    paths: ['world/perspective-practice.mjs','world/world.mjs','tests/road-learning*','.github/workflows/road-learning.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node tests/road-learning.mjs
+          node tests/world-v15.mjs
+      - run: python -m pip install playwright
+      - name: Guided and independent road exercise
+        run: |
+          mkdir -p /tmp/road-learning-captures
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/road-learning.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/ >/dev/null && break; sleep 1; done
+          ROAD_CAPTURES=/tmp/road-learning-captures python tests/road-learning-browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-learning-captures
+          path: /tmp/road-learning-captures
