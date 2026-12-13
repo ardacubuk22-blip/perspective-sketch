@@ -16,3 +16,5 @@ body{background:#f4efe4;color:#23332f}
 @media(max-width:600px){#city[data-zoom=overview] .map-note{display:none}}
 
 .camera-tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.camera-status,.camera-help{font-size:13px;margin:5px 0;color:#52635b}#city{touch-action:none;user-select:none;aspect-ratio:15/8;height:auto}#city:focus-visible{outline:3px solid #927029;outline-offset:3px}#city[data-zoom=street] .map-note{display:none}
+
+.published-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.published-controls span{font-size:13px}#city [data-plot-id]{cursor:pointer}#city [data-selected] > rect:nth-child(2){stroke:#245746;stroke-width:3}#city [data-public-art]{pointer-events:none}

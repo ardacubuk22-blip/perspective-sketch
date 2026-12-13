@@ -1,7 +1,8 @@
 import {cityPlan,cityDistrict,cityLot} from '../world/city-plan.mjs';
 import {cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
-import {localBuildingImage} from '../world/city-object.mjs';
-import {streetClient} from './client.mjs?v=garden-explore-1';
+import {bridgeMessage} from './studio-link.mjs';
+import {localBuildingImage,pose,objectTransform} from '../world/city-object.mjs';
+import {streetClient} from './client.mjs?v=street-studio-1';
 import {explore} from './explore.mjs';
 import {stage} from './stage-config.mjs';
 
@@ -50,7 +51,7 @@ $('room').addEventListener('close',()=>{roomId=null;$('room-edit').reset();if(!$
 async function rights(){streetRights=null;if(api.signed())try{streetRights=await api.detailsMine()}catch{}stewards(true)}
 
 function paint(){
- const plots=Object.fromEntries([...houses].map(([i,h])=>[i,{name:h.title,image:h.art}]));
+ const plots=Object.fromEntries([...houses].map(([i,h])=>[i,{name:h.title,image:h.art,pose:h.pose}]));
  $('map').innerHTML=cityPlan({plots},0);
  const map=$('map').firstElementChild;camera.install(map,zones);
  map.setAttribute('aria-label','Garden Street, six shared plots');
@@ -69,8 +70,9 @@ function selection(reset=true){
  $('plot-info').textContent=h?('By '+h.artist+' · @'+h.handle):(chosen===null?'Choose a plot to see the building and artist.':'An invited artist can publish a building here.');
  $('art').hidden=!(loaded&&api.signed()&&canPublish()&&validPlot(chosen)&&(edit||!mine&&!h));
  $('building-actions').hidden=!validPlot(chosen);$('visit-room').hidden=!h;
- $('withdraw').hidden=!edit;$('publish').textContent=edit?'Update my artwork':'Publish to street';
- if(reset){$('art').reset();$('title').value=edit?(h?.title||mine?.title||''):''}
+ $('withdraw').hidden=!edit;
+ $('open-street-studio').hidden=!api.localScope();$('open-street-studio').textContent=localProject(chosen)?'Continue in Studio':'Draw in Studio';
+ if(reset)$('art').reset();
 }
 function choose(i){if(!validPlot(i)||busy)return;chosen=i;status('');selection()}
 $('plots').onclick=e=>{const b=e.target.closest('[data-choice]');if(b)choose(Number(b.dataset.choice))};
@@ -88,7 +90,7 @@ async function refresh(interactive=false,priority=interactive){
    try{const [current,privateDetails]=await Promise.all([api.mine(),detail?api.detailsMine().catch(()=>null):null]);if(request!==read)return;mine=current;streetRights=privateDetails;}
    catch{api.clear();mine=null;account();}
   }
-  const next=new Map(rows.filter(r=>validPlot(r?.plot)&&typeof r.title==='string'&&r.title.length<=48&&typeof r.artist==='string'&&r.artist.length<=80&&typeof r.handle==='string'&&/^[a-z][a-z0-9_]{2,23}$/.test(r.handle)&&cutoutOK(r.art)).map(r=>[r.plot,r]));
+  const next=new Map(rows.filter(r=>validPlot(r?.plot)&&typeof r.title==='string'&&r.title.length<=48&&typeof r.artist==='string'&&r.artist.length<=80&&typeof r.handle==='string'&&/^[a-z][a-z0-9_]{2,23}$/.test(r.handle)&&cutoutOK(r.art)).map(r=>[r.plot,{...r,pose:pose(r.pose)}]));
   detailsReady=!!detail;
   inside=new Map((Array.isArray(detail?.interiors)?detail.interiors:[]).filter(row=>validPlot(row?.plot)&&typeof row.title==='string'&&row.title.length<=48&&cutoutOK(row.art)).map(row=>[row.plot,row]));
   zones=Object.fromEntries((Array.isArray(detail?.landscape)?detail.landscape:[]).filter(row=>Object.hasOwn(presets,row?.zone)&&presets[row.zone].includes(row.preset)).map(row=>[row.zone,row.preset]));
@@ -109,18 +111,100 @@ $('login').onsubmit=async e=>{
  finally{$('password').value='';$('login').querySelector('button').disabled=false;busy=false}
 };
 $('signout').onclick=async()=>{if(busy)return;mine=null;streetRights=null;const q=api.logout();account();selection();stewards();$('account-status').textContent='Signed out.';await q};
+
+let studioLaunch=null,review=null;
+const validProjectId=id=>typeof id==='string'&&/^p-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id);
+const draftKey=i=>validPlot(i)&&api.localScope()?'ps-shared-studio-draft:'+api.localScope()+':'+i:null;
+function localProject(i){
+ const k=draftKey(i);if(k)try{const id=localStorage.getItem(k);if(validProjectId(id))return id;}catch{}
+ return null;
+}
+function canPlace(i){
+ return loaded&&api.signed()&&canPublish()&&validPlot(i)&&(mine?.plot===i||(!mine&&!houses.has(i)));
+}
+function closeStudio(){
+ studioLaunch=null;$('street-frame').removeAttribute('src');
+ if($('street-studio').open)$('street-studio').close();
+ $('open-street-studio').focus();
+}
+$('abort-studio').onclick=()=>{
+ const s=studioLaunch;if(!s?.ready){closeStudio();return;}
+ $('street-frame').contentWindow.postMessage({type:'ps-street-studio-close-v1',nonce:s.nonce,plot:s.plot},location.origin);
+};
+$('street-studio').addEventListener('cancel',e=>{e.preventDefault();$('abort-studio').click();});
+$('open-street-studio').onclick=()=>{
+ if(busy||!canPlace(chosen)||!api.localScope())return;
+ const plot=chosen,nonce=crypto.randomUUID(),url=new URL('../studio/',location.href),p=localProject(plot);
+ url.searchParams.set('cityPlot',plot);url.searchParams.set('streetBridge',nonce);
+ if(p)url.searchParams.set('cityProject',p);
+ studioLaunch={nonce,plot,scope:api.localScope()};
+ $('street-frame').src=url;$('street-studio').showModal();
+};
+window.addEventListener('message',e=>{
+ const s=studioLaunch;if(!s||!api.signed()||!canPublish()||api.localScope()!==s.scope)return;
+ const d=bridgeMessage(e,location.origin,$('street-frame').contentWindow,s.nonce,s.plot);
+ if(!d||!['ready','back','preview'].includes(d.stage))return;
+ if(validProjectId(d.project))try{localStorage.setItem(draftKey(s.plot),d.project);}catch{}
+ if(d.stage==='ready'){s.ready=true;selection(false);return;}
+ closeStudio();
+ if(d.stage==='preview'&&validProjectId(d.project)&&cutoutOK(d.image))openReview(s.plot,d.image);
+});
+function fitReview(id){
+ const svg=$('placement-map').firstElementChild,[x,y]=cityLot(id);
+ const p=review.pose,m=new DOMMatrix().translate(x+p.x,y+p.y).rotate(p.angle).skewX(p.lean).scale(p.scale/100,p.scale*p.depth/10000);
+ const pts=[{x:x-114,y:y-124},{x:x+114,y:y+48}];
+ if(m)for(const dx of [-62,62])for(const dy of [-108,0])pts.push(new DOMPoint(dx,dy).matrixTransform(m));
+ const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),l=Math.min(...xs),t=Math.min(...ys);
+ svg.setAttribute('viewBox',[l-4,t-4,Math.max(...xs)-l+8,Math.max(...ys)-t+8].join(' '));
+}
+function openReview(id,art){
+ if(!canPlace(id)||!cutoutOK(art))return;
+ const h=houses.get(id),t=pose(h?.pose);
+ review={id,art,pose:t,rev:mine?.plot===id?mine.rev:null};
+ $('placement-form').reset();$('title').value=h?.title||'';
+ const lots=Object.fromEntries([...houses].map(([i,v])=>[i,{name:v.title,image:v.art,pose:v.pose}]));
+ lots[id]={name:'Your draft',image:art,pose:t};
+ // Prefix the local SVG definitions so they do not shadow the underlying map.
+ const markup=cityPlan({plots:lots},0).replace(/id="([\w-]+)"/g,'id="preview-$1"').replace(/url\(#([\w-]+)\)/g,'url(#preview-$1)');
+ $('placement-map').innerHTML=markup;
+ const svg=$('placement-map').firstElementChild;fitReview(id);
+ svg.setAttribute('aria-label','Private preview of your building on plot '+(id+1));
+ for(const el of svg.querySelectorAll('[tabindex]'))el.removeAttribute('tabindex');
+ const f=$('placement-form');for(const n of ['scale','angle','x','y'])f.elements[n].value=t[n];
+ $('placement-status').textContent='Only you can see this preview.';
+ $('street-review').showModal();
+}
+$('placement-form').oninput=e=>{
+ if(!review||!['scale','angle','x','y'].includes(e.target.name))return;
+ review.pose=pose({...review.pose,[e.target.name]:Number(e.target.value)});
+ const [x,y]=cityLot(review.id);
+ $('placement-map').querySelector('[data-plot="'+review.id+'"] [data-city-art]')?.setAttribute('transform',objectTransform(x,y,review.pose));
+ fitReview(review.id);
+};
+$('close-review').onclick=()=>{if(!busy)$('street-review').close()};
+$('street-review').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+$('street-review').addEventListener('close',()=>{review=null;$('placement-map').replaceChildren();$('consent').checked=false;});
 $('art').onsubmit=async e=>{
- e.preventDefault();if(busy||!canPublish()||!api.signed()||!loaded||$('art').hidden||!$('consent').checked)return;
- const id=chosen,rev=mine?.plot===id?mine.rev:null,title=$('title').value.trim(),f=$('file').files[0];
- busy=true;$('publish').disabled=true;$('withdraw').disabled=true;
+ e.preventDefault();if(busy||!canPlace(chosen))return;
+ const id=chosen,f=$('file').files[0];busy=true;
+ try{const image=f?await localBuildingImage(f,$('remove-paper').checked):houses.get(id)?.art;
+  if(!cutoutOK(image))throw Error('Choose an image or draw in Studio first.');
+  openReview(id,image);
+ }catch(err){status(err.message||'Could not prepare the image.');}
+ finally{busy=false}
+};
+$('placement-form').onsubmit=async e=>{
+ e.preventDefault();const d=review;
+ if(busy||!d||!canPlace(d.id)||!$('consent').checked)return;
+ const title=$('title').value.trim();if(!title)return;
+ busy=true;$('publish').disabled=true;
  try{
-  const art=f?await localBuildingImage(f,$('remove-paper').checked):rev?houses.get(id)?.art:null;
-  if(!cutoutOK(art)||!title)throw Error('Choose a building image and give it a title.');
-  if(!canPublish())throw Error('Artist publishing is unavailable.');
-  const saved=await api.publish(id,title,art,rev);mine={plot:id,rev:saved,title};await rights();
-  await refresh(false,true);selection();status('Artwork published. Other visitors can see it now.');
- }catch(e){if(e.status===409)await refresh(true);status(e.status===409?'The plot or version changed. Refresh before trying again.':e.message||'Artwork was not published.');}
- finally{busy=false;$('publish').disabled=false;$('withdraw').disabled=false}
+  const saved=await api.publishPlacement(d.id,title,d.art,d.rev,d.pose);
+  mine={plot:d.id,rev:saved,title};
+  $('street-review').close();
+  await rights();await refresh(false,true);selection();status('Artwork published. Other visitors can see it now.');
+ }catch(err){$('placement-status').textContent=err.status===409?'This plot changed. Your drawing is still private; close and refresh before trying again.':'Nothing was published. Try again.'}
+ finally{busy=false;$('publish').disabled=false}
 };
 $('withdraw').onclick=async()=>{
  if(busy||!mine||mine.plot!==chosen||!canPublish()||!confirm('Take your artwork down from the shared street? Your original file is not affected.'))return;
@@ -162,6 +246,8 @@ $('landscape-form').onsubmit=async e=>{
 };
 
 paint();account();
+// The overview can select a plot, never claim it or trigger an edit.
+const requested=new URLSearchParams(location.search).getAll('plot');if(requested.length===1&&/^[0-5]$/.test(requested[0]))choose(Number(requested[0]));
 if(api.enabled){
  refresh();
  setInterval(()=>{if(!document.hidden&&!busy){if(!api.signed()) {mine=null;streetRights=null;account();selection(false);stewards()}refresh()}},30000);

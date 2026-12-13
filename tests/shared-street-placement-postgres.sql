@@ -1,0 +1,21 @@
+reset role;
+set role ps_test_migrator;
+\i /qa/shared-street-placement-v1-staging.sql
+reset role;
+set role anon;
+select qa.ok(not has_table_privilege(current_user,'public.ps_street_placement_v1','SELECT'),'no direct access to placement table');
+select qa.ok(not has_function_privilege(current_user,'public.ps_street_publish_placement_v1(integer,text,text,boolean,uuid,integer,integer,integer,integer,integer,integer)','EXECUTE'),'guest cannot publish a placement');
+select qa.ok(public.ps_street_map_placement_v1()->0->>'title'='New owner house','legacy house survives migration');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $$begin perform public.ps_street_publish_placement_v1(1,'Draft',current_setting('qa.art'),false,null,100,0,0,100,0,0);raise exception 'without consent';exception when invalid_parameter_value then raise notice 'PASS draft never published';end$$;
+do $$begin perform public.ps_street_publish_placement_v1(1,'Big',current_setting('qa.art'),true,null,231,0,0,100,0,0);raise exception 'invalid scale';exception when invalid_parameter_value then raise notice 'PASS bounds enforced';end$$;
+select set_config('qa.tower',public.ps_street_publish_placement_v1(1,'Studio tower',current_setting('qa.art'),true,null,141,-14,5,130,3,7)::text,false);
+select qa.ok(public.ps_street_map_placement_v1()->1->'pose'->>'angle'='-14','second artist sees exact agreed placement');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$begin perform public.ps_street_publish_placement_v1(1,'Not mine',current_setting('qa.art'),true,current_setting('qa.tower')::uuid,100,0,0,100,0,0);raise exception 'other owner wrote';exception when unique_violation then raise notice 'PASS owner-only edit';end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select qa.ok(public.ps_street_withdraw_v1(1,current_setting('qa.tower')::uuid),'owner may withdraw without changing private original');
+select public.ps_street_publish_v1(1,'Legacy republish',current_setting('qa.art'),true);
+select qa.ok(not((public.ps_street_map_placement_v1()->1) ? 'pose'),'old pose never follows a re-created plot');

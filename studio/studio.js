@@ -34,7 +34,12 @@ function screenPage() {
 const QS = new URLSearchParams(location.search);
 const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
 const inCity=validPlot(cityPlot),cityProject=QS.get('cityProject'),cityUpdate=QS.get('update')==='1';
-const cityAccess=inCity&&studioAvailable(localStorage);
+let parentPath='';
+try{const parentURL=new URL(document.referrer);if(parentURL.origin===location.origin)parentPath=parentURL.pathname;}catch{}
+const askedStreet=QS.has('streetBridge');
+const streetNonce=askedStreet?(await import('../shared-street/studio-link.mjs')).bridgeNonce(QS.get('streetBridge'),parentPath,window.parent!==window):null;
+const cityAccess=inCity&&studioAvailable(localStorage)&&(!askedStreet||!!streetNonce);
+const sendStreet=(type,project=null,image=null)=>parent.postMessage({type:'ps-street-studio-v1',stage:type,nonce:streetNonce,plot:cityPlot,project,image},location.origin);
 const SESSION_PROJECT='psst-library-active-v1';
 let libraryPromise=null,activeRecord=null,bootRecord=null,bootFailed=false,libraryBusy=false,pendingLibrarySave=Promise.resolve();
 function library(){return libraryPromise||(libraryPromise=openLibrary().catch(e=>{libraryPromise=null;throw e;}));}
@@ -50,7 +55,7 @@ if(inCity){
    if(!bootRecord)throw Error('missing-project');
   }else{
    const id='p-'+crypto.randomUUID(),engine=createLayerStudio({...screenPage(),largeProject:true});
-   [bootRecord]=await lib.create([record(id,'City drawing · plot '+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
+   [bootRecord]=await lib.create([record(id,(streetNonce?'Garden Street draft · plot ':'City drawing · plot ')+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
    QS.set('cityProject',id);history.replaceState(null,'','?'+QS.toString());
   }
  }catch{bootFailed=true;}
@@ -991,14 +996,15 @@ async function exportPNG(scale) {
 if(inCity){
  $('city-transfer-row').hidden=false;
  document.documentElement.classList.add('city-context');
- const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent='Send to plot '+(cityPlot%6+1);
+ const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent=streetNonce?'Preview on map':'Send to plot '+(cityPlot%6+1);
+ if(streetNonce){$('city-send').textContent='Preview on shared map';$('city-return').textContent='Back to shared map';$('city-back-shortcut').textContent='Back to map';}
  let leavingCity=false;
  async function leaveCity(send){
   if(leavingCity)return;
   leavingCity=true;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=true;
   try{
    const snap=studio.snapshot(),p=snap.project,raw=JSON.stringify(p);
-   if(!send&&(!activeRecord||ui.storageBlocked)){location.href='../world/?studioPlot='+cityPlot;return;}
+   if(!send&&(!activeRecord||ui.storageBlocked)){if(streetNonce)sendStreet('back',activeRecord?.id||null);else if(!askedStreet)location.href='../world/?studioPlot='+cityPlot;return;}
    if(snap.active||ui.storageBlocked||libraryBusy||!activeRecord||!studioAvailable(localStorage))throw Error('finish-and-save');
    if(send&&!p.layers.some(l=>l.visible!==false&&l.strokes.length)){hint('Draw something before sending it to the city.');return;}
    clearTimeout(saveTimer);
@@ -1009,13 +1015,18 @@ if(inCity){
     const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE,true);
     let image;try{image=croppedPNG(out);}finally{out.width=out.height=1;}
     if(!cutoutOK(image)){hint('No visible ink to place. Check your layers and try again.');return;}
+    if(streetNonce){sendStreet('preview',activeRecord.id,image);return;}
     sessionStorage.setItem(TRANSFER,JSON.stringify({version:3,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
-   }else sessionStorage.removeItem(TRANSFER);
+   }else{if(streetNonce){sendStreet('back',activeRecord.id);return;}sessionStorage.removeItem(TRANSFER);}
    location.href='../world/?studioPlot='+cityPlot;
   }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
   finally{leavingCity=false;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=false;}
  }
  $('city-return').onclick=()=>leaveCity(false);$('city-send').onclick=shortcut.onclick=()=>leaveCity(true);
+ if(streetNonce)window.addEventListener('message',e=>{
+  const d=e.data;
+  if(e.origin===location.origin&&e.source===parent&&d?.type==='ps-street-studio-close-v1'&&d.nonce===streetNonce&&d.plot===cityPlot)leaveCity(false);
+ });
 }
 $('export-1').onclick = () => exportPNG(1);
 $('export-2').onclick = () => exportPNG(2);
@@ -1222,6 +1233,7 @@ if (!loaded.ok && loaded.reason !== 'missing') {
   $('save').textContent = 'Saved drawing could not be opened. Autosave paused.';
   hint(inCity?'The original could not be opened on this device. The city preview is unchanged.':'Your earlier drawing was not changed. Save a project file to keep new work.');
 } else if (loaded.ok) { $('save').textContent = activeRecord ? 'Saved in My drawings' : loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
+if(streetNonce&&loaded.ok)sendStreet('ready',activeRecord.id);
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
