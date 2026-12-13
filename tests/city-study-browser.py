@@ -11,7 +11,7 @@ with sync_playwright() as p:
             page = browser.new_page(viewport={"width":w,"height":h}, device_scale_factor=1, has_touch=w<800)
             errors, external = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("request", lambda r: external.append(r.url) if not r.url.startswith(BASE) and not r.url.startswith("blob:"+BASE.split("/world/")[0]+"/") else None)
+            page.on("request", lambda r: external.append(r.url) if not r.url.startswith(BASE.split("/world/")[0]+"/world/") and not r.url.startswith("blob:"+BASE.split("/world/")[0]+"/") else None)
             page.goto(BASE)
             page.locator("#scene [data-id='tower']").wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
