@@ -1,6 +1,7 @@
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
 import {cameraBox,wireCamera} from './city-camera.mjs';
 import {streetView} from './street-view.mjs';
+import {artistProfile,artistFigure,readExhibition,saveExhibition,exhibitionDrawings,drawingPreview} from './artist-life.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
 import {openCityStorage} from './city-storage.mjs?v=city-object-1';
 import {DESIGN_TOOLS,toolPoints,eraseStroke,newHistory,editHistory,stepHistory} from './workshop-tools.mjs';
@@ -52,7 +53,7 @@ function renderMap(){
     (reward?'<p class="map-toast notice" role="status">✓ '+safe(reward)+'</p>':'')+
     '<nav class="map-rail" aria-label="World tools">'+
       '<button id="world-welcome" class="world-guide-button" aria-haspopup="dialog" aria-controls="welcome-dialog" aria-label="Delara, World guide">'+delaraAvatar()+'<span>Delara</span></button>'+
-      '<button id="world-missions" aria-expanded="false" aria-controls="world-drawer">Missions</button>'+
+      '<button id="world-missions" aria-expanded="false" aria-controls="world-drawer">Missions</button><button id="world-life">Artist Life</button>'+
       (!m?'<button id="world-gallery">Gallery</button>':'')+
       '<div class="map-light" role="group" aria-label="City lighting"><button id="city-day" aria-pressed="'+(mood==='day')+'" aria-label="Day">☀</button><button id="city-night" aria-pressed="'+(mood==='night')+'" aria-label="Night">☾</button></div></nav>'+
     '<section class="map-drawer panel" id="world-drawer" aria-labelledby="world-drawer-title" hidden>'+
@@ -77,7 +78,7 @@ function renderMap(){
 
   toggle.onclick=()=>setDrawer(drawer.hidden);$('world-close').onclick=()=>setDrawer(false);
   app.onkeydown=e=>{if(e.key==='Escape'&&!drawer.hidden){e.preventDefault();setDrawer(false);}};
-  $('expand').onclick=()=>{moving=null;renderExpansion();};
+  $('expand').onclick=()=>{moving=null;renderExpansion();};$('world-life').onclick=renderArtistLife;
   if($('world-gallery'))$('world-gallery').onclick=()=>{reward='';renderGallery();};
   for(const mode of ['day','night'])$('city-'+mode).onclick=()=>{
     mood=mode;app.dataset.mood=mode;app.querySelector('.world-stage').innerHTML=cityArt(s,mode);fitCityScene();
@@ -109,21 +110,79 @@ function paintStreet(force=false){
  const stage=app.querySelector('.street-stage');if(!stage)return;
  const portrait=stage.clientWidth<stage.clientHeight;
  if(!force&&portrait===streetPortrait)return;streetPortrait=portrait;
- stage.innerHTML=streetView(growth,district,streetStop,streetFrog,portrait);
+ stage.innerHTML=streetView(growth,district,streetStop,streetFrog,portrait).replace('</svg>',artistFigure(artistProfile(localStorage),portrait?300:480,portrait?650:430,portrait?.83:.75)+'</svg>');
  cutLegacyImages(stage);
 }
 function renderStreet(){
  screen='street';active=null;editing=null;selectedCityPlot=null;app.onkeydown=null;
  document.body.classList.add('map-mode');app.dataset.screen='street';delete app.dataset.cityMode;app.dataset.mood=mood;$('home').hidden=true;
  app.innerHTML='<div class="world-stage street-stage"></div><div class="map-progress label">Street '+(streetStop+1)+' / 3</div>'+
- '<nav class="map-rail" aria-label="Street camera"><button id="street-back">City map</button><button id="street-eye" aria-pressed="'+!streetFrog+'">Eye level</button><button id="street-frog" aria-pressed="'+streetFrog+'">Low view</button></nav>'+
+ '<nav class="map-rail" aria-label="Street camera"><button id="street-back">City map</button><button id="street-eye" aria-pressed="'+!streetFrog+'">Eye level</button><button id="street-frog" aria-pressed="'+streetFrog+'">Low view</button><button id="street-life">Artist Life</button></nav>'+
  '<section class="street-controls" aria-label="Walk along your street"><h2>'+safe(B.DISTRICTS[district])+'</h2><p id="street-status" aria-live="polite">Explore your own artwork from '+(streetFrog?'a low viewpoint':'eye level')+'.</p><div><button id="street-prev" aria-label="Previous street position" '+(streetStop===0?'disabled':'')+'>←</button><button id="street-next" aria-label="Next street position" '+(streetStop===2?'disabled':'')+'>Walk forward →</button></div></section>';
  paintStreet(true);
- $('street-back').onclick=()=>{renderExpansion();$('city-street').focus()};
+ $('street-back').onclick=()=>{renderExpansion();$('city-street').focus()};$('street-life').onclick=renderArtistLife;
  const change=(id,fn)=>$(id).onclick=()=>{fn();renderStreet();const b=$(id);if(b.disabled)$(id==='street-next'?'street-prev':'street-next').focus();else b.focus()};
  change('street-eye',()=>streetFrog=false);change('street-frog',()=>streetFrog=true);
  change('street-prev',()=>streetStop=Math.max(0,streetStop-1));change('street-next',()=>streetStop=Math.min(2,streetStop+1));
  app.onkeydown=e=>{if(e.key==='Escape')$('street-back').click()};
+}
+function lifeStudio(id){
+ if(!Number.isInteger(id)||!growth.plots[id])return;
+ district=Math.floor(id/6);if(!allowedPlot(id))return;
+ const p=growth.plots[id];if(validProject(p.project)&&canOpenStudio()){editing=id;draftProject=p.project;openStudio()}else{selectPlot(id)}
+}
+function renderArtistLife(){
+ screen='life';active=null;moving=null;editing=null;
+ const profile=artistProfile(localStorage),places=Object.keys(growth.plots).map(Number).filter(id=>Number.isInteger(id)&&B.unlocked(growth,Math.floor(id/6)));
+ const scene='<svg class="life-scene" viewBox="0 0 720 450" role="img" aria-label="Your artist in your city">'+
+ '<rect width="720" height="450" fill="#e9dfc5"/><path d="M0 260H720V450H0Z" fill="#a6b69c"/><path d="M260 450L340 260H380L460 450Z" fill="#d6c9a5"/>'+
+ '<g transform="translate(185 260) scale(1.2)">'+(places.length?B.cityObject(growth.plots[places[0]],0,0):'<path d="M-75 0L0 -35 75 0 0 35Z" fill="#d8d8b2" stroke="#789078" stroke-dasharray="5 4"/>')+'</g>'+
+ '<g transform="translate(540 285) scale(1.05)">'+(places.length>1?B.cityObject(growth.plots[places[1]],0,0):'<path d="M-75 0L0 -35 75 0 0 35Z" fill="#d8d8b2" stroke="#789078" stroke-dasharray="5 4"/>')+'</g>'+
+ artistFigure(profile,360,380,1.35)+'</svg>';
+ frame(scene,'<span class="kicker">ARTIST LIFE</span><h1>Your creative life.</h1><p>Live among the things you made.</p><div class="life-actions"><button class="cta" id="life-walk">Walk through my city</button><button id="life-build">Create a place</button>'+
+ (profile.adult?'<button id="life-studio">My Studio</button><button id="life-exhibition">My private exhibition</button>':'')+
+ (s.exhibit?'<button id="life-chapter-gallery">Chapter gallery</button>':'')+'</div><h2>My places · '+places.length+'</h2><div class="life-places">'+
+ (places.length?places.map(id=>'<button data-life-place="'+id+'">'+safe(growth.plots[id].name)+' <span>Enter →</span></button>').join(''):'<p>Draw and place your first creation to make this city yours.</p>')+'</div><button id="life-back">Back to world</button>');
+ cutLegacyImages(app);
+ $('life-walk').onclick=()=>{streetStop=0;streetFrog=false;renderStreet()};$('life-build').onclick=()=>renderExpansion();$('life-back').onclick=renderMap;
+ if($('life-studio'))$('life-studio').onclick=()=>{location.href='../studio/'};
+ if($('life-exhibition'))$('life-exhibition').onclick=renderLifeExhibition;
+ if($('life-chapter-gallery'))$('life-chapter-gallery').onclick=renderGallery;
+ for(const el of app.querySelectorAll('[data-life-place]'))el.onclick=()=>renderLifePlace(Number(el.dataset.lifePlace));
+}
+function renderLifePlace(id){
+ const p=growth.plots[id];if(!p||!B.unlocked(growth,Math.floor(id/6))){renderArtistLife();return}
+ screen='life-place';district=Math.floor(id/6);
+ const interior=Array.isArray(p.inside)&&p.inside.length;
+ frame('<svg class="life-scene" viewBox="0 0 640 640" role="img" aria-label="'+safe(p.name)+'">'+
+ '<rect width="640" height="640" fill="#f4f4f0"/>'+(interior?B.inkSVG(p.inside):'<g transform="translate(320 390) scale(3.6)">'+B.cityObject(p,0,0)+'</g>')+
+ '</svg>','<span class="kicker">MY PLACE</span><h1>'+safe(p.name)+'</h1><p>'+(interior?'Your saved interior.':'Your actual city artwork. Create an interior to make this a place to live.')+'</p><button class="cta" id="life-place-edit">'+(validProject(p.project)&&canOpenStudio()?'Open original Studio drawing':'Open creation')+'</button><button id="life-place-interior">Design interior</button><button id="life-place-back">Back to Artist Life</button>');
+ cutLegacyImages(app);
+ $('life-place-edit').onclick=()=>lifeStudio(id);
+ $('life-place-interior').onclick=()=>{selectPlot(id);openInterior()};
+ $('life-place-back').onclick=renderArtistLife;
+}
+async function renderLifeExhibition(){
+ if(!artistProfile(localStorage).adult){renderArtistLife();return}
+ screen='life-exhibition';
+ const prior=readExhibition(localStorage);
+ frame('<section class="life-gallery" id="life-gallery" aria-label="My private gallery"><h2 id="life-gallery-title">'+safe(prior.title)+'</h2><p id="life-gallery-status" role="status">Reading your local artwork…</p><div id="life-wall" class="life-wall"></div></section>',
+ '<span class="kicker">PRIVATE EXHIBITION</span><h1>Curate your art.</h1><p>Choose up to six of your Studio drawings. Your exhibition stays on this device.</p><label for="life-ex-title">Exhibition name</label><input id="life-ex-title" maxlength="64" value="'+safe(prior.title)+'"><div id="life-ex-choices" class="life-choices"></div><button class="cta" id="life-ex-save" disabled>Save my exhibition</button><p id="life-ex-feedback" role="status"></p><button id="life-ex-back">Back to Artist Life</button>');
+ $('life-ex-back').onclick=renderArtistLife;
+ const root=$('life-gallery'),status=$('life-gallery-status'),wall=$('life-wall'),choices=$('life-ex-choices'),save=$('life-ex-save'),feedback=$('life-ex-feedback'),title=$('life-ex-title');
+ const alive=()=>root.isConnected&&screen==='life-exhibition'&&artistProfile(localStorage).adult;
+ const rows=await exhibitionDrawings(localStorage,globalThis.indexedDB,prior.ids);
+ if(!alive())return;
+ const available=new Map(),chosen=new Set(prior.ids);
+ let snapshot=prior;
+ const renderWall=()=>{wall.replaceChildren();for(const id of chosen){const r=available.get(id);if(!r)continue;const card=document.createElement('figure');if(r.src){const image=document.createElement('img');image.src=r.src;image.alt='';card.append(image)}else{const blank=document.createElement('div');blank.className='life-preview-missing';blank.textContent='Preview unavailable';card.append(blank)}const caption=document.createElement('figcaption');caption.textContent=r.title;card.append(caption);wall.append(card)}$('life-gallery-title').textContent=title.value.trim()||'My exhibition';status.textContent=chosen.size+' / 6 artworks selected';save.disabled=!snapshot.ok||chosen.size<1||chosen.size>6||!title.value.trim()||[...chosen].some(id=>!available.has(id));};
+ for(const row of rows){if(!alive())return;const src=await drawingPreview(row.raw);if(!alive())return;available.set(row.id,{...row,src});}
+ for(const id of [...chosen])if(!available.has(id))chosen.delete(id);
+ for(const row of available.values()){const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');input.type='checkbox';input.checked=chosen.has(row.id);name.textContent=row.title;label.append(input,name);choices.append(label);input.onchange=()=>{if(input.checked&&chosen.size===6){input.checked=false;feedback.textContent='Choose at most six artworks.';return}if(input.checked)chosen.add(row.id);else chosen.delete(row.id);feedback.textContent='';renderWall()}}
+ title.oninput=renderWall;save.onclick=()=>{if(!alive())return;if(saveExhibition(localStorage,snapshot,title.value,[...chosen],available)){snapshot=readExhibition(localStorage);feedback.textContent='Your private exhibition is saved.'}else feedback.textContent='Could not save. Your previous exhibition is unchanged.';renderWall()};
+ renderWall();
+ if(!rows.length){status.textContent='No saved Studio drawings yet. Create and save one in Studio.';const b=document.createElement('button');b.textContent='Open Studio';b.onclick=()=>location.assign('../studio/');choices.append(b)}
+ if(!prior.ok)feedback.textContent='The previous exhibition could not be read. It has not been overwritten.';
 }
 function renderExpansion(remembered=null,focusDistrict=false){
  stopWelcome?.();stopWelcome=null;
