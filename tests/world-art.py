@@ -12,11 +12,19 @@ async def common(p):
  assert await p.evaluate("document.querySelectorAll('svg filter,svg image,svg foreignObject,img').length")==0
  assert await p.evaluate("document.documentElement.scrollWidth<=innerWidth")
  assert await p.evaluate("localStorage.length+sessionStorage.length")==0
+PROBE='<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'none\'"><title>probe</title></head><body><p>probe</p></body></html>'
+async def harness_noise(b):
+ # Same CSP, no styles at all: any console error here comes from the browser/harness, not our page.
+ c=await b.new_context(); p=await c.new_page(); errs=[]
+ p.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
+ await p.route('**/__csp_probe.html',lambda r:r.fulfill(status=200,content_type='text/html',body=PROBE))
+ await p.goto(BASE+'__csp_probe.html'); await p.wait_for_timeout(300); await c.close(); return set(errs)
 async def verify(b,name):
- timings={}
+ timings={}; noise=await harness_noise(b)
+ if noise: print(name+' harness-only console noise (ignored):',sorted(noise),flush=True)
  for w,h in WIDTHS:
   c=await b.new_context(viewport={'width':w,'height':h}); p=await c.new_page(); errs=[]
-  p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
+  p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m:errs.append(m.text) if m.type=='error' and m.text not in noise else None)
   await p.goto(BASE+'world-preview.html')
   await expect(p.locator('#city [data-district]')).to_have_count(2)
   await expect(p.locator('#city [data-plot-id]')).to_have_count(12)
