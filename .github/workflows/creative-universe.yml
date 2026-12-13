@@ -1,9 +1,9 @@
 name: Creative Universe verification
 on:
   push:
-    branches: [chatgpt-creative-universe-home]
+    branches: [chatgpt-creative-universe-home, chatgpt-living-creative-universe]
   pull_request:
-    paths: ['index.html','tests/creative-universe.py','tests/world-entry-v18.py','.github/workflows/creative-universe.yml']
+    paths: ['index.html','tests/creative-universe.py','tests/world-entry-v18.py','living-universe.mjs','tests/living-universe.py','.github/workflows/creative-universe.yml']
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,7 @@ jobs:
           exit 1
       - run: python tests/creative-universe.py
       - run: python tests/world-entry-v18.py
+      - run: python tests/living-universe.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
