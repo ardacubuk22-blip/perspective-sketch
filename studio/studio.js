@@ -1,9 +1,10 @@
-import {TRANSFER,validPlot,imageOK} from '../world/studio-bridge.mjs';
+import {TRANSFER,validPlot,validProject,imageOK,studioAvailable} from '../world/studio-bridge.mjs';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
 import {openLibrary,record} from './studio-library.mjs';
-import { guideLines } from './studio-geometry.mjs';
+import { guideLines, constrainLine } from './studio-geometry.mjs';
+import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
@@ -28,12 +29,32 @@ function screenPage() {
 }
 // Older automated tests use the classic page; ?test&page=auto opts into screen-fitted pages.
 const QS = new URLSearchParams(location.search);
+const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
+const inCity=validPlot(cityPlot),cityProject=QS.get('cityProject'),cityUpdate=QS.get('update')==='1';
+const cityAccess=inCity&&studioAvailable(localStorage);
 const SESSION_PROJECT='psst-library-active-v1';
 let libraryPromise=null,activeRecord=null,bootRecord=null,bootFailed=false,libraryBusy=false,pendingLibrarySave=Promise.resolve();
 function library(){return libraryPromise||(libraryPromise=openLibrary().catch(e=>{libraryPromise=null;throw e;}));}
 let sessionId=null;
-try{sessionId=sessionStorage.getItem(SESSION_PROJECT);}catch{}
-if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
+if(inCity){
+ // A city launch never opens the last unrelated drawing or touches the standalone session.
+ try{
+  if(!cityAccess)throw Error('city-studio-unavailable');
+  const lib=await library();
+  if(cityProject!==null){
+   if(!validProject(cityProject))throw Error('invalid-project');
+   bootRecord=await lib.read(cityProject);
+   if(!bootRecord)throw Error('missing-project');
+  }else{
+   const id='p-'+crypto.randomUUID(),engine=createLayerStudio({...screenPage(),largeProject:true});
+   [bootRecord]=await lib.create([record(id,'City drawing · plot '+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
+   QS.set('cityProject',id);history.replaceState(null,'','?'+QS.toString());
+  }
+ }catch{bootFailed=true;}
+}else{
+ try{sessionId=sessionStorage.getItem(SESSION_PROJECT);}catch{}
+ if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
+}
 function recordSize(r){try{const p=JSON.parse(r.raw);if([p.width,p.height].every(v=>Number.isFinite(v)&&v>0&&v<=8192))return {width:p.width,height:p.height};}catch{}return null;}
 let PAGE = (bootRecord&&recordSize(bootRecord)) || savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
 const PREFS_KEY = 'psst-ui-v1';
@@ -56,8 +77,9 @@ const PALETTES = [
   ['Architect markers', [['#3F4448', 'Cool grey 90'], ['#6B7176', 'Cool grey 70'], ['#9CA1A5', 'Cool grey 40'], ['#C9CCCE', 'Cool grey 20'], ['#8D8479', 'Warm grey 60'], ['#BDB4A8', 'Warm grey 30']]],
   ['Earth and sky', [['#C99A3B', 'Yellow ochre'], ['#A0522D', 'Burnt sienna'], ['#6B4A2E', 'Burnt umber'], ['#4E6B3A', 'Sap green'], ['#2F6F8F', 'Cerulean'], ['#2C3E87', 'Ultramarine'], ['#9E2B3A', 'Alizarin'], ['#D9C8A9', 'Stone']]],
 ];
-const TOOL_NAMES = { pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
+const TOOL_NAMES = { sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
 const HINTS = {
+  sketch: 'Sketch Ruler: drag a straight graphite line with soft ends. Turn on Assist to follow perspective.',
   pencil: 'Pencil: graphite on paper. Press lighter for a finer line.',
   pen: 'Technical pen: even line weight for clean linework.',
   line: 'Line: drag from start to end. Assist bends it toward the vanishing point.',
@@ -67,11 +89,11 @@ const HINTS = {
 // ---------- preferences (tool settings, not artwork) ----------
 const IDENTITY = [[0, 0], [1, 1]];
 const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false }, readPrefs());
+const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
-  if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH }; for (const k in DEFAULT_WIDTH) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= 60) out.size[k] = p.size[k]; }
+  if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH, sketch: 7 }; for (const k in out.size) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= 60) out.size[k] = p.size[k]; }
   if (hex(p.color)) out.color = p.color.toUpperCase();
   if (Array.isArray(p.recent)) out.recent = p.recent.filter(hex).slice(0, 8);
   if (Number.isFinite(p.stab) && p.stab >= 0 && p.stab <= 100) out.stab = p.stab;
@@ -87,7 +109,8 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 // ---------- view ----------
 // One invertible document -> CSS-pixel affine V (uniform zoom, rotation, translation). Device pixels only at render.
 // View changes never touch the document, saved strokes, vanishing points or export.
-const ui = { edit: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
+const ui = { sketch: false, edit: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
+const selectedTool = () => ui.sketch ? 'sketch' : studio.tool();
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
 let proj = studio.snapshot().project;
 let drag = null, liveQueued = false, saveTimer = 0, idleTimer = 0;
@@ -182,7 +205,7 @@ function drawSel() {
   c.save(); clipPage(c); c.drawImage(selCache, 0, 0);
   const a = livePreview();
   if (a) paintStroke(c, a, X);       // eraser preview erases only this layer's copy
-  if (shapeDraft) for (const e of shapeDraft.edges) paintStroke(c, { tool: 'pen', points: e, style: shapeDraft.style }, X);
+  if (shapeDraft) for (const e of shapeDraft.edges) paintStroke(c, { tool: shapeDraft.tool ?? 'pen', points: e, style: shapeDraft.style }, X);
   c.restore();
   if (shapeDraft && !shapeDraft.ok) { c.save(); c.setLineDash([6 * dpr, 5 * dpr]); c.strokeStyle = '#B3261E'; c.lineWidth = 1.5 * dpr; for (const e of shapeDraft.edges) { c.beginPath(); e.forEach((p, i) => { const q = apply(X, p.x, p.y); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); c.stroke(); } c.restore(); }
   if (a && a.tool === 'line' && a.assisted) {
@@ -296,7 +319,7 @@ const queueLive = () => { if (!liveQueued) { liveQueued = true; requestAnimation
 
 // ---------- UI sync ----------
 function syncUI() {
-  const tool = studio.tool();
+  const tool = selectedTool();
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!ui.edit && b.dataset.tool === tool));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
@@ -458,7 +481,11 @@ view.addEventListener('pointerdown', (e) => {
   const p = toDoc(e); if (!onPage(p)) return;
   const l = selected();
   if (!l.visible || l.locked) { hint(l.locked ? 'This layer is locked. Unlock it in Layers to draw.' : 'This layer is hidden. Show it in Layers to draw.'); return; }
-  const tool = studio.tool();
+  const tool = selectedTool();
+  if(tool === 'sketch'){
+    drag = { id:e.pointerId, kind:'shape', sketch:true, start:p, artPressure:rawPressure(e,.5), pointerType:e.pointerType, layerId:studio.selectedId(), geometryRevision:studio.geometryRevision(), family:null, style:{width:prefs.size.sketch,color:prefs.color} };
+    capture(e); updateShape(p); return;
+  }
   if (tool === 'line' && (prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist))) {
     drag = { id: e.pointerId, kind: 'shape', start: p, pointerType: e.pointerType }; capture(e);
     updateShape(p); return;
@@ -482,7 +509,10 @@ view.addEventListener('pointermove', (e) => {
   }
   if (gesture || !drag || e.pointerId !== drag.id) return;
   if (drag.kind === 'vp') { if (studio.setVP(drag.index, toDoc(e))) { proj = studio.snapshot().project; renderGuides(); } return; }
-  if (drag.kind === 'shape') { updateShape(toDoc(e)); return; }
+  if (drag.kind === 'shape') {
+    if(drag.sketch&&e.pointerType==='pen')drag.artPressure += .25*(rawPressure(e,drag.artPressure)-drag.artPressure);
+    updateShape(toDoc(e)); return;
+  }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   const minD = 1.25 / zoomOf(V);                       // document units for ~1.25 CSS px on screen
   for (const ev of (evs.length ? evs : [e])) {
@@ -518,7 +548,9 @@ function finish(e) {
   if (touchUp(e, false)) return;
   if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) { endGesture(); return; }
   if (!drag || e.pointerId !== drag.id) return;
-  const d = drag; drag = null;
+  const d = drag;
+  if(d.sketch)updateShape(toDoc(e));
+  drag = null;
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
   if (d.kind === 'shape') { commitShapeDraft(); return; }
   const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: rawPressure(e, d.lastPressure) }, { timeMs: e.timeStamp });
@@ -605,7 +637,16 @@ function shapeEdges(a, b) {
   return null;
 }
 function updateShape(p) {
-  const a = drag.start, edges = shapeEdges(a, p) || [];
+  const a = drag.start;
+  if(drag.sketch){
+    const result = constrainLine(proj.geometry,a,clampPage(p),{assist:proj.assist,lockedFamily:drag.family});
+    if(Math.hypot(p.x-a.x,p.y-a.y)*zoomOf(V)>=10)drag.family=result.family;
+    const end = clampPage(result.end);
+    const pts = Math.hypot(end.x-a.x,end.y-a.y)*zoomOf(V)>=2 ? graphiteSegment(a,end,drag.artPressure) : [];
+    shapeDraft={edges:pts.length?[pts]:[],ok:true,tool:'pencil',style:drag.style,layerId:drag.layerId,geometryRevision:drag.geometryRevision};
+    queueLive(); return;
+  }
+  const edges = shapeEdges(a, p) || [];
   const ok = edges.length > 0 && edges.every((e) => e.every(onPage));
   shapeDraft = { edges, ok, style: { width: prefs.size.line, color: prefs.color } };
   const m = measureLine(a, p);
@@ -617,6 +658,11 @@ function commitShapeDraft() {
   const d = shapeDraft; shapeDraft = null;
   if (!d || !d.edges.length) { drawSel(); return; }
   if (!d.ok) { drawSel(); hint('Nothing drawn: the shape went off the page.'); return; }
+  if(d.tool === 'pencil'){
+    const r=studio.commitShape({kind:'ruler',tool:'pencil',layerId:d.layerId,edges:d.edges,style:d.style,geometryRevision:d.geometryRevision});
+    if(r.ok){changed();hint(HINTS.sketch);}else{drawSel();hint('Sketch line not added ('+r.reason+').');}
+    return;
+  }
   const kind = { line: 'ruler', rect: 'rectangle', ellipse: 'ellipse', circle: 'circle', box: 'cuboid' }[prefs.shape];
   const r = studio.commitShape({ kind, layerId: studio.selectedId(), edges: d.edges, style: d.style, geometryRevision: studio.geometryRevision(), tool: 'pen' });
   if (!r.ok) { drawSel(); hint(r.reason === 'size-limit' ? 'This drawing is full for the preview. Export a PNG to keep it, then continue on a new drawing.' : 'Shape not drawn (' + r.reason + ').'); return; }
@@ -749,7 +795,7 @@ function renderColorPanel() {
 
 // ---------- brush ----------
 function renderBrushPanel() {
-  const t = studio.tool();
+  const t = selectedTool();
   $('brush-title').textContent = t === 'line' ? 'Ruler and shapes' : TOOL_NAMES[t];
   $('size').value = prefs.size[t]; $('size-out').textContent = prefs.size[t];
   $('stab').value = prefs.stab; $('stab-out').textContent = prefs.stab + '%';
@@ -767,6 +813,7 @@ function renderBrushPanel() {
   for (const b of document.querySelectorAll('[data-curve]')) b.setAttribute('aria-pressed', String(JSON.stringify(CURVES[b.dataset.curve]) === JSON.stringify(prefs.curve)));
   $('brush-note').textContent = {
     pencil: 'Graphite with paper grain. With a stylus, the curve sets how pressure becomes width and darkness. Mouse and finger draw at even pressure.',
+    sketch: 'Straight centreline, graphite grain and soft ends. The Width slider sets the overall line weight.',
     pen: 'Technical pen: one even line weight, like a fineliner. Pressure is ignored on purpose.',
     line: prefs.shape === 'line' ? 'Straight line. Assist follows the perspective; with Assist off, angle snap locks to 15° steps.' : 'Each shape is one undo step. Corners stay sharp.',
     eraser: 'Erases only the selected layer.',
@@ -776,13 +823,13 @@ function renderBrushPanel() {
 function drawBrushPreview() {
   const c = $('brush-preview'), r = c.getBoundingClientRect(), d = dpr; if (!r.width) return;
   c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
-  const g = c.getContext('2d'), t = studio.tool();
+  const g = c.getContext('2d'), t = selectedTool();
   g.fillStyle = PAPER; g.fillRect(0, 0, c.width, c.height);
   // Preview at the true on-page scale, so the size you see is the size you draw. Pencil shows a stylus pressure ramp.
   const s = X.s, w = c.width / s, h = c.height / s, pts = [];
   for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push({ x: w * (.06 + .88 * u), y: h * (.5 + .3 * Math.sin(u * Math.PI * 2)), pressure: t === 'pencil' ? mapPressure(Math.sin(u * Math.PI), prefs.curve) : .5 }); }
   if (t === 'eraser') { g.fillStyle = 'rgba(46,50,56,.16)'; g.fillRect(0, 0, c.width, c.height); }
-  const st = { tool: t === 'eraser' ? 'pen' : t, points: t === 'line' ? [pts[0], pts.at(-1)] : pts, style: { width: prefs.size[t], color: t === 'eraser' ? PAPER : prefs.color } };
+  const st = { tool: t === 'eraser' ? 'pen' : t === 'sketch' ? 'pencil' : t, points: t === 'sketch' ? graphiteSegment(pts[0],pts.at(-1),.5) : t === 'line' ? [pts[0], pts.at(-1)] : pts, style: { width: prefs.size[t], color: t === 'eraser' ? PAPER : prefs.color } };
   paintStroke(g, st, affine(s, 0, 0, X.minW));
 }
 // Pressure curve: endpoints pinned, one draggable middle point; presets; keyboard arrows move the point.
@@ -819,7 +866,7 @@ $('snap-angle').onclick = () => { prefs.snapAngle = !prefs.snapAngle; writePrefs
 $('finger-draw').onclick = () => { prefs.fingerDraw = !prefs.fingerDraw; prefs.penPolicySet = true; writePrefs(); renderBrushPanel(); hint(prefs.fingerDraw ? 'Finger draws. Two fingers move the page.' : 'Finger moves the page. Draw with the pen.'); };
 $('depth').oninput = (e) => { prefs.boxDepth = +e.target.value; $('depth-out').textContent = e.target.value + '%'; };
 $('depth').onchange = writePrefs;
-$('size').oninput = (e) => { const t = studio.tool(); prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
+$('size').oninput = (e) => { const t = selectedTool(); prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
 $('size').onchange = writePrefs;
 $('stab').oninput = (e) => { prefs.stab = +e.target.value; $('stab-out').textContent = e.target.value + '%'; applyStyle(); };
 $('stab').onchange = writePrefs;
@@ -829,11 +876,11 @@ function setEdit(on) {
   if (drag) cancelDrag();
   if (on && !ui.edit) ui.savedView = { V: { ...V }, user: ui.userView };
   if (!on && ui.edit && ui.savedView) { V = ui.savedView.V; ui.userView = ui.savedView.user; ui.savedView = null; }
-  ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[studio.tool()]); }
+  ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[selectedTool()]); }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
   if (drag) return; if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
-  studio.setTool(b.dataset.tool); syncUI(); hint(HINTS[b.dataset.tool]);
+  ui.sketch=b.dataset.tool==='sketch'; studio.setTool(ui.sketch?'pencil':b.dataset.tool); syncUI(); hint(HINTS[b.dataset.tool]);
 });
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
   if (drag) return;
@@ -873,33 +920,35 @@ async function exportPNG(scale) {
     download(blob, `perspective-sketch-${out.width}x${out.height}.png`); hint(`Exported ${out.width} × ${out.height} PNG.`);
   } catch { hint('Export failed (the device may be low on memory). Your drawing is safe; try the smaller size.'); }
 }
-const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
-if(validPlot(cityPlot)){
+if(inCity){
  $('city-transfer-row').hidden=false;
+ document.documentElement.classList.add('city-context');
+ const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent='Send to plot '+(cityPlot%6+1);
  let leavingCity=false;
  async function leaveCity(send){
   if(leavingCity)return;
-  leavingCity=true;$('city-send').disabled=$('city-return').disabled=true;
+  leavingCity=true;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=true;
   try{
    const snap=studio.snapshot(),p=snap.project,raw=JSON.stringify(p);
-   if(snap.active||ui.storageBlocked||libraryBusy)throw Error('finish-and-save');
+   if(!send&&(!activeRecord||ui.storageBlocked)){location.href='../world/?studioPlot='+cityPlot;return;}
+   if(snap.active||ui.storageBlocked||libraryBusy||!activeRecord||!studioAvailable(localStorage))throw Error('finish-and-save');
    if(send&&!p.layers.some(l=>l.visible!==false&&l.strokes.length)){hint('Draw something before sending it to the city.');return;}
    clearTimeout(saveTimer);
-   if(activeRecord){await pendingLibrarySave.catch(()=>{});if(activeRecord.raw!==raw)await queueLibrarySave(raw);}
-   else {const result=studio.save(localStorage);if(!result.ok)throw Error('not-saved');}
+   await pendingLibrarySave.catch(()=>{});
+   if(activeRecord.raw!==raw)await queueLibrarySave(rawProject());
    if(JSON.stringify(studio.snapshot().project)!==raw)throw Error('drawing-changed');
    if(send){
     const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE),c=document.createElement('canvas');c.width=out.width;c.height=out.height;
     const ctx=c.getContext('2d');ctx.fillStyle='#f4f4f0';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(out,0,0);
     let image=c.toDataURL('image/jpeg',.78);if(!imageOK(image))image=c.toDataURL('image/jpeg',.5);c.width=c.height=1;
     if(!imageOK(image))throw Error('preview-size');
-    sessionStorage.setItem(TRANSFER,JSON.stringify({version:1,plot:cityPlot,image}));
+    sessionStorage.setItem(TRANSFER,JSON.stringify({version:2,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
    }else sessionStorage.removeItem(TRANSFER);
    location.href='../world/?studioPlot='+cityPlot;
   }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
-  finally{leavingCity=false;$('city-send').disabled=$('city-return').disabled=false;}
+  finally{leavingCity=false;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=false;}
  }
- $('city-return').onclick=()=>leaveCity(false);$('city-send').onclick=()=>leaveCity(true);
+ $('city-return').onclick=()=>leaveCity(false);$('city-send').onclick=shortcut.onclick=()=>leaveCity(true);
 }
 $('export-1').onclick = () => exportPNG(1);
 $('export-2').onclick = () => exportPNG(2);
@@ -908,9 +957,9 @@ $('backup').onclick = () => {
   download(new Blob([JSON.stringify({ app: 'perspective-sketch-studio', ...p })], { type: 'application/json' }), 'perspective-sketch-project.json');
   hint('Project file saved. Open it later from Export.');
 };
-$('restore').onclick = () => $('restore-file').click();
+$('restore').onclick = () => {if(!inCity)$('restore-file').click();};
 $('restore-file').onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const f = e.target.files[0]; e.target.value = ''; if (!f||inCity) return;
   if (f.size > 24001000) { hint('That file is too large to open.'); return; }
   let data; try { data = JSON.parse(await f.text()); delete data.app; } catch { hint('That is not a Studio project file.'); return; }
   const mem = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(data) : null) };
@@ -946,6 +995,7 @@ function decodeRecord(row){
   if(!r.ok)throw Error(r.reason);return {engine,size};
 }
 async function switchLibrary(target,newEngine=null,title='Drawing'){
+  if(inCity)return;
   if(libraryBusy||drag||gesture||touches.size||studio.snapshot().active){hint('Finish your stroke first.');return;}
   // Keep all input frozen during the durable transaction; never replace live art on failure.
   libraryBusy=true;clearTimeout(saveTimer);const root=document.querySelector('.app');if(root)root.inert=true;
@@ -1080,6 +1130,7 @@ window.addEventListener('keydown',e=>{if(libraryBusy){e.preventDefault();e.stopI
 window.addEventListener('beforeunload',e=>{if(activeRecord&&activeRecord.raw!==JSON.stringify(studio.snapshot().project)){e.preventDefault();e.returnValue='';}});
 function labelExports() { $('export-1').textContent = `PNG ${PAGE.width} × ${PAGE.height}`; $('export-2').textContent = `PNG ${PAGE.width * 2} × ${PAGE.height * 2}`; }
 labelExports();
+if(inCity)for(const id of ['new-project','my-projects','restore'])$(id).hidden=true;
 
 // ---------- start ----------
 let loaded;try{
@@ -1087,10 +1138,16 @@ let loaded;try{
   else if(bootFailed){loaded={ok:false,reason:'library-unavailable'};}
   else loaded=studio.load(localStorage);
 }catch{loaded={ok:false,reason:'storage-unavailable'};}
+if(inCity&&!loaded.ok){
+  $('city-send-shortcut').hidden=$('city-send').hidden=true;
+  $('city-back-shortcut').hidden=false;
+  $('city-back-shortcut').onclick=$('city-return').onclick;
+  view.inert=true;
+}
 if (!loaded.ok && loaded.reason !== 'missing') {
   ui.storageBlocked = true;
   $('save').textContent = 'Saved drawing could not be opened. Autosave paused.';
-  hint('Your earlier drawing was not changed. Save a project file to keep new work.');
+  hint(inCity?'The original could not be opened on this device. The city preview is unchanged.':'Your earlier drawing was not changed. Save a project file to keep new work.');
 } else if (loaded.ok) { $('save').textContent = activeRecord ? 'Saved in My drawings' : loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);

@@ -1,6 +1,20 @@
-import assert from 'node:assert/strict';import {fresh,validate,place,move,unlocked,built,mapSVG,add} from '../world/builder.mjs';
+import assert from 'node:assert/strict';import {fresh,validate,place,move,unlocked,built,mapSVG,add,placeInterior,dropped} from '../world/builder.mjs';
 let s=fresh();const ink=[{color:'#263d40',width:7,points:[[10,20],[100,100],[100,20]]}];assert.equal(unlocked(s,0),true);assert.equal(place(s,6,'test',ink),s);assert.equal(place(s,0,'',ink),s);assert.equal(add([], {...ink[0],color:'bad'}).length,0);
 for(let i=0;i<4;i++)s=place(s,i,'My art '+i,ink);assert.equal(built(s,0),4);assert.equal(unlocked(s,1),true);assert.equal(unlocked(s,2),false);
 assert.equal(move(s,0,1),s);assert.equal(move(s,0,7),s);s=move(s,0,5);assert.deepEqual(s.plots[5].ink,ink);assert.equal(s.plots[0],undefined);assert.equal(built(s,0),4);
 assert.deepEqual(validate(JSON.parse(JSON.stringify(s))),s);assert.equal((mapSVG(s,0).match(/data-city-art/g)||[]).length,4);
 s=place(s,6,'<img onerror="x">',ink);assert.ok(!mapSVG(s,1).includes('<img'));assert.equal(Object.keys(validate({version:1,plots:{0:{name:'x',ink:[{...ink[0],points:[[NaN,1],[2,4]]}]}}}).plots).length,0);console.log('City builder native PASS');
+const room=placeInterior(s,5,ink);assert.deepEqual(room.plots[5].inside,ink);assert.deepEqual(room.plots[5].ink,s.plots[5].ink);assert.deepEqual(validate(room),room);
+const updated=place(room,5,'Facade',ink);assert.deepEqual(updated.plots[5].inside,ink);
+const moved=move(updated,5,0);assert.deepEqual(moved.plots[0].inside,ink);assert.equal(moved.plots[5],undefined);
+const broken={version:1,plots:{0:{name:'Broken inside',ink,inside:[{}]}}};assert(dropped(broken,validate(broken)));assert.deepEqual(validate(broken).plots[0].ink,ink);
+const {STUDIES,guide}=await import('../world/workshop.mjs');assert.equal(STUDIES.length,5);assert.equal(guide('blank'),'');assert.equal(guide('constructor'),'');assert.equal(guide('shop').includes('pointer-events="none"'),true);
+
+const tools=await import('../world/workshop-tools.mjs');
+assert.deepEqual(tools.toolPoints('line',[[0,0],[8,20],[12,24]]),[[0,0],[12,24]]);
+assert.deepEqual(tools.toolPoints('rect',[[0,0],[20,30]]),[[0,0],[20,0],[20,30],[0,30],[0,0]]);
+assert(tools.toolPoints('oval',[[0,0],[640,640]]).every(p=>p.every(x=>x>=0&&x<=640)));
+assert.equal(tools.eraseStroke(ink,[[50,50]]).length,0);
+assert.equal(tools.eraseStroke(ink,[[620,620]]),ink);
+const h=tools.newHistory();tools.editHistory(h,[],ink);assert.deepEqual(tools.stepHistory(h,'undo',ink),[]);
+assert.deepEqual(tools.stepHistory(h,'redo',[]),ink);
