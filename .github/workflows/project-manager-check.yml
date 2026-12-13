@@ -1,7 +1,7 @@
 name: Project manager verification
 on:
   push:
-    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1, chatgpt-studio-canvas-fit-20261214, chatgpt-studio-viewport-20261214, chatgpt-studio-integrated-v1]
+    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1, chatgpt-studio-canvas-fit-20261214, chatgpt-studio-viewport-20261214, chatgpt-studio-integrated-v1, chatgpt-studio-export-label-fix]
 permissions:
   contents: read
 jobs:
