@@ -25,3 +25,24 @@ export function facadeWindows(q,columns,rows,inset=.18){
  }
  return out;
 }
+
+// Each preset is one planar silhouette per cell. Baluster is not a complete 3D railing.
+const presets=Object.freeze({
+ window:[[0,0],[1,0],[1,1],[0,1]],
+ door:[[.08,1],[.08,.24],[.13,.12],[.27,.035],[.5,0],[.73,.035],[.87,.12],[.92,.24],[.92,1]],
+ column:[[.12,0],[.88,0],[.72,.14],[.66,.84],[.96,1],[.04,1],[.34,.84],[.28,.14]],
+ tile:[[0,0],[1,0],[1,1],[0,1]],
+ baluster:[[.14,0],[.86,0],[.74,.16],[.61,.28],[.72,.45],[.68,.66],[.59,.8],[.87,1],[.13,1],[.41,.8],[.32,.66],[.28,.45],[.39,.28],[.26,.16]]
+});
+export const REPEAT_PRESETS=Object.freeze(Object.keys(presets));
+export function facadeRepeat(q,columns,rows,inset=.18,preset='window'){
+ if(!REPEAT_PRESETS.includes(preset))return null;
+ if(preset==='window')return facadeWindows(q,columns,rows,inset);
+ if(!Number.isInteger(columns)||!Number.isInteger(rows)||columns<1||rows<1||columns>16||rows>16||columns*rows>256||!Number.isFinite(inset)||inset<.05||inset>.45)return null;
+ const map=facadeMap(q);if(!map)return null;
+ const shape=presets[preset],span=1-2*inset,out=[];
+ for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+  out.push(shape.map(([x,y])=>map((i+inset+x*span)/columns,(j+inset+y*span)/rows)));
+ }
+ return out;
+}

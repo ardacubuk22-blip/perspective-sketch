@@ -228,7 +228,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       </div>
       <div class="row"><button class="bordered" id="finger-draw">Draw with finger</button></div>
       <p class="muted" id="brush-note"></p>
-      <fieldset style="border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:8px;min-width:0"><legend>Perspective Repeat</legend><div class="field"><label for="repeat-columns">Columns</label><input id="repeat-columns" type="number" min="1" max="16" value="6"><span></span></div><div class="field"><label for="repeat-rows">Rows</label><input id="repeat-rows" type="number" min="1" max="16" value="8"><span></span></div><div class="field"><label for="repeat-gap">Inset %</label><input id="repeat-gap" type="number" min="5" max="45" value="18"><span></span></div><button class="bordered" id="repeat-start" type="button">Select facade</button><p class="muted">Tap four corners in order, starting at top left. Preview and repeat windows with the selected color.</p></fieldset>
+      <fieldset style="border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:8px;min-width:0"><legend>Perspective Repeat</legend><div class="field"><label for="repeat-preset">Pattern</label><select id="repeat-preset" style="min-width:0;width:100%;min-height:44px;font:inherit"><option value="window">Windows</option><option value="door">Arched doors</option><option value="column">Columns</option><option value="tile">Tiles</option><option value="baluster">Railing balusters</option></select><span></span></div><div class="field"><label for="repeat-columns">Columns</label><input id="repeat-columns" type="number" min="1" max="16" value="6"><span></span></div><div class="field"><label for="repeat-rows">Rows</label><input id="repeat-rows" type="number" min="1" max="16" value="8"><span></span></div><div class="field"><label for="repeat-gap">Inset %</label><input id="repeat-gap" type="number" min="5" max="45" value="18"><span></span></div><button class="bordered" id="repeat-start" type="button">Select facade</button><p class="muted">Tap four corners in order, starting at top left. Preview and repeat the selected pattern in perspective.</p></fieldset>
     </section>
 
     <section class="sheet" id="sheet-persp" hidden aria-label="Perspective and guides">
@@ -293,7 +293,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=repeat-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=repeat-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>

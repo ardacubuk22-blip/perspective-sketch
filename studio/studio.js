@@ -1,7 +1,7 @@
 import {croppedPNG} from '../world/city-object.mjs';
 import {AREA_KEY,areaStorage} from './studio-area-storage.mjs';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
-import {facadeWindows} from './studio-perspective-repeat.mjs';
+import {facadeRepeat} from './studio-perspective-repeat.mjs?v=repeat-2';
 import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
@@ -119,7 +119,7 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 const ui = { sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
 const selectedTool = () => ui.area?'area':ui.sketch?'sketch':studio.tool();
 let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false;
-function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeWindows(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
+function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeRepeat(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100,$('repeat-preset').value);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
 let proj = studio.snapshot().project;
 let drag = null, liveQueued = false, saveTimer = 0, idleTimer = 0;
@@ -667,7 +667,7 @@ function addAreaPoint(p){
  if(areaPoints.length>=AREA_LIMIT){hint('64 corners maximum. Fill or remove the last corner.');return;}
  if(areaPoints.some(q=>Math.hypot(p.x-q.x,p.y-q.y)*zoomOf(V)<.5))return;
  areaLayer=studio.selectedId();areaPoints.push({x:p.x,y:p.y});syncArea();queueLive();
- if(repeatMode){hint(areaPoints.length<4?'Select the next facade corner ('+areaPoints.length+'/4).':$('area-apply').disabled?'Use a larger convex face or fewer windows.':'Preview ready. Tap Repeat.');}
+ if(repeatMode){hint(areaPoints.length<4?'Select the next facade corner ('+areaPoints.length+'/4).':$('area-apply').disabled?'Use a larger convex face or fewer objects.':'Preview ready. Tap Repeat.');}
  else if(areaPoints.length>2&&$('area-apply').disabled)hint('Use at least three corners without crossing the boundary.');
  else hint(HINTS.area);
 }
@@ -676,11 +676,12 @@ function commitArea(){
  const windows=repeatMode?repeatPolygons():null;
  const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:{width:1,color:prefs.color}});
  if(!res.ok){hint((repeatMode?'Repeat':'Fill')+' not added · '+res.reason);return;}
- clearArea();changed();hint(repeatMode?windows.length+' windows added. One undo removes the array.':'Area filled. One undo removes the color.');
+ clearArea();changed();hint(repeatMode?windows.length+' objects added. One undo removes the array.':'Area filled. One undo removes the color.');
 }
 $('area-apply').onclick=commitArea;
+$('repeat-preset').addEventListener('change',()=>{const presets={window:[6,8,18],door:[3,1,8],column:[5,1,8],tile:[8,8,5],baluster:[8,1,5]};const p=presets[$('repeat-preset').value];if(!p)return;['repeat-columns','repeat-rows','repeat-gap'].forEach((id,i)=>$(id).value=p[i]);syncArea();queueLive();});
 $('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
-for(const id of ['repeat-columns','repeat-rows','repeat-gap'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
+for(const id of ['repeat-columns','repeat-rows','repeat-gap','repeat-preset'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
 $('area-cancel').onclick=clearArea;
 $('area-back').onclick=()=>{areaPoints.pop();if(!areaPoints.length)areaLayer=null;syncArea();queueLive();};
 let shapeDraft = null;
