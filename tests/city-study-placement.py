@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import json
 BASE="http://127.0.0.1:8765/world/"
 with sync_playwright() as p:
@@ -21,7 +21,8 @@ with sync_playwright() as p:
    page.locator("[data-plot-model='1']").wait_for()
    assert page.locator("#city-model-plot").inner_text()=="View 3D model"
    page.locator("#city-model-plot").click()
-   assert "18 m" in page.locator("#arch-status").inner_text()
+   page.wait_for_url("**/perspective-city/?plot=1&model=1")
+   expect(page.locator("#arch-status")).to_contain_text("18 m",timeout=10000)
    assert page.locator("#frog").get_attribute("aria-pressed")=="true"
    page.locator("#street").click()
    assert "My model" in page.locator("#status").inner_text()
