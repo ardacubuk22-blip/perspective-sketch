@@ -67,8 +67,8 @@ async def run(browser):
  # Receding checkerboard with a separate far threshold.
  rows=[1,.764,.608,.503,.424,.361,.309,.266,.23,.199,.172,.148,.126,.107,.089,.073,.059,.047,end]
  coal=[];slate=[];stone=[]
- for i,(t,u) in enumerate(zip(rows,rows[1:])):
-  if u<.17:break
+ tile_rows=rows[:11]+[.135,.103,.074,.047]
+ for i,(t,u) in enumerate(zip(tile_rows,tile_rows[1:])):
   for k in range(4):
    q=[floor(k/4,t),floor((k+1)/4,t),floor((k+1)/4,u),floor(k/4,u)]
    (coal if (i+k)%2==0 and (i*3+k)%5 else slate if (i+k)%2==0 else stone if (i*5+k)%6==0 else []).append(q)
@@ -95,7 +95,7 @@ async def run(browser):
  for r in range(1,11):
   t=rows[r]
   for _ in range(3):
-   x=.5+rng.uniform(-.13,.13);a=floor(x,t);b=floor(x+rng.uniform(-.028,.028),t*.94)
+   x=.5+rng.uniform(-.103,.103);a=floor(x,t);b=floor(x+rng.uniform(-.028,.028),t*.96)
    wash.append([a,b])
  await strokes('pencil','#E0E7DC',35,wash)
  ceiling_glow=[]
@@ -104,6 +104,7 @@ async def run(browser):
    ceiling_glow.append([ceiling(x,t),ceiling(x,t*.82)])
  await strokes('pencil','#FFF6C8',42,ceiling_glow)
  # Doors and frames are drawn as their own, receding wall planes.
+ await strokes('sketch','#A57655',5,[[wall(s,1,.516),wall(s,end,.516)] for s in [0,1]])
  await layer('04 • Doors, framed prints & ceiling lamps')
  doors=[(0,.56,.453,.39),(1,.655,.544,.318),(0,.258,.209,.39),(1,.30,.252,.38)]
  await fills('#574A42',[quad(s,t,u,top,1) for s,t,u,top in doors])
@@ -128,7 +129,7 @@ async def run(browser):
  # Continuous one-point construction lines, then highlight the edges by hand.
  await layer('05 • Architectural ink & highlights')
  await strokes('sketch','#423C36',12,[[A,ray(A,end)],[B,ray(B,end)],[C,ray(C,end)],[D,ray(D,end)]])
- await strokes('sketch','#615847',6,[[wall(s,1,.957),wall(s,end,.957)] for s in [0,1]]+[[wall(s,1,.516),wall(s,end,.516)] for s in [0,1]])
+ await strokes('sketch','#615847',6,[[wall(s,1,.957),wall(s,end,.957)] for s in [0,1]])
  await strokes('sketch','#9D8C71',4,[[ceiling(.28,1),ceiling(.28,end)],[ceiling(.73,1),ceiling(.73,end)]]+[[ceiling(0,t),ceiling(1,t)] for t in [.77,.598,.477,.378,.30,.235,.177,.137,.109,.081]])
  await strokes('pencil','#FEF5DF',9,[[wall(s,1,.012),wall(s,end,.012)] for s in [0,1]]+[[ceiling(0,t),ceiling(1,t)] for t in [.77,.598,.477,.378,.30,.235]])
  await strokes('sketch','#3E3630',8,[[A,B],[B,C],[C,D],[D,A]])
