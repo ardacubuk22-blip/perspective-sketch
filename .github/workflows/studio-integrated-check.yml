@@ -1,0 +1,25 @@
+name: Integrated Studio mixed tools
+on:
+  push:
+    branches: [chatgpt-studio-integrated-v1]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install playwright
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/studio-integrated.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:8765/studio/ >/dev/null && break; sleep 1; done
+          python studio/tests/studio-integrated-tools.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-integrated-preview
+          path: /tmp/studio-integrated-*.png
+          if-no-files-found: warn
