@@ -32,6 +32,7 @@ async def verify(b,name):
   await p.locator('#mentor-toggle').click()
   await expect(p.locator('#mentor-message')).to_contain_text('one line at a time')
   await expect(p.locator('#mentor-toggle')).to_have_attribute('aria-expanded','true')
+  await p.wait_for_timeout(400)
   await p.screenshot(path=f'{OUT}/delara-{name}-{w}-3-note.png')
   await p.locator('#mentor-show').click()
   await expect(p.locator('#mentor-show')).to_have_attribute('aria-pressed','true')
