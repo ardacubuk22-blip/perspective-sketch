@@ -1,7 +1,7 @@
 name: Integrated Studio mixed tools
 on:
   push:
-    branches: [chatgpt-studio-integrated-v1]
+    branches: [chatgpt-studio-integrated-v1, chatgpt-studio-export-label-fix]
 permissions:
   contents: read
 jobs:
