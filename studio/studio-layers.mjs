@@ -104,13 +104,13 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const {kind,layerId,edges,style=core.style(),geometryRevision,tool='pen'}=spec;
   if(activeId!==null)return fail('active-stroke');
   if(blocked)return fail('unreadable-storage');
-  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline','area'].includes(kind)||!(kind==='area'?tool==='fill':['pen','pencil'].includes(tool)))return fail('unsupported-shape');
+  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline','area','facade-array'].includes(kind)||!(['area','facade-array'].includes(kind)?tool==='fill':['pen','pencil'].includes(tool)))return fail('unsupported-shape');
   if(geometryRevision!==geometryRev)return fail('stale-geometry');
   const target=selectedLayer();
   if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
   if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
   if(style!==null&&(!style||!Number.isFinite(style.width)||style.width<.5||style.width>200||typeof style.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(style.color)))return fail('invalid-style');
-  if(kind==='area'&&(!style||edges.length!==1||!validArea(edges[0],width,height)))return fail('invalid-area');
+  if((kind==='area'||kind==='facade-array')&&(!style||(kind==='area'&&edges.length!==1)||!edges.every(p=>validArea(p,width,height))))return fail('invalid-area');
   const base=core.snapshot().project;
   if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
   const strokes=[];let count=0;
@@ -133,7 +133,8 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    if(colors.size!==8)return fail('invalid-cuboid');
   }
   const all=layers.flatMap(l=>l.strokes);
-  if(all.length+strokes.length>MAX_STROKES||all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>MAX_POINTS)return fail('size-limit');
+  if(all.length+strokes.length>MAX_STROKES)return fail(kind==='facade-array'?'stroke-limit':'size-limit');
+  if(all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>MAX_POINTS)return fail(kind==='facade-array'?'point-limit':'size-limit');
   const next=layers.map(l=>l.id===layerId?{...l,strokes:[...l.strokes,...strokes]}:l);
   if(!fitsBudget(next))return fail('size-limit');
   remember();layers=next;return {ok:true,commandId:'shape-'+(++shapeSerial)};
