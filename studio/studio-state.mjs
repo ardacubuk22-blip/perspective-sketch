@@ -1,3 +1,4 @@
+import {validArea} from './studio-area.mjs';
 import {createGeometry,moveVP,constrainLine} from './studio-geometry.mjs';
 export const STORAGE_KEY='psst-project-v1';
 const TOOLS=['pencil','pen','line','eraser'];
@@ -58,7 +59,8 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
    if(g.mode>=4&&(d.geometry.projection!==g.projection||d.geometry.horizon!==g.horizon||d.geometry.center?.x!==g.center.x||d.geometry.center?.y!==g.center.y||d.geometry.radius!==g.radius||d.geometry.width!==width||d.geometry.height!==height))return {ok:false,reason:'invalid-projection'};
    let total=0;
    const clean=[];for(const s of d.strokes){
-    if(!s||!TOOLS.includes(s.tool)||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
+    if(!s||!(TOOLS.includes(s.tool)||s.tool==='fill')||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
+    if(s.tool==='fill'&&(!s.style||s.assisted||s.family!==null||!validArea(s.points,width,height)||s.raw.length!==s.points.length||s.raw.some((p,i)=>p.x!==s.points[i].x||p.y!==s.points[i].y)))return {ok:false,reason:'invalid-area'};
     total+=s.raw.length+s.points.length;if(total>maxPoints)return {ok:false,reason:'size-limit'};
     clean.push({tool:s.tool,raw:s.raw.map(({x,y,pressure})=>({x,y,pressure})),points:s.points.map(({x,y,pressure})=>({x,y,pressure})),assisted:s.assisted,family:s.family,...(s.style?{style:{width:s.style.width,color:s.style.color}}:{})});
    }

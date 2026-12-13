@@ -120,6 +120,14 @@ export function paintStroke(c, st, X) {
   const pts = st.points;
   if (!pts || pts.length < 2) return;
   c.save();
+  if(st.tool === 'fill'){
+    c.fillStyle=st.style.color;c.beginPath();
+    for(const [i,p] of pts.entries()){
+      const x=X.a*p.x+X.c*p.y+X.e,y=X.b*p.x+X.d*p.y+X.f;
+      if(i)c.lineTo(x,y);else c.moveTo(x,y);
+    }
+    c.closePath();c.fill();c.restore();return;
+  }
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (st.tool === 'pencil') { paintPencil(c, st, X); c.restore(); return; }
   if (st.tool === 'eraser') {

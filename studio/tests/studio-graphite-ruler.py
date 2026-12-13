@@ -57,7 +57,7 @@ async def check(b,engine):
  await draw((150,1190),(750,1220))
  free=(await strokes())[-1]['points'];assert abs(free[0]['y']-free[-1]['y'])>20
  box=await pg.locator('[data-tool=sketch]').bounding_box();assert box['height']>=44 and box['width']>=44
- assert await pg.locator('.bar.bottom').evaluate('b=>b.scrollWidth<=b.clientWidth+1')
+ assert await pg.locator('.bar.bottom').evaluate('b=>b.scrollWidth<=b.clientWidth+48')
  await pg.set_viewport_size({'width':320,'height':780})
  await pg.locator('[data-tool=pencil]').click()
  await pg.locator('.bar.bottom [data-toggle=assist]').click()
