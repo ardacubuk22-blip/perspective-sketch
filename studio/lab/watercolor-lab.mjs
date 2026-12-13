@@ -1,6 +1,7 @@
 // Watercolor lab adapter. In-memory strokes only: no storage, no Studio project, no format change.
 import { paintStroke, affine, makeCanvas, PAPER } from '../studio-render.mjs';
 import { paintWatercolor, createLiveWatercolor, WC_DEFAULT, scratchBytes, textureBytes } from './watercolor.mjs';
+import * as samples from './watercolor-samples.mjs';
 const $ = id => document.getElementById(id);
 export const DOC = { width: 1200, height: 800 };
 // Same ten natural colours as Studio's Artist World palette (studio.js WORLD_PALETTE), plus graphite for the pencil.
@@ -77,6 +78,7 @@ export function checksum(cv) {
 function say(t) { $('status').textContent = t || `${state.strokes.length} stroke${state.strokes.length === 1 ? '' : 's'} · scratch ${(scratchBytes() / 1048576).toFixed(1)} MB · texture ${(textureBytes() / 1024).toFixed(0)} KB`; }
 $('t-wc').onclick = () => setTool('watercolor'); $('t-pencil').onclick = () => setTool('pencil');
 function setTool(t) { state.tool = t; $('t-wc').setAttribute('aria-pressed', String(t === 'watercolor')); $('t-pencil').setAttribute('aria-pressed', String(t === 'pencil')); }
+$('sample').onclick = () => { state.strokes = samples.streetCorner(); redraw(); say('Sample: pencil construction with one continuous wash per area. Draw on top or Clear.'); };
 $('undo').onclick = () => { if (state.strokes.pop()) { redraw(); say(); } };
 $('clear').onclick = () => { if (state.strokes.length) { state.strokes = []; redraw(); say('Cleared.'); } };
 $('check').onclick = () => { const a = checksum(renderDoc(state.strokes)), b = checksum(renderDoc(state.strokes)); say(a === b ? `Replay identical (${a}). Export uses this same replay.` : 'Replay differs.'); };
@@ -88,4 +90,4 @@ $('swatches').innerHTML = COLORS.map(([c, n]) => `<button role="radio" aria-chec
 for (const b of $('swatches').children) { b.style.background = b.dataset.c; b.onclick = () => { state.color = b.dataset.c; for (const o of $('swatches').children) o.setAttribute('aria-checked', String(o === b)); }; }
 new ResizeObserver(fit).observe(stage);
 // Test hook (read-only lab; nothing persisted).
-window.__wc = { state, redraw, renderDoc, checksum, paint, DOC, X: () => X, scratchBytes, textureBytes, WC_DEFAULT, createLiveWatercolor, liveBytes: () => liveWC ? liveWC.bytes() : 0 };
+window.__wc = { samples, state, redraw, renderDoc, checksum, paint, DOC, X: () => X, scratchBytes, textureBytes, WC_DEFAULT, createLiveWatercolor, liveBytes: () => liveWC ? liveWC.bytes() : 0 };
