@@ -5,6 +5,7 @@ on:
     paths:
       - 'world/perspective-city/**'
       - 'world/index.html'
+      - 'world/world.mjs'
       - 'tests/city-study-*'
       - '.github/workflows/city-study.yml'
 permissions:
@@ -22,6 +23,7 @@ jobs:
           node tests/city-study-frog-facade.mjs
           node tests/city-study-frog-street.mjs
           node --check world/perspective-city/lab.mjs
+          node tests/city-study-local-art.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +36,7 @@ jobs:
       - run: |
           python -m http.server 8765 > /tmp/city-study-server.log 2>&1 &
           python tests/city-study-browser.py
+          python tests/city-study-local-art.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
