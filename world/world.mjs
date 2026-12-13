@@ -116,7 +116,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
   Array.from({length:6},(_,i)=>'<button data-plot-choice="'+(district*6+i)+'">Plot '+(i+1)+'</button>').join('')+'</div></details></nav>'+
   '<div class="city-district-tools" role="group" aria-label="Districts">'+B.DISTRICTS.map((name,i)=>'<button data-district="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===district)+'" '+(B.unlocked(growth,i)?'':'disabled')+'>District '+(i+1)+'</button>').join('')+
   '</div><section class="city-plot-drawer" id="city-plot-drawer" aria-labelledby="city-plot-heading"><h2 id="city-plot-heading">'+B.DISTRICTS[district]+'</h2><p id="city-plot-copy">Pinch or drag to explore. Choose a plot to build.</p>'+
-  '<div id="city-plot-tools" hidden><button id="city-plot-studio" class="cta">Open Studio</button><button id="city-plot-edit">Quick Sketch</button><button id="city-fit-object" hidden>Adjust placement</button><button id="city-import" hidden>Import image</button></div><div id="city-pose" hidden></div></section>';
+  '<div id="city-plot-tools" hidden><button id="city-plot-studio" class="cta">Open Studio</button><button id="city-plot-edit">Quick Sketch</button><button id="city-study-plot" hidden>Study my artwork</button><button id="city-fit-object" hidden>Adjust placement</button><button id="city-import" hidden>Import image</button></div><div id="city-pose" hidden></div></section>';
  const map=app.querySelector('.city-map');map.setAttribute('aria-label','Artist City and available plots');
  const stage=map.parentElement;wireCamera(stage,camera,fitCityScene);cutLegacyImages(map);
  const zoom=amount=>{camera.zoom=Math.max(.8,Math.min(8,camera.zoom*amount));fitCityScene()};
@@ -134,7 +134,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
   $('city-plot-tools').hidden=false;$('city-plot-studio').hidden=!canOpenStudio()||!!(saved&&!saved.project);
   $('city-plot-studio').textContent=saved?.project?'Edit in Studio':'Open Studio';
   $('city-plot-edit').textContent=saved?.image?'View or move artwork':saved?'Edit artwork':'Quick Sketch';
-  $('city-fit-object').hidden=!saved;
+  $('city-fit-object').hidden=!saved;$('city-study-plot').hidden=!saved;
   $('city-import').hidden=!!saved||!canOpenStudio();
  }
  for(const el of app.querySelectorAll('[data-plot],[data-plot-choice]')){
@@ -146,6 +146,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
  $('city-plot-studio').onclick=()=>{if(canOpenStudio()&&allowedPlot(selectedCityPlot)&&(!growth.plots[selectedCityPlot]||growth.plots[selectedCityPlot].project)){editing=selectedCityPlot;draftProject=growth.plots[editing]?.project||null;openStudio();}};
  $('city-zoom-in').onclick=()=>zoom(1.38);$('city-zoom-out').onclick=()=>zoom(1/1.38);
  $('city-fit-object').onclick=()=>adjustObject(selectedCityPlot,map);
+ $('city-study-plot').onclick=()=>{if(allowedPlot(selectedCityPlot)&&growth.plots[selectedCityPlot])location.href='perspective-city/?plot='+selectedCityPlot;};
  $('city-import').onclick=()=>openBuildingImport(selectedCityPlot);
  $('city-fit').onclick=()=>renderExpansion();
  $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null){if(!$('city-pose').hidden)$('pose-cancel').click();else $('city-fit').click();}};
@@ -344,3 +345,5 @@ const returnPlot=new URLSearchParams(location.search).get('studioPlot');if(retur
   renderExpansion(id);
  }}}
 
+
+const studyPlot=new URLSearchParams(location.search).get('studyPlot');if(returnPlot===null&&studyPlot!==null&&/^([0-9]|1[0-7])$/.test(studyPlot)){const id=Number(studyPlot),d=Math.floor(id/6);if(B.unlocked(growth,d)){district=d;renderExpansion(id);}}
