@@ -30,6 +30,36 @@ async def main():
     await page.locator('#street-back').click()
     await page.locator('#city-street').wait_for()
     assert raw==await page.evaluate("localStorage.getItem('ps-city-builder-v2')")
+    await page.locator('#city-street').click()
+    await page.locator('#street-guide').click()
+    assert await page.locator('[data-street-guide]').count()==1
+    await page.locator('#street-frog').click()
+    await page.locator('#street-plot').select_option('1')
+    await page.locator('#street-build').click()
+    assert await page.locator('#study-mode').input_value()=='street-low'
+    assert await page.locator('[data-study-guide="street-low"]').count()==1
+    await page.locator('#build-cancel').click()
+    assert await page.locator('#street-build').count()==1
+    assert raw==await page.evaluate("localStorage.getItem('ps-city-builder-v2')")
+    await page.locator('#street-plot').select_option('1')
+    await page.locator('#street-build').click()
+    await page.locator('#build-name').fill('My street sketch')
+    board=page.locator('#board')
+    await board.scroll_into_view_if_needed()
+    box=await board.bounding_box()
+    await page.mouse.move(box['x']+box['width']*.35,box['y']+box['height']*.35)
+    await page.mouse.down()
+    await page.mouse.move(box['x']+box['width']*.55,box['y']+box['height']*.45,steps=12)
+    await page.mouse.up()
+    await page.locator('#build-place').click()
+    await page.locator('[data-place-on="1"]').click()
+    await page.locator('.street-art').wait_for()
+    assert 'My street sketch' in await page.locator('.street-art').text_content()
+    saved=await page.evaluate("JSON.parse(localStorage.getItem('ps-city-builder-v2'))")
+    assert saved['plots']['0']['name']=='My studio'
+    assert saved['plots']['1']['name']=='My street sketch'
+    assert len(saved['plots']['1']['ink'])==1
+    await page.screenshot(path=f'/tmp/street-loop-{engine.name}-{width}.png')
     await ctx.close()
     print('Street view PASS',engine.name,width)
    await b.close()
