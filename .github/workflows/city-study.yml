@@ -24,6 +24,7 @@ jobs:
           node tests/city-study-frog-street.mjs
           node --check world/perspective-city/lab.mjs
           node tests/city-study-local-art.mjs
+          node tests/city-study-architecture.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -37,6 +38,7 @@ jobs:
           python -m http.server 8765 > /tmp/city-study-server.log 2>&1 &
           python tests/city-study-browser.py
           python tests/city-study-local-art.py
+          python tests/city-study-architecture.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
