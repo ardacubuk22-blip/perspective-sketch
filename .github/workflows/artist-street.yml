@@ -1,0 +1,26 @@
+name: Artist Street verification
+on:
+  push:
+    branches: [chatgpt-artist-street-view]
+  pull_request:
+    paths: ['world/street-view.mjs','world/world.mjs','world/world.css','tests/artist-street-view.py']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/street-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - run: python tests/artist-street-view.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artist-street-browser
+          path: /tmp/street-*.png

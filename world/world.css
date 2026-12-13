@@ -141,3 +141,5 @@ body.map-mode{width:100%;min-width:0;overflow:hidden;overscroll-behavior:none}
 .metro-map[data-close] .metro-labels{display:none}
 .metro-map .city-plot[data-drop-target] .plot-hit{stroke-width:2.5;stroke-dasharray:5 3;fill:#ffe28e25}
 .fitting-object .metro-map .city-plot[data-drop-target] .plot-hit{fill:none}
+
+.street-stage{background:#97a995}.street-controls{position:absolute;z-index:3;bottom:max(34px,calc(env(safe-area-inset-bottom) + 30px));left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 24px));padding:12px 16px;border-radius:16px;background:#203537ee;color:#fff5dc;text-align:center;box-sizing:border-box}.street-controls h2{font-size:17px;color:inherit;margin:0}.street-controls p{font-size:12px;margin:4px 0 8px;color:#e9e5d5}.street-controls>div{display:flex;gap:8px;justify-content:center}.street-controls button{min-height:44px;background:#f2dfae;color:#203537;border:0;padding:8px 16px}.street-controls button:disabled{opacity:.5}@media(max-height:480px){.street-controls{width:300px;padding:6px 12px}.street-controls p{display:none}}
