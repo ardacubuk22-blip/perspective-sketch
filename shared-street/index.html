@@ -59,11 +59,18 @@
  <form id="placement-form">
  <label for="title">Artwork title</label><input id="title" required maxlength="48">
  <div class="pose-fields">
- <label>Size<input aria-label="Size" name="scale" type="range" min="35" max="230" step="1"></label>
- <label>Rotation<input aria-label="Rotation" name="angle" type="range" min="-45" max="45" step="1"></label>
- <label>Horizontal<input aria-label="Horizontal position" name="x" type="range" min="-54" max="54" step="1"></label>
- <label>Vertical<input aria-label="Vertical position" name="y" type="range" min="-25" max="25" step="1"></label>
+ <label><span class="pose-label">Size<output id="pose-scale" for="control-scale"></output></span><input id="control-scale" aria-label="Size" name="scale" type="range" min="35" max="230" step="1"></label>
+ <label><span class="pose-label">Rotation<output id="pose-angle" for="control-angle"></output></span><input id="control-angle" aria-label="Rotation" name="angle" type="range" min="-45" max="45" step="1"></label>
+ <label><span class="pose-label">Horizontal<output id="pose-x" for="control-x"></output></span><input id="control-x" aria-label="Horizontal position" name="x" type="range" min="-54" max="54" step="1"></label>
+ <label><span class="pose-label">Vertical<output id="pose-y" for="control-y"></output></span><input id="control-y" aria-label="Vertical position" name="y" type="range" min="-25" max="25" step="1"></label>
  </div>
+ <details id="advanced-pose"><summary>Advanced shape placement</summary>
+ <p class="pose-help">Optional display adjustments only. Your original drawing stays unchanged.</p>
+ <div class="pose-fields">
+ <label><span class="pose-label">Depth stretch<output id="pose-depth" for="control-depth"></output></span><input id="control-depth" aria-label="Depth stretch" name="depth" type="range" min="55" max="145" step="1"></label>
+ <label><span class="pose-label">Lean<output id="pose-lean" for="control-lean"></output></span><input id="control-lean" aria-label="Lean" name="lean" type="range" min="-32" max="32" step="1"></label>
+ </div></details>
+ <button type="button" id="reset-pose">Reset placement</button>
  <label class="check"><input id="consent" type="checkbox" required> I made this artwork and agree to publish this image with my artist name.</label>
  <p id="placement-status" role="status"></p><button type="submit" id="publish" class="primary">Publish to street</button>
  </form>

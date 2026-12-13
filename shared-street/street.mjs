@@ -160,7 +160,7 @@ function fitReview(id){
 function openReview(id,art){
  if(!canPlace(id)||!cutoutOK(art))return;
  const h=houses.get(id),t=pose(h?.pose);
- review={id,art,pose:t,rev:mine?.plot===id?mine.rev:null};
+ review={id,art,pose:t,initialPose:{...t},rev:mine?.plot===id?mine.rev:null};
  $('placement-form').reset();$('title').value=h?.title||'';
  const lots=Object.fromEntries([...houses].map(([i,v])=>[i,{name:v.title,image:v.art,pose:v.pose}]));
  lots[id]={name:'Your draft',image:art,pose:t};
@@ -170,17 +170,25 @@ function openReview(id,art){
  const svg=$('placement-map').firstElementChild;fitReview(id);
  svg.setAttribute('aria-label','Private preview of your building on plot '+(id+1));
  for(const el of svg.querySelectorAll('[tabindex]'))el.removeAttribute('tabindex');
- const f=$('placement-form');for(const n of ['scale','angle','x','y'])f.elements[n].value=t[n];
+ $('advanced-pose').open=false;syncPoseControls();
  $('placement-status').textContent='Only you can see this preview.';
  $('street-review').showModal();
 }
-$('placement-form').oninput=e=>{
- if(!review||!['scale','angle','x','y'].includes(e.target.name))return;
- review.pose=pose({...review.pose,[e.target.name]:Number(e.target.value)});
- const [x,y]=cityLot(review.id);
+const POSE_FIELDS=['scale','angle','x','y','depth','lean'];
+function syncPoseControls(){
+ if(!review)return;const f=$('placement-form');
+ for(const n of POSE_FIELDS){const v=review.pose[n];f.elements[n].value=v;$('pose-'+n).textContent=v+(['scale','depth'].includes(n)?'%':['angle','lean'].includes(n)?'°':'');}
+}
+function updatePlacement(){
+ if(!review)return;const [x,y]=cityLot(review.id);
  $('placement-map').querySelector('[data-plot="'+review.id+'"] [data-city-art]')?.setAttribute('transform',objectTransform(x,y,review.pose));
- fitReview(review.id);
+ syncPoseControls();fitReview(review.id);
+}
+$('placement-form').oninput=e=>{
+ if(busy||!review||!POSE_FIELDS.includes(e.target.name))return;
+ review.pose=pose({...review.pose,[e.target.name]:Number(e.target.value)});updatePlacement();
 };
+$('reset-pose').onclick=()=>{if(!busy&&review){review.pose=pose(review.initialPose);updatePlacement();}};
 $('close-review').onclick=()=>{if(!busy)$('street-review').close()};
 $('street-review').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
 $('street-review').addEventListener('close',()=>{review=null;$('placement-map').replaceChildren();$('consent').checked=false;});

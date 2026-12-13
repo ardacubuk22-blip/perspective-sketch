@@ -17,7 +17,7 @@ with sync_playwright() as p:
    if name=='ps_street_publish_placement_v1':
     data=r.request.post_data_json
     requests.append(data)
-    published.append(dict(plot=data['p_plot'],title=data['p_title'],artist='Studio Artist',handle='test_studio',art=data['p_art'],pose={'scale':data['p_scale'],'angle':data['p_angle']}))
+    published.append(dict(plot=data['p_plot'],title=data['p_title'],artist='Studio Artist',handle='test_studio',art=data['p_art'],pose={'scale':data['p_scale'],'angle':data['p_angle'],'depth':data['p_depth'],'lean':data['p_lean']}))
     return r.fulfill(json='00000000-0000-0000-0000-000000000059')
    r.abort()
   c.route('https://hwuetonknphmpnnnvjhi.supabase.co/**',relay)
@@ -52,6 +52,19 @@ with sync_playwright() as p:
  f.locator('#city-send-shortcut').click()
  expect(artist.locator('#street-review')).to_be_visible()
  assert not requests
+ assert not artist.locator('#advanced-pose').evaluate('(e)=>e.open')
+ artist.locator('#advanced-pose summary').click()
+ artist.locator('[name=depth]').evaluate("(e)=>{e.value='125';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+ artist.locator('[name=lean]').evaluate("(e)=>{e.value='12';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+ expect(artist.locator('#pose-depth')).to_have_text('125%')
+ assert 'skewX(12)' in artist.locator('#placement-map [data-plot="2"] [data-city-art]').get_attribute('transform')
+ assert not requests
+ artist.locator('#reset-pose').click()
+ expect(artist.locator('#pose-depth')).to_have_text('100%')
+ expect(artist.locator('#pose-lean')).to_have_text('0°')
+ assert not requests
+ artist.locator('[name=depth]').evaluate("(e)=>{e.value='125';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+ artist.locator('[name=lean]').evaluate("(e)=>{e.value='12';e.dispatchEvent(new Event('input',{bubbles:true}))}")
  pose=artist.locator('[name=scale]')
  pose.evaluate("(e)=>{e.value='141';e.dispatchEvent(new Event('input',{bubbles:true}))}")
  artist.locator('[name=angle]').evaluate("(e)=>{e.value='-14';e.dispatchEvent(new Event('input',{bubbles:true}))}")
@@ -64,9 +77,11 @@ with sync_playwright() as p:
  artist.locator('#consent').check();artist.locator('#publish').click()
  expect(artist.locator('#street-status')).to_contain_text('Artwork published')
  assert len(requests)==1 and requests[0]['p_scale']==141 and requests[0]['p_angle']==-14
+ assert requests[0]['p_depth']==125 and requests[0]['p_lean']==12
  assert not ({'project','layers','user_id'} & requests[0].keys())
  guest.reload();expect(guest.locator('[data-plot="2"] image')).to_have_count(1)
  assert 'rotate(-14)' in guest.locator('[data-plot="2"] [data-city-art]').get_attribute('transform')
+ assert 'skewX(12)' in guest.locator('[data-plot="2"] [data-city-art]').get_attribute('transform')
  assert not errs,errs
  b.close()
 print('Studio ink → private preview → reopen saved layers → consent → public placement PASS')
