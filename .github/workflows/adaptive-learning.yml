@@ -1,0 +1,20 @@
+name: Adaptive learning policy verification
+on:
+  push:
+    branches: [chatgpt-adaptive-learning-v1]
+  pull_request:
+    paths:
+      - 'learning/adaptive-engine.mjs'
+      - 'tests/adaptive-learning.mjs'
+      - '.github/workflows/adaptive-learning.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/adaptive-learning.mjs
