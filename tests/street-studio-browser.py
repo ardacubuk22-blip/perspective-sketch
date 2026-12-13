@@ -13,7 +13,7 @@ with sync_playwright() as p:
    if name=='ps_street_map_placement_v1':return r.fulfill(json=published)
    if name=='ps_street_details_v1':return r.fulfill(json={'interiors':interiors,'landscape':[]})
    if name=='ps_street_details_mine_v1':return r.fulfill(json={'interior':{'plot':2,'rev':'room-rev'} if interiors else None,'steward':False,'landscape':[]})
-   if name=='ps_street_mine_v1':return r.fulfill(json={'plot':2,'rev':'00000000-0000-0000-0000-000000000059'} if published else None)
+   if name=='ps_street_mine_v1':return r.fulfill(json={'plot':2,'rev':'00000000-0000-0000-0000-000000000059'}) if published else r.fulfill(status=200,body='null',content_type='application/json')
    if name=='ps_street_set_interior_v1':
     data=r.request.post_data_json;room_requests.append(data);interiors.append(dict(plot=data['p_plot'],title=data['p_title'],art=data['p_art']));return r.fulfill(json='room-rev')
    if name=='ps_street_publish_placement_v1':

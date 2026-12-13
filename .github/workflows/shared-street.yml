@@ -9,6 +9,7 @@ on:
       - 'tests/shared-street*'
       - 'tests/garden-explore.mjs'
       - 'tests/street-studio-browser.py'
+      - 'tests/street-landscape-browser.py'
 permissions:
   contents: read
 jobs:
@@ -36,3 +37,4 @@ jobs:
           for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8765/shared-street/ >/dev/null && break; sleep 1; done
           python tests/garden-explore-browser.py
           python tests/street-studio-browser.py
+          python tests/street-landscape-browser.py

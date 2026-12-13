@@ -3,7 +3,7 @@ import {cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object
 import {bridgeMessage} from './studio-link.mjs';
 import {localBuildingImage,pose,objectTransform} from '../world/city-object.mjs';
 import {streetClient} from './client.mjs?v=street-studio-1';
-import {explore} from './explore.mjs';
+import {explore,streetDecor} from './explore.mjs';
 import {stage} from './stage-config.mjs';
 
 const $=id=>document.getElementById(id),api=streetClient(stage);
@@ -14,6 +14,25 @@ const status=t=>$('street-status').textContent=t;
 const camera=explore($('map'),cityDistrict(0),msg=>$('explore-status').textContent=msg);
 let inside=new Map(),zones={},streetRights=null,detailsReady=false,roomId=null;
 const presets={flowers:['sage','wildflowers','roses'],paving:['stone','brick','gravel']};
+let landscapeDraft=null;
+const canLandscape=()=>detailsReady&&loaded&&api.signed()&&canPublish()&&streetRights?.steward===true;
+function clearLandscapeDraft(){landscapeDraft=null;$('landscape-preview').replaceChildren();$('landscape-review').hidden=true;$('landscape-consent').checked=false;$('publish-landscape').disabled=true;}
+function previewLandscape(k){
+ if(busy||!canLandscape()||!Object.hasOwn(presets,k)||!presets[k].includes($(k).value))return;
+ const target=$(k).value,rev=streetRights.landscape?.find(item=>item.zone===k)?.rev||null;
+ const snapshot={...zones,[k]:target};
+ const plots=Object.fromEntries([...houses].map(([i,h])=>[i,{name:h.title,image:h.art,pose:h.pose}]));
+ const markup=cityPlan({plots},0).replace(/id="([\w-]+)"/g,'id="landscape-preview-$1"').replace(/url\(#([\w-]+)\)/g,'url(#landscape-preview-$1)');
+ $('landscape-preview').innerHTML=markup;
+ const svg=$('landscape-preview').firstElementChild;streetDecor(svg,snapshot);
+ svg.setAttribute('role','img');svg.setAttribute('aria-label','Private preview of selected street change');
+ const [x,y]=cityDistrict(0);svg.setAttribute('viewBox',[x-192,y-132,384,264].join(' '));
+ for(const el of svg.querySelectorAll('[tabindex]'))el.removeAttribute('tabindex');
+ landscapeDraft={k,target,rev,scope:api.localScope()};
+ $('landscape-review').hidden=false;$('landscape-consent').checked=false;$('publish-landscape').disabled=true;
+ $('landscape-choice').textContent=(k==='flowers'?'Flower beds: ':'Sidewalk: ')+$(k).selectedOptions[0].textContent;
+ $('landscape-status').textContent='Private preview. The shared street has not changed.';
+}
 function explorerState(){
  const walking=camera.mode==='walk';$('walk-mode').setAttribute('aria-pressed',String(walking));$('walk-controls').hidden=!walking;
 }
@@ -28,8 +47,9 @@ $('walk-mode').onclick=()=>{if(camera.mode==='walk')camera.reset();else camera.w
 $('walk-prev').onclick=()=>camera.step(-1);$('walk-next').onclick=()=>camera.step(1);
 $('walk-to').onclick=()=>{if(validPlot(chosen)){camera.stroll(chosen,cityLot(chosen));explorerState();$('map').scrollIntoView({block:'center'});$('map').focus({preventScroll:true})}};
 function stewards(reset=false){
- const editable=detailsReady&&loaded&&api.signed()&&canPublish()&&streetRights?.steward===true;
+ const editable=canLandscape();
  $('landscape').hidden=!editable;
+ if(!editable||reset)clearLandscapeDraft();
  if(editable&&reset)for(const k of Object.keys(presets))$(k).value=zones[k]||presets[k][0];
 }
 function room(reset=false){
@@ -262,14 +282,17 @@ $('withdraw-room').onclick=async()=>{
  }catch(e){if(roomId===id)$('room-status').textContent=e.message}
  finally{busy=false;$('withdraw-room').disabled=false}
 };
+for(const k of Object.keys(presets)){$(k).onchange=()=>{clearLandscapeDraft();$('landscape-status').textContent='Choose Preview to review your change.';};$('preview-'+k).onclick=()=>previewLandscape(k);}
+$('cancel-landscape').onclick=()=>{clearLandscapeDraft();$('landscape-status').textContent='Preview discarded. The shared street is unchanged.';};
+$('landscape-consent').onchange=()=>{$('publish-landscape').disabled=!landscapeDraft||!$('landscape-consent').checked;};
 $('landscape-form').onsubmit=async e=>{
- e.preventDefault();const k=e.submitter?.value;
- if(busy||!canPublish()||!detailsReady||!api.signed()||streetRights?.steward!==true||!Object.hasOwn(presets,k)||!presets[k].includes($(k).value))return;
- const target=$(k).value,rev=streetRights.landscape?.find(item=>item.zone===k)?.rev||null;
- busy=true;e.submitter.disabled=true;
- try{await api.landscape(k,target,rev);await rights();await refresh(false,true);stewards(true);$('landscape-status').textContent='Street change published.';}
+ e.preventDefault();const d=landscapeDraft;
+ if(busy||!canLandscape()||!d||!$('landscape-consent').checked||d.scope!==api.localScope()||!presets[d.k].includes(d.target))return;
+ if((streetRights.landscape?.find(item=>item.zone===d.k)?.rev||null)!==d.rev){clearLandscapeDraft();$('landscape-status').textContent='The street changed. Preview again.';return;}
+ busy=true;$('publish-landscape').disabled=true;
+ try{await api.landscape(d.k,d.target,d.rev);await rights();await refresh(false,true);stewards(true);$('landscape-status').textContent='Street change published.';}
  catch(err){if(err.status===409){await rights();await refresh(false,true);stewards(true)}$('landscape-status').textContent=err.status===409?'The street changed. Choose your preset again.':'This change could not be published.';}
- finally{busy=false;e.submitter.disabled=false}
+ finally{busy=false;$('publish-landscape').disabled=!landscapeDraft||!$('landscape-consent').checked;}
 };
 
 paint();account();

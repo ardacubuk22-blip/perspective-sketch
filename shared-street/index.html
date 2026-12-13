@@ -36,8 +36,9 @@
 <section id="landscape" class="card" hidden aria-labelledby="landscape-name">
  <p class="label">STREET STEWARD</p><h2 id="landscape-name">Shape the street</h2>
  <p id="landscape-status" role="status">Only appointed street stewards can publish changes to shared space.</p>
- <form id="landscape-form"><label for="flowers">Flower beds</label><select id="flowers"><option value="sage">Sage and greenery</option><option value="wildflowers">Wildflowers</option><option value="roses">Roses</option></select><button type="submit" value="flowers">Save flower beds</button>
- <label for="paving">Sidewalk</label><select id="paving"><option value="stone">Stone</option><option value="brick">Brick</option><option value="gravel">Gravel</option></select><button type="submit" value="paving">Save sidewalk</button></form>
+ <form id="landscape-form"><label for="flowers">Flower beds</label><select id="flowers"><option value="sage">Sage and greenery</option><option value="wildflowers">Wildflowers</option><option value="roses">Roses</option></select><button type="button" id="preview-flowers">Preview flower beds</button>
+ <label for="paving">Sidewalk</label><select id="paving"><option value="stone">Stone</option><option value="brick">Brick</option><option value="gravel">Gravel</option></select><button type="button" id="preview-paving">Preview sidewalk</button>
+ <div id="landscape-review" hidden><p class="label">PRIVATE PREVIEW · NOT PUBLISHED</p><p id="landscape-choice"></p><div id="landscape-preview"></div><label class="check"><input type="checkbox" id="landscape-consent"> Apply this change to the shared street.</label><div class="actions"><button type="button" id="cancel-landscape">Discard preview</button><button type="submit" id="publish-landscape" class="primary" disabled>Publish change</button></div></div></form>
 </section>
 <dialog id="room" aria-labelledby="room-name"><div class="card-head"><div><p class="label">GARDEN STREET · INTERIOR</p><h2 id="room-name"></h2></div><button type="button" id="close-room" aria-label="Close interior">×</button></div>
  <p id="room-credit"></p><img id="room-image" alt="" hidden><p id="room-status" role="status"></p>
