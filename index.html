@@ -3789,6 +3789,33 @@ function playExtras(){
  return '<section class="r-play-extra"><div class="r-section-head"><h2>Daily practice</h2><small>'+S.streak+' day streak</small></div><div class="r-rows">'+(q.done?'<div class="r-foundation-done"><span class="r-done-icon">'+routeIcon('check')+'</span><span><b>Daily mission complete</b><small>Keep practising at your pace</small></span></div>':routeRow('calendar',title,desc,act,go))+routeRow('calendar','30-day challenge',S.days.length+' / 30 days completed','tab','data-tab="challenge"')+routeRow('club','Pencil Club','Community and drawing prompts','tab','data-tab="talk"')+routeRow('studio','Artist Shop','Visit the supply shop with your earned gems','artistshop')+'</div></section>';
 }
 
+
+/* Artist Journey V1 — optional recommendations; shared lesson completion, no new account or storage schema. */
+const AJ_PATHS=Object.freeze({
+  general:Object.freeze({title:'Sketch Artist',ids:Object.freeze(['box1','box2','tree','dog','bookshelf']),project:'Draw a still life from objects around you.'}),
+  architecture:Object.freeze({title:'Architect',ids:Object.freeze(['road','room','stairs','box2','street']),project:'Design an artist studio with a street-facing facade.'})
+});
+function ajPlan(goal,course,library,done){
+  if(!Object.prototype.hasOwnProperty.call(AJ_PATHS,goal))return null;
+  const path=AJ_PATHS[goal],items=path.ids.map(id=>{
+    const i=course.findIndex(l=>l.id===id),lib=i<0,j=lib?library.findIndex(l=>l.id===id):i,l=(lib?library:course)[j];
+    return l&&!l.pro?{lesson:l,index:j,lib,done:!!(done&&done[id])}:null;
+  }).filter(Boolean);
+  if(items.length!==path.ids.length)return null;
+  return {path,items,next:items.find(x=>!x.done)||null,count:items.filter(x=>x.done).length};
+}
+function artistJourney(){
+  if(S.mode!=='adult')return '';
+  const plan=ajPlan(S.learningGoal,LESSONS,LIB,S.done);
+  const choose='<button class="btn ghost small" data-act="ajchoose" data-goal="general" aria-pressed="'+(S.learningGoal==='general')+'">Sketch Artist</button> <button class="btn ghost small" data-act="ajchoose" data-goal="architecture" aria-pressed="'+(S.learningGoal==='architecture')+'">Architect</button>';
+  if(!plan)return '<details class="course-reveal r-roadmap"><summary><span class="r-row-copy"><b>Explore a specialist path</b><small>Optional · keep your current progress</small></span></summary><div style="padding:12px">'+choose+'</div></details>';
+  const n=plan.next;
+  const action=x=>'data-act="'+(x.lib?'lib':'open')+'" data-i="'+x.index+'"';
+  const primary=n?'<button class="btn primary wide" '+action(n)+'> '+esc(LT(n.lesson))+' →</button>':'<a class="btn primary wide" href="./studio/" style="display:grid;place-items:center;text-decoration:none">Open Studio →</a>';
+  return '<section id="artist-journey" aria-labelledby="aj-title" style="padding:16px 14px;margin:12px 0;border:1px solid #b8c8bc;border-radius:14px"><p class="eyebrow">YOUR CREATIVE PATH</p><h2 id="aj-title" tabindex="-1">'+plan.path.title+'</h2><p class="fine2">'+plan.count+' / '+plan.items.length+' lessons completed · Your pace</p>'+ (n?'<p>Next: '+esc(LT(n.lesson))+'</p>':'<p>Try your own project: '+esc(plan.path.project)+'</p>')+primary+'<details style="margin-top:12px"><summary>View path &amp; switch</summary><ol style="padding-left:24px">'+plan.items.map(x=>'<li style="margin:5px 0"><button class="btn ghost small" '+action(x)+' style="white-space:normal;text-align:left;min-height:44px">'+esc(LT(x.lesson))+(x.done?' · Completed':'')+'</button></li>').join('')+'</ol><p class="fine2">Final project: '+esc(plan.path.project)+'</p>'+choose+'<p class="fine2">Switching does not erase lessons. You can always draw freely in Studio.</p></details></section>';
+}
+/* End Artist Journey V1 */
+
 function vLearn(){
   if(isKid()){const k=kidMap(),h=header();return k.startsWith(h)?h+acHero()+k.slice(h.length):acHero()+k}
   const ni=nextIdx(),q=quest(),P=PATH();
@@ -3807,7 +3834,7 @@ function vLearn(){
     const ut=u.title;
     return `<section class="lunit ${u.cls}"><div class="lu-head"><h2>${ut}</h2><span class="lu-c">${ud}/${list.length}</span></div><div class="lgrid">${cards}${soon}</div></section>`}).join('');
   const n=fdSaved();
-  return header()+warn+learnHeading(P)+acHero()+(n<5?fdCard():learnFoundationDone()+hero)+`<details class="course-reveal r-roadmap" ${view.courseOpen?'open':''}><summary><span class="r-row-icon">${routeIcon('roadmap')}</span><span class="r-row-copy"><b>Learning roadmap</b><small>${PUNITS().length} chapters · ${P.length} lessons</small></span><span class="r-arrow" aria-hidden="true">›</span></summary>${units}</details>`;
+  return header()+warn+learnHeading(P)+acHero()+(n<5?fdCard():learnFoundationDone()+artistJourney()+hero)+`<details class="course-reveal r-roadmap" ${view.courseOpen?'open':''}><summary><span class="r-row-icon">${routeIcon('roadmap')}</span><span class="r-row-copy"><b>Learning roadmap</b><small>${PUNITS().length} chapters · ${P.length} lessons</small></span><span class="r-arrow" aria-hidden="true">›</span></summary>${units}</details>`;
 
 }
 function vpCount(l){const s=new Set();l.steps.forEach(st=>st.shapes.forEach(sh=>{if(sh.t==='d'&&/^VP/.test(sh.label||''))s.add(sh.label)}));return s.size}
@@ -5610,6 +5637,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
   if(a==='closesheet'){if(el.classList.contains('scrim')&&e.target!==el)return;closePaywall();return}
+  if(a==='ajchoose'){if(S.mode!=='adult'||view.name!=='learn'||!Object.prototype.hasOwnProperty.call(AJ_PATHS,el.dataset.goal))return;S.learningGoal=el.dataset.goal;save();render(false);document.getElementById('aj-title')?.focus();return}
   if(a==='setupopen'){setupDraft={step:0,path:S.learningPath||(isKid()?'kid':'general'),goal:null,level:null};view={name:'setup'};render(true);return}
   if(a==='setupcancel'){view={name:'learn'};render(true);return}
   if(a==='setupselect'){const d=setupDraft,key=['path','goal','level'][d.step],value=el.dataset.value;if(setupChoices(d).some(o=>o[0]===value)){if(d[key]!==value){d[key]=value;if(d.step===0){d.goal=null;d.level=null}if(d.step===1)d.level=null}render(false,true);document.querySelector('.setup-choice.selected')?.focus()}return}
