@@ -141,3 +141,12 @@ body.map-mode{width:100%;min-width:0;overflow:hidden;overscroll-behavior:none}
 .metro-map[data-close] .metro-labels{display:none}
 .metro-map .city-plot[data-drop-target] .plot-hit{stroke-width:2.5;stroke-dasharray:5 3;fill:#ffe28e25}
 .fitting-object .metro-map .city-plot[data-drop-target] .plot-hit{fill:none}
+
+/* This reveal appears only when the learner finishes their house, not on every map load. */
+.first-house-reveal{z-index:6;max-width:min(330px,calc(100% - 7rem));text-align:left}
+.first-house-reveal p{margin:0}
+.first-house-reveal button{margin-top:6px;min-height:44px}
+#house-reveal-status:not(:empty),#house-drawer-status:not(:empty){font-size:.85rem;margin-top:5px}
+#house-drawer-edit{margin-top:.65rem}
+
+.first-house-place{margin:10px 0 1px;width:100%}
