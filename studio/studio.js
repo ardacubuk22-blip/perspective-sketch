@@ -114,7 +114,7 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 // ---------- view ----------
 // One invertible document -> CSS-pixel affine V (uniform zoom, rotation, translation). Device pixels only at render.
 // View changes never touch the document, saved strokes, vanishing points or export.
-const ui = { sketch: false, area:false, edit: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
+const ui = { sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
 const selectedTool = () => ui.area?'area':ui.sketch?'sketch':studio.tool();
 let areaPoints=[],areaLayer=null,areaCursor=null;
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
@@ -136,13 +136,13 @@ function fitView(includeVPs) {
     }
     const px = (x1 - x0) * .06, py = (y1 - y0) * .06; x0 -= px; x1 += px; y0 -= py; y1 += py;
   }
-  const m = includeVPs ? 8 : 6, s = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
+  const m = Math.min(includeVPs ? 8 : 6, W / 4, H / 4), s = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
   return { a: s, b: 0, c: 0, d: s, e: (W - (x1 - x0) * s) / 2 - x0 * s, f: (H - (y1 - y0) * s) / 2 - y0 * s };
 }
 const fitZoom = () => zoomOf(fitView(false));
 function setX() { X = { a: V.a * dpr, b: V.b * dpr, c: V.c * dpr, d: V.d * dpr, e: V.e * dpr, f: V.f * dpr, s: zoomOf(V) * dpr, minW: Math.max(1, dpr * .6) }; }
 function computeView() {
-  if (ui.edit) V = fitView(true); else if (!ui.userView) V = fitView(false);
+  if (!ui.userView) V = fitView(ui.edit && ui.editOverview);
   setX();
 }
 const toScreen = (p) => apply(V, p.x, p.y);
@@ -155,7 +155,7 @@ const corners = () => [[0,0],[PAGE.width,0],[PAGE.width,PAGE.height],[0,PAGE.hei
 function resize() {
   if (drag) cancelDrag();
   gesture = null; if (touches.size) suppressTouches = true; if (tap) tap.eligible = false;
-  const keep = ui.userView && !ui.edit ? apply(inv(V), W / 2, H / 2) : null;   // keep the same spot centred
+  const keep = ui.userView ? apply(inv(V), W / 2, H / 2) : null;   // keep the same spot centred
   const r = view.getBoundingClientRect();
   W = Math.max(1, r.width); H = Math.max(1, r.height);
   dpr = Math.min(window.devicePixelRatio || 1, 2);       // cap: the screen buffers stay ~20 MB on phones
@@ -485,7 +485,7 @@ view.addEventListener('pointerdown', (e) => {
   settleNow();                                                         // never draw over a stale, transformed buffer
   if (ui.edit) {
     const i = nearestVP(e); if (i < 0) return;
-    ui.selectedVP = i; drag = { id: e.pointerId, kind: 'vp', index: i, orig: { ...proj.geometry.vps[i] }, pointerType: e.pointerType };
+    ui.selectedVP = i; drag = { id: e.pointerId, kind: 'vp', index: i, orig: { ...proj.geometry.vps[i] }, start: toDoc(e), pointerType: e.pointerType };
     capture(e); renderGuides(); return;
   }
   const p = toDoc(e); if (!onPage(p)) return;
@@ -522,7 +522,7 @@ view.addEventListener('pointermove', (e) => {
   }
   if (gesture || !drag || e.pointerId !== drag.id) return;
   if(drag.kind==='area')return;
-  if (drag.kind === 'vp') { if (studio.setVP(drag.index, toDoc(e))) { proj = studio.snapshot().project; renderGuides(); } return; }
+  if (drag.kind === 'vp') { const p = toDoc(e); const target = { x: drag.orig.x + p.x - drag.start.x, y: drag.orig.y + p.y - drag.start.y }; if (studio.setVP(drag.index, target)) { proj = studio.snapshot().project; renderGuides(); } return; }
   if (drag.kind === 'shape') {
     if(drag.sketch&&e.pointerType==='pen')drag.artPressure += .25*(rawPressure(e,drag.artPressure)-drag.artPressure);
     updateShape(toDoc(e)); return;
@@ -614,6 +614,7 @@ view.addEventListener('keydown', (e) => {
   const zk = { '+': 1.25, '=': 1.25, '-': .8, '_': .8 }[e.key];
   if (zk) { e.preventDefault(); zoomAt(W / 2, H / 2, zk); settleSoon(); return; }
   if (e.key === '0') { e.preventDefault(); resetView(); return; }
+  if (e.key === 'Escape' && ui.edit) { e.preventDefault(); setEdit(false); return; }
   if (e.key === '[' || e.key === ']') { e.preventDefault(); V = mul(about(W / 2, H / 2, 1, (e.key === ']' ? 15 : -15) * Math.PI / 180), V); ui.userView = true; showView(); settleSoon(); return; }
   if (!ui.edit) return;
   const g = proj.geometry;
@@ -626,8 +627,11 @@ view.addEventListener('keydown', (e) => {
 function updateFitButton() {
   const b = $('fit'); if (!b) return;
   const z = Math.round(zoomOf(V) / fitZoom() * 100), deg = Math.round(angleOf(V) * 180 / Math.PI);
-  b.hidden = !ui.userView || ui.edit;
-  $('fit-label').textContent = z + '%' + (deg ? ' · ' + deg + '°' : '');
+  b.hidden = !ui.userView && !ui.edit;
+  $('edit-done').hidden = !ui.edit;
+  const action = ui.edit ? (ui.editOverview ? 'Fit page' : 'All points') : 'Fit page to screen';
+  b.setAttribute('aria-label', action);
+  $('fit-label').textContent = ui.edit ? action : z + '%' + (deg ? ' · ' + deg + '°' : '');
 }
 
 // ---------- precision shapes (ChatGPT studio-precision.mjs + atomic commitShape) ----------
@@ -941,9 +945,9 @@ $('stab').onchange = writePrefs;
 // ---------- controls ----------
 function setEdit(on) {
   if (drag) cancelDrag();
-  if (on && !ui.edit) ui.savedView = { V: { ...V }, user: ui.userView };
+  if (on && !ui.edit) { ui.savedView = { V: { ...V }, user: ui.userView }; ui.userView = false; ui.editOverview = false; if (ui.sheet) openSheet(null); }
   if (!on && ui.edit && ui.savedView) { V = ui.savedView.V; ui.userView = ui.savedView.user; ui.savedView = null; }
-  ui.edit = on; computeView(); rebuild(); hint(on ? 'Drag a numbered point. Arrows at the edge point to far-away points.' : HINTS[selectedTool()]); }
+  ui.edit = on; ui.editOverview = false; computeView(); rebuild(); hint(on ? 'Drag a point or edge arrow. All points shows the wider view. Done returns to drawing.' : HINTS[selectedTool()]); }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
   if (drag) return; if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
@@ -964,7 +968,8 @@ for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('
   if (studio.setToggle(k, !proj[k])) { changed(); hint(k[0].toUpperCase() + k.slice(1) + (proj[k] ? ' on.' : ' off.')); }
 });
 $('edit').addEventListener('click', () => setEdit(!ui.edit));
-$('fit').addEventListener('click', resetView);
+$('fit').addEventListener('click', () => { if (drag || gesture || touches.size) return; if (!ui.edit) { resetView(); return; } ui.editOverview = !ui.editOverview; ui.userView = false; computeView(); rebuild(); hint(ui.editOverview ? 'All points view. Fit page enlarges the drawing.' : 'Page fitted. Drag an edge arrow to move a distant point.'); });
+$('edit-done').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(false); view.focus(); });
 $('undo').addEventListener('click', () => { if (studio.undo()) changed(); });
 $('redo').addEventListener('click', () => { if (studio.redo()) changed(); });
 window.addEventListener('keydown', (e) => {
