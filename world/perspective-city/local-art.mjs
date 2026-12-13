@@ -3,14 +3,18 @@ import {KEY,LEGACY_KEY,validate,unlocked} from '../builder.mjs?v=city-object-1';
 import {OBJECT_KEY} from '../city-storage.mjs?v=city-object-1';
 import {readStored} from '../recovery.mjs';
 export function plotId(value){return typeof value==='string'&&/^(?:[0-9]|1[0-7])$/.test(value)?Number(value):null;}
-export function localPlot(storage,id){
- if(!Number.isInteger(id)||id<0||id>=18)return null;
+export function localState(storage){
  let source=readStored(storage,OBJECT_KEY);
  if(source.raw===null&&!source.unreadable)source=readStored(storage,KEY);
  if(source.raw===null&&!source.unreadable)source=readStored(storage,LEGACY_KEY);
  if(source.unreadable)return null;
- const state=validate(source.parsed);
- if(!unlocked(state,Math.floor(id/6))||!state.plots[id])return null;
+ return validate(source.parsed);
+}
+export function availablePlots(storage){const state=localState(storage);return state?Array.from({length:18},(_,id)=>id).filter(id=>unlocked(state,Math.floor(id/6))):[];}
+export function localPlot(storage,id){
+ if(!Number.isInteger(id)||id<0||id>=18)return null;
+ const state=localState(storage);
+ if(!state||!unlocked(state,Math.floor(id/6))||!state.plots[id])return null;
  const p=state.plots[id];
  return {id,name:p.name,...(p.image?{image:p.image}:{ink:p.ink})};
 }

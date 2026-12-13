@@ -1,3 +1,4 @@
+import {MATERIALS,validModel} from './perspective-city/architecture.mjs';
 import {unlocked,cityObject} from './builder.mjs?v=city-object-1';
 const W=216,H=188;
 const project=(u,v)=>[650+u-v*.56,140+u*.30+v*.54];
@@ -33,16 +34,17 @@ function canopy(u,v,k=1,color='#789168'){
  const [x,y]=project(u,v);
  return `<g transform="translate(${n(x)} ${n(y)}) scale(${k})"><ellipse cx="3" cy="2" rx="11" ry="5" fill="#3b6256" opacity=".25"/><path d="M0 2v-12" stroke="#715d4e" stroke-width="2"/><path d="M-10 -6Q-17 -14 -7 -18Q-5 -28 4 -23Q15 -21 12 -10Q8 -3 -10 -6Z" fill="${color}"/><path d="M-8 -9Q-12 -17 -4 -20" fill="none" stroke="#d3d0a0" opacity=".42"/></g>`;
 }
-function buildingLot(g,id,interactive=true){
+function buildingLot(g,id,interactive=true,model=null){
  const [u,v]=lotCoords(id),[x,y]=cityLot(id),p=g.plots[id],allowed=unlocked(g,Math.floor(id/6));
- const shape=quad(u,v,78,46);
+ const shape=quad(u,v,78,46),hasModel=allowed&&validModel(model);
  return `<g class="city-plot ${p?'occupied':'vacant'}" data-plot="${id}" role="button" tabindex="${allowed&&interactive?'0':'-1'}" aria-disabled="${!allowed}" aria-label="${nameText(p?'Adjust '+p.name:'Build on plot '+(id%6+1))}">
  ${face(shape,p?'#d4bf92':'#afba91','stroke="#6c826c" stroke-width="1.4"')}
  ${p?'<ellipse class="object-contact" cx="'+(x+(p.pose?.x||0))+'" cy="'+(y+(p.pose?.y||0)+2)+'" rx="'+(24*(p.pose?.scale||100)/100)+'" ry="6" fill="#394c3b" opacity=".19" pointer-events="none"/>'+cityObject(p,x,y):allowed?`<circle cx="${x}" cy="${y}" r="15" fill="#f2e6bc" stroke="#617e6c"/><path d="M${x-6} ${y}h12m-6 -6v12" stroke="#375c54" stroke-width="2.5"/>`:''}
+ ${hasModel?'<g data-plot-model="'+id+'" pointer-events="none">'+(p?'<g transform="translate('+(x+26)+' '+(y-12)+')"><rect x="-12" y="-11" width="24" height="18" rx="5" fill="#31594d"/><text text-anchor="middle" y="2" font-size="10" fill="#fff">3D</text></g>':mass(u+14,v+9,model.width*5,model.depth*3,model.height*2.3,MATERIALS[model.material]))+'</g>':''}
  ${face(shape,'transparent','class="plot-hit"')}
  </g>`;
 }
-function streetScape(g,district=null){
+function streetScape(g,district=null,models={}){
  let html='<defs><linearGradient id="metro-land" gradientUnits="userSpaceOnUse" x1="0" x2="1300" y1="0" y2="1600"><stop stop-color="#d0c9a6"/><stop offset=".5" stop-color="#aab396"/><stop offset="1" stop-color="#7e9c85"/></linearGradient><linearGradient id="metro-water"><stop stop-color="#6b9aa0"/><stop offset=".55" stop-color="#82adb1"/><stop offset="1" stop-color="#629295"/></linearGradient></defs><rect x="-10000" y="-10000" width="20000" height="20000" fill="url(#metro-land)"/>';
  // Wider city fabric fades into a green belt rather than leaving a floating tile.
  html+=surface(-1500,-1080,5380,365,'#a0ae8c','opacity=".58"');
@@ -106,7 +108,7 @@ function streetScape(g,district=null){
    surface(u+108,v+8,9,H-16,'#dbd0ad');
   for(let r=0;r<3;r++)html+=surface(u+14,v+65+r*56,187,5,'#d6cbaf');
   html+=canopy(u+19,v+35,.72)+canopy(u+195,v+100,.8)+canopy(u+28,v+174,.86);
-  html+=Array.from({length:6},(_,k)=>d*6+k).sort((a,b)=>cityLot(a)[1]-cityLot(b)[1]).map(id=>buildingLot(g,id)).join('');
+  html+=Array.from({length:6},(_,k)=>d*6+k).sort((a,b)=>cityLot(a)[1]-cityLot(b)[1]).map(id=>buildingLot(g,id,true,models[id])).join('');
  }
  if(district===null){
   const labels=[[1110,382,'WATERFRONT'],[865,596,'GARDEN QUARTER'],[1560,690,'DESIGN AVENUE'],[2000,1080,'CREATIVE HEIGHTS']];
@@ -114,8 +116,8 @@ function streetScape(g,district=null){
  }
  return html;
 }
-export function cityPlan(g,district=null){
+export function cityPlan(g,district=null,models={}){
  const [x,y]=district===null?[0,0]:cityDistrict(district);
  const box=district===null?'0 0 2400 1350':[x-215,y-170,430,330].join(' ');
- return '<svg class="'+(district===null?'map-art city-map metro-map':'expansion-map place-metro')+'" viewBox="'+box+'" role="group" aria-label="Artist City. Explore streets and select a plot.">'+streetScape(g,district)+'</svg>';
+ return '<svg class="'+(district===null?'map-art city-map metro-map':'expansion-map place-metro')+'" viewBox="'+box+'" role="group" aria-label="Artist City. Explore streets and select a plot.">'+streetScape(g,district,models)+'</svg>';
 }

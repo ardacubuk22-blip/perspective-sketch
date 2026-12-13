@@ -6,6 +6,7 @@ on:
       - 'world/perspective-city/**'
       - 'world/index.html'
       - 'world/world.mjs'
+      - 'world/city-plan.mjs'
       - 'tests/city-study-*'
       - '.github/workflows/city-study.yml'
 permissions:
@@ -25,6 +26,7 @@ jobs:
           node --check world/perspective-city/lab.mjs
           node tests/city-study-local-art.mjs
           node tests/city-study-architecture.mjs
+          node tests/city-study-placement.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -39,6 +41,7 @@ jobs:
           python tests/city-study-browser.py
           python tests/city-study-local-art.py
           python tests/city-study-architecture.py
+          python tests/city-study-placement.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
