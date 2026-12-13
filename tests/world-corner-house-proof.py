@@ -20,7 +20,10 @@ async def main():
    await panel('color')
    h=pg.locator('#hex');await h.fill(value);await h.press('Tab')
    await close('colour')
+  brush_units=3
   async def width(value):
+   nonlocal brush_units
+   brush_units=value
    await panel('brush');await pg.locator('#size').fill(str(value));await close('brush')
   async def use(t,c,w):
    await tool(t);await color(c);await width(w)
@@ -57,16 +60,25 @@ async def main():
    return [(xy[0]+.005*math.cos(i),xy[1]+.004*math.sin(i)) for i in range(n)]
   # Dense narrow rulings fill a polygon using real Studio strokes, no data injection.
   async def wash(poly, step=.017, inset=.016):
+   nonlocal rect
+   if rect is None:rect=await pg.locator('#view').bounding_box()
+   rad=brush_units*min(rect['width']/1200,rect['height']/2100)*.51
+   rx=(rad+1.2)/rect['width'];ry=(rad+1.2)/rect['height']
    low,hi=min(y for x,y in poly),max(y for x,y in poly)
-   count=max(2,math.ceil((hi-low-2*inset)/step))
-   for i in range(count+1):
-    y=low+inset+(hi-low-2*inset)*i/count
-    xs=[]
+   usable=hi-low-2*ry
+   if usable<=0:return
+   count=max(2,math.ceil(usable/max(.002,rad*1.50/rect['height'])))
+   def crossings(y):
+    pairs=[]
     for k,(x1,y1) in enumerate(poly):
      x2,y2=poly[(k+1)%len(poly)]
-     if min(y1,y2)<=y<max(y1,y2):xs.append(x1+(x2-x1)*(y-y1)/(y2-y1))
-    if len(xs)>1:
-     left,right=min(xs)+.014,max(xs)-.014
+     if min(y1,y2)<=y<max(y1,y2):pairs.append(x1+(x2-x1)*(y-y1)/(y2-y1))
+    return (min(pairs),max(pairs)) if len(pairs)>1 else None
+   for i in range(count+1):
+    y=low+ry+.0002+(usable-.0004)*i/count
+    b=[crossings(y+d) for d in [-ry,0,ry]]
+    if all(b):
+     left=max(x[0] for x in b)+rx;right=min(x[1] for x in b)-rx
      if left<right:await line([(left,y),(right,y)],2)
   await pg.goto(base+'/world/')
   await pg.locator('#expand').click();await choose();await pg.locator('#city-plot-studio').click()
@@ -94,17 +106,17 @@ async def main():
   await png('corner-before.png')
   # The layer below the original line work keeps the geometry intact.
   await add_layer('Ochre plaster and slate shade',back=True)
-  pl=[(.19,.492),(.50,.55),(.50,.73),(.19,.65)]
-  pr=[(.50,.55),(.81,.48),(.81,.64),(.50,.73)]
-  await use('pen','#E4BB86',60);await wash(pl)
-  await use('pen','#ADB8B5',60);await wash(pr)
-  await use('pen','#E4D2AB',56);await wash([(.19,.46),(.40,.39),(.70,.37),(.50,.51)],.014)
-  await use('pen','#C3ADA0',52);await wash([(.50,.51),(.70,.37),(.81,.45)],.014)
-  await use('pen','#CCA77B',37);await line([(.21,.498),(.49,.553)]);await use('pen','#849795',34);await line([(.51,.553),(.79,.489)])
+  pl=[(.19,.492),(.50,.55),(.498,.731),(.192,.653)]
+  pr=[(.50,.55),(.81,.48),(.808,.643),(.504,.729)]
+  await use('pen','#E6C89B',35);await wash(pl)
+  await use('pen','#B6C2BC',35);await wash(pr)
+  await use('pen','#E9D9B7',32);await wash([(.19,.46),(.40,.39),(.70,.37),(.50,.51)],.014)
+  await use('pen','#B5A294',31);await wash([(.50,.51),(.70,.37),(.81,.45)],.014)
+  await use('pen','#D8B386',25);await line([(.21,.498),(.49,.553)]);await use('pen','#93A9A4',25);await line([(.51,.553),(.79,.489)])
   # Ground shadow tapers to the right; drawn beneath the walls.
   await add_layer('Afternoon cast shadow',back=True)
-  await use('pen','#C9CCBF',55);await wash([(.50,.731),(.81,.645),(.945,.680),(.66,.764),(.53,.780)],.013)
-  await use('pen','#DCD8C7',50);await wash([(.15,.654),(.50,.758),(.85,.646),(.86,.661),(.50,.779),(.15,.674)],.010,.009)
+  await use('pen','#BAC5BF',35);await wash([(.50,.731),(.81,.645),(.945,.680),(.66,.764),(.53,.780)],.013)
+  await use('pen','#DCD8C7',31);await wash([(.15,.654),(.50,.758),(.85,.646),(.86,.661),(.50,.779),(.15,.674)],.010,.009)
   # Select top, then add new finish layers above the original.
   await panel('layers')
   while await pg.locator('#layer-up').is_enabled():await pg.locator('#layer-up').click()
@@ -132,6 +144,10 @@ async def main():
   await use('pencil','#786957',10)
   await lines([[(.19,.667),(.26,.693),(.50,.767),(.71,.694),(.85,.651)],
                [(.13,.674),(.22,.701),(.27,.704)],[(.59,.756),(.72,.783),(.88,.729)],[(.62,.763),(.71,.784),(.85,.741)]])
+  await use('pencil','#87978F',6)
+  for i in range(12):
+   x=.517+i*.021;y=.712-i*.0065
+   await line([(x,y),(x+.021,y-.015)])
   await add_layer('Garden and reflected light')
   await use('pencil','#6C7960',14)
   for x,y in [(.145,.653),(.842,.634),(.882,.664)]:
