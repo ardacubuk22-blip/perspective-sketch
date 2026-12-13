@@ -33,6 +33,9 @@ async def verify(browser,engine):
    data=await p.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1'))")
    assert data['done']['box1'] and data['done']['road']
    assert data['learningGoal']==other
+   await panel.locator('summary').click()
+   await panel.locator('[data-act=ajmemory]').click()
+   assert await p.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')).artistPaperEnabled") is True
    await panel.locator('.btn.primary').click()
    await expect(panel).to_have_count(0)
    assert await p.locator('body').get_attribute('data-screen')=='lesson'
@@ -54,6 +57,10 @@ async def verify(browser,engine):
    await expect(panel.locator('[data-act=ajresume]')).to_have_count(0)
    data=await p.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1'))")
    assert data['done']==seed['done']
+   await panel.locator('summary').click()
+   await panel.locator('[data-act=ajmemory]').click()
+   data=await p.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1'))")
+   assert data['artistPaperEnabled'] is False and 'artistPaperV1' not in data
 
   assert not errors,errors
   await c.close()
