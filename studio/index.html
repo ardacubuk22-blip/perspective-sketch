@@ -112,6 +112,10 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 .palname{font-size:12px;color:var(--muted);margin:10px 0 4px}
 .fitbtn{position:absolute;right:10px;top:10px;z-index:4;background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);font-variant-numeric:tabular-nums;font-size:13px}
 .fitbtn[hidden]{display:none}
+#street-perspective[hidden]{display:none!important}
+#street-perspective{position:absolute;left:10px;top:10px;z-index:4;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;background:#fbf8ee;color:#294b40;border:1px solid #9aafa0;border-radius:10px;font-size:13px;box-shadow:0 2px 8px #20352b14}
+#street-perspective[aria-expanded=true]{background:#e7eddb}
+@media(max-width:355px){#street-perspective{left:5px;top:5px;padding:0 7px;font-size:12px}}
 #view canvas{transform-origin:0 0;will-change:transform}
 .home{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;color:var(--ink)}
 .home:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
@@ -172,6 +176,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   <main>
     <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate. In Fill Area: arrows move the cursor, Space adds a corner, Enter fills."></div>
     <div class="area-controls" id="area-controls" role="group" aria-label="Fill area controls" hidden><button type="button" class="bordered" id="area-apply">Fill</button><button type="button" class="bordered" id="area-back">Last point</button><button type="button" class="bordered" id="area-cancel">Cancel</button></div>
+    <button id="street-perspective" type="button" hidden aria-label="Open perspective tools" aria-controls="sheet-persp" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-persp"/></svg><span id="street-perspective-label">Perspective</span></button>
     <button id="fit" class="fitbtn" hidden aria-label="Fit page to screen"><svg class="i"><use href="#i-fit"/></svg><span id="fit-label"></span></button>
 
     <section class="sheet" id="sheet-layers" hidden aria-label="Layers">
@@ -232,6 +237,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="row" role="group" aria-label="Guides">
         <button class="bordered" data-toggle="grid">Grid</button><button class="bordered" data-toggle="guide">Guide</button><button class="bordered" data-toggle="assist">Assist</button>
       </div>
+      <p id="street-perspective-tip" class="muted" hidden>Choose 1–3 points for architectural lines or 4–5 for curved views. Draw freely: guides do not become part of your artwork.</p>
       <p class="muted">Grid, Guide and Assist work independently. Assist bends the Line tool toward the nearest perspective direction and keeps your start point.</p>
     </section>
 

@@ -32,6 +32,22 @@ with sync_playwright() as p:
  artist.locator('[data-choice="2"]').click();artist.locator('#open-street-studio').click()
  f=artist.frame_locator('#street-frame')
  expect(f.locator('#city-send-shortcut')).to_contain_text('Preview on map')
+ expect(f.locator('#street-perspective')).to_be_visible()
+ assert f.locator('#street-perspective').bounding_box()['height']>=44
+ f.locator('#street-perspective').click()
+ expect(f.locator('#sheet-persp')).to_be_visible()
+ for mode in [1,3,4,5,2]:
+  f.locator('[data-mode="'+str(mode)+'"]').click()
+  expect(f.locator('#street-perspective-label')).to_have_text(str(mode)+'-point')
+  expect(f.locator('[data-mode="'+str(mode)+'"]')).to_have_attribute('aria-pressed','true')
+ guide=f.locator('[data-toggle=guide]');grid=f.locator('[data-toggle=grid]');assist=f.locator('[data-toggle=assist]')
+ old_guide=guide.get_attribute('aria-pressed');old_grid=grid.get_attribute('aria-pressed');old_assist=assist.get_attribute('aria-pressed')
+ guide.click();expect(guide).to_have_attribute('aria-pressed',str(old_guide!='true').lower())
+ expect(grid).to_have_attribute('aria-pressed',old_grid);expect(assist).to_have_attribute('aria-pressed',old_assist)
+ guide.click();expect(guide).to_have_attribute('aria-pressed',old_guide)
+ f.locator('#sheet-persp [data-close]').click()
+ expect(f.locator('#street-perspective')).to_have_attribute('aria-expanded','false')
+ assert not requests
  f.locator('[data-tool=pen]').click()
  r=f.locator('#view').bounding_box()
  for coords in [[(.39,.32),(.54,.26),(.65,.35),(.65,.61),(.39,.59),(.39,.32)],[(.52,.29),(.52,.60)],[(.43,.41),(.48,.42),(.48,.49),(.43,.48),(.43,.41)]]:
@@ -49,6 +65,7 @@ with sync_playwright() as p:
  expect(artist.locator('#open-street-studio')).to_have_text('Continue in Studio')
  artist.locator('#open-street-studio').click()
  expect(f.locator('#city-send-shortcut')).to_be_visible()
+ expect(f.locator('#street-perspective-label')).to_have_text('2-point')
  f.locator('#city-send-shortcut').click()
  expect(artist.locator('#street-review')).to_be_visible()
  assert not requests

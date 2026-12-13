@@ -337,6 +337,8 @@ function syncUI() {
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!ui.edit && b.dataset.tool === tool));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
+  $('street-perspective-label').textContent=proj.geometry.mode+'-point';
+  $('street-perspective').setAttribute('aria-label','Perspective tools, '+proj.geometry.mode+'-point');
   $('edit').setAttribute('aria-pressed', String(ui.edit)); $('edit').disabled = proj.geometry.mode > 3;
   $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
   $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
@@ -745,12 +747,14 @@ function openSheet(name) {
   ui.sheet = name; renaming = null;
   for (const s of document.querySelectorAll('.sheet')) s.hidden = s.id !== 'sheet-' + name;
   for (const b of document.querySelectorAll('[data-sheet]')) b.setAttribute('aria-expanded', String(b.dataset.sheet === name));
+  $('street-perspective').setAttribute('aria-expanded',String(name==='persp'));
   if (name === 'layers') renderLayerPanel();
   if (name === 'color') renderColorPanel();
   if (name === 'brush') renderBrushPanel();
   syncArea();
 }
 for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => openSheet(b.dataset.sheet));
+$('street-perspective').onclick=()=>{if(!drag&&!gesture&&!touches.size&&!libraryBusy&&!ui.storageBlocked)openSheet('persp');};
 for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => openSheet(null));
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet && !renaming) { openSheet(null); view.focus(); } });
 
@@ -1233,7 +1237,7 @@ if (!loaded.ok && loaded.reason !== 'missing') {
   $('save').textContent = 'Saved drawing could not be opened. Autosave paused.';
   hint(inCity?'The original could not be opened on this device. The city preview is unchanged.':'Your earlier drawing was not changed. Save a project file to keep new work.');
 } else if (loaded.ok) { $('save').textContent = activeRecord ? 'Saved in My drawings' : loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
-if(streetNonce&&loaded.ok)sendStreet('ready',activeRecord.id);
+if(streetNonce&&loaded.ok){$('street-perspective').hidden=false;$('street-perspective-tip').hidden=false;sendStreet('ready',activeRecord.id);}
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
