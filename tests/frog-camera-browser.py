@@ -29,6 +29,24 @@ with sync_playwright() as p:
             assert page.locator("#guides").get_attribute("aria-pressed") == "true"
             assert "VP" in page.locator("#status").inner_text()
             page.screenshot(path=str(OUT / f"{engine}-{w}-guides.png"),full_page=True)
+            page.locator("#street").click()
+            assert page.locator("#street").get_attribute("aria-pressed") == "true"
+            assert "two-point" in page.locator("#status").inner_text()
+            assert "VP 3 is at infinity" in page.locator("#status").inner_text()
+            assert page.locator("[data-building='east']").get_attribute("aria-pressed") == "true"
+            assert page.locator("#prev").is_disabled()
+            page.screenshot(path=str(OUT / f"{engine}-{w}-street.png"),full_page=True)
+            page.locator("#next").click()
+            assert "2 / 3" in page.locator("#station").inner_text()
+            page.locator("#frog").click()
+            assert "2 / 3" in page.locator("#station").inner_text()
+            assert "three-point" in page.locator("#status").inner_text()
+            page.locator("#map").click()
+            assert not page.locator("#walk").is_visible()
+            page.locator("#street").click()
+            assert "2 / 3" in page.locator("#station").inner_text()
+            page.locator("#next").click()
+            assert page.locator("#next").is_disabled()
             page.locator("#map").click()
             assert page.locator("[data-building='east']").get_attribute("aria-pressed") == "true"
             assert page.locator("#guides").is_disabled()
@@ -37,4 +55,4 @@ with sync_playwright() as p:
             assert not external, external
             page.close()
         browser.close()
-print("CAM-03 browser checks passed: 8 device/engine combinations")
+print("CAM-04 browser checks passed: 8 device/engine combinations")
