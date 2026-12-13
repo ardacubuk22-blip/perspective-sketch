@@ -234,7 +234,9 @@ function markerPos(g, i) {
   const p=toScreen(g.vps[i]), inset=Math.min(24,W/4,H/4), xmin=inset,xmax=W-inset,ymin=inset,ymax=H-inset;
   if(p.x>=xmin&&p.x<=xmax&&p.y>=ymin&&p.y<=ymax)return {...p,off:false,to:p};
   const r=i<2?toScreen({x:PAGE.width/2,y:g.horizon}):toScreen({x:PAGE.width/2,y:PAGE.height/2});
-  const dx=r.x-p.x,dy=r.y-p.y;
+  // Use the horizon direction itself: a one-point VP can equal the page's horizon centre.
+  const direction=i<2?toScreen({x:PAGE.width/2+PAGE.width,y:g.horizon}):r;
+  const dx=i<2?direction.x-r.x:r.x-p.x,dy=i<2?direction.y-r.y:r.y-p.y;
   let lo=-Infinity,hi=Infinity;
   for(const [x,d,a,b] of [[p.x,dx,xmin,xmax],[p.y,dy,ymin,ymax]]){
     if(Math.abs(d)<1e-9){if(x<a||x>b){lo=1;hi=0;break;}}
@@ -947,8 +949,8 @@ $('stab').onchange = writePrefs;
 // ---------- controls ----------
 function setEdit(on) {
   if (drag) cancelDrag();
-  if (on && !ui.edit) { ui.savedView = { V: { ...V }, user: ui.userView }; ui.userView = false; ui.editOverview = false; if (ui.sheet) openSheet(null); }
-  if (!on && ui.edit && ui.savedView) { V = ui.savedView.V; ui.userView = ui.savedView.user; ui.savedView = null; }
+  if (on && !ui.edit) { ui.savedView = { V: { ...V }, user: ui.userView, W, H }; ui.userView = false; ui.editOverview = false; if (ui.sheet) openSheet(null); }
+  if (!on && ui.edit && ui.savedView) { const saved = ui.savedView; V = { ...saved.V, e: saved.V.e + (W - saved.W) / 2, f: saved.V.f + (H - saved.H) / 2 }; ui.userView = saved.user; ui.savedView = null; }
   ui.edit = on; ui.editOverview = false; computeView(); rebuild(); hint(on ? 'Drag a point or edge arrow. All points shows the wider view. Done returns to drawing.' : HINTS[selectedTool()]); }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
   if (drag) return; if (ui.edit) setEdit(false);
@@ -1264,6 +1266,6 @@ if (new URLSearchParams(location.search).has('test')) {
     screenPixels: () => ['below', 'sel', 'above'].map((n) => { const c = cv[n], d = cx[n].getImageData(0, 0, c.width, c.height).data; let h1 = 0, h2 = 0, nz = 0; for (let i = 0; i < d.length; i++) { h1 = (h1 + d[i] * (i % 9973 + 1)) % 2147483647; if (d[i]) nz++; } return [h1, nz, d.length]; }),
     screenDiff: () => { const snap = ['below', 'sel', 'above'].map((n) => cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data.slice()); rebuild(); let max = 0, count = 0; ['below', 'sel', 'above'].forEach((n, k) => { const d = cx[n].getImageData(0, 0, cv[n].width, cv[n].height).data, o = snap[k]; for (let i = 0; i < d.length; i++) { const df = Math.abs(d[i] - o[i]); if (df > max) max = df; if (df > 2) count++; } }); return { max, count }; },
     exportHash: (scale) => { const c = renderDocument(studio.snapshot().project, scale, PAGE), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + d[i]) | 0; return h; },
-    marker: (i) => { const m = markerPos(proj.geometry, i); return { x: m.x, y: m.y, off: m.off }; },
+    marker: (i) => { const m = markerPos(proj.geometry, i); return { x: m.x, y: m.y, off: m.off, lineOutside: !!m.lineOutside }; },
     prefs, toClient: (x, y) => { const r = view.getBoundingClientRect(), p = toScreen({ x, y }); return [r.left + p.x, r.top + p.y]; }, setView: (M) => { V = M; ui.userView = true; setX(); rebuild(); } };
 }
