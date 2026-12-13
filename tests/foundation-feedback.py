@@ -43,6 +43,16 @@ with sync_playwright() as p:
   assert hint in feedback.inner_text(), (locale, feedback.inner_text())
   assert drawing_retry not in feedback.inner_text()
   assert feedback.get_attribute('lang').startswith(locale)
+  if g.locator('body.v2').count():
+   assert feedback.evaluate("""el => {
+     const luma = color => {
+       const rgb = color.match(/[0-9.]+/g).slice(0,3).map(c => +c/255)
+         .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+       return rgb[0]*.2126 + rgb[1]*.7152 + rgb[2]*.0722;
+     };
+     const ink=luma(getComputedStyle(el).color), paper=luma(getComputedStyle(document.querySelector('#app')).backgroundColor);
+     return (Math.max(ink,paper)+.05)/(Math.min(ink,paper)+.05);
+   }""") >= 4.5
   assert g.locator('body').evaluate('(el)=>el.scrollWidth') <= 393
   assert g.locator('[data-act=fdnext]').count()==0
  assert g.evaluate("key => JSON.parse(localStorage.getItem(key)).foundation.adult",state_key)==2
