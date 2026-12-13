@@ -1,13 +1,13 @@
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
 import {cameraBox,wireCamera} from './city-camera.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
-import {openCityStorage} from './city-storage.mjs';
+import {openCityStorage} from './city-storage.mjs?v=city-object-1';
 import {DESIGN_TOOLS,toolPoints,eraseStroke,newHistory,editHistory,stepHistory} from './workshop-tools.mjs';
 import {STUDIES,guide} from './workshop.mjs';
 import {WELCOME,wireWelcome,delaraAvatar} from './welcome.mjs';
 import {bindPlotDrag} from './placement.mjs';
-import {TRANSFER,transfer,validProject,studioAvailable} from './studio-bridge.mjs';
-import * as B from './builder.mjs';
+import {TRANSFER,transfer,validProject,studioAvailable} from './studio-bridge.mjs?v=city-object-1';
+import * as B from './builder.mjs?v=city-object-1';
 import {cityArt,cityViewport} from './city.mjs';
 import {briefing} from './briefing.mjs';
 import {KEY,MISSIONS,TARGETS,PALETTE,fresh,validate,dropped,current,completed,trace,importCar,addArt,undoArt,finishArt,exhibit,path,beginPractice,practiceTrace} from './engine.mjs';

@@ -1,4 +1,4 @@
-import {unlocked,cityObject} from './builder.mjs';
+import {unlocked,cityObject} from './builder.mjs?v=city-object-1';
 const W=216,H=188;
 const project=(u,v)=>[650+u-v*.56,140+u*.30+v*.54];
 const n=(x)=>Math.round(x*10)/10;

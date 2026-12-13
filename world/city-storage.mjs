@@ -1,5 +1,5 @@
-import {KEY,LEGACY_KEY,validate,dropped} from './builder.mjs';
-import {cutoutOK} from './studio-bridge.mjs';
+import {KEY,LEGACY_KEY,validate,dropped} from './builder.mjs?v=city-object-1';
+import {cutoutOK} from './studio-bridge.mjs?v=city-object-1';
 import {readStored,protect} from './recovery.mjs';
 export const OBJECT_KEY='ps-city-builder-v3';
 
