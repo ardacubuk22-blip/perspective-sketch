@@ -1,0 +1,3 @@
+// Lighting is presentation only: geometry, saved models and learner ink are unchanged.
+export const LIGHTS=Object.freeze({day:Object.freeze({sky:['#719fbe','#c9e0e6','#f2e9d2'],land:'#c4c8bd',map:'#dce8cd',edge:'#435961'}),night:Object.freeze({sky:['#12233f','#314a68','#75839a'],land:'#53626b',map:'#596e65',edge:'#a5beca'})});
+export function litColor(color,mode,kind='',index=0){if(mode!=='night')return color;if(kind==='window'||kind==='shop')return index%3===0?'#ffda91':index%3===1?'#93b2c3':'#354d61';if(!/^#[0-9a-f]{6}$/i.test(color))return color;const rgb=[1,3,5].map((i,j)=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*[.48,.54,.65][j]+[8,12,20][j])));return '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');}
