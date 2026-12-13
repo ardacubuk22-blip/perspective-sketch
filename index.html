@@ -2819,7 +2819,7 @@ function bumpStreak(){const t=today();if(S.last===t)return false;
   else S.streak=1;
   S.last=t;S.log=(S.log||[]).filter(x=>x>=dayShift(t,-60));if(!S.log.includes(t))S.log.push(t);track('streak/'+S.streak);return true}
 
-let view=new URLSearchParams(location.search).get('setup')==='1'?{name:'setup'}:(/welcome/.test(location.search)&&S.mode)?{name:'first',step:0}:(!isKid()&&!new URLSearchParams(location.search).has('classic')?{name:'universe'}:{name:'learn'}),selDay=null,resetArm=false,photoURL=null;
+let view=new URLSearchParams(location.search).get('setup')==='1'?{name:'setup'}:(/welcome/.test(location.search)&&S.mode)?{name:'first',step:0}:(!isKid()&&!new URLSearchParams(location.search).has('classic')&&!new URLSearchParams(location.search).has('legacy-home')?{name:'universe'}:{name:'learn'}),selDay=null,resetArm=false,photoURL=null;
 let setupDraft={step:0,path:null,goal:null,level:null};
 
 /* ---------- gems, badges, paper styles ---------- */
@@ -4159,7 +4159,7 @@ function cuPersonalize(){
   let raw;try{raw=JSON.parse(localStorage.getItem(engine.KEY)||'null')}catch(_){return}
   if(!raw)return;const state=engine.validate(raw),count=engine.MISSIONS.filter(m=>engine.completed(state,m.id)).length;
   cuPicture('city',city.cityArt(state));cuMeta('city',count+' / '+engine.MISSIONS.length+' missions completed');
-  if(state.art.length&&!host.querySelector('.cu-portal[data-route="gallery"] .cu-live')){const paths=state.art.map(a=>'<path d="'+engine.path(a.points)+'" fill="none" stroke="'+a.color+'" stroke-width="'+a.width+'" stroke-linecap="round" stroke-linejoin="round"/>').join('');cuPicture('gallery','<svg viewBox="0 0 640 380"><rect width="640" height="380" fill="#f4f4f0"/>'+paths+'</svg>');cuMeta('gallery','Your world artwork')}
+
  }).catch(()=>{});
 }
 
