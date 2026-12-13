@@ -1,5 +1,5 @@
 import {validArea} from './studio-area.mjs';
-import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs';
+import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs?v=art-engine-1';
 import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -8,12 +8,35 @@ const layer=(id,name)=>({id,name,visible:true,locked:false,opacity:1,strokes:[]}
 const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64;
 const validLayer=l=>l&&typeof l.id==='string'&&/^layer-[1-9][0-9]{0,8}$/.test(l.id)&&nameOK(l.name)&&typeof l.visible==='boolean'&&typeof l.locked==='boolean'&&Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=1&&Array.isArray(l.strokes);
 const storageFor=(v)=>({getItem:()=>JSON.stringify(v)});
+// Only collapse provably straight, monotone samples of constant pressure.
+// Never simplify pencil, curved/freeform paths or assisted raw input.
+export function compactStraight(points){
+ if(!Array.isArray(points)||points.length<3)return points;
+ const a=points[0],b=points.at(-1),dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+ if(!(d>0))return points;
+ let last=0;
+ for(const p of points){
+  const x=p.x-a.x,y=p.y-a.y,t=(x*dx+y*dy)/d;
+  if(p.pressure!==a.pressure||Math.abs(x*dy-y*dx)>1e-8||t<last||t>1)return points;
+  last=t;
+ }
+ return [a,b];
+}
 export function createLayerStudio({width=1200,height=1600,largeProject=false}={}){
  const MAX_BYTES=largeProject===true?6000000:3000000,MAX_POINTS=largeProject===true?200000:100000,MAX_STROKES=largeProject===true?4000:2000;
  let core=createV1({width,height,largeProject}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]];
  const current=()=>({layers,selected});
  const remember=()=>{past.push(current());if(past.length>MAX_HISTORY)past.shift();future=[];dirty=true;};
  const selectedLayer=()=>layers.find(l=>l.id===selected);
+ function capacity(next=layers){
+  let strokes=0,points=0;
+  for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;}
+  const {strokes:unused,...fields}=core.snapshot().project;
+  const bytes=JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length;
+  const metrics=[{kind:'strokes',used:strokes,limit:MAX_STROKES},{kind:'points',used:points,limit:MAX_POINTS},{kind:'storage',used:bytes,limit:MAX_BYTES}];
+  const limiting=metrics.reduce((a,b)=>a.used/a.limit>=b.used/b.limit?a:b);
+  return {metrics,limiting,usage:limiting.used/limiting.limit};
+ }
  function fitsBudget(next){
   let strokes=0,points=0;
   for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;if(strokes>MAX_STROKES||points>MAX_POINTS)return false;}
@@ -34,7 +57,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const s=core.snapshot(),{strokes,...base}=s.project;
   return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
- function begin(id,p,{cssPerDoc=1,timeMs}={}){lastCommitError=null;const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=MAX_STROKES||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=t==='line'?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
+ function begin(id,p,{cssPerDoc=1,timeMs}={}){lastCommitError=null;const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=MAX_STROKES||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=(t==='line'||t.startsWith('gradient-'))?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
  function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p,timeMs);return true;}
  function cancel(id){if(!core.cancel(id))return false;activeId=null;live=null;return true;}
  function end(id,p,{timeMs}={}){
@@ -43,6 +66,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const ok=core.end(id);activeId=null;live=null;if(!ok)return false;
   const s=core.snapshot().project.strokes.at(-1);core.undo();
   if(finished)s.points=finished;
+  if(!s.assisted&&(s.tool==='pen'||s.tool==='line')){s.raw=compactStraight(s.raw);s.points=compactStraight(s.points);}
   const next=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,s]}:l);
   if(!fitsBudget(next)){lastCommitError='size-limit';return false;}
   remember();layers=next;return true;
@@ -50,9 +74,11 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  function setSmoothing(a,b=a){if(activeId!==null||![a,b].every(x=>Number.isFinite(x)&&x>=0&&x<=1))return false;amount=a;pressureAmount=b;return true;}
  function setPressureCurve(c){if(activeId!==null||!validatePressureCurve(c))return false;curve=c.map(p=>p.slice());return true;}
  function selectLayer(id){if(activeId!==null||!layers.some(l=>l.id===id))return false;selected=id;dirty=true;return true;}
- function addLayer(name='New layer'){
-  if(activeId!==null||layers.length>=MAX_LAYERS||!nameOK(name)||seq>999999999)return null;
-  remember();const id='layer-'+seq++,i=layers.findIndex(l=>l.id===selected);layers=[...layers.slice(0,i+1),layer(id,name.trim()),...layers.slice(i+1)];selected=id;return id;
+ function addLayer(name='New layer',opacity=1){
+  if(activeId!==null||layers.length>=MAX_LAYERS||!nameOK(name)||seq>999999999||!Number.isFinite(opacity)||opacity<0||opacity>1)return null;
+  const id='layer-'+seq,i=layers.findIndex(l=>l.id===selected),next=[...layers.slice(0,i+1),{...layer(id,name.trim()),opacity},...layers.slice(i+1)];
+  if(!fitsBudget(next))return null;
+  remember();seq++;layers=next;selected=id;return id;
  }
  function updateLayer(id,patch){
   if(activeId!==null||!patch||typeof patch!=='object'||!layers.some(l=>l.id===id))return false;
@@ -104,13 +130,13 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const {kind,layerId,edges,style=core.style(),geometryRevision,tool='pen'}=spec;
   if(activeId!==null)return fail('active-stroke');
   if(blocked)return fail('unreadable-storage');
-  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline','area'].includes(kind)||!(kind==='area'?tool==='fill':['pen','pencil'].includes(tool)))return fail('unsupported-shape');
+  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline','area','facade-array'].includes(kind)||!(['area','facade-array'].includes(kind)?tool==='fill':['pen','pencil'].includes(tool)))return fail('unsupported-shape');
   if(geometryRevision!==geometryRev)return fail('stale-geometry');
   const target=selectedLayer();
   if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
   if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
   if(style!==null&&(!style||!Number.isFinite(style.width)||style.width<.5||style.width>200||typeof style.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(style.color)))return fail('invalid-style');
-  if(kind==='area'&&(!style||edges.length!==1||!validArea(edges[0],width,height)))return fail('invalid-area');
+  if((kind==='area'||kind==='facade-array')&&(!style||(kind==='area'&&edges.length!==1)||!edges.every(p=>validArea(p,width,height))))return fail('invalid-area');
   const base=core.snapshot().project;
   if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
   const strokes=[];let count=0;
@@ -133,13 +159,14 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    if(colors.size!==8)return fail('invalid-cuboid');
   }
   const all=layers.flatMap(l=>l.strokes);
-  if(all.length+strokes.length>MAX_STROKES||all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>MAX_POINTS)return fail('size-limit');
+  if(all.length+strokes.length>MAX_STROKES)return fail(kind==='facade-array'?'stroke-limit':'size-limit');
+  if(all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>MAX_POINTS)return fail(kind==='facade-array'?'point-limit':'size-limit');
   const next=layers.map(l=>l.id===layerId?{...l,strokes:[...l.strokes,...strokes]}:l);
   if(!fitsBudget(next))return fail('size-limit');
   remember();layers=next;return {ok:true,commandId:'shape-'+(++shapeSerial)};
  }
  function changeGeometry(f){if(!f())return false;geometryRev++;return true;}
 
- return {lastCommitError:()=>lastCommitError,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }
