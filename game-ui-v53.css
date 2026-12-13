@@ -10,6 +10,7 @@ body[data-v53] .top .brand{font-size:14px}
 .v53-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .v53-tile{border:1px solid #d6d9cf;background:#fffdf5;border-radius:16px;overflow:hidden;min-width:0;text-align:left;color:#243d33;padding:0;display:flex;flex-direction:column;cursor:pointer;position:relative;font:inherit}
 .v53-tile:active{transform:scale(.985)}
+a.v53-tile{text-decoration:none}
 .v53-tile-art{display:grid;place-items:center;aspect-ratio:1.65;overflow:hidden;background:#f1eee3}
 .v53-tile-art>svg,.v53-tile-art>.art,.v53-tile-art .vp-board{width:100%;height:100%;max-height:none!important;object-fit:contain;display:block}
 .v53-tile-art .r-icon{width:55%;height:55%;stroke-width:1.1}

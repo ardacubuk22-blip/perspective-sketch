@@ -1022,9 +1022,15 @@ $('export-2').onclick = () => exportPNG(2);
 $('backup').onclick = () => {
   const p = studio.snapshot().project;
   download(new Blob([JSON.stringify({ app: 'perspective-sketch-studio', ...p })], { type: 'application/json' }), 'perspective-sketch-project.json');
-  hint('Project file saved. Open it later from Export.');
+  hint('Project file saved. Use Open to bring it back.');
 };
-$('restore').onclick = () => {if(!inCity)$('restore-file').click();};
+function pickStudioFile(){
+ if(inCity||libraryBusy)return;
+ if(drag||gesture||touches.size){hint('Finish your current stroke first.');return;}
+ $('restore-file').click();
+}
+$('open-project-shortcut').hidden=inCity;
+$('open-project-shortcut').onclick=$('restore').onclick=pickStudioFile;
 $('restore-file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f||inCity) return;
   if (f.size > 24001000) { hint('That file is too large to open.'); return; }

@@ -29,6 +29,13 @@ button.bordered{border-color:var(--line);background:#fff}
 button.bordered[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
 button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .bar button{padding:0 9px}
+.top .file-label{display:inline}
+#open-project-shortcut{border-color:var(--line);background:#fff;font-weight:700}
+#open-project-shortcut[hidden]{display:none!important}
+@media(max-width:550px){.top .title .tag{display:none}.top .file-label{font-size:12px}.bar.top [data-sheet=file]{gap:4px;padding-inline:5px}.bar.top [data-sheet=file] svg{width:18px;height:18px}}
+@media(max-width:355px){html:not(.city-context) .bar.top [data-sheet=file] svg{display:none}}
+.city-context .top .file-label{display:none}
+
 .area-controls{position:absolute;z-index:3;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap;background:var(--bar);border:1px solid var(--line);padding:4px;border-radius:12px;box-shadow:0 4px 14px #1d2a3a22}
 .area-controls[hidden]{display:none} .area-controls button{padding-inline:9px;font-size:13px}
 #city-send-shortcut[hidden],#city-back-shortcut[hidden],.city-context #new-project[hidden],.city-context #my-projects[hidden],.city-context #restore[hidden]{display:none!important}#city-send-shortcut:not([hidden]){background:#f3e3b6;color:#203236;border-color:#c7a760;font-weight:700} @media(max-width:550px){.city-context .title .word{display:none}.city-context .title .tag{display:none}.city-context .title{padding:0}.city-context .bar.top{gap:1px}.city-context #city-send-shortcut{font-size:12px;padding:0 6px}}
@@ -157,9 +164,10 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <a class="home" href="../" aria-label="Back to Perspective Sketch"><svg class="i"><use href="#i-back"/></svg></a>
     <span class="title grow"><span class="word">Studio </span><small class="tag">Preview</small></span>
     <button class="bordered" id="city-back-shortcut" hidden>Back to city</button><button class="bordered" id="city-send-shortcut" hidden aria-label="Send artwork to city plot"><span id="city-plot-label">Send to plot</span></button>
+    <button type="button" id="open-project-shortcut" aria-label="Open Studio project" hidden>Open</button>
     <button data-sheet="layers" aria-label="Layers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span></button>
     <button data-sheet="persp" aria-label="Perspective and guides" aria-expanded="false"><svg class="i"><use href="#i-persp"/></svg><span class="lbl">Perspective</span></button>
-    <button data-sheet="file" aria-label="Export and backup" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></button>
+    <button data-sheet="file" aria-label="Export and backup" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl file-label">Export</span></button>
   </div>
   <main>
     <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate. In Fill Area: arrows move the cursor, Space adds a corner, Enter fills."></div>
