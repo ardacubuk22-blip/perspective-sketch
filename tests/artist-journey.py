@@ -8,7 +8,7 @@ async def verify(browser,engine):
   seed={'mode':mode,'learningGoal':goal,'foundation':{'adult':5,'kid':5},'done':{'box1':True,'road':True},'gemsInit':True,'firstDone':True,'drawMode':'paper'}
   await c.add_init_script("if(!localStorage.getItem('ps-proto-v1'))localStorage.setItem('ps-proto-v1',"+json.dumps(json.dumps(seed))+");")
   p=await c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-  await p.goto(BASE+'?classic=1')
+  await p.goto(BASE if goal=='architecture' else BASE+'?classic=1')
   panel=p.locator('#artist-journey')
   if mode=='kid':
    await expect(panel).to_have_count(0)
@@ -51,6 +51,18 @@ async def verify(browser,engine):
    await expect(p.locator('.lnum')).to_contain_text('1/')
    await p.locator('[data-act=close]').click()
    await expect(panel.locator('[data-act=ajresume]')).to_have_count(0)
+   # Screen -> paper must restore the opt-in checkpoint flag (real UI).
+   await panel.locator('.btn.primary').click()
+   await p.locator('[data-act=trace]').click()
+   await p.locator('[data-act=trmenu]').click()
+   await p.locator('[data-act=trpaper]').click()
+   await expect(p.locator('.lnum')).to_contain_text('1/')
+   await p.locator('[data-act=next]').click()
+   await expect(p.locator('.lnum')).to_contain_text('2/')
+   await p.locator('[data-act=close]').click()
+   await expect(panel.locator('.btn.primary')).to_contain_text('Resume paper · Step 2')
+   await p.reload()
+   await expect(panel.locator('.btn.primary')).to_contain_text('Resume paper · Step 2')
    # A corrupt checkpoint must not skip steps or change completion.
    await p.evaluate("let s=JSON.parse(localStorage.getItem('ps-proto-v1'));s.artistPaperV1={room:999,box2:-1};localStorage.setItem('ps-proto-v1',JSON.stringify(s))")
    await p.reload()
