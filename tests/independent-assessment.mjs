@@ -25,3 +25,18 @@ s.forget();
 assert.equal(s.count(),0);
 assert.equal(s.recommendation().reason,'no-valid-evidence');
 console.log('Independent geometry + adaptive session checks passed');
+
+const dna=session({mode:'adult',consent:true});
+assert.equal(dna.profile().skills[0].coverage,null);
+dna.submit('room-a',good('room-a'),{assisted:false});
+assert.equal(dna.profile().skills[0].count,1);
+dna.submit('room-a',good('room-a'),{assisted:false});
+assert.equal(dna.profile().skills[0].count,1);
+dna.submit('room-b',good('room-b'),{assisted:true});
+assert.equal(dna.profile().skills[0].count,1);
+dna.submit('room-b',good('room-b'),{assisted:false});
+assert.equal(dna.profile().skills[0].count,2);
+assert.equal(dna.profile().skills[0].coverage,1);
+assert.ok(dna.profile().skills.slice(1).every(s=>s.coverage===null&&s.status==='not-measured'));
+dna.forget();assert.equal(dna.profile().skills[0].count,0);
+console.log('Artist DNA session integration passed');
