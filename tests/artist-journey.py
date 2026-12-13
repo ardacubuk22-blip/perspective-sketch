@@ -11,6 +11,7 @@ async def verify(browser,engine):
   await p.goto(BASE if goal=='architecture' else BASE+'?classic=1')
   panel=p.locator('#artist-journey')
   if mode=='kid':
+   await expect(p.locator('#aj-skill-check')).to_have_count(0)
    await expect(panel).to_have_count(0)
    await expect(p.locator('[data-act=ajchoose]')).to_have_count(0)
   elif goal=='vehicle':
@@ -19,6 +20,7 @@ async def verify(browser,engine):
    assert await p.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')).learningGoal")=='vehicle'
   else:
    await expect(panel).to_be_visible()
+   await expect(p.locator('#aj-skill-check')).to_have_attribute('href','./learning/assessment-preview.html')
    await expect(panel.locator('h2')).to_have_text('Architect' if goal=='architecture' else 'Sketch Artist')
    await expect(panel).to_contain_text('1 / 5 lessons completed')
    await expect(panel.locator('.btn.primary')).to_contain_text('Your first room' if goal=='architecture' else 'Box in two-point')
