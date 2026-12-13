@@ -50,9 +50,11 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  function setSmoothing(a,b=a){if(activeId!==null||![a,b].every(x=>Number.isFinite(x)&&x>=0&&x<=1))return false;amount=a;pressureAmount=b;return true;}
  function setPressureCurve(c){if(activeId!==null||!validatePressureCurve(c))return false;curve=c.map(p=>p.slice());return true;}
  function selectLayer(id){if(activeId!==null||!layers.some(l=>l.id===id))return false;selected=id;dirty=true;return true;}
- function addLayer(name='New layer'){
-  if(activeId!==null||layers.length>=MAX_LAYERS||!nameOK(name)||seq>999999999)return null;
-  remember();const id='layer-'+seq++,i=layers.findIndex(l=>l.id===selected);layers=[...layers.slice(0,i+1),layer(id,name.trim()),...layers.slice(i+1)];selected=id;return id;
+ function addLayer(name='New layer',opacity=1){
+  if(activeId!==null||layers.length>=MAX_LAYERS||!nameOK(name)||seq>999999999||!Number.isFinite(opacity)||opacity<0||opacity>1)return null;
+  const id='layer-'+seq,i=layers.findIndex(l=>l.id===selected),next=[...layers.slice(0,i+1),{...layer(id,name.trim()),opacity},...layers.slice(i+1)];
+  if(!fitsBudget(next))return null;
+  remember();seq++;layers=next;selected=id;return id;
  }
  function updateLayer(id,patch){
   if(activeId!==null||!patch||typeof patch!=='object'||!layers.some(l=>l.id===id))return false;
