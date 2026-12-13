@@ -1,7 +1,8 @@
 import {camera,projectPolygon,vanishing,horizon,visibleFaces,BLOCK,toCamera,screen} from './projection.mjs';
 import {facade,cameraOptions,STATIONS,SITE} from './facade.mjs';
-import {plotId,localPlot,drawPlot} from './local-art.mjs';
+import {plotId,localPlot,drawPlot,availablePlots} from './local-art.mjs';
 import {DEFAULT,validModel,modelBlock,modelJSON} from './architecture.mjs';
+import {readModels,writeModel} from './model-placement.mjs';
 const $=id=>document.getElementById(id),svg=$('scene'),NS='http://www.w3.org/2000/svg';
 let mode='map',selected='tower',guides=false,station=0,design=false,model={...DEFAULT};
 const buildings=()=>design?modelBlock(model):BLOCK;
@@ -63,7 +64,7 @@ function point(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const
 function pathFor(points){return points.map((p,i)=>(i?'L':'M')+p.map(v=>v.toFixed(2)).join(' ')).join(' ')+(points.length===1?' l .01 0':'');}
 function paintInk(){ink.replaceChildren();for(const stroke of strokes){const p=document.createElementNS(NS,'path');p.setAttribute('d',pathFor(stroke));p.setAttribute('fill','none');p.setAttribute('stroke','#263b42');p.setAttribute('stroke-width','2');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');ink.append(p);}studyControls();}
 function beginStudy(original=false){if(studying||(!original&&mode==='map')||(original&&!ownArt))return;if(original){drawPlot(svg,ownArt);svg.setAttribute('aria-label','Study of your saved original artwork');}else{guides=true;$('guides').setAttribute('aria-pressed','true');render();}dim=[svg.viewBox.baseVal.width,svg.viewBox.baseVal.height];reference=document.createElementNS(NS,'g');while(svg.firstChild)reference.append(svg.firstChild);svg.append(reference);ink=document.createElementNS(NS,'g');svg.append(ink);strokes=[];active=null;studying=true;showReference=true;reference.setAttribute('opacity','.38');svg.classList.add('studying');disabledDuringStudy().forEach(b=>b.disabled=true);$('practice').hidden=false;$('ref-study').setAttribute('aria-pressed','true');$('status').textContent=(original?'Study your original 2D artwork. No geometric guides are inferred from it. ':'Draw the selected building. The view is locked. ')+'Hide the reference to draw independently. Download your ink before ending.';studyControls();$('ref-study').focus();}
-function endStudy(){if(!studying)return;if(strokes.length&&!confirm('End this study? Unsaved ink will be cleared.'))return;studying=false;active=null;strokes=[];svg.classList.remove('studying');$('practice').hidden=true;disabledDuringStudy().forEach(b=>b.disabled=false);syncControls();render();$('study-original').disabled=!ownArt;if(design)readDesign();(ownArt?$('study-original'):$('study')).focus();}
+function endStudy(){if(!studying)return;if(strokes.length&&!confirm('End this study? Unsaved ink will be cleared.'))return;studying=false;active=null;strokes=[];svg.classList.remove('studying');$('practice').hidden=true;disabledDuringStudy().forEach(b=>b.disabled=false);syncControls();render();$('study-original').disabled=!ownArt;if(design){readDesign();syncPlots();}(ownArt?$('study-original'):$('study')).focus();}
 svg.addEventListener('pointerdown',e=>{if(!studying||active!==null||e.button!==0||strokes.length>=1000)return;e.preventDefault();active=e.pointerId;svg.setPointerCapture(e.pointerId);strokes.push([point(e)]);paintInk();});
 svg.addEventListener('pointermove',e=>{if(!studying||e.pointerId!==active)return;const stroke=strokes.at(-1);if(stroke.length>=2000)return;const p=point(e),last=stroke.at(-1);if(Math.hypot(p[0]-last[0],p[1]-last[1])>=1){stroke.push(p);ink.lastElementChild.setAttribute('d',pathFor(stroke));}});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(type,e=>{if(e.pointerId===active)active=null;});
@@ -71,11 +72,34 @@ $('study').onclick=()=>beginStudy(false);$('study-original').onclick=()=>beginSt
 $('undo-study').onclick=()=>{if(active===null&&strokes.length){strokes.pop();paintInk();}};
 $('ref-study').onclick=()=>{showReference=!showReference;reference.setAttribute('opacity',showReference?'.38':'0');$('ref-study').setAttribute('aria-pressed',String(showReference));};
 $('save-study').onclick=()=>{const out=document.createElementNS(NS,'svg');out.setAttribute('xmlns',NS);out.setAttribute('viewBox','0 0 '+dim.join(' '));out.setAttribute('width',dim[0]);out.setAttribute('height',dim[1]);out.append(ink.cloneNode(true));const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download='perspective-study.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+let modelSnapshot=null;try{modelSnapshot=readModels(localStorage)}catch{}let modelPlot=requestedPlot;
 const fields=['width','depth','height','floors','windows','material'];
-function readDesign(){const next=Object.fromEntries(fields.map(k=>[k,k==='material'?$('arch-'+k).value:Number($('arch-'+k).value)]));if(!validModel(next)){$('arch-status').textContent='Choose at least 2 m of height per floor. Last valid model is unchanged.';$('arch-export').disabled=true;return;}model=next;$('arch-status').textContent=model.width+' × '+model.depth+' × '+model.height+' m · '+model.floors+' floors · '+model.material;$('arch-export').disabled=false;render();}
+function readDesign(){const next=Object.fromEntries(fields.map(k=>[k,k==='material'?$('arch-'+k).value:Number($('arch-'+k).value)]));if(!validModel(next)){$('arch-status').textContent='Choose at least 2 m of height per floor. Last valid model is unchanged.';$('arch-export').disabled=true;$('model-place').disabled=true;return;}model=next;$('arch-status').textContent=model.width+' × '+model.depth+' × '+model.height+' m · '+model.floors+' floors · '+model.material;$('arch-export').disabled=false;$('model-place').disabled=!modelSnapshot?.ok||modelPlot===null;render();}
 function syncDesign(){for(const k of fields)$('arch-'+k).value=model[k];readDesign();}
 $('architecture-toggle').onclick=()=>{if(studying)return;design=!design;$('architecture-toggle').setAttribute('aria-pressed',String(design));$('architecture-controls').hidden=!design;document.querySelector('[data-building="tower"]').textContent=design?'My model':'Artist Tower';if(design){selected='tower';choose('tower');setMode('frog');syncDesign();}else render();};
 for(const k of fields)$('arch-'+k).addEventListener('input',readDesign);
 $('arch-reset').onclick=()=>{model={...DEFAULT};syncDesign();};
 $('arch-export').onclick=()=>{if(!validModel(model))return;const url=URL.createObjectURL(new Blob([modelJSON(model)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='my-building-model.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+function syncPlots(){
+ const select=$('model-plot');select.replaceChildren();
+ const option=document.createElement('option');option.value='';option.textContent='Choose an unlocked plot';select.append(option);
+ let ids=[];try{ids=availablePlots(localStorage)}catch{}
+ for(const id of ids){const opt=document.createElement('option');opt.value=String(id);opt.textContent='District '+(Math.floor(id/6)+1)+' · Plot '+(id%6+1)+(modelSnapshot?.plots[id]?' · Model saved':'');select.append(opt);}
+ if(!ids.includes(modelPlot))modelPlot=null;select.value=modelPlot===null?'':String(modelPlot);
+ $('model-load').disabled=!modelSnapshot?.ok||modelPlot===null||!modelSnapshot.plots[modelPlot];
+ $('model-remove').disabled=$('model-load').disabled;
+ $('model-place').disabled=!modelSnapshot?.ok||modelPlot===null||!validModel(model)||$('arch-export').disabled;
+}
+function refreshModels(){try{modelSnapshot=readModels(localStorage)}catch{modelSnapshot=null;}syncPlots();}
+$('model-plot').onchange=()=>{modelPlot=plotId($('model-plot').value);syncPlots();$('model-status').textContent='Choose Place model to save a separate model on this plot.';};
+$('model-load').onclick=()=>{if(modelSnapshot?.plots[modelPlot]){model={...modelSnapshot.plots[modelPlot]};syncDesign();$('model-status').textContent='Saved model loaded. Original artwork unchanged.';}};
+function persistModel(value){if(studying||modelPlot===null)return;if(value!==null&&(!validModel(value)||$('arch-export').disabled))return;
+ if(modelSnapshot?.plots[modelPlot]&&!confirm(value===null?'Remove only the saved model from this plot?':'Replace the saved model on this plot? The original drawing is unchanged.'))return;
+ let result='unavailable';try{result=writeModel(localStorage,modelSnapshot,modelPlot,value,id=>availablePlots(localStorage).includes(id))}catch{}
+ if(result==='saved'){$('model-status').textContent=value===null?'Model removed. Original artwork unchanged.':'Model placed on District '+(Math.floor(modelPlot/6)+1)+' · Plot '+(modelPlot%6+1)+'. Original artwork unchanged.';$('back-world').href='../?studyPlot='+modelPlot;}else $('model-status').textContent=result==='changed'?'Models changed in another tab. Nothing overwritten. Review and try again.':'Model could not be saved. Original artwork unchanged.';
+ refreshModels();
+}
+$('model-place').onclick=()=>persistModel(model);$('model-remove').onclick=()=>persistModel(null);
+refreshModels();
+if(new URLSearchParams(location.search).get('model')==='1'){$('architecture-toggle').click();if(modelSnapshot?.plots[modelPlot])$('model-load').click();}
 new ResizeObserver(render).observe(svg);syncControls();render();
