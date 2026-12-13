@@ -25,7 +25,7 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
  function sample(id,point){
   if(!active||active.id!==id||!validPoint(point,width,height)||active.raw.length>=20000)return false;
   const s=active,last=s.raw.at(-1);if(last.x===point.x&&last.y===point.y&&last.pressure===point.pressure)return false;
-  s.raw.push(copy(point));
+  if(gradient(s.tool))s.raw=[s.raw[0],copy(point)];else s.raw.push(copy(point));
   if(s.tool==='line'){
    const start=s.raw[0],r=constrainLine(s.geometry,start,point,{assist:s.assist,lockedFamily:s.family});
    s.family=r.family;s.assisted=r.assisted;s.points=[copy(start),{...r.end,pressure:point.pressure}];
