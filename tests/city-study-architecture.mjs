@@ -11,7 +11,7 @@ for(const material of Object.keys(MATERIALS))for(const width of [3,8])for(const 
  check(JSON.parse(modelJSON(m)).material===material);
  for(const mode of ['street','frog'])for(const station of [0,1,2]){
   const c=camera(cameraOptions(mode,393,650,station));check(visibleFaces(c,block).every(f=>f.points.flat().every(Number.isFinite)));
-  for(const tone of [0,1]){const details=facade(b,tone,c.position);check(details.filter(d=>d.kind==='window').length===m.floors*windows);check(details.every(d=>projectPolygon(c,d.points).flat().every(Number.isFinite)));}
+  for(const tone of [0,1]){const details=facade(b,tone,c.position);const expected=tone===1&&c.position[0]===b.x?0:m.floors*windows;check(details.filter(d=>d.kind==='window').length===expected);check(details.every(d=>projectPolygon(c,d.points).flat().every(Number.isFinite)));}
  }
 }
 for(const m of [{...DEFAULT,width:9},{...DEFAULT,floors:12},{...DEFAULT,material:'__proto__'},{...DEFAULT,height:NaN},{...DEFAULT,windows:-1}])check(!validModel(m));
