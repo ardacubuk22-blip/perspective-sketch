@@ -1,0 +1,122 @@
+name: Studio productivity verification
+on:
+  push:
+    branches: [chatgpt-studio-productivity-v1, chatgpt-studio-integrated-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native regression
+        run: |
+          set -eu
+          for f in studio/*.test.mjs; do node "$f"; done
+      - run: python -m pip install playwright
+      - name: Repeat and tiny polygon browser checks
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/repeat-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+              for width,height in [(393,851),(1280,900)]:
+                  pg=b.new_page(viewport={'width':width,'height':height})
+                  errors=[]
+                  pg.on('pageerror',lambda e:errors.append(str(e)))
+                  pg.goto('http://localhost:8765/studio/?test')
+                  pg.wait_for_function('window.__studio')
+                  def click_doc(x,y):
+                      u,v=pg.evaluate('([x,y])=>__studio.toClient(x,y)',[x,y])
+                      pg.mouse.click(u,v)
+                  def count():
+                      return pg.evaluate('__studio.studio.snapshot().project.layers.flatMap(l=>l.strokes).length')
+                  pg.locator('.bottom [data-sheet=brush]').click()
+                  pg.locator('#repeat-columns').fill('6')
+                  pg.locator('#repeat-rows').fill('8')
+                  pg.locator('#repeat-start').click()
+                  for x,y in [(200,300),(900,450),(850,1050),(250,1150)]:click_doc(x,y)
+                  pg.locator('#area-apply').click()
+                  assert count()==48
+                  saved=pg.evaluate('__studio.exportHash(.5)')
+                  pg.locator('#undo').click()
+                  assert count()==0
+                  pg.locator('#redo').click()
+                  assert count()==48
+                  assert pg.evaluate('__studio.exportHash(.5)')==saved
+                  pg.locator('[data-tool=area]').click()
+                  for x,y in [(420,400),(440,400),(440,420),(420,420)]:click_doc(x,y)
+                  assert count()==48
+                  pg.locator('#area-apply').click()
+                  assert count()==49
+                  pg.wait_for_timeout(1000)
+                  saved=pg.evaluate('__studio.exportHash(.5)')
+                  pg.reload()
+                  pg.wait_for_function('window.__studio')
+                  assert count()==49
+                  assert pg.evaluate('__studio.exportHash(.5)')==saved
+                  for preset in ['door','column','tile','baluster']:
+                      pg.locator('.bottom [data-sheet=brush]').click()
+                      pg.locator('#repeat-preset').select_option(preset)
+                      pg.locator('#repeat-columns').fill('4')
+                      pg.locator('#repeat-rows').fill('2')
+                      pg.locator('#repeat-start').click()
+                      for x,y in [(200,300),(900,450),(850,1050),(250,1150)]:click_doc(x,y)
+                      pg.locator('#area-apply').click()
+                      assert count()==57
+                      pg.locator('#undo').click()
+                      assert count()==49
+
+                  # Use an isolated fresh drawing to verify the actual bucket gesture.
+                  pg.close()
+                  pg=b.new_page(viewport={'width':width,'height':height})
+                  pg.on('pageerror',lambda e:errors.append(str(e)))
+                  pg.goto('http://localhost:8765/studio/?test')
+                  pg.wait_for_function('window.__studio')
+                  pg.locator('[data-tool=line]').click()
+                  for (x,y),(a,c) in [((200,300),(600,300)),((600,300),(600,700)),((600,700),(200,700)),((200,700),(200,300))]:
+                      u,v=pg.evaluate('([x,y])=>__studio.toClient(x,y)',[x,y])
+                      U,V=pg.evaluate('([x,y])=>__studio.toClient(x,y)',[a,c])
+                      pg.mouse.move(u,v)
+                      pg.mouse.down()
+                      pg.mouse.move(U,V,steps=10)
+                      pg.mouse.up()
+                  assert count()==4
+                  pg.locator('.bottom [data-sheet=brush]').click()
+                  pg.locator('#bucket-start').click()
+                  click_doc(400,500)
+                  assert count()==5
+                  pg.locator('.bottom [data-sheet=brush]').click()
+                  pg.locator('#repeat-preset').select_option('custom')
+                  pg.locator('#repeat-columns').fill('3')
+                  pg.locator('#repeat-rows').fill('2')
+                  pg.locator('#repeat-start').click()
+                  for x,y in [(700,300),(1000,350),(950,950),(700,1000)]:click_doc(x,y)
+                  pg.locator('#area-apply').click()
+                  assert count()==11
+                  pg.locator('#undo').click()
+                  assert count()==5
+                  saved=pg.evaluate('__studio.exportHash(.5)')
+                  pg.wait_for_timeout(1000)
+                  pg.reload()
+                  pg.wait_for_function('window.__studio')
+                  assert count()==5
+                  assert pg.evaluate('__studio.exportHash(.5)')==saved
+                  assert not errors, errors
+                  pg.screenshot(path=f'/tmp/repeat-{width}.png')
+                  pg.close()
+              b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perspective-repeat-preview
+          path: /tmp/repeat-*.png
+          if-no-files-found: warn
