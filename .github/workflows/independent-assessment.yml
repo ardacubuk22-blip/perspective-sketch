@@ -1,11 +1,13 @@
 name: Independent assessment verification
 on:
   push:
-    branches: [chatgpt-independent-assessment-v1]
+    branches: [chatgpt-independent-assessment-v1, chatgpt-delara-mentor-v1]
   pull_request:
     paths:
       - 'learning/independent-assessment.mjs'
       - 'learning/assessment-preview.*'
+      - 'learning/delara-mentor.mjs'
+      - 'tests/delara-mentor.mjs'
       - 'tests/independent-assessment.*'
       - '.github/workflows/independent-assessment.yml'
 permissions:
@@ -18,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/adaptive-learning.mjs && node tests/independent-assessment.mjs
+      - run: node tests/adaptive-learning.mjs && node tests/independent-assessment.mjs && node tests/delara-mentor.mjs
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium webkit
       - run: |
