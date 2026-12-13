@@ -8,12 +8,35 @@ const layer=(id,name)=>({id,name,visible:true,locked:false,opacity:1,strokes:[]}
 const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64;
 const validLayer=l=>l&&typeof l.id==='string'&&/^layer-[1-9][0-9]{0,8}$/.test(l.id)&&nameOK(l.name)&&typeof l.visible==='boolean'&&typeof l.locked==='boolean'&&Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=1&&Array.isArray(l.strokes);
 const storageFor=(v)=>({getItem:()=>JSON.stringify(v)});
+// Only collapse provably straight, monotone samples of constant pressure.
+// Never simplify pencil, curved/freeform paths or assisted raw input.
+export function compactStraight(points){
+ if(!Array.isArray(points)||points.length<3)return points;
+ const a=points[0],b=points.at(-1),dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+ if(!(d>0))return points;
+ let last=0;
+ for(const p of points){
+  const x=p.x-a.x,y=p.y-a.y,t=(x*dx+y*dy)/d;
+  if(p.pressure!==a.pressure||Math.abs(x*dy-y*dx)>1e-8||t<last||t>1)return points;
+  last=t;
+ }
+ return [a,b];
+}
 export function createLayerStudio({width=1200,height=1600,largeProject=false}={}){
  const MAX_BYTES=largeProject===true?6000000:3000000,MAX_POINTS=largeProject===true?200000:100000,MAX_STROKES=largeProject===true?4000:2000;
  let core=createV1({width,height,largeProject}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]];
  const current=()=>({layers,selected});
  const remember=()=>{past.push(current());if(past.length>MAX_HISTORY)past.shift();future=[];dirty=true;};
  const selectedLayer=()=>layers.find(l=>l.id===selected);
+ function capacity(next=layers){
+  let strokes=0,points=0;
+  for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;}
+  const {strokes:unused,...fields}=core.snapshot().project;
+  const bytes=JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length;
+  const metrics=[{kind:'strokes',used:strokes,limit:MAX_STROKES},{kind:'points',used:points,limit:MAX_POINTS},{kind:'storage',used:bytes,limit:MAX_BYTES}];
+  const limiting=metrics.reduce((a,b)=>a.used/a.limit>=b.used/b.limit?a:b);
+  return {metrics,limiting,usage:limiting.used/limiting.limit};
+ }
  function fitsBudget(next){
   let strokes=0,points=0;
   for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;if(strokes>MAX_STROKES||points>MAX_POINTS)return false;}
@@ -43,6 +66,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const ok=core.end(id);activeId=null;live=null;if(!ok)return false;
   const s=core.snapshot().project.strokes.at(-1);core.undo();
   if(finished)s.points=finished;
+  if(!s.assisted&&(s.tool==='pen'||s.tool==='line')){s.raw=compactStraight(s.raw);s.points=compactStraight(s.points);}
   const next=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,s]}:l);
   if(!fitsBudget(next)){lastCommitError='size-limit';return false;}
   remember();layers=next;return true;
@@ -141,6 +165,6 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  }
  function changeGeometry(f){if(!f())return false;geometryRev++;return true;}
 
- return {lastCommitError:()=>lastCommitError,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }
