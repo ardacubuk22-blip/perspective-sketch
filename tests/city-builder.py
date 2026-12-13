@@ -30,7 +30,7 @@ async def main():
    assert initial_box!=await pg.locator('.city-map').get_attribute('viewBox')
    await pg.locator('#city-fit').click()
    assert initial_box==await pg.locator('.city-map').get_attribute('viewBox')
-   assert await pg.locator('.world-stage svg.expansion-map').count()==1
+   assert await pg.locator('.world-stage svg.metro-map').count()==1
    async def choose_plot(id):
     await pg.locator('#city-plot-menu summary').click()
     await pg.locator(f'[data-plot-choice="{id}"]').click()
@@ -125,7 +125,9 @@ async def main():
    await choose_plot(5);await pg.locator('#city-plot-edit').click();await pg.locator('#build-interior').click()
    assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
    await pg.locator('#inside-back').click();await pg.locator('#build-cancel').click()
-   await pg.locator('[data-district="1"]').click();assert await pg.locator('[data-city-art]').count()==0
+   await pg.locator('[data-district="1"]').click()
+   assert await pg.locator('[data-plot="6"] [data-city-art]').count()==0
+   assert await pg.locator('[data-city-art]').count()==4  # Adjacent districts remain in the same world.
    assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
    assert not errors,errors
    await b.close()

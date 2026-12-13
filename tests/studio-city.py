@@ -30,7 +30,7 @@ async def exercise(browser, engine):
   await pg.locator(f'[data-place-on="{i}"]').click()
   await expect(pg.locator(f'[data-plot="{i}"] image')).to_have_count(1)
  async def plots():
-  return await pg.evaluate("JSON.parse(localStorage.getItem('ps-city-builder-v2')||localStorage.getItem('ps-city-builder-v1')).plots")
+  return await pg.evaluate("JSON.parse(localStorage.getItem('ps-city-builder-v3')||localStorage.getItem('ps-city-builder-v2')||localStorage.getItem('ps-city-builder-v1')).plots")
  async def original(id):
   return await pg.evaluate("""async id=>{const {openLibrary}=await import('/studio/studio-library.mjs');
    const db=await openLibrary();try{return JSON.parse((await db.read(id)).raw)}finally{db.close()}}""",id)

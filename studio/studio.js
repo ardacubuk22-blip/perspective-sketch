@@ -1,6 +1,7 @@
+import {croppedPNG} from '../world/city-object.mjs';
 import {AREA_KEY,areaStorage} from './studio-area-storage.mjs';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
-import {TRANSFER,validPlot,validProject,imageOK,studioAvailable} from '../world/studio-bridge.mjs';
+import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
@@ -11,7 +12,7 @@ import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=city-object-1';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
@@ -1005,11 +1006,10 @@ if(inCity){
    if(activeRecord.raw!==raw)await queueLibrarySave(rawProject());
    if(JSON.stringify(studio.snapshot().project)!==raw)throw Error('drawing-changed');
    if(send){
-    const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE),c=document.createElement('canvas');c.width=out.width;c.height=out.height;
-    const ctx=c.getContext('2d');ctx.fillStyle='#f4f4f0';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(out,0,0);
-    let image=c.toDataURL('image/jpeg',.78);if(!imageOK(image))image=c.toDataURL('image/jpeg',.5);c.width=c.height=1;
-    if(!imageOK(image))throw Error('preview-size');
-    sessionStorage.setItem(TRANSFER,JSON.stringify({version:2,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
+    const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE,true);
+    let image;try{image=croppedPNG(out);}finally{out.width=out.height=1;}
+    if(!cutoutOK(image)){hint('No visible ink to place. Check your layers and try again.');return;}
+    sessionStorage.setItem(TRANSFER,JSON.stringify({version:3,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
    }else sessionStorage.removeItem(TRANSFER);
    location.href='../world/?studioPlot='+cityPlot;
   }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
