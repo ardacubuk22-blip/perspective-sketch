@@ -1,11 +1,95 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Perspective Sketch — Convergence practice</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f4efe4"><title>Perspective Sketch — Convergence practice</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f5f0;color:#263d39;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:clamp(12px,3vw,28px)}h1{font-size:clamp(22px,5vw,32px);margin:8px 0}p{line-height:1.5}small{color:#526660}button,a{font:inherit}button{background:white;color:#263d39;border:1px solid #a4b4ad;border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #27826c;outline-offset:3px}button:disabled{opacity:.5;cursor:default}.primary{background:#285f51;color:white;border-color:#285f51}svg{width:100%;display:block;background:#fff;border:1px solid #b3c4bb;border-radius:12px;touch-action:none;user-select:none}header,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}.actions{justify-content:flex-start;margin:12px 0}.result{min-height:2em}.dna{border-top:1px solid #b3c4bb;margin-top:24px;padding-top:12px}.dna h2{font-size:20px}.dna ul{list-style:none;padding:0}.dna li{padding:10px 0;border-bottom:1px solid #d9e0dc}.dna li small{display:block}a{color:#285f51} [hidden]{display:none!important}
-main{max-width:960px;padding:12px clamp(8px,2vw,20px)}h1{font-size:clamp(21px,4vw,30px);margin:8px 0 4px}.instruction{margin:4px 0 10px;font-size:15px}#variant{font-size:13px;margin:8px 0;color:#526660}.actions{margin:8px 0;gap:6px}.actions a{min-height:44px;display:inline-flex;align-items:center}.result{min-height:0;margin:8px 0;font-size:14px}.result:empty{display:none}.dna{margin:12px 0;padding-top:0}.dna summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:650}.dna summary small{font-weight:400;margin-left:6px}.dna p{font-size:14px}.dna li{padding:8px 0}#board{max-height:62svh}#exercise>small{display:block;margin:8px 0}header small{font-size:11px}header a{min-height:44px;display:inline-flex;align-items:center}@media(min-width:700px){#board{max-height:65svh}.dna ul{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}}@media(max-width:360px){button{padding:8px 10px;font-size:14px}}</style></head><body><main>
+/* Art direction: "Quiet Atelier" — warm paper, sage watercolor, clay accent. System fonts only, no network. */
+:root{--paper:#f4efe4;--sheet:#fffdf8;--ink:#23332f;--ink-2:#4a5a54;--line:#d8cfbe;--sage:#5d7f70;--sage-deep:#2f5a4c;--sage-wash:rgba(120,170,159,.16);--clay:#a3532f;--gold:#c9a55c;--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--r:14px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100svh;color:var(--ink);font:16px/1.5 var(--sans);background:
+ radial-gradient(60vmax 42vmax at 105% -8%,rgba(120,170,159,.20),transparent 62%),
+ radial-gradient(48vmax 34vmax at -12% 104%,rgba(201,165,92,.14),transparent 60%),var(--paper)}
+main{max-width:1320px;margin:auto;padding:12px clamp(12px,3vw,32px) 28px}
+a{color:var(--sage-deep);text-underline-offset:3px}
+button,a{font:inherit}
+button{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,border-color .15s}
+button:hover{border-color:var(--sage)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #2f7f69;outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+button svg{width:18px;height:18px;flex:none}
+.primary{background:var(--sage-deep);border-color:var(--sage-deep);color:#fff;font-weight:600}
+.primary:hover{background:#244a3e}
+.quiet{border-color:transparent;background:transparent;color:var(--sage-deep);text-decoration:underline;text-underline-offset:3px;padding-inline:6px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
+header small{font-size:11px;letter-spacing:.18em;color:var(--ink-2)}
+header a{min-height:44px;display:inline-flex;align-items:center;font-size:14px}
+h1{font:600 clamp(23px,4.2vw,34px)/1.15 var(--serif);letter-spacing:-.01em;margin:4px 0 4px}
+.instruction{margin:0 0 12px;color:var(--ink-2);font-size:15px}
+#gate,#consent{max-width:560px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:14px 0}
+#consent p{margin:0 0 12px}
+/* Studio layout: canvas first; panel never overlays it. */
+.studio{display:grid;gap:12px}
+.stage{min-width:0}
+#variant{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 6px}
+#board{display:block;width:min(100%,calc((100svh - 150px)*420/260));min-width:min(100%,280px);margin:0;aspect-ratio:420/260;border-radius:var(--r);border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none;
+ background:var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+ box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 10px 30px -18px rgba(35,51,47,.35)}
+.panel{display:grid;gap:10px;align-content:start;min-width:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
+.actions #evaluate{flex:1 1 150px}
+.secondary-actions{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.secondary-actions a{min-height:44px;display:inline-flex;align-items:center;font-size:15px}
+.result{margin:0}.result:empty{display:none}
+.feedback-card:has(#feedback:empty){display:none}.feedback-card{display:grid;gap:10px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.metrics{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 4px}
+.metric b{display:block;font:600 24px/1.1 var(--serif);color:var(--ink)}
+.metric span{font-size:12px;color:var(--ink-2)}
+.feedback-card p{margin:4px 0 0;font-size:15px}
+/* Delara — present only on request, never over the canvas. */
+#mentor{display:grid;gap:8px}
+#mentor-toggle{justify-content:flex-start;padding:4px 14px 4px 5px;border-radius:999px;width:max-content;max-width:100%;background:var(--sheet)}
+#mentor-toggle .delara-face{width:34px;height:34px}
+.delara-face{display:block}.delara-mouth{opacity:0}
+#mentor-advice{position:relative;border-top:1px solid var(--line);padding:12px 0 2px;overflow:hidden}
+#mentor-advice::before{content:"";position:absolute;inset:-30% 40% 55% -20%;background:radial-gradient(closest-side,var(--sage-wash),transparent);pointer-events:none}
+.mentor-head{position:relative;display:flex;align-items:center;gap:10px}
+.mentor-head .delara-face{width:46px;height:46px}
+.mentor-head strong{display:block;font:600 19px/1.1 var(--serif)}
+.mentor-head small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+#mentor-message{position:relative;margin:10px 0 8px;font:17px/1.45 var(--serif);color:var(--ink)}
+#mentor-show{margin:0 0 6px}
+#mentor-show[aria-pressed="true"]{background:var(--sage-wash);border-color:var(--sage)}
+#mentor-advice>small{position:relative;display:block;font-size:12px;color:var(--ink-2)}
+#mentor-hint{pointer-events:none}
+.hint-wash{stroke:#6f9a88;stroke-opacity:.42;stroke-width:11;stroke-linecap:round;fill:none}
+.hint-core{stroke:var(--sage-deep);stroke-width:1.6;stroke-dasharray:4 5;fill:none}
+@media(prefers-reduced-motion:no-preference){.hint-wash{stroke-dasharray:600;stroke-dashoffset:600;animation:wash .7s ease-out forwards}#mentor-advice:not([hidden]){animation:rise .22s ease-out}}
+@keyframes wash{to{stroke-dashoffset:0}}@keyframes rise{from{opacity:0;transform:translateY(4px)}}
+.session-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.dna{border-top:1px solid var(--line);padding-top:4px}
+.dna summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font:600 17px var(--serif)}
+.dna summary small{font:400 13px var(--sans);color:var(--ink-2)}
+.dna p{font-size:14px;color:var(--ink-2);margin:4px 0}
+.dna ul{list-style:none;padding:0;margin:0}
+.dna li{padding:8px 0;border-bottom:1px solid #e6dfd1;font-size:15px}
+.dna li small{display:block;color:var(--ink-2);font-size:13px}
+.note{display:block;font-size:12px;color:var(--ink-2)}
+@media(min-width:700px) and (max-width:1023px){.dna ul{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}}
+@media(min-width:1024px){.studio{grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:24px}#board{width:100%;max-height:calc(100svh - 150px);}.panel{position:sticky;top:12px;max-height:calc(100svh - 24px);overflow:auto;padding:2px}}
+@media(max-width:360px){button{padding:8px 10px;font-size:15px}.secondary-actions{gap:0 4px}.secondary-actions a,.secondary-actions .quiet{font-size:14px;padding-inline:4px}.metric b{font-size:21px}}
+</style></head><body><main>
 <header><small>LEARN · CREATE · BECOME</small><a href="../">Back to Learn</a></header>
 <h1>Draw toward the vanishing point</h1><p class="instruction">Connect the three circles to VP. Freehand, without guides.</p>
 <p id="gate" role="status">This pilot is available only in adult mode.</p>
-<section id="consent" hidden><p>Results stay in this session and are discarded when you leave or choose Forget session results. This is a practice check, not an artistic ability score.</p><button id="start" class="primary">Start optional practice</button></section>
-<section id="exercise" hidden><p id="variant"></p><svg id="board" viewBox="0 0 420 260" role="img" aria-label="Drawing surface with three starting points and one vanishing point"><g id="marks"></g><g id="ink" fill="none" stroke="#263d39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></g></svg><div class="actions"><button id="undo">Undo</button><button id="clear">Clear drawing</button><button id="evaluate" class="primary">Check my lines</button><button id="other">Try another layout</button></div><p id="feedback" class="result" role="status" aria-live="polite"></p><div class="actions"><button id="forget">Forget session results</button><a href="../studio/">Draw freely in Studio</a></div><details class="dna" id="dna-panel"><summary id="dna-title">Artist DNA <small id="dna-summary">Not measured yet</small></summary><p>Practice evidence in this session only. No talent score or comparison with others.</p><ul id="dna-skills"></ul></details><small>Pointer input required for this pilot. You can skip this exercise. No progress is locked.</small></section>
+<section id="consent" hidden><p>Results stay in this session and are discarded when you leave or choose Forget session results. This is a practice check, not an artistic ability score. Delara, your practice mentor, stays quiet unless you ask.</p><button id="start" class="primary">Start optional practice</button></section>
+<section id="exercise" hidden><div class="studio">
+<div class="stage"><p id="variant"></p><svg id="board" viewBox="0 0 420 260" role="img" aria-label="Drawing surface with three starting points and one vanishing point"><g id="mentor-hint" aria-hidden="true"></g><g id="marks"></g><g id="ink" fill="none" stroke="#23332f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></g></svg></div>
+<div class="panel">
+<div class="actions"><button id="undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button id="clear" aria-label="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Clear</button><button id="evaluate" class="primary">Check my lines</button></div>
+<div class="secondary-actions"><button id="other" class="quiet">Try another layout</button><a href="../studio/">Draw freely in Studio</a></div>
+<div class="feedback-card"><div id="feedback" class="result" role="status" aria-live="polite"></div>
+<div id="mentor" hidden><button id="mentor-toggle" aria-expanded="false" aria-controls="mentor-advice"><span class="avatar-slot"></span><span class="label">Ask Delara</span></button><div id="mentor-advice" hidden><div class="mentor-head"><span class="avatar-slot"></span><div><strong>Delara</strong><small>Practice mentor</small></div></div><p id="mentor-message" aria-live="polite"></p><button id="mentor-show" aria-pressed="false" hidden>Show on my drawing</button><small>Optional guidance. The visual hint disappears when you draw; after viewing it, this layout counts as guided practice for this session.</small></div></div></div>
+<details class="dna" id="dna-panel"><summary id="dna-title">Artist DNA <small id="dna-summary">Not measured yet</small></summary><p>Practice evidence in this session only. No talent score or comparison with others.</p><ul id="dna-skills"></ul></details>
+<div class="session-tools"><button id="forget">Forget session results</button></div>
+<small class="note">Pointer input required for this pilot. You can skip this exercise. No progress is locked.</small>
+</div></div></section>
 </main><script type="module" src="./assessment-preview.mjs"></script></body></html>

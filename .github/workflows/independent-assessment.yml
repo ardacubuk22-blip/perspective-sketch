@@ -1,11 +1,14 @@
 name: Independent assessment verification
 on:
   push:
-    branches: [chatgpt-independent-assessment-v1]
+    branches: [chatgpt-independent-assessment-v1, chatgpt-delara-mentor-v1, claude-delara-art-v1]
   pull_request:
     paths:
       - 'learning/independent-assessment.mjs'
       - 'learning/assessment-preview.*'
+      - 'learning/delara-mentor.mjs'
+      - 'tests/delara-mentor.mjs'
+      - 'tests/delara-art.py'
       - 'tests/independent-assessment.*'
       - '.github/workflows/independent-assessment.yml'
 permissions:
@@ -18,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/adaptive-learning.mjs && node tests/independent-assessment.mjs
+      - run: node tests/adaptive-learning.mjs && node tests/independent-assessment.mjs && node tests/delara-mentor.mjs
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium webkit
       - run: |
@@ -26,6 +29,12 @@ jobs:
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/learning/assessment-preview.html >/dev/null && exit 0; sleep 1; done
           exit 1
       - run: python tests/independent-assessment.py
+      - run: mkdir -p /tmp/delara && SHOT_DIR=/tmp/delara python tests/delara-art.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delara-art-screens
+          path: /tmp/delara/*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
