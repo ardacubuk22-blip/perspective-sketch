@@ -1,5 +1,6 @@
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
 import {cameraBox,wireCamera} from './city-camera.mjs';
+import {streetView} from './street-view.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
 import {openCityStorage} from './city-storage.mjs?v=city-object-1';
 import {DESIGN_TOOLS,toolPoints,eraseStroke,newHistory,editHistory,stepHistory} from './workshop-tools.mjs';
@@ -31,6 +32,7 @@ window.addEventListener('pagehide',()=>stopWelcome?.());
 function frame(body,side){stopWelcome?.();stopWelcome=null;document.body.classList.remove('map-mode');delete app.dataset.cityMode;app.onkeydown=null;app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
 function missionBrief(id){const b=briefing(id);return b?'<div class="brief"><span class="brief-mentor">Delara · Studio mentor</span><p>'+safe(b.line)+'</p><dl><div><dt>Draw</dt><dd>'+safe(b.goal)+'</dd></div><div><dt>Unlock</dt><dd>'+safe(b.reward)+'</dd></div></dl></div>':'<p>Your five missions are complete. Keep expanding your city with your own art.</p>';}
 function fitCityScene(){
+ if(screen==='street'){paintStreet();return;}
  if(screen!=='map'&&screen!=='expansion')return;
  const stage=app.querySelector('.world-stage'),svg=stage?.querySelector('.city-map');
  if(!svg)return;
@@ -102,6 +104,27 @@ function saveGrowth(n){
 }
 function selectPlot(id){if(!allowedPlot(id))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;study='blank';designTool='free';buildHistory=newHistory();insideHistory=newHistory();draftImage=growth.plots[id]?.image||null;draftProject=growth.plots[id]?.project||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
 function allowedPlot(id){return Number.isInteger(id)&&id>=district*6&&id<district*6+6&&B.unlocked(growth,district);}
+let streetStop=0,streetFrog=false,streetPortrait=null;
+function paintStreet(force=false){
+ const stage=app.querySelector('.street-stage');if(!stage)return;
+ const portrait=stage.clientWidth<stage.clientHeight;
+ if(!force&&portrait===streetPortrait)return;streetPortrait=portrait;
+ stage.innerHTML=streetView(growth,district,streetStop,streetFrog,portrait);
+ cutLegacyImages(stage);
+}
+function renderStreet(){
+ screen='street';active=null;editing=null;selectedCityPlot=null;app.onkeydown=null;
+ document.body.classList.add('map-mode');app.dataset.screen='street';delete app.dataset.cityMode;app.dataset.mood=mood;$('home').hidden=true;
+ app.innerHTML='<div class="world-stage street-stage"></div><div class="map-progress label">Street '+(streetStop+1)+' / 3</div>'+
+ '<nav class="map-rail" aria-label="Street camera"><button id="street-back">City map</button><button id="street-eye" aria-pressed="'+!streetFrog+'">Eye level</button><button id="street-frog" aria-pressed="'+streetFrog+'">Low view</button></nav>'+
+ '<section class="street-controls" aria-label="Walk along your street"><h2>'+safe(B.DISTRICTS[district])+'</h2><p id="street-status" aria-live="polite">Explore your own artwork from '+(streetFrog?'a low viewpoint':'eye level')+'.</p><div><button id="street-prev" aria-label="Previous street position" '+(streetStop===0?'disabled':'')+'>←</button><button id="street-next" aria-label="Next street position" '+(streetStop===2?'disabled':'')+'>Walk forward →</button></div></section>';
+ paintStreet(true);
+ $('street-back').onclick=()=>{renderExpansion();$('city-street').focus()};
+ const change=(id,fn)=>$(id).onclick=()=>{fn();renderStreet();const b=$(id);if(b.disabled)$(id==='street-next'?'street-prev':'street-next').focus();else b.focus()};
+ change('street-eye',()=>streetFrog=false);change('street-frog',()=>streetFrog=true);
+ change('street-prev',()=>streetStop=Math.max(0,streetStop-1));change('street-next',()=>streetStop=Math.min(2,streetStop+1));
+ app.onkeydown=e=>{if(e.key==='Escape')$('street-back').click()};
+}
 function renderExpansion(remembered=null,focusDistrict=false){
  stopWelcome?.();stopWelcome=null;
  screen='expansion';active=null;editing=null;selectedCityPlot=null;resetCamera();
@@ -111,7 +134,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
   (buildNotice?'<p class="map-toast notice" role="status">'+safe(buildNotice)+'</p>':'')+
   '<nav class="map-rail" aria-label="City map tools"><button type="button" id="back-city">World</button>'+
   '<button type="button" id="city-zoom-in" aria-label="Zoom in">+</button><button type="button" id="city-zoom-out" aria-label="Zoom out">−</button>'+
-  '<button type="button" id="city-fit">Overview</button>'+
+  '<button type="button" id="city-fit">Overview</button><button type="button" id="city-street">Street view</button>'+
   '<details id="city-plot-menu"><summary>Plots</summary><div class="city-menu-actions">'+
   Array.from({length:6},(_,i)=>'<button data-plot-choice="'+(district*6+i)+'">Plot '+(i+1)+'</button>').join('')+'</div></details></nav>'+
   '<div class="city-district-tools" role="group" aria-label="Districts">'+B.DISTRICTS.map((name,i)=>'<button data-district="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===district)+'" '+(B.unlocked(growth,i)?'':'disabled')+'>District '+(i+1)+'</button>').join('')+
@@ -147,7 +170,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
  $('city-zoom-in').onclick=()=>zoom(1.38);$('city-zoom-out').onclick=()=>zoom(1/1.38);
  $('city-fit-object').onclick=()=>adjustObject(selectedCityPlot,map);
  $('city-import').onclick=()=>openBuildingImport(selectedCityPlot);
- $('city-fit').onclick=()=>renderExpansion();
+ $('city-fit').onclick=()=>renderExpansion();$('city-street').onclick=()=>{streetStop=0;streetFrog=false;renderStreet()};
  $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null){if(!$('city-pose').hidden)$('pose-cancel').click();else $('city-fit').click();}};
  if(Number.isInteger(remembered)&&allowedPlot(remembered))choose(remembered);
  else if(focusDistrict){const [x,y]=cityDistrict(district);Object.assign(camera,{x,y,zoom:2.6});fitCityScene();}
