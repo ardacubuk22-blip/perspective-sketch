@@ -29,6 +29,8 @@ button.bordered{border-color:var(--line);background:#fff}
 button.bordered[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
 button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .bar button{padding:0 9px}
+.area-controls{position:absolute;z-index:3;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap;background:var(--bar);border:1px solid var(--line);padding:4px;border-radius:12px;box-shadow:0 4px 14px #1d2a3a22}
+.area-controls[hidden]{display:none} .area-controls button{padding-inline:9px;font-size:13px}
 #city-send-shortcut[hidden],#city-back-shortcut[hidden],.city-context #new-project[hidden],.city-context #my-projects[hidden],.city-context #restore[hidden]{display:none!important}#city-send-shortcut:not([hidden]){background:#f3e3b6;color:#203236;border-color:#c7a760;font-weight:700} @media(max-width:550px){.city-context .title .word{display:none}.city-context .title .tag{display:none}.city-context .title{padding:0}.city-context .bar.top{gap:1px}.city-context #city-send-shortcut{font-size:12px;padding:0 6px}}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .lbl{display:none}
@@ -122,6 +124,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14 6.6l3.4 3.4M4 20l4.6-1.2"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 3l4 9-4 9-4-9z"/><path d="M12 12v9M10 12h4"/></symbol>
+  <symbol id="i-area" viewBox="0 0 24 24"><path d="m3 12 7-8 11 6-6 10-12-3Z"/><path d="M6 15l8-8m-5 10 8-8m-5 10 6-6" opacity=".55"/></symbol>
   <symbol id="i-sketch" viewBox="0 0 24 24"><path d="M4.5 19.5L19.5 4.5M7 20l5-5m3-3 3-3" stroke-linecap="round"/><path d="M5 16l2-2m3-3 6-6" opacity=".55"/></symbol>
   <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/></symbol>
   <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 19.5L3.6 14.6a1.6 1.6 0 010-2.3l8.7-8.7a1.6 1.6 0 012.3 0l5.8 5.8a1.6 1.6 0 010 2.3L12.3 19.5z"/><path d="M8 9l7.6 7.6M8.5 19.5H20"/></symbol>
@@ -159,7 +162,8 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button data-sheet="file" aria-label="Export and backup" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></button>
   </div>
   <main>
-    <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate."></div>
+    <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate. In Fill Area: arrows move the cursor, Space adds a corner, Enter fills."></div>
+    <div class="area-controls" id="area-controls" role="group" aria-label="Fill area controls" hidden><button type="button" class="bordered" id="area-apply">Fill</button><button type="button" class="bordered" id="area-back">Last point</button><button type="button" class="bordered" id="area-cancel">Cancel</button></div>
     <button id="fit" class="fitbtn" hidden aria-label="Fit page to screen"><svg class="i"><use href="#i-fit"/></svg><span id="fit-label"></span></button>
 
     <section class="sheet" id="sheet-layers" hidden aria-label="Layers">
@@ -242,6 +246,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button data-tool="pen" aria-label="Technical pen"><svg class="i"><use href="#i-pen"/></svg><span class="lbl">Pen</span></button>
     <button data-tool="line" aria-label="Ruler and shapes"><svg class="i"><use id="i-line-use" href="#i-line"/></svg><span class="lbl">Line</span></button>
     <button data-tool="sketch" aria-label="Sketch Ruler"><svg class="i"><use href="#i-sketch"/></svg><span class="lbl">Sketch</span></button>
+    <button data-tool="area" aria-label="Fill Area"><svg class="i"><use href="#i-area"/></svg><span class="lbl">Fill</span></button>
     <button data-tool="eraser" aria-label="Eraser"><svg class="i"><use href="#i-eraser"/></svg><span class="lbl">Eraser</span></button>
     <span class="sep"></span>
     <button data-sheet="color" aria-label="Colour" aria-expanded="false"><span class="chip" id="color-chip"></span></button>

@@ -1,3 +1,4 @@
+import {validArea} from './studio-area.mjs';
 import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs';
 import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
@@ -103,12 +104,13 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const {kind,layerId,edges,style=core.style(),geometryRevision,tool='pen'}=spec;
   if(activeId!==null)return fail('active-stroke');
   if(blocked)return fail('unreadable-storage');
-  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline'].includes(kind)||!['pen','pencil'].includes(tool))return fail('unsupported-shape');
+  if(!['line','ruler','rectangle','circle','ellipse','cuboid','subdivision','polyline','area'].includes(kind)||!(kind==='area'?tool==='fill':['pen','pencil'].includes(tool)))return fail('unsupported-shape');
   if(geometryRevision!==geometryRev)return fail('stale-geometry');
   const target=selectedLayer();
   if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
   if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
   if(style!==null&&(!style||!Number.isFinite(style.width)||style.width<.5||style.width>200||typeof style.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(style.color)))return fail('invalid-style');
+  if(kind==='area'&&(!style||edges.length!==1||!validArea(edges[0],width,height)))return fail('invalid-area');
   const base=core.snapshot().project;
   if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
   const strokes=[];let count=0;
