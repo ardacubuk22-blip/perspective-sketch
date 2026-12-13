@@ -138,3 +138,4 @@ body.map-mode{width:100%;min-width:0;overflow:hidden;overscroll-behavior:none}
 #city-pose .remove-paper input{width:20px;height:20px;accent-color:#e7c47e}
 .place-metro{display:block;width:100%;height:auto;touch-action:pan-y;border-radius:9px}
 .map-mode{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.metro-map[data-close] .metro-labels{display:none}

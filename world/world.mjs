@@ -111,7 +111,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
   (buildNotice?'<p class="map-toast notice" role="status">'+safe(buildNotice)+'</p>':'')+
   '<nav class="map-rail" aria-label="City map tools"><button type="button" id="back-city">World</button>'+
   '<button type="button" id="city-zoom-in" aria-label="Zoom in">+</button><button type="button" id="city-zoom-out" aria-label="Zoom out">−</button>'+
-  '<button type="button" id="city-fit">Fit</button>'+
+  '<button type="button" id="city-fit">Overview</button>'+
   '<details id="city-plot-menu"><summary>Plots</summary><div class="city-menu-actions">'+
   Array.from({length:6},(_,i)=>'<button data-plot-choice="'+(district*6+i)+'">Plot '+(i+1)+'</button>').join('')+'</div></details></nav>'+
   '<div class="city-district-tools" role="group" aria-label="Districts">'+B.DISTRICTS.map((name,i)=>'<button data-district="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===district)+'" '+(B.unlocked(growth,i)?'':'disabled')+'>District '+(i+1)+'</button>').join('')+
@@ -178,7 +178,7 @@ function adjustObject(id,map){
  if(!group)return;
  const prior=pose(growth.plots[id].pose);let next={...prior},dragging=null;
  Object.assign(camera,{x,y:y-70,zoom:4.5});fitCityScene();
- stage.classList.add('fitting-object');$('city-plot-tools').hidden=true;
+ stage.classList.add('fitting-object');$('city-plot-tools').hidden=true;app.querySelector('.map-toast')?.setAttribute('hidden','');
  const copy=$('city-plot-copy').textContent;
  $('city-plot-copy').textContent='Drag the artwork. Use the handles or sliders. Shift + arrow keys nudge when a slider is focused.';
  card.innerHTML='<div class="pose-controls">'+
@@ -190,7 +190,7 @@ function adjustObject(id,map){
   group.setAttribute('transform',objectTransform(x,y,next));
   const r=Math.max(70,72*next.scale/100),ny=Math.min(-68,-96*next.scale*next.depth/10000);
   handles.setAttribute('transform','translate('+(x+next.x)+' '+(y+next.y)+') rotate('+next.angle+')');
-  handles.innerHTML='<path d="M'+(-r)+' '+ny+'H'+r+'V10H'+(-r)+'Z" fill="transparent" class="move-area" data-grip="move"/><g data-grip="scale"><circle cx="'+r+'" cy="'+ny+'" r="24" class="grip-hit"/><circle cx="'+r+'" cy="'+ny+'" r="11"/><path d="m'+(r-4)+' '+(ny+4)+' 8 -8m-5 0h5v5"/></g><g data-grip="angle"><circle cx="'+(-r)+'" cy="'+ny+'" r="24" class="grip-hit"/><circle cx="'+(-r)+'" cy="'+ny+'" r="11"/><path d="M'+(-r-4)+' '+ny+'a4 4 0 1 1 3 4m-3 -4v-5m0 5h5"/></g>';
+  handles.innerHTML='<path d="M'+(-r)+' '+ny+'H'+r+'V10H'+(-r)+'Z" fill="transparent" class="move-area" data-grip="move"/><g data-grip="scale"><circle cx="'+r+'" cy="'+ny+'" r="33" class="grip-hit"/><circle cx="'+r+'" cy="'+ny+'" r="11"/><path d="m'+(r-4)+' '+(ny+4)+' 8 -8m-5 0h5v5"/></g><g data-grip="angle"><circle cx="'+(-r)+'" cy="'+ny+'" r="33" class="grip-hit"/><circle cx="'+(-r)+'" cy="'+ny+'" r="11"/><path d="M'+(-r-4)+' '+ny+'a4 4 0 1 1 3 4m-3 -4v-5m0 5h5"/></g>';
   for(const e of card.querySelectorAll('[data-pose]'))e.value=next[e.dataset.pose];
  };
  const point=(e)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());

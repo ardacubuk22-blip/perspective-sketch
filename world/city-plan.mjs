@@ -43,11 +43,29 @@ function buildingLot(g,id,interactive=true){
  </g>`;
 }
 function streetScape(g,district=null){
- let html='<rect x="-10000" y="-10000" width="20000" height="20000" fill="#a0af91"/>';
+ let html='<defs><linearGradient id="metro-land" gradientUnits="userSpaceOnUse" x1="0" x2="1300" y1="0" y2="1600"><stop stop-color="#d0c9a6"/><stop offset=".5" stop-color="#aab396"/><stop offset="1" stop-color="#7e9c85"/></linearGradient><linearGradient id="metro-water"><stop stop-color="#6b9aa0"/><stop offset=".55" stop-color="#82adb1"/><stop offset="1" stop-color="#629295"/></linearGradient></defs><rect x="-10000" y="-10000" width="20000" height="20000" fill="url(#metro-land)"/>';
+ // Wider city fabric fades into a green belt rather than leaving a floating tile.
+ html+=surface(-1500,-1080,5380,365,'#a0ae8c','opacity=".58"');
+ html+=surface(-1250,1190,4740,180,'#879f86','opacity=".48"');
+ html+=surface(-960,1370,4240,230,'#829e87','opacity=".40"');
+ for(let j=0;j<5;j++)for(let i=-5;i<15;i++){
+  const u=i*141+(j%2)*54,v=1210+j*56+RNG(i,j,5)*52;
+  if(RNG(i,j,6)>.25)html+=canopy(u,v,.7+RNG(i,j,4)*.8,'#748e6c');
+ }
  // A river edge and a single continuous street network; plots are part of blocks, never extruded tiles.
- html+=face(quad(-2400,-700,6100,720),'#709aa0');
+ html+=face(quad(-2400,-695,6100,720),'url(#metro-water)');
  for(let i=-5;i<15;i++)html+=line(i*210,-50,i*210+103,-50,'stroke="#b9ccba" stroke-width="2" opacity=".39"');
  html+=surface(-1200,5,4250,48,'#c8c09d');
+ html+=line(-1200,6,3000,6,'stroke="#ece0b5" stroke-width="3" opacity=".65"');
+ for(let i=-2;i<13;i++){
+  const u=i*187;
+  html+=canopy(u+57,39,.8)+canopy(u+84,38,.7);
+  if(i%4===0)html+=surface(u+114,-38,28,52,'#bca883','stroke="#dcceaa" stroke-width="2"');
+ }
+ html+=surface(1115,-540,35,598,'#75817b','stroke="#c3bf9d" stroke-width="3"');
+ html+=line(1133,-534,1133,54,'stroke="#e2d3a7" stroke-width="2" stroke-dasharray="12 10"');
+ // Far bank and a small warehouse district provide landmarks at city scale.
+ for(let i=0;i<10;i++)html+=mass(580+i*132,-735+(i%3)*28,65+i%2*18,39+i%3*10,22+i%4*12,palette[(i+1)%5]);
  for(let i=-2;i<12;i++){
   const u=i*W;
   html+=surface(u-13,53,26,1128,'#657875');
@@ -89,6 +107,10 @@ function streetScape(g,district=null){
   for(let r=0;r<3;r++)html+=surface(u+14,v+65+r*56,187,5,'#d6cbaf');
   html+=canopy(u+19,v+35,.72)+canopy(u+195,v+100,.8)+canopy(u+28,v+174,.86);
   html+=Array.from({length:6},(_,k)=>d*6+k).sort((a,b)=>cityLot(a)[1]-cityLot(b)[1]).map(id=>buildingLot(g,id)).join('');
+ }
+ if(district===null){
+  const labels=[[1110,382,'WATERFRONT'],[865,596,'GARDEN QUARTER'],[1560,690,'DESIGN AVENUE'],[2000,1080,'CREATIVE HEIGHTS']];
+  html+='<g class="metro-labels" aria-hidden="true" pointer-events="none">'+labels.map(([x,y,label])=>'<g transform="translate('+x+' '+y+')"><rect x="-117" y="-17" width="234" height="34" rx="13" fill="#294942" opacity=".90"/><text y="6" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="2.5" fill="#fff5d8">'+label+'</text></g>').join('')+'</g>';
  }
  return html;
 }
