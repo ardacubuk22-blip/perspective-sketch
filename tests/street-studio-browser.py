@@ -32,6 +32,7 @@ with sync_playwright() as p:
  artist.locator('[data-choice="2"]').click();artist.locator('#open-street-studio').click()
  f=artist.frame_locator('#street-frame')
  expect(f.locator('#city-send-shortcut')).to_contain_text('Preview on map')
+ f.locator('[data-tool=pen]').click()
  r=f.locator('#view').bounding_box()
  for coords in [[(.39,.32),(.54,.26),(.65,.35),(.65,.61),(.39,.59),(.39,.32)],[(.52,.29),(.52,.60)],[(.43,.41),(.48,.42),(.48,.49),(.43,.48),(.43,.41)]]:
   for i,(x,y) in enumerate(coords):
@@ -55,6 +56,7 @@ with sync_playwright() as p:
  pose.evaluate("(e)=>{e.value='141';e.dispatchEvent(new Event('input',{bubbles:true}))}")
  artist.locator('[name=angle]').evaluate("(e)=>{e.value='-14';e.dispatchEvent(new Event('input',{bubbles:true}))}")
  assert 'rotate(-14)' in artist.locator('#placement-map [data-plot="2"] [data-city-art]').get_attribute('transform')
+ assert float(artist.locator('#placement-map svg').get_attribute('viewBox').split()[3])>172
  if os.getenv('STREET_CAPTURE'):artist.screenshot(path='/tmp/Street Studio - Private placement.png')
  artist.locator('#title').fill('My Studio tower')
  artist.locator('#publish').click()

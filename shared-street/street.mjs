@@ -149,6 +149,14 @@ window.addEventListener('message',e=>{
  closeStudio();
  if(d.stage==='preview'&&validProjectId(d.project)&&cutoutOK(d.image))openReview(s.plot,d.image);
 });
+function fitReview(id){
+ const svg=$('placement-map').firstElementChild,[x,y]=cityLot(id);
+ const p=review.pose,m=new DOMMatrix().translate(x+p.x,y+p.y).rotate(p.angle).skewX(p.lean).scale(p.scale/100,p.scale*p.depth/10000);
+ const pts=[{x:x-114,y:y-124},{x:x+114,y:y+48}];
+ if(m)for(const dx of [-62,62])for(const dy of [-108,0])pts.push(new DOMPoint(dx,dy).matrixTransform(m));
+ const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),l=Math.min(...xs),t=Math.min(...ys);
+ svg.setAttribute('viewBox',[l-4,t-4,Math.max(...xs)-l+8,Math.max(...ys)-t+8].join(' '));
+}
 function openReview(id,art){
  if(!canPlace(id)||!cutoutOK(art))return;
  const h=houses.get(id),t=pose(h?.pose);
@@ -159,8 +167,7 @@ function openReview(id,art){
  // Prefix the local SVG definitions so they do not shadow the underlying map.
  const markup=cityPlan({plots:lots},0).replace(/id="([\w-]+)"/g,'id="preview-$1"').replace(/url\(#([\w-]+)\)/g,'url(#preview-$1)');
  $('placement-map').innerHTML=markup;
- const svg=$('placement-map').firstElementChild,[x,y]=cityLot(id);
- svg.setAttribute('viewBox',[x-114,y-124,228,172].join(' '));
+ const svg=$('placement-map').firstElementChild;fitReview(id);
  svg.setAttribute('aria-label','Private preview of your building on plot '+(id+1));
  for(const el of svg.querySelectorAll('[tabindex]'))el.removeAttribute('tabindex');
  const f=$('placement-form');for(const n of ['scale','angle','x','y'])f.elements[n].value=t[n];
@@ -172,6 +179,7 @@ $('placement-form').oninput=e=>{
  review.pose=pose({...review.pose,[e.target.name]:Number(e.target.value)});
  const [x,y]=cityLot(review.id);
  $('placement-map').querySelector('[data-plot="'+review.id+'"] [data-city-art]')?.setAttribute('transform',objectTransform(x,y,review.pose));
+ fitReview(review.id);
 };
 $('close-review').onclick=()=>{if(!busy)$('street-review').close()};
 $('street-review').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
