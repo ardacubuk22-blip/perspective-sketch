@@ -1,5 +1,5 @@
 import {croppedPNG} from '../world/city-object.mjs';
-import {AREA_KEY,areaStorage} from './studio-area-storage.mjs';
+import {AREA_KEY,areaStorage} from './studio-area-storage.mjs?v=art-engine-1';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
 import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
