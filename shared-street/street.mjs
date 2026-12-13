@@ -7,7 +7,7 @@ import {stage} from './stage-config.mjs';
 
 const $=id=>document.getElementById(id),api=streetClient(stage);
 const canPublish=()=>studioAvailable(localStorage);
-let houses=new Map(),mine=null,chosen=null,loaded=false,busy=false,read=0,signature=null;
+let houses=new Map(),mine=null,chosen=null,loaded=false,busy=false,read=0,signature=null,reading=false;
 const validPlot=n=>Number.isInteger(n)&&n>=0&&n<6;
 const status=t=>$('street-status').textContent=t;
 const camera=explore($('map'),cityDistrict(0),msg=>$('explore-status').textContent=msg);
@@ -78,8 +78,9 @@ $('map').onclick=e=>{const g=e.target.closest('[data-plot]');if(g)choose(Number(
 function account(){
  const s=api.signed();$('login').hidden=s;$('signout').hidden=!s;$('signin').hidden=!canPublish()||!api.enabled;
 }
-async function refresh(interactive=false){
- const request=++read;
+async function refresh(interactive=false,priority=interactive){
+ if(reading&&!priority)return;
+ reading=true;const request=++read;
  try{
   const [rows,detail]=await Promise.all([api.list(),api.details().catch(()=>null)]);if(request!==read)return;
   if(!Array.isArray(rows))throw Error('Invalid listing');
@@ -96,6 +97,7 @@ async function refresh(interactive=false){
   stewards(interactive);if($('room').open)room(false);
   if(interactive)status('You’re seeing the latest published artwork.');
  }catch{if(request===read){loaded=false;status('Couldn’t reach the shared street. Refresh to try again.');selection(false)}}
+ finally{if(request===read)reading=false}
 }
 $('refresh').onclick=()=>refresh(true);
 $('login').onsubmit=async e=>{
@@ -116,14 +118,14 @@ $('art').onsubmit=async e=>{
   if(!cutoutOK(art)||!title)throw Error('Choose a building image and give it a title.');
   if(!canPublish())throw Error('Artist publishing is unavailable.');
   const saved=await api.publish(id,title,art,rev);mine={plot:id,rev:saved,title};await rights();
-  await refresh();selection();status('Artwork published. Other visitors can see it now.');
+  await refresh(false,true);selection();status('Artwork published. Other visitors can see it now.');
  }catch(e){if(e.status===409)await refresh(true);status(e.status===409?'The plot or version changed. Refresh before trying again.':e.message||'Artwork was not published.');}
  finally{busy=false;$('publish').disabled=false;$('withdraw').disabled=false}
 };
 $('withdraw').onclick=async()=>{
  if(busy||!mine||mine.plot!==chosen||!canPublish()||!confirm('Take your artwork down from the shared street? Your original file is not affected.'))return;
  busy=true;$('withdraw').disabled=true;
- try{if(!await api.withdraw(mine.plot,mine.rev))throw Error('The published version changed.');mine=null;await rights();await refresh();selection();status('Artwork removed from the shared street.');}
+ try{if(!await api.withdraw(mine.plot,mine.rev))throw Error('The published version changed.');mine=null;await rights();await refresh(false,true);selection();status('Artwork removed from the shared street.');}
  catch(e){status(e.message||'Could not take down artwork.');}
  finally{busy=false;$('withdraw').disabled=false}
 };
@@ -136,7 +138,7 @@ $('room-edit').onsubmit=async e=>{
  try{
   const art=f?await localBuildingImage(f,false):inside.get(id)?.art;
   if(!title||!cutoutOK(art))throw Error('Choose an interior drawing and give it a title.');
-  await api.interior(id,title,art,house,prev);await rights();await refresh();
+  await api.interior(id,title,art,house,prev);await rights();await refresh(false,true);
   if(roomId===id){room(true);$('room-status').textContent='Interior published for visitors.'}
  }catch(e){if(roomId===id)$('room-status').textContent=e.status===409?'The street changed. Refresh before editing.':e.message}
  finally{busy=false;$('save-room').disabled=false}
@@ -145,7 +147,7 @@ $('withdraw-room').onclick=async()=>{
  if(busy||!canPublish()||!mine||mine.plot!==roomId||!streetRights?.interior||!confirm('Take down this interior illustration? The outside artwork stays.'))return;
  const id=roomId;busy=true;$('withdraw-room').disabled=true;
  try{if(!await api.removeInterior(id,mine.rev,streetRights.interior.rev))throw Error('The interior changed. Refresh and try again.');
-  await rights();await refresh();if(roomId===id)room(true);
+  await rights();await refresh(false,true);if(roomId===id)room(true);
  }catch(e){if(roomId===id)$('room-status').textContent=e.message}
  finally{busy=false;$('withdraw-room').disabled=false}
 };
@@ -154,8 +156,8 @@ $('landscape-form').onsubmit=async e=>{
  if(busy||!canPublish()||!detailsReady||!api.signed()||streetRights?.steward!==true||!Object.hasOwn(presets,k)||!presets[k].includes($(k).value))return;
  const target=$(k).value,rev=streetRights.landscape?.find(item=>item.zone===k)?.rev||null;
  busy=true;e.submitter.disabled=true;
- try{await api.landscape(k,target,rev);await rights();await refresh();stewards(true);$('landscape-status').textContent='Street change published.';}
- catch(err){if(err.status===409){await rights();await refresh();stewards(true)}$('landscape-status').textContent=err.status===409?'The street changed. Choose your preset again.':'This change could not be published.';}
+ try{await api.landscape(k,target,rev);await rights();await refresh(false,true);stewards(true);$('landscape-status').textContent='Street change published.';}
+ catch(err){if(err.status===409){await rights();await refresh(false,true);stewards(true)}$('landscape-status').textContent=err.status===409?'The street changed. Choose your preset again.':'This change could not be published.';}
  finally{busy=false;e.submitter.disabled=false}
 };
 

@@ -8,12 +8,17 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv('GARDEN_CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
     p=b.new_page(viewport=dict(width=320,height=740),has_touch=True)
     errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
-    def api(r):
+    p.add_init_script("const timer=window.setInterval;window.setInterval=(f,t,...args)=>{if(t===30000){window.testTick=f;return 1}return timer(f,t,...args)};")
+    pending=[];hold=[False]
+    def answer(r):
         if r.request.url.endswith('ps_street_map_v1'):
             return r.fulfill(json=[ROW])
         if r.request.url.endswith('ps_street_details_v1'):
             return r.fulfill(json=dict(interiors=[ROOM],landscape=[]))
         r.abort()
+    def api(r):
+        if hold[0]:pending.append(r)
+        else:answer(r)
     p.route('https://hwuetonknphmpnnnvjhi.supabase.co/**',api)
     p.goto(URL)
     expect(p.locator('[data-choice="0"]')).to_contain_text('built')
@@ -38,6 +43,18 @@ with sync_playwright() as pw:
     expect(p.locator('#room-edit')).to_be_hidden()
     p.locator('#close-room').click()
     expect(p.locator('#landscape')).to_be_hidden()
+    hold[0]=True
+    p.locator('#refresh').click()
+    for _ in range(20):
+        if len(pending)>=2:break
+        p.wait_for_timeout(40)
+    assert len(pending)==2
+    p.evaluate('window.testTick()')
+    p.wait_for_timeout(100)
+    assert len(pending)==2, 'Background polling should not supersede a manual refresh'
+    for response in pending:answer(response)
+    hold[0]=False
+    expect(p.locator('#street-status')).to_contain_text('latest')
     assert p.evaluate('document.documentElement.scrollWidth===innerWidth')
     assert not errs,errs
     b.close()
