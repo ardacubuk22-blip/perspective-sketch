@@ -1,7 +1,7 @@
 name: Project manager verification
 on:
   push:
-    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1, chatgpt-studio-canvas-fit-20261214]
+    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1, chatgpt-studio-canvas-fit-20261214, chatgpt-studio-viewport-20261214]
 permissions:
   contents: read
 jobs:
@@ -32,9 +32,11 @@ jobs:
       - name: Existing Studio browser regression
         if: always()
         run: |
-          python studio/tests/studio-persp-ui.py http://localhost:8765/studio/index.html
-          python studio/tests/studio-e2e.py http://localhost:8765/studio/index.html
-          python studio/tests/studio-prod-compat.py http://localhost:8765
+          rc=0
+          python studio/tests/studio-persp-ui.py http://localhost:8765/studio/index.html || rc=1
+          python studio/tests/studio-e2e.py http://localhost:8765/studio/index.html || rc=1
+          python studio/tests/studio-prod-compat.py http://localhost:8765 || rc=1
+          exit "$rc"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
