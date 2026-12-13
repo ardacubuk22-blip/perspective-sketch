@@ -28,9 +28,9 @@ jobs:
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/world-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/ >/dev/null && exit 0; sleep 1; done
           exit 1
+      - run: python studio/tests/studio-easy-open.py
       - run: python studio/tests/studio-graphite-ruler.py
       - run: python studio/tests/studio-area.py
-      - run: python studio/tests/studio-easy-open.py
       - run: python tests/car-mobile-v15.py
       - run: python tests/world-v15.py
       - run: python tests/city-builder.py
