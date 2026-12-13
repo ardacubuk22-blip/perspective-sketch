@@ -3,32 +3,33 @@ import {facade,cameraOptions,STATIONS,SITE} from './facade.mjs';
 import {plotId,localPlot,drawPlot,availablePlots} from './local-art.mjs';
 import {DEFAULT,validModel,modelBlock,modelJSON} from './architecture.mjs';
 import {readModels,writeModel} from './model-placement.mjs';
+import {LIGHTS,litColor} from './lighting.mjs';
 const $=id=>document.getElementById(id),svg=$('scene'),NS='http://www.w3.org/2000/svg';
-let mode='map',selected='tower',guides=false,station=0,design=false,model={...DEFAULT};
+let mode='map',selected='tower',guides=false,station=0,design=false,model={...DEFAULT},light='day';
 const buildings=()=>design?modelBlock(model):BLOCK;
 function add(tag,attrs={},label=''){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label)e.textContent=label;svg.append(e);return e}
 const poly=(points,fill,stroke='none',extra={})=>add('polygon',{points:points.map(p=>p.join(',')).join(' '),fill,stroke,'stroke-width':1,...extra});
 function render(){if(studying)return;const w=Math.max(1,svg.clientWidth),h=Math.max(1,svg.clientHeight);svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.replaceChildren();
- const b=buildings().find(b=>b.id===selected);
+ const b=buildings().find(b=>b.id===selected),palette=LIGHTS[light];svg.dataset.light=light;
  if(mode==='map'){
-  add('rect',{width:w,height:h,fill:'#dce8cd'});
+  add('rect',{width:w,height:h,fill:palette.map});
   const s=Math.min(w/36,h/28),p=(x,z)=>[w/2+x*s,h/2+(z-3)*s];
-  const ground=(x,z,X,Z,color)=>poly([p(x,z),p(X,z),p(X,Z),p(x,Z)],color);
+  const ground=(x,z,X,Z,color)=>poly([p(x,z),p(X,z),p(X,Z),p(x,Z)],litColor(color,light));
   ground(-16,-4,18,-.7,'#d2c5ac');ground(-2,-12,-.2,16,'#d2c5ac');
-  for(const a of buildings()){const pts=[p(a.x,a.z),p(a.x+a.w,a.z),p(a.x+a.w,a.z+a.d),p(a.x,a.z+a.d)];const el=poly(pts,a.colors[2],a.id===selected?'#31594d':'#82938b',{'stroke-width':a.id===selected?3:1,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));const q=p(a.x+a.w/2,a.z+a.d/2);add('text',{x:q[0],y:q[1]+4,'text-anchor':'middle'},a.id==='tower'?(design?'My model':'Tower'):a.id==='west'?'West':'East');}
+  for(const a of buildings()){const pts=[p(a.x,a.z),p(a.x+a.w,a.z),p(a.x+a.w,a.z+a.d),p(a.x,a.z+a.d)];const el=poly(pts,litColor(a.colors[2],light),a.id===selected?'#31594d':'#82938b',{'stroke-width':a.id===selected?3:1,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));const q=p(a.x+a.w/2,a.z+a.d/2);add('text',{x:q[0],y:q[1]+4,'text-anchor':'middle'},a.id==='tower'?(design?'My model':'Tower'):a.id==='west'?'West':'East');}
   $('status').textContent=b.name+' selected · Tap a building or choose Street or Frog to explore the same block.';
  }else{
   const c=camera(cameraOptions(mode,w,h,station));
   const defs=add('defs'),gradient=document.createElementNS(NS,'linearGradient');
   gradient.id='sky';gradient.setAttribute('x2','0');gradient.setAttribute('y2','1');defs.append(gradient);
-  for(const [offset,color] of [['0%','#719fbe'],['65%','#c9e0e6'],['100%','#f2e9d2']]){const stop=document.createElementNS(NS,'stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color',color);gradient.append(stop)}
+  for(const [offset,color] of [['0%',palette.sky[0]],['65%',palette.sky[1]],['100%',palette.sky[2]]]){const stop=document.createElementNS(NS,'stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color',color);gradient.append(stop)}
   add('rect',{width:w,height:h,fill:'url(#sky)'});const hy=horizon(c);
-  add('rect',{x:0,y:Math.max(0,hy),width:w,height:Math.max(0,h-hy),fill:'#c4c8bd'});
-  for(const s of SITE){const p=projectPolygon(c,s.points);if(p.length)poly(p,s.fill);}
+  add('rect',{x:0,y:Math.max(0,hy),width:w,height:Math.max(0,h-hy),fill:palette.land});
+  for(const s of SITE){const p=projectPolygon(c,s.points);if(p.length)poly(p,litColor(s.fill,light));}
   for(const f of visibleFaces(c,buildings())){
    const a=buildings().find(b=>b.id===f.id);
-   const el=poly(f.points,a.colors[f.tone],'#435961',{'stroke-width':1.2,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));
-   for(const d of facade(a,f.tone,c.position)){const p=projectPolygon(c,d.points);if(p.length)poly(p,d.fill,'none',{'pointer-events':'none','data-facade':d.kind});}
+   const el=poly(f.points,litColor(a.colors[f.tone],light),palette.edge,{'stroke-width':1.2,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));
+   let detailIndex=0;for(const d of facade(a,f.tone,c.position)){const p=projectPolygon(c,d.points);if(p.length)poly(p,litColor(d.fill,light,d.kind,detailIndex++),'none',{'pointer-events':'none','data-facade':d.kind});}
    poly(f.points,'none',a.id===selected?'#314f59':'#526e71',{'stroke-width':a.id===selected?1.6:.8,'pointer-events':'none'});
   }
   let desc=b.name+' selected · '+STATIONS[station].name+' · '+(mode==='street'?'Eye level (1.6 m) · two-point perspective; vertical edges stay parallel.':'Ground level (0.25 m) · three-point perspective; vertical edges converge.');
@@ -58,7 +59,7 @@ let studying=false,reference=null,ink=null,active=null,strokes=[],dim=null,showR
 const requestedPlot=plotId(new URLSearchParams(location.search).get('plot'));let ownArt=null;
 if(requestedPlot!==null){try{ownArt=localPlot(localStorage,requestedPlot)}catch{}$('my-art').hidden=false;$('back-world').href='../?studyPlot='+requestedPlot;$('my-art-title').textContent=ownArt?ownArt.name:'Artwork unavailable';$('my-art-copy').textContent=ownArt?'Plot '+(requestedPlot%6+1)+' · Your saved artwork is shown separately from the teaching buildings.':'The selected plot has no readable saved artwork on this device.';$('study-original').disabled=!ownArt;if(ownArt)drawPlot($('my-art-preview'),ownArt);else $('my-art-preview').hidden=true;}
 
-const disabledDuringStudy=()=>[...document.querySelectorAll('nav button,#walk button,[data-building],#study,#study-original,#architecture-toggle,#architecture-controls input,#architecture-controls select,#architecture-controls button')];
+const disabledDuringStudy=()=>[...document.querySelectorAll('nav button,#walk button,#light-toggle,[data-building],#study,#study-original,#architecture-toggle,#architecture-controls input,#architecture-controls select,#architecture-controls button')];
 function studyControls(){ $('undo-study').disabled=strokes.length===0; $('save-study').disabled=strokes.length===0; }
 function point(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return [Math.max(0,Math.min(dim[0],q.x)),Math.max(0,Math.min(dim[1],q.y))];}
 function pathFor(points){return points.map((p,i)=>(i?'L':'M')+p.map(v=>v.toFixed(2)).join(' ')).join(' ')+(points.length===1?' l .01 0':'');}
@@ -102,4 +103,5 @@ function persistModel(value){if(studying||modelPlot===null)return;if(value!==nul
 $('model-place').onclick=()=>persistModel(model);$('model-remove').onclick=()=>persistModel(null);
 refreshModels();
 if(new URLSearchParams(location.search).get('model')==='1'){$('architecture-toggle').click();if(modelSnapshot?.plots[modelPlot])$('model-load').click();}
+$('light-toggle').onclick=()=>{if(studying)return;light=light==='day'?'night':'day';$('light-toggle').setAttribute('aria-pressed',String(light==='night'));$('light-toggle').textContent=light==='day'?'Night':'Day';render();};
 new ResizeObserver(render).observe(svg);syncControls();render();
