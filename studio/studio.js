@@ -943,6 +943,26 @@ $('size').oninput = (e) => { const t = selectedTool(); prefs.size[t] = +e.target
 $('size').onchange = writePrefs;
 $('stab').oninput = (e) => { prefs.stab = +e.target.value; $('stab-out').textContent = e.target.value + '%'; applyStyle(); };
 $('stab').onchange = writePrefs;
+// Shadow tools are ordinary pencil/fill strokes on an independently translucent layer.
+// Keep the existing file format, replay, undo and export path.
+const shadowOpacity=$('shadow-opacity');
+shadowOpacity.oninput=()=>{$('shadow-opacity-out').textContent=shadowOpacity.value+'%';};
+function startShadowLayer(area){
+ if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;
+ const alpha=Number(shadowOpacity.value)/100,color=$('shadow-color').value;
+ if(!Number.isFinite(alpha)||alpha<.1||alpha>.8||!/^#[0-9a-f]{6}$/i.test(color))return;
+ const id=studio.addLayer(area?'Cast shadow':'Graphite shade',alpha);
+ if(!id){hint('Shadow layer unavailable. Check the layer or drawing limit.');return;}
+ if(ui.edit)setEdit(false);
+ clearArea();ui.area=area;ui.sketch=false;studio.setTool('pencil');
+ openSheet(null);changed();setColor(color);
+ if(!area){prefs.size.pencil=36;writePrefs();syncUI();}
+ view.focus();
+ hint(area?'Tap shadow corners, then Fill. Adjust intensity in Layers.':'Draw textured shading. Adjust brush size and layer opacity.');
+}
+$('shadow-area').onclick=()=>startShadowLayer(true);
+$('shadow-pencil').onclick=()=>startShadowLayer(false);
+
 
 // ---------- controls ----------
 function setEdit(on) {
