@@ -1,0 +1,61 @@
+name: Art tools verification
+on:
+  push:
+    branches: [chatgpt-art-engine-v1, chatgpt-studio-integrated-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native regression
+        run: |
+          set -eu
+          for f in studio/*.test.mjs; do node "$f"; done
+      - run: python -m pip install playwright
+      - name: Browser painting tools
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/art-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+              for width,height in [(393,851),(1280,900)]:
+                  pg=b.new_page(viewport={'width':width,'height':height})
+                  errors=[]
+                  pg.on('pageerror',lambda e:errors.append(str(e)))
+                  pg.goto('http://localhost:8765/studio/?test')
+                  pg.wait_for_function('window.__studio')
+                  for tool in ['soft','gradient-linear','gradient-radial']:
+                      pg.locator('.bottom [data-sheet=brush]').click()
+                      pg.locator('[data-art-tool='+tool+']').click()
+                      x,y=pg.evaluate('__studio.toClient(200,300)')
+                      a,c=pg.evaluate('__studio.toClient(700,800)')
+                      pg.mouse.move(x,y)
+                      pg.mouse.down()
+                      pg.mouse.move(a,c,steps=20)
+                      pg.mouse.up()
+                      assert pg.evaluate('__studio.studio.snapshot().project.layers.at(-1).strokes.at(-1).tool')==tool
+                  hash=pg.evaluate('__studio.exportHash(.5)')
+                  pg.wait_for_timeout(1000)
+                  pg.reload()
+                  pg.wait_for_function('window.__studio')
+                  assert pg.evaluate('__studio.exportHash(.5)')==hash
+                  assert not errors,errors
+                  pg.screenshot(path=f'/tmp/art-tools-{width}.png')
+                  pg.close()
+              b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: art-tools-preview
+          path: /tmp/art-tools-*.png
+          if-no-files-found: warn
