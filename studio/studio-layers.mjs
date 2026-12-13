@@ -1,5 +1,5 @@
 import {validArea} from './studio-area.mjs';
-import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs';
+import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs?v=foliage-1';
 import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
 const clone=x=>JSON.parse(JSON.stringify(x));
