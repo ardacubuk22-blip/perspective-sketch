@@ -11,7 +11,7 @@ import {openLibrary,record} from './studio-library.mjs';
 import { guideLines, constrainLine } from './studio-geometry.mjs';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=repeat-1';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=productivity-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=city-object-1';
@@ -372,6 +372,7 @@ function queueLibrarySave(raw){
   });
   return pendingLibrarySave;
 }
+function capacityHint(){const c=studio.capacity().limiting;return c.kind+' '+c.used.toLocaleString('en-US')+' / '+c.limit.toLocaleString('en-US');}
 function scheduleSave() {
   if (ui.storageBlocked || libraryBusy) return;
   if(activeRecord)$('save').textContent='Unsaved changes…';
@@ -381,13 +382,13 @@ function scheduleSave() {
       if(studio.snapshot().active)return scheduleSave();
       let raw;try{raw=rawProject();}catch(e){$('save').textContent='Not saved · '+e.message;return;}
       $('save').textContent='Saving drawing…';
-      queueLibrarySave(raw).then(()=>{if(activeRecord?.raw===JSON.stringify(studio.snapshot().project)){const p=studio.snapshot().project,all=p.layers.flatMap(l=>l.strokes),usage=Math.max(raw.length/6000000,all.length/4000,all.reduce((n,s)=>n+s.raw.length+s.points.length,0)/200000);$('save').textContent=usage>=.8?'Saved · capacity '+Math.round(usage*100)+'%. Export a backup.':'Saved in My drawings';}},e=>{$('save').textContent='Not saved · '+(e.message==='revision-conflict'?'another tab edited this drawing. Export a copy.':e.message);});
+      queueLibrarySave(raw).then(()=>{if(activeRecord?.raw===JSON.stringify(studio.snapshot().project)){const p=studio.snapshot().project,all=p.layers.flatMap(l=>l.strokes),usage=Math.max(raw.length/6000000,all.length/4000,all.reduce((n,s)=>n+s.raw.length+s.points.length,0)/200000);$('save').textContent=usage>=.8?'Saved · '+capacityHint()+'. Export a backup.':'Saved in My drawings';}},e=>{$('save').textContent='Not saved · '+(e.message==='revision-conflict'?'another tab edited this drawing. Export a copy.':e.message);});
       return;
     }
     let r; try { r = studio.save(standaloneStorage); } catch { r = { ok: false, reason: 'storage-unavailable' }; }
     if (r.reason === 'active-stroke') return scheduleSave();
     if(!r.ok&&standaloneStorage.lastError()==='stale'){$('save').textContent='Another tab changed this drawing. Export a project backup before reloading.';return;}
-    $('save').textContent = r.ok ? (r.usage >= .8 ? 'Saved · drawing capacity '+Math.round(r.usage*100)+'%. Export a backup soon.' : 'Saved on this device') : r.reason === 'size-limit' ? 'Drawing too large to save here. Export a PNG to keep it.' : 'Not saved (' + r.reason + '). Save a project file.';
+    $('save').textContent = r.ok ? (r.usage >= .8 ? 'Saved · '+capacityHint()+'. Export a backup soon.' : 'Saved on this device') : r.reason === 'size-limit' ? 'Drawing too large to save here. Export a PNG to keep it.' : 'Not saved (' + r.reason + '). Save a project file.';
   }, 500);
 }
 function changed() { rebuild(); scheduleSave(); }
@@ -511,7 +512,7 @@ view.addEventListener('pointerdown', (e) => {
   applyStyle();
   studio.setPressureCurve(e.pointerType === 'pen' && tool === 'pencil' ? prefs.curve : IDENTITY);   // no fake pressure for mouse/finger
   const pr = rawPressure(e, .5);
-  if (!studio.begin(e.pointerId, { ...p, pressure: pr }, { cssPerDoc: zoomOf(V), timeMs: e.timeStamp })) { hint('This drawing has reached its size limit. Save a project file.'); return; }
+  if (!studio.begin(e.pointerId, { ...p, pressure: pr }, { cssPerDoc: zoomOf(V), timeMs: e.timeStamp })) { hint('Stroke not added. Capacity: '+capacityHint()+'. Check the selected layer or export a backup.'); return; }
   drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: pr, last: p, acceptedPressure: pr }; capture(e); queueLive(); syncUI();
 });
 view.addEventListener('pointermove', (e) => {
@@ -578,7 +579,7 @@ function finish(e) {
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
   if (d.kind === 'shape') { commitShapeDraft(); return; }
   const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: rawPressure(e, d.lastPressure) }, { timeMs: e.timeStamp });
-  if (!ok) { drawSel(); syncUI(); if(studio.lastCommitError()==='size-limit') hint('Drawing is full. Export a PNG and project backup before making room. Stroke not added.'); return; }
+  if (!ok) { drawSel(); syncUI(); if(studio.lastCommitError()==='size-limit') hint('Stroke not added. Capacity: '+capacityHint()+'. Export a project backup.'); return; }
   // Incremental: only the new stroke is painted into the selected layer cache.
   proj = studio.snapshot().project;
   paintStroke(selCache.getContext('2d'), selected().strokes.at(-1), X);
