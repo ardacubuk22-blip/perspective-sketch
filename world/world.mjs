@@ -1,3 +1,6 @@
+import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
+import {cameraBox,wireCamera} from './city-camera.mjs';
+import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
 import {openCityStorage} from './city-storage.mjs';
 import {DESIGN_TOOLS,toolPoints,eraseStroke,newHistory,editHistory,stepHistory} from './workshop-tools.mjs';
 import {STUDIES,guide} from './workshop.mjs';
@@ -21,7 +24,9 @@ sync();window.addEventListener('pageshow',()=>{sync();if(screen==='map')renderMa
 const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stroke=(p,c,w=3,d='')=>'<path d="'+path(p)+'" stroke="'+c+'" stroke-width="'+w+'" fill="none" stroke-linecap="round" stroke-linejoin="round" '+(d?'stroke-dasharray="'+d+'"':'')+'/>';
 const paper='<rect width="640" height="380" fill="#f4f4f0"/><path d="M0 125H640" stroke="#b6bfb7" stroke-dasharray="6 6"/>';
-let mood='day',stopWelcome=null,selectedCityPlot=null,cityZoom=1;
+let mood='day',stopWelcome=null,selectedCityPlot=null;
+const camera={x:1180,y:673,zoom:1};
+const resetCamera=()=>Object.assign(camera,{x:1180,y:673,zoom:1});
 window.addEventListener('pagehide',()=>stopWelcome?.());
 function frame(body,side){stopWelcome?.();stopWelcome=null;document.body.classList.remove('map-mode');delete app.dataset.cityMode;app.onkeydown=null;app.dataset.screen=screen;app.innerHTML='<div class="layout"><section class="scene">'+body+'</section><aside class="panel">'+side+'</aside></div>';$('home').hidden=screen==='map';fitBoard();}
 function missionBrief(id){const b=briefing(id);return b?'<div class="brief"><span class="brief-mentor">Delara · Studio mentor</span><p>'+safe(b.line)+'</p><dl><div><dt>Draw</dt><dd>'+safe(b.goal)+'</dd></div><div><dt>Unlock</dt><dd>'+safe(b.reward)+'</dd></div></dl></div>':'<p>Your five missions are complete. Keep expanding your city with your own art.</p>';}
@@ -31,9 +36,8 @@ function fitCityScene(){
  if(!svg)return;
  const fit=cityViewport(stage.clientWidth,stage.clientHeight);
  if(screen==='map'){svg.setAttribute('viewBox',fit.join(' '));return;}
- const [, , w,h]=fit,[cx,cy]=selectedCityPlot===null?[330,252]:B.plotCenter(selectedCityPlot);
- const zw=w/cityZoom,zh=h/cityZoom;
- svg.setAttribute('viewBox',[DISTRICT_ORIGIN[0]+cx-zw*.5,DISTRICT_ORIGIN[1]+cy-zh*.49,zw,zh].join(' '));
+ svg.setAttribute('viewBox',cameraBox(camera,stage.clientWidth,stage.clientHeight).join(' '));
+ svg.toggleAttribute('data-close',camera.zoom>=2.2);
 }
 new ResizeObserver(fitCityScene).observe(app);
 function renderMap(){
@@ -96,15 +100,13 @@ function saveGrowth(n){
  buildNotice=result==='changed'?'This city was changed in another tab. Nothing was overwritten.':'Storage is unavailable. Your saved city is unchanged.';
  return false;
 }
-function selectPlot(id){if(!B.unlocked(growth,district))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;study='blank';designTool='free';buildHistory=newHistory();insideHistory=newHistory();draftImage=growth.plots[id]?.image||null;draftProject=growth.plots[id]?.project||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
-const DISTRICT_ORIGIN=[755,20];
+function selectPlot(id){if(!allowedPlot(id))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;study='blank';designTool='free';buildHistory=newHistory();insideHistory=newHistory();draftImage=growth.plots[id]?.image||null;draftProject=growth.plots[id]?.project||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
 function allowedPlot(id){return Number.isInteger(id)&&id>=district*6&&id<district*6+6&&B.unlocked(growth,district);}
-function renderExpansion(remembered=null){
+function renderExpansion(remembered=null,focusDistrict=false){
  stopWelcome?.();stopWelcome=null;
- screen='expansion';active=null;editing=null;selectedCityPlot=null;cityZoom=1;
+ screen='expansion';active=null;editing=null;selectedCityPlot=null;resetCamera();
  document.body.classList.add('map-mode');app.dataset.screen='map';app.dataset.cityMode='plots';app.dataset.mood=mood;$('home').hidden=true;
- const scene=B.mapSVG(growth,district,null,true).replace('<svg ','<svg x="'+DISTRICT_ORIGIN[0]+'" y="'+DISTRICT_ORIGIN[1]+'" width="660" height="510" ');
- app.innerHTML='<div class="world-stage">'+cityArt(s,mood,scene)+'</div>'+
+ app.innerHTML='<div class="world-stage metro-stage">'+cityPlan(growth)+'</div>'+
   '<div class="map-progress label" aria-label="District creations"><b>'+B.built(growth,district)+' / 6</b></div>'+
   (buildNotice?'<p class="map-toast notice" role="status">'+safe(buildNotice)+'</p>':'')+
   '<nav class="map-rail" aria-label="City map tools"><button type="button" id="back-city">World</button>'+
@@ -113,13 +115,18 @@ function renderExpansion(remembered=null){
   '<details id="city-plot-menu"><summary>Plots</summary><div class="city-menu-actions">'+
   Array.from({length:6},(_,i)=>'<button data-plot-choice="'+(district*6+i)+'">Plot '+(i+1)+'</button>').join('')+'</div></details></nav>'+
   '<div class="city-district-tools" role="group" aria-label="Districts">'+B.DISTRICTS.map((name,i)=>'<button data-district="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===district)+'" '+(B.unlocked(growth,i)?'':'disabled')+'>District '+(i+1)+'</button>').join('')+
-  '</div><section class="city-plot-drawer" id="city-plot-drawer" aria-labelledby="city-plot-heading"><h2 id="city-plot-heading">'+B.DISTRICTS[district]+'</h2><p id="city-plot-copy">Tap one of your available plots to zoom in.</p>'+
-  '<div id="city-plot-tools" hidden><button id="city-plot-studio" class="cta">Open Studio</button><button id="city-plot-edit">Quick Sketch</button></div></section>';
- const map=app.querySelector('.city-map');map.setAttribute('role','group');map.setAttribute('aria-label','City map and available plots');
- const zoom=amount=>{cityZoom=Math.max(1,Math.min(2.4,Number((cityZoom+amount).toFixed(2))));fitCityScene()};
+  '</div><section class="city-plot-drawer" id="city-plot-drawer" aria-labelledby="city-plot-heading"><h2 id="city-plot-heading">'+B.DISTRICTS[district]+'</h2><p id="city-plot-copy">Pinch or drag to explore. Choose a plot to build.</p>'+
+  '<div id="city-plot-tools" hidden><button id="city-plot-studio" class="cta">Open Studio</button><button id="city-plot-edit">Quick Sketch</button><button id="city-fit-object" hidden>Adjust placement</button><button id="city-import" hidden>Import image</button></div><div id="city-pose" hidden></div></section>';
+ const map=app.querySelector('.city-map');map.setAttribute('aria-label','Artist City and available plots');
+ const stage=map.parentElement;wireCamera(stage,camera,fitCityScene);cutLegacyImages(map);
+ const zoom=amount=>{camera.zoom=Math.max(.8,Math.min(8,camera.zoom*amount));fitCityScene()};
  function choose(id){
-  if(!allowedPlot(id))return;
-  $('city-plot-menu').open=false;selectedCityPlot=id;cityZoom=1.75;fitCityScene();
+  if(!Number.isInteger(id)||id<0||id>=18||!B.unlocked(growth,Math.floor(id/6)))return;
+  const nextDistrict=Math.floor(id/6);
+  if(nextDistrict!==district){district=nextDistrict;renderExpansion(id);return;}
+  $('city-plot-menu').open=false;selectedCityPlot=id;
+  const [x,y]=cityLot(id);Object.assign(camera,{x,y:y-58,zoom:3.1});fitCityScene();
+  $('city-pose').hidden=true;stage.classList.remove('fitting-object');
   app.querySelectorAll('[data-plot]').forEach(el=>el.toggleAttribute('data-drop-target',Number(el.dataset.plot)===id));
   const saved=growth.plots[id];
   $('city-plot-heading').textContent=saved?saved.name:'Plot '+(id%6+1);
@@ -127,18 +134,93 @@ function renderExpansion(remembered=null){
   $('city-plot-tools').hidden=false;$('city-plot-studio').hidden=!canOpenStudio()||!!(saved&&!saved.project);
   $('city-plot-studio').textContent=saved?.project?'Edit in Studio':'Open Studio';
   $('city-plot-edit').textContent=saved?.image?'View or move artwork':saved?'Edit artwork':'Quick Sketch';
+  $('city-fit-object').hidden=!saved;
+  $('city-import').hidden=!!saved||!canOpenStudio();
  }
  for(const el of app.querySelectorAll('[data-plot],[data-plot-choice]')){
   const id=Number(el.dataset.plot??el.dataset.plotChoice);el.onclick=()=>choose(id);
   if(el.dataset.plot!==undefined)el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(id);}};
  }
- for(const el of app.querySelectorAll('[data-district]'))el.onclick=()=>{const id=Number(el.dataset.district);if(B.unlocked(growth,id)){district=id;buildNotice='';renderExpansion();}};
+ for(const el of app.querySelectorAll('[data-district]'))el.onclick=()=>{const id=Number(el.dataset.district);if(B.unlocked(growth,id)){district=id;buildNotice='';renderExpansion(null,true);}};
  $('city-plot-edit').onclick=()=>{if(allowedPlot(selectedCityPlot))selectPlot(selectedCityPlot);};
  $('city-plot-studio').onclick=()=>{if(canOpenStudio()&&allowedPlot(selectedCityPlot)&&(!growth.plots[selectedCityPlot]||growth.plots[selectedCityPlot].project)){editing=selectedCityPlot;draftProject=growth.plots[editing]?.project||null;openStudio();}};
- $('city-zoom-in').onclick=()=>zoom(.25);$('city-zoom-out').onclick=()=>zoom(-.25);
- $('city-fit').onclick=()=>{selectedCityPlot=null;cityZoom=1;$('city-plot-tools').hidden=true;$('city-plot-heading').textContent=B.DISTRICTS[district];$('city-plot-copy').textContent='Tap one of your available plots to zoom in.';app.querySelectorAll('[data-drop-target]').forEach(el=>el.removeAttribute('data-drop-target'));fitCityScene();};
- $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null)$('city-fit').click()};
- if(Number.isInteger(remembered)&&allowedPlot(remembered))choose(remembered);else fitCityScene();
+ $('city-zoom-in').onclick=()=>zoom(1.38);$('city-zoom-out').onclick=()=>zoom(1/1.38);
+ $('city-fit-object').onclick=()=>adjustObject(selectedCityPlot,map);
+ $('city-import').onclick=()=>openBuildingImport(selectedCityPlot);
+ $('city-fit').onclick=()=>renderExpansion();
+ $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null){if(!$('city-pose').hidden)$('pose-cancel').click();else $('city-fit').click();}};
+ if(Number.isInteger(remembered)&&allowedPlot(remembered))choose(remembered);
+ else if(focusDistrict){const [x,y]=cityDistrict(district);Object.assign(camera,{x,y,zoom:2.6});fitCityScene();}
+ else fitCityScene();
+}
+function openBuildingImport(id){
+ if(!allowedPlot(id)||growth.plots[id]||!canOpenStudio())return;
+ const card=$('city-pose');$('city-plot-tools').hidden=true;
+ card.innerHTML='<label for="plot-file">Building image (PNG, JPEG, WebP)</label><input type="file" id="plot-file" accept="image/png,image/jpeg,image/webp"><label class="remove-paper"><input type="checkbox" id="plot-paper"> Remove plain light paper</label><p id="pose-status" role="status"></p><div class="pose-actions"><button id="pose-cancel">Cancel</button><button class="cta" id="plot-use-file">Use image</button></div>';
+ card.hidden=false;
+ $('pose-cancel').onclick=()=>{card.hidden=true;$('city-plot-tools').hidden=false;$('city-import').focus();};
+ $('plot-use-file').onclick=async()=>{
+  const button=$('plot-use-file'),input=$('plot-file'),file=input.files[0];
+  button.disabled=true;
+  try{
+   const result=await localBuildingImage(file,$('plot-paper').checked);
+   if(!button.isConnected||card.hidden||selectedCityPlot!==id||!allowedPlot(id)||growth.plots[id])return;
+   editing=id;draft=[];draftName=file.name.replace(/\.[^.]+$/,'').trim().slice(0,48)||'My building';draftProject=null;draftImage=result;screen='builder';renderStudioPreview();
+  }catch(err){if(button.isConnected)$('pose-status').textContent=err.message||'This image could not be opened.';}
+  finally{button.disabled=false;}
+ };
+ $('plot-file').focus();
+}
+function adjustObject(id,map){
+ if(!allowedPlot(id)||!growth.plots[id])return;
+ const card=$('city-pose'),stage=map.parentElement,[x,y]=cityLot(id);
+ const group=map.querySelector('[data-plot="'+id+'"] [data-city-art]');
+ if(!group)return;
+ const prior=pose(growth.plots[id].pose);let next={...prior},dragging=null;
+ Object.assign(camera,{x,y:y-70,zoom:4.5});fitCityScene();
+ stage.classList.add('fitting-object');$('city-plot-tools').hidden=true;
+ const copy=$('city-plot-copy').textContent;
+ $('city-plot-copy').textContent='Drag the artwork. Use the handles or sliders. Shift + arrow keys nudge when a slider is focused.';
+ card.innerHTML='<div class="pose-controls">'+
+ [['scale','Size',35,230],['angle','Rotate',-45,45],['lean','Perspective tilt',-32,32],['depth','Height',55,145]].map(([k,label,min,max])=>'<label>'+label+'<input type="range" data-pose="'+k+'" min="'+min+'" max="'+max+'" value="'+next[k]+'"></label>').join('')+
+ '</div><p id="pose-status" role="status"></p><div class="pose-actions"><button id="pose-cancel">Cancel</button><button id="pose-reset">Reset</button><button class="cta" id="pose-save">Save placement</button></div>';
+ card.hidden=false;
+ const NS='http://www.w3.org/2000/svg',handles=document.createElementNS(NS,'g');handles.setAttribute('class','pose-handles');map.append(handles);
+ const update=()=>{
+  group.setAttribute('transform',objectTransform(x,y,next));
+  const r=Math.max(70,72*next.scale/100),ny=Math.min(-68,-96*next.scale*next.depth/10000);
+  handles.setAttribute('transform','translate('+(x+next.x)+' '+(y+next.y)+') rotate('+next.angle+')');
+  handles.innerHTML='<path d="M'+(-r)+' '+ny+'H'+r+'V10H'+(-r)+'Z" fill="transparent" class="move-area" data-grip="move"/><g data-grip="scale"><circle cx="'+r+'" cy="'+ny+'" r="24" class="grip-hit"/><circle cx="'+r+'" cy="'+ny+'" r="11"/><path d="m'+(r-4)+' '+(ny+4)+' 8 -8m-5 0h5v5"/></g><g data-grip="angle"><circle cx="'+(-r)+'" cy="'+ny+'" r="24" class="grip-hit"/><circle cx="'+(-r)+'" cy="'+ny+'" r="11"/><path d="M'+(-r-4)+' '+ny+'a4 4 0 1 1 3 4m-3 -4v-5m0 5h5"/></g>';
+  for(const e of card.querySelectorAll('[data-pose]'))e.value=next[e.dataset.pose];
+ };
+ const point=(e)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());
+ handles.onpointerdown=e=>{
+  const type=e.target.closest('[data-grip]')?.getAttribute('data-grip');
+  if(e.button!==0||dragging||!type)return;
+  const p=point(e),cx=x+next.x,cy=y+next.y;
+  dragging={id:e.pointerId,type,p,before:{...next},cx,cy};e.stopPropagation();e.preventDefault();handles.setPointerCapture(e.pointerId);
+ };
+ handles.onpointermove=e=>{
+  if(dragging?.id!==e.pointerId)return;
+  const p=point(e),{type,p:start,before,cx,cy}=dragging;
+  if(type==='move')next=pose({...next,x:before.x+p.x-start.x,y:before.y+p.y-start.y});
+  if(type==='scale')next=pose({...next,scale:before.scale*Math.hypot(p.x-cx,p.y-cy)/Math.max(1,Math.hypot(start.x-cx,start.y-cy))});
+  if(type==='angle'){
+   const a=Math.atan2(p.y-cy,p.x-cx)-Math.atan2(start.y-cy,start.x-cx);
+   next=pose({...next,angle:before.angle+Math.atan2(Math.sin(a),Math.cos(a))*180/Math.PI});
+  }
+  update();
+ };
+ handles.onpointerup=handles.onpointercancel=handles.onlostpointercapture=e=>{if(dragging?.id===e.pointerId)dragging=null;};
+ handles.onclick=e=>e.stopPropagation();
+ for(const el of card.querySelectorAll('[data-pose]')){
+  el.oninput=()=>{next=pose({...next,[el.dataset.pose]:Number(el.value)});update();};
+  el.onkeydown=e=>{const d={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];if(d&&e.shiftKey){e.preventDefault();next=pose({...next,x:next.x+d[0],y:next.y+d[1]});update();}};
+ }
+ $('pose-reset').onclick=()=>{next={...POSE};update();};
+ $('pose-cancel').onclick=()=>{handles.remove();card.hidden=true;stage.classList.remove('fitting-object');$('city-plot-tools').hidden=false;$('city-plot-copy').textContent=copy;group.setAttribute('transform',objectTransform(x,y,prior));$('city-fit-object').focus();};
+ $('pose-save').onclick=()=>{const state=B.setPose(growth,id,next);if(state===growth||!saveGrowth(state)){$('pose-status').textContent=buildNotice||'This plot cannot be edited.';return;}buildNotice='Placement saved.';renderExpansion(id);$('city-fit-object').focus();};
+ update();$('pose-save').focus({preventScroll:true});
 }
 const canOpenStudio=()=>studioAvailable(localStorage);
 function renderBuilder(){screen='builder';if(draftImage){renderStudioPreview();return;}frame('<div class="study-picker"><label for="study-mode">Guide</label><select id="study-mode">'+STUDIES.map(([id,label])=>'<option value="'+id+'" '+(study===id?'selected':'')+'>'+label+'</option>').join('')+'</select></div>'+structureTools(buildHistory)+'<div class="build-dock" aria-label="Drawing tools"><div class="tools" role="group" aria-label="Brushes" id="build-brushes"></div><div class="tools" role="group" aria-label="Colors" id="build-colors"></div><button id="build-undo" aria-label="Undo stroke">↶</button></div><svg class="board build-board" id="board" viewBox="0 0 640 640" tabindex="0" aria-label="Free city design canvas"><rect width="640" height="640" fill="#f4f4f0"/>'+guide(study)+B.inkSVG(draft)+'<path id="live" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>','<span class="kicker">DESIGN YOUR CITY · PLOT '+(editing%6+1)+'</span><h1>Draw your creation.</h1><p>Draw a house, sculpture, tree or anything you imagine. Your actual lines will appear on this plot as a 2D city illustration.</p><label for="build-name">Name your creation</label><input id="build-name" maxlength="48" type="text" value="'+safe(draftName)+'" placeholder="My design"><p class="notice" id="build-feedback" role="status">'+draft.length+' / 40 strokes</p><button class="cta" id="build-place" '+(!draft.length?'disabled':'')+' >Choose a plot →</button>'+(growth.plots[editing]?'<button id="build-interior">Design interior</button><button id="build-move">Move saved creation</button>':'')+(canOpenStudio()&&!growth.plots[editing]?'<button id="build-studio">Open professional studio ↗</button>':'')+'<button id="build-cancel">Back without saving</button>');
@@ -150,7 +232,7 @@ function openStudio(){
  try{sessionStorage.removeItem(TRANSFER);}catch{}
  location.href='../studio/?cityPlot='+editing+(validProject(draftProject)?'&cityProject='+encodeURIComponent(draftProject):'')+(growth.plots[editing]?.project===draftProject&&validProject(draftProject)?'&update=1':'');
 }
-function renderStudioPreview(){frame('<svg viewBox="0 0 640 640" role="img" aria-label="Studio artwork preview"><rect width="640" height="640" fill="#f4f4f0"/><image href="'+draftImage+'" width="640" height="640" preserveAspectRatio="xMidYMid meet"/></svg>','<span class="kicker">STUDIO · CITY PLOT '+(editing%6+1)+'</span><h1>Place your artwork.</h1><p>'+ (draftProject?'The city shows a preview. The layered original stays in Studio.':'Preview only. No linked Studio original on this device.') +'</p><label for="build-name">Name your creation</label><input id="build-name" type="text" maxlength="48" value="'+safe(draftName)+'" placeholder="My design"><p id="build-feedback" class="notice" role="status"></p><button id="build-place" class="cta" >Choose a plot →</button>'+(draftProject&&canOpenStudio()?'<button id="build-studio">Edit original in Studio ↗</button>':'')+(growth.plots[editing]?'<button id="build-interior">Design interior</button><button id="build-move">Move saved creation</button>':'')+'<button id="build-cancel">Back without saving</button>');$('build-name').oninput=e=>draftName=e.target.value;if($('build-studio'))$('build-studio').onclick=openStudio;$('build-place').onclick=()=>renderPlacement();if($('build-move'))$('build-move').onclick=()=>renderPlacement('move');if($('build-interior'))$('build-interior').onclick=openInterior;$('build-cancel').onclick=renderExpansion;}
+function renderStudioPreview(){frame('<svg viewBox="0 0 640 640" role="img" aria-label="Studio artwork preview"><rect width="640" height="640" fill="#f4f4f0"/><image href="'+draftImage+'" width="640" height="640" preserveAspectRatio="xMidYMid meet"/></svg>','<span class="kicker">STUDIO · CITY PLOT '+(editing%6+1)+'</span><h1>Place your artwork.</h1><p>'+ (draftProject?'The city shows a preview. The layered original stays in Studio.':'The city uses a small local image. Your original file is unchanged.') +'</p><label for="build-name">Name your creation</label><input id="build-name" type="text" maxlength="48" value="'+safe(draftName)+'" placeholder="My design"><p id="build-feedback" class="notice" role="status"></p><button id="build-place" class="cta" >Choose a plot →</button>'+(draftProject&&canOpenStudio()?'<button id="build-studio">Edit original in Studio ↗</button>':'')+(growth.plots[editing]?'<button id="build-interior">Design interior</button><button id="build-move">Move saved creation</button>':'')+'<button id="build-cancel">Back without saving</button>');$('build-name').oninput=e=>draftName=e.target.value;if($('build-studio'))$('build-studio').onclick=openStudio;$('build-place').onclick=()=>renderPlacement();if($('build-move'))$('build-move').onclick=()=>renderPlacement('move');if($('build-interior'))$('build-interior').onclick=openInterior;$('build-cancel').onclick=renderExpansion;}
 let designTool='free',buildHistory=newHistory(),insideHistory=newHistory();
 function structureTools(h){
  return '<div class="study-picker"><label for="design-tool">Tool</label><select id="design-tool">'+DESIGN_TOOLS.map(([id,label])=>'<option value="'+id+'" '+(id===designTool?'selected':'')+'>'+label+'</option>').join('')+'</select><button id="design-redo" aria-label="Redo" '+(h.redo.length?'':'disabled')+'>↪</button></div>';
@@ -220,7 +302,7 @@ function renderPlacement(mode='new'){
    (move?id!==origin&&!Object.hasOwn(growth.plots,id):original?id===origin:!Object.hasOwn(growth.plots,id));
  const preview='<svg viewBox="0 0 640 640" aria-hidden="true">'+(image?'<image href="'+image+'" width="640" height="640" preserveAspectRatio="xMidYMid meet"/>':B.inkSVG(ink))+'</svg>';
  const choices=Array.from({length:6},(_,i)=>district*6+i).filter(isAvailable);
- frame('<div class="placement-stage" id="placement-map">'+B.mapSVG(growth,district)+'</div>'+
+ frame('<div class="placement-stage" id="placement-map">'+cityPlan(growth,district)+'</div>'+
    '<div class="placement-tray"><button id="placement-card" aria-label="Drag '+safe(name)+' onto the map">'+preview+'</button><p>Drag your artwork onto a plot, or tap an available plot.</p></div>'+
    '<div class="placement-ghost" id="placement-ghost" aria-hidden="true" hidden>'+preview+'</div>',
    '<span class="kicker">CITY BUILDER · DISTRICT '+(district+1)+'</span><h1>'+ (move?'Move your artwork.':'Place your artwork.')+'</h1>'+
@@ -233,11 +315,11 @@ function renderPlacement(mode='new'){
    const n=move?B.move(growth,origin,id):image?B.placeImage(growth,id,name,image,draftProject):B.place(growth,id,name,ink);
    if(n===growth){hint('That plot is not available.');return}
    if(!saveGrowth(n)){hint(buildNotice);return}
-   buildNotice=move?'Artwork moved to its new plot.':'Your original artwork is now in your city.';
-   renderExpansion();app.querySelector('[data-plot-choice="'+id+'"]')?.focus();
+   buildNotice=move?'Artwork moved.':'Artwork placed. Tap Adjust placement to fit it.';
+   renderExpansion(id);
  }
  $('placement-cancel').onclick=renderBuilder;
- const map=$('placement-map');
+ const map=$('placement-map');cutLegacyImages(map);
  for(const el of map.querySelectorAll('[data-plot]')){
    const id=Number(el.dataset.plot),enabled=isAvailable(id);
    el.setAttribute('aria-disabled',String(!enabled));el.setAttribute('tabindex',enabled?'0':'-1');

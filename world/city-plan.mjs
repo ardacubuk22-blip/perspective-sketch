@@ -1,0 +1,99 @@
+import {DISTRICTS,unlocked,cityObject} from './builder.mjs';
+const W=216,H=188;
+const project=(u,v)=>[650+u-v*.56,140+u*.30+v*.54];
+const n=(x)=>Math.round(x*10)/10;
+const xy=([x,y])=>n(x)+','+n(y);
+const quad=(u,v,w,d,z=0)=>[[u,v],[u+w,v],[u+w,v+d],[u,v+d]].map(p=>{
+ const [x,y]=project(...p);return [x,y-z];
+});
+const face=(pts,fill,attrs='')=>'<polygon points="'+pts.map(xy).join(' ')+'" fill="'+fill+'" '+attrs+'/>';
+const surface=(u,v,w,d,c,attrs='')=>face(quad(u,v,w,d),c,attrs);
+const line=(u,v,w,d,attrs)=>'<path d="M'+xy(project(u,v))+'L'+xy(project(w,d))+'" '+attrs+'/>';
+const starts=[[1,2],[4,1],[6,3]];
+const nameText=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function lotCoords(id){
+ const d=starts[Math.floor(id/6)],i=id%6;
+ return [d[0]*W+27+(i%2)*91,d[1]*H+17+Math.floor(i/2)*56];
+}
+export function cityLot(id){const [u,v]=lotCoords(id);return project(u+39,v+23);}
+export const cityDistrict=d=>project(starts[d][0]*W+103,starts[d][1]*H+92);
+const palette=[['#ce947b','#ad725f','#efbc9e'],['#b4aba0','#8f8d82','#e3d3bc'],['#c7ad74','#aa8f59','#e9d79f'],['#a3a98a','#7f937f','#c3c9a6'],['#b9a6a4','#99888d','#e2c9c2']];
+const RNG=(i,j,k)=>((i*1640531513^j*3266489917^k*2246822519)>>>0)%997/997;
+function mass(u,v,w,d,h,p){
+ const floor=quad(u,v,w,d),roof=quad(u,v,w,d,h);
+ return face(floor.map(([x,y])=>[x+12,y+9]),'#374c45','opacity=".19"')+
+ face([floor[1],floor[2],roof[2],roof[1]],p[1])+face([floor[2],floor[3],roof[3],roof[2]],p[0])+face(roof,p[2],'stroke="#755b4e55" stroke-width="1"')+
+ (h>25?face(quad(u+5,v+5,w-10,d-10,h+.2),p[0],'opacity=".46"'):'')+
+ (h>33?Array.from({length:Math.max(1,Math.floor(w/18))},(_,i)=>{
+ const [x,y]=project(u+8+i*17,v+d);
+ return `<path d="M${n(x)} ${n(y-h+14)}l7 2.1v7l-7 -2.1z" fill="#526360" opacity=".7"/>`;
+ }).join(''):'');
+}
+function canopy(u,v,k=1,color='#789168'){
+ const [x,y]=project(u,v);
+ return `<g transform="translate(${n(x)} ${n(y)}) scale(${k})"><ellipse cx="3" cy="2" rx="11" ry="5" fill="#3b6256" opacity=".25"/><path d="M0 2v-12" stroke="#715d4e" stroke-width="2"/><path d="M-10 -6Q-17 -14 -7 -18Q-5 -28 4 -23Q15 -21 12 -10Q8 -3 -10 -6Z" fill="${color}"/><path d="M-8 -9Q-12 -17 -4 -20" fill="none" stroke="#d3d0a0" opacity=".42"/></g>`;
+}
+function buildingLot(g,id,interactive=true){
+ const [u,v]=lotCoords(id),[x,y]=cityLot(id),p=g.plots[id],allowed=unlocked(g,Math.floor(id/6));
+ const shape=quad(u,v,78,46);
+ return `<g class="city-plot ${p?'occupied':'vacant'}" data-plot="${id}" role="button" tabindex="${allowed&&interactive?'0':'-1'}" aria-disabled="${!allowed}" aria-label="${nameText(p?'Adjust '+p.name:'Build on plot '+(id%6+1))}">
+ ${face(shape,p?'#d4bf92':'#afba91','stroke="#6c826c" stroke-width="1.4"')}
+ ${p?cityObject(p,x,y):allowed?`<circle cx="${x}" cy="${y}" r="15" fill="#f2e6bc" stroke="#617e6c"/><path d="M${x-6} ${y}h12m-6 -6v12" stroke="#375c54" stroke-width="2.5"/>`:''}
+ ${face(shape,'transparent','class="plot-hit"')}
+ </g>`;
+}
+function streetScape(g,district=null){
+ let html='<rect x="-10000" y="-10000" width="20000" height="20000" fill="#a0af91"/>';
+ // A river edge and a single continuous street network; plots are part of blocks, never extruded tiles.
+ html+=face(quad(-2400,-700,6100,720),'#709aa0');
+ for(let i=-5;i<15;i++)html+=line(i*210,-50,i*210+103,-50,'stroke="#b9ccba" stroke-width="2" opacity=".39"');
+ html+=surface(-1200,5,4250,48,'#c8c09d');
+ for(let i=-2;i<12;i++){
+  const u=i*W;
+  html+=surface(u-13,53,26,1128,'#657875');
+  html+=line(u,53,u,1181,'stroke="#ddd1a4" stroke-width="1.2" stroke-dasharray="9 8" opacity=".5"');
+ }
+ for(let j=1;j<7;j++){
+  const v=j*H-6;
+  html+=surface(-430,v-14,3020,28,'#657875');
+  html+=line(-430,v,2590,v,'stroke="#ddd1a4" stroke-width="1.3" stroke-dasharray="12 10" opacity=".52"');
+ }
+ // Avenues appear continuous, with crossings and cobbled sidewalks.
+ for(let j=0;j<5;j++)for(let i=-1;i<9;i++){
+  const u=i*W,v=j*H+8,d=starts.findIndex(([a,b])=>a===i&&b===j);
+  html+=surface(u+13,v,W-26,H-28,'#d3cbb0','stroke="#e4dabc" stroke-width="2"');
+  html+=surface(u+20,v+8,W-40,H-45,d>=0?'#a8b594':(i+j)%4===0?'#9fb38a':'#b1b394');
+  for(let r=0;r<4;r++)html+=line(u-9+r*5,v-8,u-9+r*5,v+1,'stroke="#eee3c8" stroke-width="2"');
+  if(d>=0){
+   // Rebase the construction block to its selected location without changing plot IDs.
+   continue;
+  }
+  if((i*2+j*3)%6===0){
+   html+=surface(u+27,v+64,157,12,'#d6c7a1')+surface(u+100,v+14,12,124,'#d6c7a1');
+   html+=surface(u+65,v+48,85,35,'#799c9a','stroke="#e5dac1" stroke-width="3"');
+   for(let k=0;k<7;k++)html+=canopy(u+25+k*24,v+25+(k%2)*90,.83);
+  }else{
+   for(let k=0;k<4;k++){
+    const bx=u+25+k%2*91,by=v+20+Math.floor(k/2)*65;
+    const r=RNG(i,j,k);html+=mass(bx,by,37+r*39,34+r*22,20+r*(i>4?103:61),palette[(i+2*j+k+15)%5]);
+   }
+   html+=canopy(u+111,v+87,.76);
+  }
+ }
+ // Plot blocks sit flush in the landscape. Paint from the far ground towards the viewer.
+ for(let d=0;d<3;d++){
+  if(district!==null&&d!==district)continue;
+  const [i,j]=starts[d],u=i*W,v=j*H;
+  html+=surface(u+10,v+6,W-20,H-14,'#bcc49e','stroke="#d9d1aa" stroke-width="4"')+
+   surface(u+108,v+8,9,H-16,'#dbd0ad');
+  for(let r=0;r<3;r++)html+=surface(u+14,v+65+r*56,187,5,'#d6cbaf');
+  html+=canopy(u+19,v+35,.72)+canopy(u+195,v+100,.8)+canopy(u+28,v+174,.86);
+  html+=Array.from({length:6},(_,k)=>d*6+k).sort((a,b)=>cityLot(a)[1]-cityLot(b)[1]).map(id=>buildingLot(g,id)).join('');
+ }
+ return html;
+}
+export function cityPlan(g,district=null){
+ const [x,y]=district===null?[0,0]:cityDistrict(district);
+ const box=district===null?'0 0 2400 1350':[x-215,y-170,430,330].join(' ');
+ return '<svg class="'+(district===null?'map-art city-map metro-map':'expansion-map place-metro')+'" viewBox="'+box+'" role="group" aria-label="Artist City. Explore streets and select a plot.">'+streetScape(g,district)+'</svg>';
+}

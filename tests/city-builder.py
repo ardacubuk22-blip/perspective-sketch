@@ -30,7 +30,7 @@ async def main():
    assert initial_box!=await pg.locator('.city-map').get_attribute('viewBox')
    await pg.locator('#city-fit').click()
    assert initial_box==await pg.locator('.city-map').get_attribute('viewBox')
-   assert await pg.locator('.world-stage svg.expansion-map').count()==1
+   assert await pg.locator('.world-stage svg.metro-map').count()==1
    async def choose_plot(id):
     await pg.locator('#city-plot-menu summary').click()
     await pg.locator(f'[data-plot-choice="{id}"]').click()
