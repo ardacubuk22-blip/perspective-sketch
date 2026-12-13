@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {createLayerStudio,STORAGE_KEY} from './studio-layers.mjs';
+const make=()=>createLayerStudio({width:1200,height:1600});
+const s=make(),initial=s.snapshot().project;
+for(const v of [NaN,Infinity,-.1,1.1,'0.4',null]){assert.equal(s.addLayer('Invalid shade',v),null);assert.deepEqual(s.snapshot().project,initial);}
+const id=s.addLayer('Cast shadow',.4);
+assert.ok(id);assert.equal(s.selectedId(),id);assert.equal(s.selectedLayerMeta().opacity,.4);
+assert.deepEqual(s.snapshot().project.layers[0],initial.layers[0]);
+const r=s.commitShape({kind:'area',tool:'fill',layerId:id,geometryRevision:s.geometryRevision(),edges:[[{x:100,y:200},{x:300,y:220},{x:350,y:400},{x:150,y:380}]],style:{width:1,color:'#34465b'}});
+assert.equal(r.ok,true);const painted=s.snapshot().project;
+assert.equal(painted.layers[1].strokes.length,1);
+assert.equal(s.undo(),true);assert.equal(s.snapshot().project.layers[1].strokes.length,0);
+assert.equal(s.redo(),true);assert.deepEqual(s.snapshot().project.layers,painted.layers);
+const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+assert.equal(s.save(storage).ok,true);assert.ok(store.has(STORAGE_KEY));
+const restored=make();assert.equal(restored.load(storage).ok,true);assert.deepEqual(restored.snapshot().project,painted);
+assert.equal(s.undo(),true);assert.equal(s.undo(),true);assert.deepEqual(s.snapshot().project.layers,initial.layers);
+assert.equal(s.redo(),true);assert.equal(s.snapshot().project.layers[1].opacity,.4);
+assert.equal(s.addLayer('Normal layer')!==null,true);assert.equal(s.selectedLayerMeta().opacity,1);
+console.log('Shadow layer validation, isolation, undo/redo and exact save/load PASS');
