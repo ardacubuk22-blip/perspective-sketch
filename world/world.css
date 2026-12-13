@@ -39,8 +39,8 @@ main{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(
 .world-create{margin-block:4px 7px}
 .world-learn{display:block;width:100%;margin-bottom:8px}
 .build-dock{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;margin:0 0 8px}
-.build-dock #build-colors{grid-area:2 / 1 / 3 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
-.build-dock #build-undo{grid-area:1 / 2;min-width:44px}
+.build-dock #build-colors,.build-dock #inside-colors{grid-area:2 / 1 / 3 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+.build-dock #build-undo,.build-dock #inside-undo{grid-area:1 / 2;min-width:44px}
 .build-dock .tools{margin:0;gap:3px}
 .build-dock button{min-height:44px}
 .build-dock .swatch{width:44px;min-height:44px;height:44px}
@@ -81,3 +81,28 @@ body.map-mode{overflow:hidden}
 
 #app[data-city-mode=plots] .map-toast{top:calc(max(8px,env(safe-area-inset-top)) + 136px);max-width:min(420px,calc(100% - 92px))}
 @media(max-height:480px){#app[data-city-mode=plots] .map-toast{top:calc(max(8px,env(safe-area-inset-top)) + 94px)}}
+
+.study-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.study-picker select{font:inherit;min-height:44px;border:1px solid #799087;border-radius:9px;background:#344c50;color:var(--paper);padding:6px 10px;max-width:80%}
+#app[data-screen=interior] .build-board{max-height:none;height:auto;width:100%;aspect-ratio:1;min-height:0}
+#app[data-screen=interior] .panel button{margin-bottom:7px}
+
+#design-redo{min-width:44px;padding:5px}#design-tool{min-width:0;flex:1}
+
+.welcome-story{border:1px solid #7c988d;border-radius:18px;background:#24383c;color:#fff4dd;width:min(91vw,420px);padding:22px;box-shadow:0 15px 60px #101e24aa}
+.welcome-story::backdrop{background:#10232bb0}
+.welcome-story h2{margin:5px 0;font:500 31px/1.12 Georgia,serif}
+.welcome-story p{line-height:1.45}
+.welcome-story #welcome-status:empty{display:none}
+.welcome-story .welcome-actions{display:flex;gap:7px;flex-wrap:wrap}
+.welcome-story .welcome-actions .cta{width:auto;flex:1;margin:0}
+
+.map-rail .world-guide-button{display:grid;justify-items:center;gap:2px;border-color:#aa946a;padding:4px 6px 5px;min-width:53px;font-size:9px;line-height:1.05;font-weight:650}
+.world-guide-button .delara-face{width:43px;height:43px;display:block}
+.welcome-character{display:flex;align-items:center;gap:10px}
+.welcome-character .delara-face{display:block;width:60px;height:60px;flex-shrink:0}
+.delara-mouth{opacity:0;transform-box:fill-box;transform-origin:center}
+[data-speaking] .delara-mouth{opacity:1;animation:delara-speech .32s ease-in-out alternate infinite}
+[data-speaking] .delara-smile{opacity:0}
+@keyframes delara-speech{from{transform:scaleY(.55)}to{transform:scaleY(1.24)}}
+@media(prefers-reduced-motion:reduce){[data-speaking] .delara-mouth{animation:none}}

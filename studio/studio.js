@@ -1,4 +1,4 @@
-import {TRANSFER,validPlot,imageOK} from '../world/studio-bridge.mjs';
+import {TRANSFER,validPlot,validProject,imageOK,studioAvailable} from '../world/studio-bridge.mjs';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
@@ -28,12 +28,32 @@ function screenPage() {
 }
 // Older automated tests use the classic page; ?test&page=auto opts into screen-fitted pages.
 const QS = new URLSearchParams(location.search);
+const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
+const inCity=validPlot(cityPlot),cityProject=QS.get('cityProject'),cityUpdate=QS.get('update')==='1';
+const cityAccess=inCity&&studioAvailable(localStorage);
 const SESSION_PROJECT='psst-library-active-v1';
 let libraryPromise=null,activeRecord=null,bootRecord=null,bootFailed=false,libraryBusy=false,pendingLibrarySave=Promise.resolve();
 function library(){return libraryPromise||(libraryPromise=openLibrary().catch(e=>{libraryPromise=null;throw e;}));}
 let sessionId=null;
-try{sessionId=sessionStorage.getItem(SESSION_PROJECT);}catch{}
-if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
+if(inCity){
+ // A city launch never opens the last unrelated drawing or touches the standalone session.
+ try{
+  if(!cityAccess)throw Error('city-studio-unavailable');
+  const lib=await library();
+  if(cityProject!==null){
+   if(!validProject(cityProject))throw Error('invalid-project');
+   bootRecord=await lib.read(cityProject);
+   if(!bootRecord)throw Error('missing-project');
+  }else{
+   const id='p-'+crypto.randomUUID(),engine=createLayerStudio({...screenPage(),largeProject:true});
+   [bootRecord]=await lib.create([record(id,'City drawing · plot '+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
+   QS.set('cityProject',id);history.replaceState(null,'','?'+QS.toString());
+  }
+ }catch{bootFailed=true;}
+}else{
+ try{sessionId=sessionStorage.getItem(SESSION_PROJECT);}catch{}
+ if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
+}
 function recordSize(r){try{const p=JSON.parse(r.raw);if([p.width,p.height].every(v=>Number.isFinite(v)&&v>0&&v<=8192))return {width:p.width,height:p.height};}catch{}return null;}
 let PAGE = (bootRecord&&recordSize(bootRecord)) || savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
 const PREFS_KEY = 'psst-ui-v1';
@@ -873,8 +893,7 @@ async function exportPNG(scale) {
     download(blob, `perspective-sketch-${out.width}x${out.height}.png`); hint(`Exported ${out.width} × ${out.height} PNG.`);
   } catch { hint('Export failed (the device may be low on memory). Your drawing is safe; try the smaller size.'); }
 }
-const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
-if(validPlot(cityPlot)){
+if(inCity){
  $('city-transfer-row').hidden=false;
  document.documentElement.classList.add('city-context');
  const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent='Send to plot '+(cityPlot%6+1);
@@ -884,18 +903,19 @@ if(validPlot(cityPlot)){
   leavingCity=true;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=true;
   try{
    const snap=studio.snapshot(),p=snap.project,raw=JSON.stringify(p);
-   if(snap.active||ui.storageBlocked||libraryBusy)throw Error('finish-and-save');
+   if(!send&&(!activeRecord||ui.storageBlocked)){location.href='../world/?studioPlot='+cityPlot;return;}
+   if(snap.active||ui.storageBlocked||libraryBusy||!activeRecord||!studioAvailable(localStorage))throw Error('finish-and-save');
    if(send&&!p.layers.some(l=>l.visible!==false&&l.strokes.length)){hint('Draw something before sending it to the city.');return;}
    clearTimeout(saveTimer);
-   if(activeRecord){await pendingLibrarySave.catch(()=>{});if(activeRecord.raw!==raw)await queueLibrarySave(raw);}
-   else {const result=studio.save(localStorage);if(!result.ok)throw Error('not-saved');}
+   await pendingLibrarySave.catch(()=>{});
+   if(activeRecord.raw!==raw)await queueLibrarySave(rawProject());
    if(JSON.stringify(studio.snapshot().project)!==raw)throw Error('drawing-changed');
    if(send){
     const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE),c=document.createElement('canvas');c.width=out.width;c.height=out.height;
     const ctx=c.getContext('2d');ctx.fillStyle='#f4f4f0';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(out,0,0);
     let image=c.toDataURL('image/jpeg',.78);if(!imageOK(image))image=c.toDataURL('image/jpeg',.5);c.width=c.height=1;
     if(!imageOK(image))throw Error('preview-size');
-    sessionStorage.setItem(TRANSFER,JSON.stringify({version:1,plot:cityPlot,image}));
+    sessionStorage.setItem(TRANSFER,JSON.stringify({version:2,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
    }else sessionStorage.removeItem(TRANSFER);
    location.href='../world/?studioPlot='+cityPlot;
   }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
@@ -910,9 +930,9 @@ $('backup').onclick = () => {
   download(new Blob([JSON.stringify({ app: 'perspective-sketch-studio', ...p })], { type: 'application/json' }), 'perspective-sketch-project.json');
   hint('Project file saved. Open it later from Export.');
 };
-$('restore').onclick = () => $('restore-file').click();
+$('restore').onclick = () => {if(!inCity)$('restore-file').click();};
 $('restore-file').onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const f = e.target.files[0]; e.target.value = ''; if (!f||inCity) return;
   if (f.size > 24001000) { hint('That file is too large to open.'); return; }
   let data; try { data = JSON.parse(await f.text()); delete data.app; } catch { hint('That is not a Studio project file.'); return; }
   const mem = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(data) : null) };
@@ -948,6 +968,7 @@ function decodeRecord(row){
   if(!r.ok)throw Error(r.reason);return {engine,size};
 }
 async function switchLibrary(target,newEngine=null,title='Drawing'){
+  if(inCity)return;
   if(libraryBusy||drag||gesture||touches.size||studio.snapshot().active){hint('Finish your stroke first.');return;}
   // Keep all input frozen during the durable transaction; never replace live art on failure.
   libraryBusy=true;clearTimeout(saveTimer);const root=document.querySelector('.app');if(root)root.inert=true;
@@ -1082,6 +1103,7 @@ window.addEventListener('keydown',e=>{if(libraryBusy){e.preventDefault();e.stopI
 window.addEventListener('beforeunload',e=>{if(activeRecord&&activeRecord.raw!==JSON.stringify(studio.snapshot().project)){e.preventDefault();e.returnValue='';}});
 function labelExports() { $('export-1').textContent = `PNG ${PAGE.width} × ${PAGE.height}`; $('export-2').textContent = `PNG ${PAGE.width * 2} × ${PAGE.height * 2}`; }
 labelExports();
+if(inCity)for(const id of ['new-project','my-projects','restore'])$(id).hidden=true;
 
 // ---------- start ----------
 let loaded;try{
@@ -1089,10 +1111,16 @@ let loaded;try{
   else if(bootFailed){loaded={ok:false,reason:'library-unavailable'};}
   else loaded=studio.load(localStorage);
 }catch{loaded={ok:false,reason:'storage-unavailable'};}
+if(inCity&&!loaded.ok){
+  $('city-send-shortcut').hidden=$('city-send').hidden=true;
+  $('city-back-shortcut').hidden=false;
+  $('city-back-shortcut').onclick=$('city-return').onclick;
+  view.inert=true;
+}
 if (!loaded.ok && loaded.reason !== 'missing') {
   ui.storageBlocked = true;
   $('save').textContent = 'Saved drawing could not be opened. Autosave paused.';
-  hint('Your earlier drawing was not changed. Save a project file to keep new work.');
+  hint(inCity?'The original could not be opened on this device. The city preview is unchanged.':'Your earlier drawing was not changed. Save a project file to keep new work.');
 } else if (loaded.ok) { $('save').textContent = activeRecord ? 'Saved in My drawings' : loaded.migrated ? 'Upgraded your drawing to layers' : 'Opened your saved drawing'; if (loaded.migrated) scheduleSave(); }
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);

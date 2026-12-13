@@ -55,7 +55,12 @@ async def main():
      board=await pg.locator('#board').bounding_box()
      assert undo['y']+undo['height']<=colors['y']+1
      assert colors['y']+colors['height']<=board['y']+1
-     await pg.screenshot(path=f'/tmp/world-free-canvas-{engine}.png')
+     assert await pg.locator('[data-study-guide]').count()==0
+     for mode in ['facade','garden','vehicle','shop']:
+      await pg.locator('#study-mode').select_option(mode)
+      assert await pg.locator(f'[data-study-guide="{mode}"]').count()==1
+     await pg.locator('#study-mode').select_option('facade')
+     await pg.screenshot(path=f'/tmp/world-workshop-facade-{engine}.png')
     pts=await pg.evaluate("""()=>[[100,300],[180,160],[260,300],[260,420],[100,420],[100,300]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(document.querySelector('#board').getScreenCTM());return [p.x,p.y]})""")
     await pg.mouse.move(*pts[0]);await pg.mouse.down()
     for q in pts[1:]:await pg.mouse.move(*q)
@@ -92,6 +97,34 @@ async def main():
    assert await pg.locator('[data-city-art]').count()==4
    assert saved is None
    assert saved==await pg.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+   await choose_plot(5);await pg.locator('#city-plot-edit').click()
+   await pg.locator('#build-interior').click()
+   assert await pg.locator('[data-study-guide="shop"]').count()==1
+   await pg.locator('#inside-guide').click();assert await pg.locator('[data-study-guide]').count()==0
+   await pg.locator('#design-tool').select_option('rect')
+   await pg.locator('#board').scroll_into_view_if_needed()
+   bg=await pg.locator('#board').bounding_box()
+   await pg.mouse.move(bg['x']+35,bg['y']+35);await pg.mouse.down()
+   await pg.mouse.move(bg['x']+135,bg['y']+110,steps=7);await pg.mouse.up()
+   assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
+   await pg.locator('#inside-undo').click()
+   assert '0 / 40' in await pg.locator('#inside-feedback').inner_text()
+   await pg.locator('#design-redo').click()
+   assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
+   await pg.screenshot(path=f'/tmp/world-workshop-interior-{engine}.png')
+   await pg.locator('#inside-save').click();await pg.locator('#build-interior').wait_for()
+   paired=await pg.evaluate("async()=>JSON.parse(localStorage.getItem((await import('/world/builder.mjs')).KEY)).plots[5]")
+   assert len(paired['ink'])==1 and len(paired['inside'])==1
+   assert paired['ink']!=paired['inside'] and len(paired['inside'][0]['points'])==5
+   # Simulate a still-open older release writing only to the old city key.
+   old=await ctx.new_page()
+   await old.goto('http://127.0.0.1:8765/world/')
+   await old.evaluate("localStorage.setItem('ps-city-builder-v1', JSON.stringify({version:1,plots:{}}))")
+   await old.close()
+   await pg.reload();await pg.locator('#expand').click()
+   await choose_plot(5);await pg.locator('#city-plot-edit').click();await pg.locator('#build-interior').click()
+   assert '1 / 40' in await pg.locator('#inside-feedback').inner_text()
+   await pg.locator('#inside-back').click();await pg.locator('#build-cancel').click()
    await pg.locator('[data-district="1"]').click();assert await pg.locator('[data-city-art]').count()==0
    assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
    assert not errors,errors

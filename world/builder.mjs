@@ -1,18 +1,35 @@
-import {imageOK} from './studio-bridge.mjs';
-export const KEY='ps-city-builder-v1', DISTRICTS=['Garden Quarter','Design Avenue','Creative Heights'], COLORS=['#263d40','#a63f36','#456f83','#66836b','#bd9051','#744c7c','#d9c6a3'];
+import {imageOK,validProject} from './studio-bridge.mjs';
+export const KEY='ps-city-builder-v2', LEGACY_KEY='ps-city-builder-v1', DISTRICTS=['Garden Quarter','Design Avenue','Creative Heights'], COLORS=['#263d40','#a63f36','#456f83','#66836b','#bd9051','#744c7c','#d9c6a3'];
 const validId=id=>Number.isInteger(id)&&id>=0&&id<18;
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=640);
 export const length=p=>p.slice(1).reduce((n,b,i)=>n+Math.hypot(b[0]-p[i][0],b[1]-p[i][1]),0);
 export function validStroke(a){return !!a&&COLORS.includes(a.color)&&[3,7,16].includes(a.width)&&Array.isArray(a.points)&&a.points.length>=2&&a.points.length<=128&&a.points.every(point)&&length(a.points)>=6;}
 export const fresh=()=>({version:1,plots:{}});
-export function validate(raw){const s=fresh();if(raw?.version!==1||!raw.plots||typeof raw.plots!=='object')return s;for(let id=0;id<18;id++){const p=raw.plots[id];if(p&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=48 ){if(imageOK(p.image))s.plots[id]={name:p.name.trim(),image:p.image};else if(Array.isArray(p.ink)&&p.ink.length>=1&&p.ink.length<=40&&p.ink.every(validStroke))s.plots[id]={name:p.name.trim(),ink:p.ink.map(a=>({color:a.color,width:a.width,points:a.points.map(q=>[...q])}))};}}return s;}
-// True when validate(raw) would discard a stored plot, so the original must be protected first.
-export function dropped(raw,s){if(!raw||typeof raw!=='object'||raw.version!==1||!raw.plots||typeof raw.plots!=='object')return true;return Object.keys(raw.plots).some(id=>raw.plots[id]&&!s.plots[id]);}
+const validInk=ink=>Array.isArray(ink)&&ink.length>=1&&ink.length<=40&&ink.every(validStroke);
+const copyInk=ink=>ink.map(a=>({color:a.color,width:a.width,points:a.points.map(q=>[...q])}));
+export function validate(raw){
+ const s=fresh();if(raw?.version!==1||!raw.plots||typeof raw.plots!=='object')return s;
+ for(let id=0;id<18;id++){
+  const p=raw.plots[id];if(!p||typeof p.name!=='string'||!p.name.trim()||p.name.length>48)continue;
+  const outside=imageOK(p.image)?{image:p.image,...(validProject(p.project)?{project:p.project}:{})}:validInk(p.ink)?{ink:copyInk(p.ink)}:null;
+  if(outside)s.plots[id]={name:p.name.trim(),...outside,...(validInk(p.inside)?{inside:copyInk(p.inside)}:{})};
+ }
+ return s;
+}
+// Do not overwrite a save if a damaged exterior or interior was rejected on read.
+export function dropped(raw,s){
+ if(!raw||typeof raw!=='object'||raw.version!==1||!raw.plots||typeof raw.plots!=='object')return true;
+ return Object.keys(raw.plots).some(id=>raw.plots[id]&&(!s.plots[id]||(Object.hasOwn(raw.plots[id],'inside')&&!s.plots[id].inside)));
+}
 export function built(s,d){return Object.keys(s.plots).filter(id=>Math.floor(Number(id)/6)===d).length;}
 export function unlocked(s,d){return Number.isInteger(d)&&d>=0&&d<3&&(d===0||Array.from({length:d},(_,i)=>built(s,i)>=4).every(Boolean));}
 export function add(ink,a){return ink.length<40&&validStroke(a)?[...ink,{color:a.color,width:a.width,points:a.points.map(q=>[...q])}]:ink;}
-export function place(s,id,name,ink){if(!validId(id)||!unlocked(s,Math.floor(id/6))||typeof name!=='string'||!name.trim()||name.trim().length>48||!Array.isArray(ink)||!ink.length||ink.length>40||!ink.every(validStroke))return s;return validate({version:1,plots:{...s.plots,[id]:{name:name.trim(),ink}}});}
-export function placeImage(s,id,name,image){if(!validId(id)||!unlocked(s,Math.floor(id/6))||typeof name!=='string'||!name.trim()||name.trim().length>48||!imageOK(image))return s;return validate({version:1,plots:{...s.plots,[id]:{name:name.trim(),image}}});}
+export function place(s,id,name,ink){if(!validId(id)||!unlocked(s,Math.floor(id/6))||typeof name!=='string'||!name.trim()||name.trim().length>48||!Array.isArray(ink)||!ink.length||ink.length>40||!ink.every(validStroke))return s;return validate({version:1,plots:{...s.plots,[id]:{name:name.trim(),ink,inside:s.plots[id]?.inside}}});}
+export function placeImage(s,id,name,image,project=null){if(!validId(id)||!unlocked(s,Math.floor(id/6))||typeof name!=='string'||!name.trim()||name.trim().length>48||!imageOK(image))return s;return validate({version:1,plots:{...s.plots,[id]:{name:name.trim(),image,project,inside:s.plots[id]?.inside}}});}
+export function placeInterior(s,id,ink){
+ if(!validId(id)||!s.plots[id]||!unlocked(s,Math.floor(id/6))||!validInk(ink))return s;
+ return {...s,plots:{...s.plots,[id]:{...s.plots[id],inside:copyInk(ink)}}};
+}
 export function move(s,from,to){if(!validId(from)||!validId(to)||!s.plots[from]||s.plots[to]||Math.floor(from/6)!==Math.floor(to/6)||!unlocked(s,Math.floor(to/6)))return s;const plots={...s.plots,[to]:s.plots[from]};delete plots[from];return {...s,plots};}
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function inkSVG(ink){return ink.map(a=>'<path d="M'+a.points.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L')+'" fill="none" stroke="'+a.color+'" stroke-width="'+a.width+'" stroke-linecap="round" stroke-linejoin="round"/>').join('');}
