@@ -1,0 +1,52 @@
+name: Shadow geometry verification
+on:
+  push:
+    branches: [chatgpt-light-shadow-engine-v1, chatgpt-studio-integrated-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node studio/studio-shadow.test.mjs
+      - run: node --input-type=module --check < studio/lab/shadow.js
+      - run: python -m pip install playwright
+      - name: Verify interactive lab
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/shadow-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+              for width,height in [(393,851),(1280,900)]:
+                  page = browser.new_page(viewport={'width':width,'height':height})
+                  errors = []
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.goto('http://localhost:8765/studio/lab/shadow.html')
+                  page.locator('#scene polygon').first.wait_for()
+                  old = page.locator('#measure').inner_text()
+                  page.locator('#elevation').fill('20')
+                  assert old != page.locator('#measure').inner_text()
+                  page.locator('#guides').click()
+                  assert page.locator('#scene line[stroke-dasharray]').count() == 8
+                  page.locator('#reset').click()
+                  assert old == page.locator('#measure').inner_text()
+                  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                  assert not errors, errors
+                  page.screenshot(path=f'/tmp/shadow-{width}.png')
+                  page.close()
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shadow-preview
+          path: /tmp/shadow-*.png
+          if-no-files-found: warn
