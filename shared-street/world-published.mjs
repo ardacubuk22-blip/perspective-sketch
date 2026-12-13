@@ -12,3 +12,10 @@ export function parsePublishedGarden(rows){
  return result;
 }
 export const plotQuery=s=>typeof s==='string'&&/^[0-5]$/.test(s)?Number(s):null;
+
+// Discovery is a local projection of the same validated public snapshot, not a user directory.
+export function discoverPublished(snapshot,query=''){
+ const q=typeof query==='string'?query.slice(0,80).trim().normalize('NFKC').toLocaleLowerCase('en'):'';
+ const match=s=>s.normalize('NFKC').toLocaleLowerCase('en').includes(q);
+ return [...snapshot.values()].filter(a=>!q||match(a.title)||match(a.artist)).sort((a,b)=>a.index-b.index);
+}

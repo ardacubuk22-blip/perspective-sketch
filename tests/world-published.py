@@ -18,6 +18,17 @@ async def main():
    await p.goto(ROOT+'world-preview.html');assert not requests
    await p.locator('#load-art').click();await expect(p.locator('[data-public-art] image')).to_have_count(1)
    assert requests==['ps_street_map_placement_v1']
+   await expect(p.locator('#artist-gallery')).to_be_visible()
+   await expect(p.locator('[data-gallery-plot="2"]')).to_contain_text('Fixture artist')
+   await expect(p.locator('[data-gallery-plot="2"] a')).to_have_attribute('href','./index.html?plot=2')
+   await p.locator('#gallery-search').fill('no match')
+   await expect(p.locator('#gallery-results')).to_contain_text('No matching artworks')
+   await p.locator('#gallery-search').fill(' FIXTURE ARTIST ')
+   await expect(p.locator('[data-gallery-plot="2"]')).to_be_visible()
+   assert requests==['ps_street_map_placement_v1']
+   await p.locator('[data-gallery-plot="2"] button').click()
+   await expect(p.locator('#chosen-plot')).to_contain_text('Fixture house · Fixture artist')
+   await p.locator('#gallery-search').fill('')
    await p.locator('#garden').click();await p.locator('[data-garden-plot="2"]').click()
    await expect(p.locator('#chosen-plot')).to_contain_text('Fixture house · Fixture artist')
    await expect(p.locator('#plot-enter')).to_have_attribute('href','./index.html?plot=2')
@@ -28,6 +39,12 @@ async def main():
    await p.goto(ROOT+'world-preview.html');await p.locator('#modern').click();await expect(p.locator('#plot-enter')).to_be_hidden()
    await p.locator('#load-art').click();await expect(p.locator('[data-public-art] image')).to_have_count(1)
    rows.clear();await p.locator('#load-art').click();await expect(p.locator('[data-public-art] image')).to_have_count(0)
+   await expect(p.locator('[data-gallery-plot]')).to_have_count(0)
+   await expect(p.locator('#gallery-results')).to_contain_text('No published building artworks')
+   rows.append(dict(plot=2,title='Bad data',artist='Fixture artist',art='https://invalid.example/x'))
+   await p.locator('#load-art').click();await expect(p.locator('#artist-gallery')).to_be_hidden()
+   await expect(p.locator('#art-status')).to_contain_text('unavailable')
+   assert await p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert all(x in ['ps_street_map_placement_v1','ps_street_details_v1'] for x in requests),requests
    assert await p.evaluate('localStorage.length+sessionStorage.length')==0
    assert not errors,errors

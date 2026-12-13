@@ -1,6 +1,6 @@
 import {WORLD,district,districtView,plotLocation,checkProposal} from './world-districts.mjs';
 import {paintWorld} from './world-art.mjs';
-import {parsePublishedGarden} from './world-published.mjs';
+import {parsePublishedGarden,discoverPublished} from './world-published.mjs';
 import {streetClient} from './client.mjs';
 import {stage} from './stage-config.mjs';
 import {initialCamera,viewBox,pan,zoomAt,rotate,level,pinch} from './world-camera.mjs';
@@ -26,7 +26,27 @@ $('check').onclick=()=>{const q=checkProposal('modern-district',{floors:Number($
 const buttons=$('garden-choices');for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.dataset.gardenPlot=i;b.onclick=()=>choosePlot(i);buttons.append(b);}
 function updateChoices(){for(const b of buttons.children){const i=Number(b.dataset.gardenPlot);b.textContent='Plot '+(i+1)+(published.has('garden-street:'+i)?' · Art':'');b.setAttribute('aria-pressed',String(selectedPlot===i));}const a=selectedPlot===null?null:published.get('garden-street:'+selectedPlot);$('chosen-plot').textContent=selectedPlot===null?'':a?a.title+' · '+a.artist:'Plot '+(selectedPlot+1)+(artLoaded?' · No artwork in this snapshot':' · Artwork not loaded');$('plot-enter').hidden=selectedPlot===null;if(selectedPlot!==null)$('plot-enter').href='./index.html?plot='+selectedPlot;for(const g of svg.querySelectorAll('[data-plot-id]'))g.toggleAttribute('data-selected',g.dataset.plotId==='garden-street:'+selectedPlot);}
 function choosePlot(i){if(!Number.isInteger(i)||i<0||i>5)return;if(selectedDistrict!=='garden-street')select('garden-street');selectedPlot=i;updateChoices();}
-function showArt(){for(const g of svg.querySelectorAll('[data-public-art]'))g.remove();for(const [id,a] of published){const p=plotLocation('garden-street',a.index),g=svg.querySelector('[data-plot-id="'+id+'"]');if(!p||!g)continue;const layer=node('g',{'data-public-art':id,'pointer-events':'none'},g);node('rect',{x:p.x+4,y:p.y+4,width:p.w-8,height:p.h-8,rx:4,fill:'#f4efe4'},layer);node('image',{href:a.art,x:p.x+6,y:p.y+6,width:p.w-12,height:p.h-12,preserveAspectRatio:'xMidYMid meet'},layer);node('title',{},layer,a.title+' · '+a.artist);}updateChoices();}
+function renderGallery(){
+ const root=$('gallery-results');root.replaceChildren();$('artist-gallery').hidden=!artLoaded;
+ if(!artLoaded){$('gallery-count').textContent='';$('gallery-search').value='';return;}
+ const entries=discoverPublished(published,$('gallery-search').value);
+ $('gallery-count').textContent=entries.length+' of '+published.size+' artworks';
+ if(!entries.length){const p=document.createElement('p');p.textContent=published.size?'No matching artworks.':'No published building artworks in this snapshot.';root.append(p);return;}
+ for(const a of entries){
+  const item=document.createElement('article');item.className='artist-work';item.dataset.galleryPlot=a.index;
+  const img=document.createElement('img');img.src=a.art;img.alt='Published building artwork: '+a.title;img.loading='lazy';img.decoding='async';
+  const info=document.createElement('div');info.className='artist-work-info';
+  const title=document.createElement('h3');title.textContent=a.title;
+  const credit=document.createElement('p');credit.textContent='By '+a.artist;
+  const location=document.createElement('p');location.className='gallery-note';location.textContent='Garden Street · Plot '+(a.index+1);
+  const visit=document.createElement('a');visit.href='./index.html?plot='+a.index;visit.textContent='Visit artwork';visit.setAttribute('aria-label','Visit '+a.title+' by '+a.artist);
+  const locate=document.createElement('button');locate.type='button';locate.textContent='Find on map';locate.setAttribute('aria-label','Find plot '+(a.index+1)+' on map');locate.onclick=()=>{choosePlot(a.index);svg.scrollIntoView({block:'center'});svg.focus({preventScroll:true});};
+  const actions=document.createElement('div');actions.className='gallery-actions';actions.append(visit,locate);
+  info.append(title,credit,location,actions);item.append(img,info);root.append(item);
+ }
+}
+$('gallery-search').oninput=renderGallery;
+function showArt(){for(const g of svg.querySelectorAll('[data-public-art]'))g.remove();for(const [id,a] of published){const p=plotLocation('garden-street',a.index),g=svg.querySelector('[data-plot-id="'+id+'"]');if(!p||!g)continue;const layer=node('g',{'data-public-art':id,'pointer-events':'none'},g);node('rect',{x:p.x+4,y:p.y+4,width:p.w-8,height:p.h-8,rx:4,fill:'#f4efe4'},layer);node('image',{href:a.art,x:p.x+6,y:p.y+6,width:p.w-12,height:p.h-12,preserveAspectRatio:'xMidYMid meet'},layer);node('title',{},layer,a.title+' · '+a.artist);}updateChoices();renderGallery();}
 $('load-art').onclick=async()=>{const n=++artRequest;$('load-art').disabled=true;$('art-status').textContent='Loading public snapshot…';try{const rows=await publicStreet.list();if(n!==artRequest)return;published=parsePublishedGarden(rows);artLoaded=true;showArt();$('art-status').textContent=published.size+' published artwork(s) · snapshot, refresh to update.';$('load-art').textContent='Refresh published art';}catch{if(n!==artRequest)return;published=new Map();artLoaded=false;showArt();$('art-status').textContent='Public art unavailable. Plot occupancy is unknown.';}finally{if(n===artRequest)$('load-art').disabled=false;}};
 select(null);
 
