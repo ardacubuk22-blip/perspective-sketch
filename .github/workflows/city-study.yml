@@ -1,7 +1,7 @@
 name: City perspective study
 on:
   pull_request:
-    branches: [main]
+    branches: [main, chatgpt-building-placement-v1]
     paths:
       - 'world/perspective-city/**'
       - 'world/index.html'
