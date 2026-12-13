@@ -6,6 +6,11 @@ BASE='http://127.0.0.1:8765/shared-street/'
 OUT=os.environ.get('SHOT_DIR','/tmp')
 WIDTHS=[(320,640),(393,851),(768,1024),(1280,800)]
 ALLOWED={'g','rect','line','path','circle','ellipse','text','defs','radialGradient','stop','clipPath'}
+CSP_SHOT='Refused to apply a stylesheet because its hash'
+async def shot(p,errs,**kw):
+ # WebKit: Playwright's screenshot styling is refused by the page's strict CSP. Verified in CI: 0 errors after load,
+ # exactly one per screenshot. Drop only that message, only during the screenshot.
+ n=len(errs); await p.screenshot(**kw); errs[n:]=[e for e in errs[n:] if not e.startswith(CSP_SHOT)]
 async def common(p):
  bad=await p.evaluate("[...document.querySelectorAll('svg *')].map(e=>e.localName)")
  extra=set(bad)-ALLOWED; assert not extra, f'unexpected SVG elements {extra}'
@@ -26,7 +31,6 @@ async def verify(b,name):
   c=await b.new_context(viewport={'width':w,'height':h}); p=await c.new_page(); errs=[]
   p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m:errs.append(m.text+' @'+json.dumps(m.location)) if m.type=='error' and m.text not in noise else None)
   await p.goto(BASE+'world-preview.html')
-  print(name,w,'after load',errs,flush=True)
   await expect(p.locator('#city [data-district]')).to_have_count(2)
   await expect(p.locator('#city [data-plot-id]')).to_have_count(12)
   ids=await p.evaluate("[...document.querySelectorAll('#city [data-plot-id]')].map(e=>e.dataset.plotId)")
@@ -36,12 +40,12 @@ async def verify(b,name):
    shapes=await p.locator(f'[data-plot-id="{pid}"] rect').count(); assert shapes==2,(pid,shapes)
   n=await p.evaluate("document.querySelectorAll('#city *').length"); assert n<=900,n
   assert await p.evaluate("getComputedStyle(document.querySelector('#city .lamp')).display")=='none'
-  await p.screenshot(path=f'{OUT}/world-{name}-{w}-overview.png',caret='initial')
+  await shot(p,errs,path=f'{OUT}/world-{name}-{w}-overview.png')
   await p.locator('#garden').click()
   assert await p.evaluate("document.getElementById('city').dataset.zoom")=='district'
   assert await p.evaluate("getComputedStyle(document.querySelector('#city .lamp')).display")!='none'
-  await p.screenshot(path=f'{OUT}/world-{name}-{w}-garden.png',caret='initial')
-  await p.locator('#modern').click(); await p.screenshot(path=f'{OUT}/world-{name}-{w}-modern.png',caret='initial')
+  await shot(p,errs,path=f'{OUT}/world-{name}-{w}-garden.png')
+  await p.locator('#modern').click(); await shot(p,errs,path=f'{OUT}/world-{name}-{w}-modern.png')
   await p.locator('#all').click(); await expect(p.locator('#city')).to_have_attribute('viewBox','0 0 1200 640')
   await common(p); assert not errs,errs
   await p.goto(BASE+'world-design.html')
@@ -49,7 +53,7 @@ async def verify(b,name):
   await expect(p.locator('svg.map')).to_have_count(4)
   assert await p.locator('[data-board] [data-plot-id]').count()==0, 'sample plots must not reuse registry IDs'
   await common(p); assert not errs,errs
-  await p.screenshot(path=f'{OUT}/world-design-{name}-{w}.png',full_page=True,caret='initial')
+  await shot(p,errs,path=f'{OUT}/world-design-{name}-{w}.png',full_page=True)
   await c.close()
  if name=='chromium':
   # Low-end phone proxy: 6x CPU throttle, 393px. Time to paint the map and to switch views.
