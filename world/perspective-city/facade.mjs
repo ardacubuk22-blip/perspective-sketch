@@ -5,7 +5,7 @@ const quad=(f,u,v,U,V)=>[facePoint(f,u,v),facePoint(f,U,v),facePoint(f,U,V),face
 export function facade(b,tone,cameraPosition){
  const f=boxFaces(b).find(f=>f.tone===tone&&f.normal.reduce((s,n,i)=>s+n*(cameraPosition[i]-f.points[0][i]),0)>0);
  if(!f||tone===2)return [];
- const tower=b.id==='tower',cols=tower?6:4,rows=tower?10:Math.max(3,Math.round(b.h/2.7)),out=[];
+ const tower=b.id==='tower',cols=b.windows??(tower?6:4),rows=b.floors??(tower?10:Math.max(3,Math.round(b.h/2.7))),out=[];
  const wall=tower?(tone===0?'#527c94':'#365d77'):(tone===0?'#6f9299':'#587780');
  const base=tower?.12:.18;
  out.push({kind:'base',fill:tone===0?'#d5d1c4':'#b3b5ab',points:quad(f,0,0,1,base)});
@@ -13,7 +13,7 @@ export function facade(b,tone,cameraPosition){
   const u=(i+.16)/cols,U=(i+.84)/cols,v=base+(j+.15)*(1-base)/rows,V=base+(j+.84)*(1-base)/rows;
   out.push({kind:'window',fill:(i+j*3)%7===0?'#b8d2d7':(i+j)%5===0?'#8cb0c2':wall,points:quad(f,u,v,U,V)});
  }
- for(let i=0;i<cols;i++)out.push({kind:'shop',fill:tone===0?'#78989c':'#57777d',points:quad(f,(i+.15)/cols,.025,(i+.85)/cols,base-.02)});
+ for(let i=0;i<Math.max(1,cols);i++)out.push({kind:'shop',fill:tone===0?'#78989c':'#57777d',points:quad(f,(i+.15)/Math.max(1,cols),.025,(i+.85)/Math.max(1,cols),base-.02)});
  if(tower)for(const v of [.40,.70])out.push({kind:'band',fill:tone===0?'#c5d5d9':'#99b4be',points:quad(f,0,v,1,v+.016)});
  return out;
 }
