@@ -94,7 +94,7 @@ const HINTS = {
 // ---------- preferences (tool settings, not artwork) ----------
 const IDENTITY = [[0, 0], [1, 1]];
 const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false }, readPrefs());
+const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
@@ -106,6 +106,7 @@ function sanitizePrefs(p) {
   for (const k of ['fingerDraw', 'penPolicySet', 'snapAngle']) if (typeof p[k] === 'boolean') out[k] = p[k];
   if (['line', 'rect', 'ellipse', 'circle', 'box'].includes(p.shape)) out.shape = p.shape;
   if (Number.isFinite(p.boxDepth) && p.boxDepth >= 5 && p.boxDepth <= 60) out.boxDepth = p.boxDepth;
+  if (Number.isInteger(p.guideOpacity) && p.guideOpacity >= 10 && p.guideOpacity <= 80) out.guideOpacity = p.guideOpacity;
   if (p.toured === true) out.toured = true;
   return out;
 }
@@ -279,7 +280,7 @@ function renderGuides() {
     for (const fam of ['vp1', 'vp2', 'vp3']) {
       const fl = lines.filter((l) => l.family === fam); if (!fl.length) continue;
       const vp = g.vps[+fam.slice(2) - 1];
-      c.strokeStyle = FAMILY[fam]; c.globalAlpha = .28; c.lineWidth = LINE_ROLES.construction; c.beginPath();
+      c.strokeStyle = FAMILY[fam]; c.globalAlpha = prefs.guideOpacity / 100; c.lineWidth = LINE_ROLES.construction; c.beginPath();
       for (const l of fl) { if (ui.edit) { L(vp, l.points[0]); L(vp, l.points[1]); } else L(l.points[0], l.points[1]); }
       c.stroke(); c.globalAlpha = 1;
     }
@@ -299,7 +300,7 @@ function renderGuides() {
   }
   // 4-point (cylindrical 360°) and 5-point (fisheye 180°): curved guides from the engine, clipped to the paper.
   const { lines, anchors } = curved(g), COL = { x: C.vp1, y: C.vp3, z: C.vp2 };
-  c.save(); clipPaper(); c.lineWidth = LINE_ROLES.construction; c.globalAlpha = .3;
+  c.save(); clipPaper(); c.lineWidth = LINE_ROLES.construction; c.globalAlpha = prefs.guideOpacity / 100;
   for (const fam of ['x', 'y', 'z']) {
     c.strokeStyle = COL[fam]; c.beginPath();
     for (const l of lines) { if (l.family !== fam) continue; l.points.forEach((p, k) => { const q = toScreen(p); k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); }
@@ -333,6 +334,7 @@ function syncUI() {
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
   $('edit').setAttribute('aria-pressed', String(ui.edit)); $('edit').disabled = proj.geometry.mode > 3;
+  $('guide-opacity').value = String(prefs.guideOpacity); $('guide-opacity-out').textContent = prefs.guideOpacity + '%';
   $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
   $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
   $('color-chip').style.background = prefs.color;
@@ -967,7 +969,32 @@ for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('
   if (drag) return; const k = b.dataset.toggle;
   if (studio.setToggle(k, !proj[k])) { changed(); hint(k[0].toUpperCase() + k.slice(1) + (proj[k] ? ' on.' : ' off.')); }
 });
-$('edit').addEventListener('click', () => setEdit(!ui.edit));
+$('edit').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(!ui.edit); view.focus(); });
+$('guide-opacity').addEventListener('input', e => { const n = Number(e.target.value); if (!Number.isInteger(n) || n < 10 || n > 80) return; prefs.guideOpacity = n; $('guide-opacity-out').textContent = n + '%'; renderGuides(); });
+$('guide-opacity').addEventListener('change', writePrefs);
+// Fullscreen on supporting browsers; compact focus mode otherwise, with drawing tools and save status retained.
+const fullscreenButton = $('studio-fullscreen'), rootApp = document.querySelector('.app');
+let focusFallback = false, fullscreenBusy = false;
+function syncFullscreen() {
+  const active = document.fullscreenElement === rootApp || focusFallback;
+  rootApp.classList.toggle('focus-mode', active);
+  fullscreenButton.setAttribute('aria-pressed', String(active));
+  fullscreenButton.setAttribute('aria-label', active ? 'Exit full screen' : 'Full screen');
+  fullscreenButton.title = active ? 'Exit full screen' : 'Full screen';
+}
+document.addEventListener('fullscreenchange', syncFullscreen);
+fullscreenButton.addEventListener('click', async () => {
+  if (fullscreenBusy || drag || gesture || touches.size || libraryBusy) return;
+  fullscreenBusy = true;
+  try {
+    if (focusFallback) focusFallback = false;
+    else if (document.fullscreenElement === rootApp) await document.exitFullscreen();
+    else if (document.fullscreenEnabled && rootApp.requestFullscreen) {
+      try { await rootApp.requestFullscreen(); } catch { focusFallback = true; }
+    } else focusFallback = true;
+  } finally { fullscreenBusy = false; syncFullscreen(); }
+});
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && focusFallback && !ui.edit && !ui.sheet && !drag) { focusFallback = false; syncFullscreen(); } });
 $('fit').addEventListener('click', () => { if (drag || gesture || touches.size) return; if (!ui.edit) { resetView(); return; } ui.editOverview = !ui.editOverview; ui.userView = false; computeView(); rebuild(); hint(ui.editOverview ? 'All points view. Fit page enlarges the drawing.' : 'Page fitted. Drag an edge arrow to move a distant point.'); });
 $('edit-done').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(false); view.focus(); });
 $('undo').addEventListener('click', () => { if (studio.undo()) changed(); });
