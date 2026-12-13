@@ -1,7 +1,8 @@
 import {croppedPNG} from '../world/city-object.mjs';
 import {AREA_KEY,areaStorage} from './studio-area-storage.mjs';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
-import {facadeRepeat} from './studio-perspective-repeat.mjs?v=repeat-2';
+import {facadeRepeat,normalizeMotif} from './studio-perspective-repeat.mjs?v=productivity-1';
+import {bucketPolygon} from './studio-bucket.mjs';
 import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
@@ -118,8 +119,8 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 // View changes never touch the document, saved strokes, vanishing points or export.
 const ui = { sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
 const selectedTool = () => ui.area?'area':ui.sketch?'sketch':studio.tool();
-let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false;
-function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeRepeat(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100,$('repeat-preset').value);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
+let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false,bucketMode=false,customMotif=null;
+function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeRepeat(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100,$('repeat-preset').value,customMotif);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
 let proj = studio.snapshot().project;
 let drag = null, liveQueued = false, saveTimer = 0, idleTimer = 0;
@@ -654,7 +655,7 @@ function paintAreaDraft(c){
  c.restore();
 }
 function syncArea(){
- $('area-controls').hidden=!ui.area||ui.edit||!!ui.sheet;
+ $('area-controls').hidden=!ui.area||bucketMode||ui.edit||!!ui.sheet;
  $('area-apply').textContent=repeatMode?'Repeat':'Fill';
  $('area-apply').disabled=ui.storageBlocked||!(repeatMode?repeatPolygons():validArea(areaPoints,PAGE.width,PAGE.height))||selected().locked||!selected().visible;
  $('area-back').disabled=!areaPoints.length;
@@ -662,6 +663,7 @@ function syncArea(){
 }
 function clearArea(){areaPoints=[];areaLayer=null;areaCursor=null;syncArea();queueLive();}
 function addAreaPoint(p){
+ if(bucketMode){applyBucket(p);return;}
  // Explicit Apply prevents accidental closure of tiny polygons.
  if(repeatMode&&areaPoints.length>=4){hint('Four corners selected. Repeat or remove the last point.');return;}
  if(areaPoints.length>=AREA_LIMIT){hint('64 corners maximum. Fill or remove the last corner.');return;}
@@ -679,8 +681,17 @@ function commitArea(){
  clearArea();changed();hint(repeatMode?windows.length+' objects added. One undo removes the array.':'Area filled. One undo removes the color.');
 }
 $('area-apply').onclick=commitArea;
+function applyBucket(p){
+ if(drag||libraryBusy||ui.storageBlocked||selected().locked||!selected().visible)return;
+ const doc=renderDocument(studio.snapshot().project,1,PAGE),ctx=doc.getContext('2d');
+ let r;try{r=bucketPolygon(ctx.getImageData(0,0,doc.width,doc.height).data,doc.width,doc.height,Math.floor(p.x),Math.floor(p.y),Number($('bucket-tolerance').value));}finally{doc.width=doc.height=1;}
+ if(!r.ok){hint('Bucket: '+({'open-region':'Close the outline first.','region-has-holes':'This region has holes. Use Fill Area.','complex-region':'Outline too complex for this preview. Use Fill Area.','tiny-region':'Region too small.'}[r.reason]||r.reason));return;}
+ const res=studio.commitShape({kind:'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:studio.selectedId(),edges:[r.points],style:{width:1,color:prefs.color}});
+ if(!res.ok){hint('Bucket not added · '+res.reason);return;}changed();hint('Region filled. One undo removes it.');
+}
+$('bucket-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=false;bucketMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap inside a closed, simple color region.');};
 $('repeat-preset').addEventListener('change',()=>{const presets={window:[6,8,18],door:[3,1,8],column:[5,1,8],tile:[8,8,5],baluster:[8,1,5]};const p=presets[$('repeat-preset').value];if(!p)return;['repeat-columns','repeat-rows','repeat-gap'].forEach((id,i)=>$(id).value=p[i]);syncArea();queueLive();});
-$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
+$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);if($('repeat-preset').value==='custom'){const last=selected().strokes.filter(s=>s.tool==='fill').at(-1);customMotif=normalizeMotif(last?.points);if(!customMotif){hint('Draw a filled shape on this layer first.');return;}}else customMotif=null;clearArea();bucketMode=false;repeatMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
 for(const id of ['repeat-columns','repeat-rows','repeat-gap','repeat-preset'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
 $('area-cancel').onclick=clearArea;
 $('area-back').onclick=()=>{areaPoints.pop();if(!areaPoints.length)areaLayer=null;syncArea();queueLive();};
@@ -965,7 +976,7 @@ for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('cl
   if (drag) return; if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
   if(ui.area&&(b.dataset.tool!=='area'||repeatMode))clearArea();
-  repeatMode=false;
+  repeatMode=false;bucketMode=false;customMotif=null;
   ui.area=b.dataset.tool==='area';ui.sketch=b.dataset.tool==='sketch'; studio.setTool(ui.area||ui.sketch?'pencil':b.dataset.tool); syncUI(); hint(HINTS[b.dataset.tool]);
 });
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
@@ -1102,7 +1113,7 @@ $('restore-file').onchange = async (e) => {
 const makeId=()=> 'p-'+crypto.randomUUID();
 function activateRecord(row,engine,size){
   clearTimeout(saveTimer);clearTimeout(idleTimer);
-  clearArea();activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
+  clearArea();repeatMode=false;bucketMode=false;customMotif=null;activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
   try{sessionStorage.setItem(SESSION_PROJECT,row.id);}catch{}
   labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';closeGallery();openSheet(null);
 }
