@@ -14,9 +14,11 @@ with sync_playwright() as p:
     page.wait_for_function('!!window.__studio')
     assert not page.locator('#sheet-brush').is_visible()
     page.locator('[data-sheet=brush]').tap()
+    assert not page.locator('#f-density').is_visible()
     page.get_by_role('button',name='Foliage brush').tap()
     assert page.get_by_role('button',name='Foliage brush').get_attribute('aria-pressed')=='true'
     page.locator('#foliage-density').evaluate('(e)=>{e.value=77;e.dispatchEvent(new Event("input"));e.dispatchEvent(new Event("change"));}')
+    assert page.locator('#f-density').is_visible()
     assert page.locator('#foliage-density-out').inner_text()=='77%'
     page.get_by_role('button',name='Close brush').tap()
     snap=lambda:page.evaluate('__studio.studio.snapshot().project.layers[0].strokes')
