@@ -4,15 +4,16 @@ import {AREA_LIMIT,validArea} from './studio-area.mjs';
 import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
+import {validDensity,FOLIAGE_DENSITY} from './studio-foliage.mjs';
 import { LINE_ROLES } from './line-roles.mjs';
 import {openLibrary,record} from './studio-library.mjs';
 import { guideLines, constrainLine } from './studio-geometry.mjs';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=foliage-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=city-object-1';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=foliage-1';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
@@ -81,8 +82,9 @@ const PALETTES = [
   ['Architect markers', [['#3F4448', 'Cool grey 90'], ['#6B7176', 'Cool grey 70'], ['#9CA1A5', 'Cool grey 40'], ['#C9CCCE', 'Cool grey 20'], ['#8D8479', 'Warm grey 60'], ['#BDB4A8', 'Warm grey 30']]],
   ['Earth and sky', [['#C99A3B', 'Yellow ochre'], ['#A0522D', 'Burnt sienna'], ['#6B4A2E', 'Burnt umber'], ['#4E6B3A', 'Sap green'], ['#2F6F8F', 'Cerulean'], ['#2C3E87', 'Ultramarine'], ['#9E2B3A', 'Alizarin'], ['#D9C8A9', 'Stone']]],
 ];
-const TOOL_NAMES = { area:'Fill Area', sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
+const TOOL_NAMES = { foliage:'Foliage', area:'Fill Area', sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
 const HINTS = {
+  foliage:'Foliage: tap for scattered leaves or drag to build a canopy. Adjust size and density in Brush settings.',
   area:'Tap each corner, then Fill. To preserve outlines, use a layer below your ink.',
   sketch: 'Sketch Ruler: drag a straight graphite line with soft ends. Turn on Assist to follow perspective.',
   pencil: 'Pencil: graphite on paper. Press lighter for a finer line.',
@@ -94,11 +96,12 @@ const HINTS = {
 // ---------- preferences (tool settings, not artwork) ----------
 const IDENTITY = [[0, 0], [1, 1]];
 const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
+const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28, foliageDensity:FOLIAGE_DENSITY }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
   if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH, sketch: 7 }; for (const k in out.size) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= 60) out.size[k] = p.size[k]; }
+  if (validDensity(p.foliageDensity)) out.foliageDensity=p.foliageDensity;
   if (hex(p.color)) out.color = p.color.toUpperCase();
   if (Array.isArray(p.recent)) out.recent = p.recent.filter(hex).slice(0, 8);
   if (Number.isFinite(p.stab) && p.stab >= 0 && p.stab <= 100) out.stab = p.stab;
@@ -345,7 +348,7 @@ function syncUI() {
 }
 function applyStyle() {
   const t = studio.tool();
-  studio.setStyle({ width: prefs.size[t], color: t === 'eraser' ? '#000000' : prefs.color });
+  studio.setStyle({ width: prefs.size[t], color: t === 'eraser' ? '#000000' : prefs.color, ...(t==='foliage'?{density:prefs.foliageDensity}:{}) });
   const smooth = (t === 'pencil' || t === 'pen') ? prefs.stab / 100 : 0;
   studio.setSmoothing(smooth, smooth);
 }
@@ -872,6 +875,7 @@ function renderBrushPanel() {
   $('stab').value = prefs.stab; $('stab-out').textContent = prefs.stab + '%';
   $('f-stab').style.display = t === 'pencil' || t === 'pen' ? '' : 'none';
   $('f-curve').hidden = t !== 'pencil';
+  $('f-density').hidden=t!=='foliage'; $('foliage-density').value=prefs.foliageDensity; $('foliage-density-out').textContent=prefs.foliageDensity+'%';
   $('f-shapes').hidden = t !== 'line';
   for (const b of document.querySelectorAll('[data-shape]')) {
     b.setAttribute('aria-pressed', String(b.dataset.shape === prefs.shape));
@@ -883,6 +887,7 @@ function renderBrushPanel() {
   $('finger-draw').setAttribute('aria-pressed', String(prefs.fingerDraw));
   for (const b of document.querySelectorAll('[data-curve]')) b.setAttribute('aria-pressed', String(JSON.stringify(CURVES[b.dataset.curve]) === JSON.stringify(prefs.curve)));
   $('brush-note').textContent = {
+    foliage:'Paint leaves by hand. Size sets the spread; Density sets how much air shows between leaves. Start with a dark colour, then add light accents.',
     pencil: 'Graphite with paper grain. With a stylus, the curve sets how pressure becomes width and darkness. Mouse and finger draw at even pressure.',
     area: 'Fill a polygon in the selected colour. Use layer opacity for a lighter wash.',
     sketch: 'Straight centreline, graphite grain and soft ends. The Width slider sets the overall line weight.',
@@ -902,7 +907,7 @@ function drawBrushPreview() {
   for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push({ x: w * (.06 + .88 * u), y: h * (.5 + .3 * Math.sin(u * Math.PI * 2)), pressure: t === 'pencil' ? mapPressure(Math.sin(u * Math.PI), prefs.curve) : .5 }); }
   if(t==='area'){g.fillStyle=prefs.color;g.fillRect(c.width*.12,c.height*.22,c.width*.76,c.height*.56);return;}
   if (t === 'eraser') { g.fillStyle = 'rgba(46,50,56,.16)'; g.fillRect(0, 0, c.width, c.height); }
-  const st = { tool: t === 'eraser' ? 'pen' : t === 'sketch' ? 'pencil' : t, points: t === 'sketch' ? graphiteSegment(pts[0],pts.at(-1),.5) : t === 'line' ? [pts[0], pts.at(-1)] : pts, style: { width: prefs.size[t], color: t === 'eraser' ? PAPER : prefs.color } };
+  const st = { tool: t === 'eraser' ? 'pen' : t === 'sketch' ? 'pencil' : t, points: t === 'sketch' ? graphiteSegment(pts[0],pts.at(-1),.5) : t === 'line' ? [pts[0], pts.at(-1)] : pts, style: { width: prefs.size[t], color: t === 'eraser' ? PAPER : prefs.color, ...(t==='foliage'?{density:prefs.foliageDensity}:{}) } };
   paintStroke(g, st, affine(s, 0, 0, X.minW));
 }
 // Pressure curve: endpoints pinned, one draggable middle point; presets; keyboard arrows move the point.
@@ -939,6 +944,8 @@ $('snap-angle').onclick = () => { prefs.snapAngle = !prefs.snapAngle; writePrefs
 $('finger-draw').onclick = () => { prefs.fingerDraw = !prefs.fingerDraw; prefs.penPolicySet = true; writePrefs(); renderBrushPanel(); hint(prefs.fingerDraw ? 'Finger draws. Two fingers move the page.' : 'Finger moves the page. Draw with the pen.'); };
 $('depth').oninput = (e) => { prefs.boxDepth = +e.target.value; $('depth-out').textContent = e.target.value + '%'; };
 $('depth').onchange = writePrefs;
+$('foliage-density').oninput=()=>{prefs.foliageDensity=+$('foliage-density').value;$('foliage-density-out').textContent=prefs.foliageDensity+'%';applyStyle();drawBrushPreview();};
+$('foliage-density').onchange=writePrefs;
 $('size').oninput = (e) => { const t = selectedTool(); prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
 $('size').onchange = writePrefs;
 $('stab').oninput = (e) => { prefs.stab = +e.target.value; $('stab-out').textContent = e.target.value + '%'; applyStyle(); };

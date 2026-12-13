@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {createLayerStudio,STORAGE_KEY} from './studio-layers.mjs';
+import {leafStamps} from './studio-foliage.mjs';
+const point=(x,y,pressure=.5)=>({x,y,pressure});
+const pts=[point(110,80,.3),point(310,80,.7),point(510,110,.55)];
+function stamps(points,density,width=42){
+ const out=[];const count=leafStamps(points,width,density,(...args)=>out.push(args));
+ return {count,out};
+}
+const full=stamps(pts,55),early=stamps(pts.slice(0,2),55);
+assert.deepEqual(full,stamps(pts,55));
+assert.deepEqual(full.out.slice(0,early.out.length),early.out);
+assert.ok(stamps(pts,90).out.length>stamps(pts,15).out.length);
+assert.ok(stamps([point(0,0),point(8192,8192)],100,.5).count<=900);
+assert.ok(stamps([point(20,30)],55).out.length>1);
+const a=createLayerStudio(),storage=new Map(),mem={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+assert.equal(a.setTool('foliage'),true);
+assert.equal(a.begin(1,pts[0]),false);
+assert.equal(a.setStyle({width:42,color:'#648A43',density:101}),false);
+assert.equal(a.setStyle({width:42,color:'#648A43',density:55}),true);
+assert.equal(a.begin(1,pts[0]),true);
+const tap=a.active();
+assert.equal(tap.points.length,1);
+assert.equal(a.end(1,pts[0]),true);
+assert.equal(a.begin(2,pts[0]),true);
+for(const q of pts.slice(1))assert.equal(a.sample(2,q),true);
+assert.equal(a.end(2),true);
+const original=a.snapshot().project;
+assert.equal(original.layers[0].strokes[0].points.length,1);
+assert.equal(a.undo(),true); assert.equal(a.redo(),true);
+assert.deepEqual(a.snapshot().project,original);
+assert.equal(a.save(mem).ok,true);
+const b=createLayerStudio(); assert.equal(b.load(mem).ok,true); assert.deepEqual(b.snapshot().project,original);
+const bad=structuredClone(original);bad.layers[0].strokes[0].style.density=255;
+assert.equal(b.load({getItem:k=>k===STORAGE_KEY?JSON.stringify(bad):null}).ok,false);
+assert.deepEqual(b.snapshot().project,original);
+console.log('Foliage: deterministic prefix, density, cap, tap, undo/redo, save/reopen, malformed import.');

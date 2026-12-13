@@ -4,8 +4,10 @@
 // Layers composite in isolation: each layer's ink and eraser commands are replayed into a transparent
 // scratch surface, then that surface is drawn once with the layer's opacity. Eraser never reaches other layers.
 
+import {paintFoliage,FOLIAGE_WIDTH} from './studio-foliage.mjs';
+
 export const PAPER = '#F7F4EC';
-export const DEFAULT_WIDTH = { pencil: 4, pen: 3, line: 3, eraser: 30 };
+export const DEFAULT_WIDTH = { pencil: 4, pen: 3, line: 3, eraser: 30, foliage: FOLIAGE_WIDTH };
 const PENCIL_ALPHA = 0.86;           // graphite never reaches full ink density
 const GRAIN_TILE = 128;             // document units per grain tile (grain belongs to the paper, not the screen)
 
@@ -118,7 +120,9 @@ function paintPencil(c, st, X) {
 
 export function paintStroke(c, st, X) {
   const pts = st.points;
-  if (!pts || pts.length < 2) return;
+  if (!pts?.length) return;
+  if (st.tool==='foliage') { c.save(); paintFoliage(c,st,X); c.restore(); return; }
+  if (pts.length < 2) return;
   c.save();
   if(st.tool === 'fill'){
     c.fillStyle=st.style.color;c.beginPath();

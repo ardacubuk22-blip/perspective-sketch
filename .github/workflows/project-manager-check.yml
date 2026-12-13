@@ -1,7 +1,7 @@
 name: Project manager verification
 on:
   push:
-    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1, chatgpt-studio-canvas-fit-20261214]
+    branches: [chatgpt-project-gallery-v1, chatgpt-gallery-focus-v2, chatgpt-studio-3d-bridge-v1, chatgpt-studio-canvas-fit-20261214, chatgpt-foliage-brush-v1]
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,8 @@ jobs:
         run: python studio/tests/studio-library-e2e.py http://localhost:8765/studio/
       - name: Studio 3D bridge browser regression
         run: python studio/tests/studio-box-bridge.py http://localhost:8765/studio/
+      - name: Foliage brush on mobile Studio
+        run: python studio/tests/studio-foliage-e2e.py http://localhost:8765/studio/
       - name: Existing Studio browser regression
         if: always()
         run: |
