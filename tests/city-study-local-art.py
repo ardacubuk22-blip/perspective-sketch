@@ -33,6 +33,14 @@ with sync_playwright() as p:
    assert page.locator("#study-original").is_disabled()
    page.goto(BASE+"perspective-city/?plot=18")
    assert not page.locator("#my-art").is_visible()
+   page.goto(BASE+"?studyPlot=0")
+   page.locator("#city-study-plot").wait_for()
+   assert page.locator("#city-plot-heading").inner_text()=="<b>My house</b>"
+   page.locator("#city-study-plot").click()
+   page.wait_for_url("**/perspective-city/?plot=0")
+   page.locator("#my-art-preview path").wait_for()
+   assert page.locator("#my-art-preview path").get_attribute("d")=="M40 60L180 300L310 60"
+   assert page.evaluate("localStorage.getItem('ps-city-builder-v3')")==raw
    assert not errors,errors
    page.close()
   browser.close()
