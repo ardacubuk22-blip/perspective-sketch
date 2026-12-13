@@ -1,0 +1,36 @@
+name: Watercolor brush lab (experimental)
+on:
+  push:
+    branches: [claude-watercolor-brush-v1]
+  pull_request:
+    paths:
+      - 'studio/lab/watercolor*'
+      - 'tests/watercolor-lab.py'
+      - '.github/workflows/watercolor-lab.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: for f in studio/*.test.mjs; do node "$f"; done
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/wc-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/studio/lab/watercolor.html >/dev/null && break; sleep 1; done
+          SHOT_DIR=/tmp/watercolor python tests/watercolor-lab.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watercolor-lab
+          path: /tmp/watercolor/*
