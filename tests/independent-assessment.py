@@ -16,6 +16,8 @@ async def verify(browser,name):
    await expect(p.locator('#start')).to_be_visible()
    await p.locator('#start').click()
    await expect(p.locator('#board')).to_be_visible()
+   await expect(p.locator('#dna-skills li')).to_have_count(6)
+   await expect(p.locator('#dna-skills li').first).to_contain_text('Not measured yet')
    await p.screenshot(path=f'/tmp/assessment-{name}-before.png',full_page=True)
    async def draw(starts,vp):
     for a in starts:
@@ -25,15 +27,22 @@ async def verify(browser,name):
    await p.locator('#evaluate').click()
    await expect(p.locator('#feedback')).to_contain_text('100%')
    await expect(p.locator('#feedback')).to_contain_text('other layout')
+   await expect(p.locator('#dna-skills li').first).to_contain_text('1 of 2 layouts checked')
    await p.locator('#other').click()
    await draw([[30,30],[390,35],[390,230]],[145,140])
    await p.locator('#evaluate').click()
    await expect(p.locator('#feedback')).to_contain_text('own Studio drawing')
+   await expect(p.locator('#dna-skills li').first).to_contain_text('2 of 2 layouts checked')
+   await expect(p.get_by_text('Not measured yet',exact=True)).to_have_count(5)
    await p.screenshot(path=f'/tmp/assessment-{name}-after.png',full_page=True)
    await p.locator('#forget').click()
    await expect(p.locator('#start')).to_be_visible()
    assert await p.evaluate("localStorage.getItem('ps-proto-v1')")==seed
    assert await p.evaluate("localStorage.length")==1
+   await p.locator('#start').click()
+   await expect(p.locator('#dna-skills li').first).to_contain_text('Not measured yet')
+   await p.reload()
+   await expect(p.locator('#start')).to_be_visible()
   assert not errors,errors
   await c.close()
 async def main():
