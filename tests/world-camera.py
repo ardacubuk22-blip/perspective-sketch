@@ -11,7 +11,7 @@ async def main():
     s=p.locator('#city');before=await s.get_attribute('viewBox')
     await p.locator('#camera-in').click();assert await s.get_attribute('viewBox')!=before
     await p.locator('#camera-in').click();await expect(s).to_have_attribute('data-zoom','district')
-    await p.locator('#camera-in').click();await p.locator('#camera-in').click();await expect(s).to_have_attribute('data-zoom','street')
+    await p.locator('#camera-in').click();await p.locator('#camera-in').click();await p.locator('#camera-in').click();await expect(s).to_have_attribute('data-zoom','street')
     await p.locator('#camera-rotate').click();await expect(p.locator('[data-camera-scene]')).to_have_attribute('transform',__import__('re').compile(r'rotate\(90 '))
     await s.scroll_into_view_if_needed();bb=await s.bounding_box();x=bb['x']+bb['width']/2;y=bb['y']+bb['height']/2
     old=await s.get_attribute('viewBox');await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+35,y+20,steps=8);await p.mouse.up();assert old!=await s.get_attribute('viewBox')
