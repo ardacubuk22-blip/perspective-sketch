@@ -66,7 +66,9 @@ async def check(b,engine):
  await pg.locator('#area-cancel').click();assert await count()==42
  await pg.locator('#undo').click();assert await count()==41
  await pg.locator('#redo').click();assert await count()==42
- await pg.wait_for_function("JSON.parse(localStorage.getItem('psst-project-v2')||'{}').layers?.[0]?.strokes.length===10")
+ await pg.wait_for_function("JSON.parse(localStorage.getItem('psst-project-v2-area-v1')||'{}').layers?.[0]?.strokes.length===10")
+ # A tab still running the old app writes the original key. This must not overwrite fills.
+ await pg.evaluate("localStorage.setItem('psst-project-v2',JSON.stringify({version:2,layers:[]}))")
  await pg.reload();await pg.wait_for_function('Boolean(window.__studio)')
  assert await count()==42
  await pg.set_viewport_size({'width':320,'height':780})

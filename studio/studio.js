@@ -1,3 +1,4 @@
+import {AREA_KEY,areaStorage} from './studio-area-storage.mjs';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
 import {TRANSFER,validPlot,validProject,imageOK,studioAvailable} from '../world/studio-bridge.mjs';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
@@ -16,7 +17,7 @@ import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, rend
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
 const FORMATS = [{ width: 1200, height: 2100 }, { width: 1200, height: 1600 }, { width: 1600, height: 1200 }];
 function savedPageSize() {
-  for (const k of ['psst-project-v2', 'psst-project-v1']) {
+  for (const k of [AREA_KEY,'psst-project-v2', 'psst-project-v1']) {
     let raw; try { raw = localStorage.getItem(k); } catch { return { width: 1200, height: 1600 }; }
     if (raw === null) continue;
     try { const d = JSON.parse(raw); if (d && [d.width, d.height].every((v) => Number.isFinite(v) && v > 0 && v <= 8192)) return { width: d.width, height: d.height }; } catch { /* unreadable: keep the classic page, never overwrite */ }
@@ -57,6 +58,7 @@ if(inCity){
  if(sessionId){try{bootRecord=await (await library()).read(sessionId);if(!bootRecord)bootFailed=true;}catch{bootFailed=true;}}
 }
 function recordSize(r){try{const p=JSON.parse(r.raw);if([p.width,p.height].every(v=>Number.isFinite(v)&&v>0&&v<=8192))return {width:p.width,height:p.height};}catch{}return null;}
+const standaloneStorage=areaStorage({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 let PAGE = (bootRecord&&recordSize(bootRecord)) || savedPageSize() || (QS.has('test') && QS.get('page') !== 'auto' ? { width: 1200, height: 1600 } : screenPage());
 const PREFS_KEY = 'psst-ui-v1';
 let studio = createLayerStudio({...PAGE,largeProject:!!bootRecord});
@@ -376,8 +378,9 @@ function scheduleSave() {
       queueLibrarySave(raw).then(()=>{if(activeRecord?.raw===JSON.stringify(studio.snapshot().project)){const p=studio.snapshot().project,all=p.layers.flatMap(l=>l.strokes),usage=Math.max(raw.length/6000000,all.length/4000,all.reduce((n,s)=>n+s.raw.length+s.points.length,0)/200000);$('save').textContent=usage>=.8?'Saved · capacity '+Math.round(usage*100)+'%. Export a backup.':'Saved in My drawings';}},e=>{$('save').textContent='Not saved · '+(e.message==='revision-conflict'?'another tab edited this drawing. Export a copy.':e.message);});
       return;
     }
-    let r; try { r = studio.save(localStorage); } catch { r = { ok: false, reason: 'storage-unavailable' }; }
+    let r; try { r = studio.save(standaloneStorage); } catch { r = { ok: false, reason: 'storage-unavailable' }; }
     if (r.reason === 'active-stroke') return scheduleSave();
+    if(!r.ok&&standaloneStorage.lastError()==='stale'){$('save').textContent='Another tab changed this drawing. Export a project backup before reloading.';return;}
     $('save').textContent = r.ok ? (r.usage >= .8 ? 'Saved · drawing capacity '+Math.round(r.usage*100)+'%. Export a backup soon.' : 'Saved on this device') : r.reason === 'size-limit' ? 'Drawing too large to save here. Export a PNG to keep it.' : 'Not saved (' + r.reason + '). Save a project file.';
   }, 500);
 }
@@ -1200,7 +1203,7 @@ if(inCity)for(const id of ['new-project','my-projects','restore'])$(id).hidden=t
 let loaded;try{
   if(bootRecord&&!bootFailed){const d=decodeRecord(bootRecord);studio=d.engine;PAGE=d.size;activeRecord=bootRecord;loaded={ok:true};}
   else if(bootFailed){loaded={ok:false,reason:'library-unavailable'};}
-  else loaded=studio.load(localStorage);
+  else loaded=studio.load(standaloneStorage);
 }catch{loaded={ok:false,reason:'storage-unavailable'};}
 if(inCity&&!loaded.ok){
   $('city-send-shortcut').hidden=$('city-send').hidden=true;

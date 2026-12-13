@@ -21,3 +21,16 @@ assert(!t.load({getItem:()=>JSON.stringify(bad)}).ok);
 assert.deepEqual(t.snapshot().project,p);
 assert(!t.save({setItem(){assert.fail('unsafe overwrite')}}).ok);
 console.log('Fill Area: bounded polygon, invalid recovery, undo and replay PASS');
+
+const {areaStorage,AREA_KEY}=await import('./studio-area-storage.mjs');
+const plain=JSON.stringify({...p,layers:p.layers.map(l=>({...l,strokes:[]}))}),full=JSON.stringify(p);
+const box=new Map([[STORAGE_KEY,plain]]),mem={getItem:k=>box.get(k)??null,setItem:(k,v)=>box.set(k,v)};
+const save=areaStorage(mem),other=areaStorage(mem);
+assert.equal(save.getItem(STORAGE_KEY),plain);other.getItem(STORAGE_KEY);
+save.setItem(STORAGE_KEY,full);
+assert.equal(box.get(STORAGE_KEY),plain);assert.equal(box.get(AREA_KEY),full);
+assert.throws(()=>other.setItem(STORAGE_KEY,plain));assert.equal(other.lastError(),'stale');
+mem.setItem(STORAGE_KEY,'legacy write');
+assert.equal(areaStorage(mem).getItem(STORAGE_KEY),full);
+save.setItem(STORAGE_KEY,plain);assert.equal(box.get(AREA_KEY),plain);
+console.log('Fill Area protected from legacy and stale tabs PASS');
