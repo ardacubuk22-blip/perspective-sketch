@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     p.add_init_script("const timer=window.setInterval;window.setInterval=(f,t,...args)=>{if(t===30000){window.testTick=f;return 1}return timer(f,t,...args)};")
     pending=[];hold=[False]
     def answer(r):
-        if r.request.url.endswith('ps_street_map_v1'):
+        if r.request.url.endswith('ps_street_map_placement_v1'):
             return r.fulfill(json=[ROW])
         if r.request.url.endswith('ps_street_details_v1'):
             return r.fulfill(json=dict(interiors=[ROOM],landscape=[]))

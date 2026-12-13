@@ -1,0 +1,72 @@
+from playwright.sync_api import sync_playwright, expect
+import os
+ROOT=os.environ.get('STREET_BASE','http://127.0.0.1:8765')
+ART='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII='
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('GARDEN_CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
+ published=[];requests=[]
+ def make(w):
+  c=b.new_context(viewport={'width':w,'height':870},has_touch=True,service_workers='block')
+  def relay(r):
+   name=r.request.url.rsplit('/',1)[-1]
+   if 'token?grant_type=password' in name:return r.fulfill(json={'access_token':'local-fixture','expires_in':3600,'user':{'id':'00000000-0000-0000-0000-000000000012','email_confirmed_at':'fixture'}})
+   if name=='ps_street_map_placement_v1':return r.fulfill(json=published)
+   if name=='ps_street_details_v1':return r.fulfill(json={'interiors':[],'landscape':[]})
+   if name=='ps_street_details_mine_v1':return r.fulfill(json={'interior':None,'steward':False,'landscape':[]})
+   if name=='ps_street_mine_v1':return r.fulfill(status=200,body='null',content_type='application/json')
+   if name=='ps_street_publish_placement_v1':
+    data=r.request.post_data_json
+    requests.append(data)
+    published.append(dict(plot=data['p_plot'],title=data['p_title'],artist='Studio Artist',handle='test_studio',art=data['p_art'],pose={'scale':data['p_scale'],'angle':data['p_angle']}))
+    return r.fulfill(json='00000000-0000-0000-0000-000000000059')
+   r.abort()
+  c.route('https://hwuetonknphmpnnnvjhi.supabase.co/**',relay)
+  pg=c.new_page();pg.goto(ROOT+'/shared-street/')
+  return pg
+ artist=make(393)
+ errs=[];artist.on('pageerror',lambda e:errs.append(str(e)))
+ artist.locator('#signin summary').click()
+ artist.locator('#email').fill('studio@example.com');artist.locator('#password').fill('test-only-test-password')
+ artist.locator('#adult').check();artist.locator('#login button').click()
+ expect(artist.locator('#account-status')).to_contain_text('Signed in')
+ artist.locator('[data-choice="2"]').click();artist.locator('#open-street-studio').click()
+ f=artist.frame_locator('#street-frame')
+ expect(f.locator('#city-send-shortcut')).to_contain_text('Preview on map')
+ f.locator('[data-tool=pen]').click()
+ r=f.locator('#view').bounding_box()
+ for coords in [[(.39,.32),(.54,.26),(.65,.35),(.65,.61),(.39,.59),(.39,.32)],[(.52,.29),(.52,.60)],[(.43,.41),(.48,.42),(.48,.49),(.43,.48),(.43,.41)]]:
+  for i,(x,y) in enumerate(coords):
+   artist.mouse.move(r['x']+x*r['width'],r['y']+y*r['height'],steps=5)
+   if i==0:artist.mouse.down()
+  artist.mouse.up()
+ f.locator('#city-send-shortcut').click()
+ expect(artist.locator('#street-review')).to_be_visible(timeout=12000)
+ assert not requests and not published
+ guest=make(393)
+ assert guest.locator('#open-street-studio').is_hidden()
+ assert guest.locator('[data-plot="2"] image').count()==0
+ artist.locator('#close-review').click()
+ expect(artist.locator('#open-street-studio')).to_have_text('Continue in Studio')
+ artist.locator('#open-street-studio').click()
+ expect(f.locator('#city-send-shortcut')).to_be_visible()
+ f.locator('#city-send-shortcut').click()
+ expect(artist.locator('#street-review')).to_be_visible()
+ assert not requests
+ pose=artist.locator('[name=scale]')
+ pose.evaluate("(e)=>{e.value='141';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+ artist.locator('[name=angle]').evaluate("(e)=>{e.value='-14';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+ assert 'rotate(-14)' in artist.locator('#placement-map [data-plot="2"] [data-city-art]').get_attribute('transform')
+ assert float(artist.locator('#placement-map svg').get_attribute('viewBox').split()[3])>172
+ if os.getenv('STREET_CAPTURE'):artist.screenshot(path='/tmp/Street Studio - Private placement.png')
+ artist.locator('#title').fill('My Studio tower')
+ artist.locator('#publish').click()
+ assert not requests
+ artist.locator('#consent').check();artist.locator('#publish').click()
+ expect(artist.locator('#street-status')).to_contain_text('Artwork published')
+ assert len(requests)==1 and requests[0]['p_scale']==141 and requests[0]['p_angle']==-14
+ assert not ({'project','layers','user_id'} & requests[0].keys())
+ guest.reload();expect(guest.locator('[data-plot="2"] image')).to_have_count(1)
+ assert 'rotate(-14)' in guest.locator('[data-plot="2"] [data-city-art]').get_attribute('transform')
+ assert not errs,errs
+ b.close()
+print('Studio ink → private preview → reopen saved layers → consent → public placement PASS')
