@@ -1,0 +1,33 @@
+export function streetClient(raw,fetcher=globalThis.fetch,now=()=>Date.now()){
+ const cfg=raw?.url==='https://hwuetonknphmpnnnvjhi.supabase.co'&&/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(raw.key||'')?raw:null;
+ let session=null,epoch=0;
+ const clear=()=>{session=null;epoch++};
+ const signed=()=>!!session&&session.exp>now()/1000;
+ async function send(path,body,bearer){
+  if(!cfg)throw new Error('This street is not connected.');
+  const headers={apikey:cfg.key,'Content-Type':'application/json'};
+  if(bearer)headers.Authorization='Bearer '+bearer;
+  const r=await fetcher(cfg.url+path,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error'});
+  if(!r.ok){const error=new Error('Could not complete the request.');error.status=r.status;throw error}
+  if(r.status===204)return null;
+  return r.json();
+ }
+ function rpc(name,o={},privateCall=false){
+  if(privateCall&&!signed())throw new Error('Sign in again.');
+  return send('/rest/v1/rpc/ps_street_'+name+'_v1',o,privateCall?session.token:null);
+ }
+ return {
+  enabled:!!cfg,signed,clear,
+  async login(email,password){
+   clear();const marker=epoch,v=await send('/auth/v1/token?grant_type=password',{email,password});
+   const exp=Number(v?.expires_at)||now()/1000+Math.min(Number(v?.expires_in)||0,3600);
+   if(marker!==epoch||!v?.access_token||!v.user?.email_confirmed_at||v.user.is_anonymous||exp<=now()/1000)throw Error('Use a verified invited account.');
+   session={token:v.access_token,exp};
+   try{return await rpc('mine',{},true)}catch(e){clear();throw e}
+  },
+  async logout(){const token=signed()?session.token:null;clear();if(token)try{await send('/auth/v1/logout?scope=local',{},token)}catch{}},
+  list:()=>rpc('map'),mine:()=>rpc('mine',{},true),
+  publish:(i,t,a,r)=>rpc('publish',{p_plot:i,p_title:t,p_art:a,p_consent:true,p_revision:r},true),
+  withdraw:(i,r)=>rpc('withdraw',{p_plot:i,p_revision:r},true)
+ };
+}
