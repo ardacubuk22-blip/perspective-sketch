@@ -36,6 +36,25 @@ async def verify(browser,engine):
    await panel.locator('.btn.primary').click()
    await expect(panel).to_have_count(0)
    assert await p.locator('body').get_attribute('data-screen')=='lesson'
+   await p.locator('[data-act=next]').click()
+   await expect(p.locator('.lnum')).to_contain_text('2/')
+   await p.locator('[data-act=close]').click()
+   await expect(panel.locator('.btn.primary')).to_contain_text('Resume paper · Step 2')
+   await p.reload()
+   await expect(panel.locator('.btn.primary')).to_contain_text('Resume paper · Step 2')
+   await p.locator('[data-act=ajresume]').click()
+   await expect(p.locator('.lnum')).to_contain_text('2/')
+   await p.locator('[data-act=prev]').click()
+   await expect(p.locator('.lnum')).to_contain_text('1/')
+   await p.locator('[data-act=close]').click()
+   await expect(panel.locator('[data-act=ajresume]')).to_have_count(0)
+   # A corrupt checkpoint must not skip steps or change completion.
+   await p.evaluate("let s=JSON.parse(localStorage.getItem('ps-proto-v1'));s.artistPaperV1={room:999,box2:-1};localStorage.setItem('ps-proto-v1',JSON.stringify(s))")
+   await p.reload()
+   await expect(panel.locator('[data-act=ajresume]')).to_have_count(0)
+   data=await p.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1'))")
+   assert data['done']==seed['done']
+
   assert not errors,errors
   await c.close()
 async def main():
