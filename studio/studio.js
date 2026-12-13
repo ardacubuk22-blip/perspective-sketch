@@ -80,6 +80,7 @@ const FAMILY = { vp1: C.vp1, vp2: C.vp2, vp3: C.vp3 };
 const HIT = 28, GRID_STEP = 100;
 
 // Artistic palettes. Every swatch has a name, so colour is never the only cue.
+const WORLD_PALETTE = [["#77956F","Garden sage"],["#AABF90","Spring leaf"],["#8FAEB5","River blue"],["#C5D6D6","Morning sky"],["#D0B58A","Warm stone"],["#B9816E","Terracotta"],["#BDA6A0","Dusty rose"],["#6B7B86","Slate shadow"],["#E6D9BA","Paper ochre"],["#485E52","Deep forest"]];
 const PALETTES = [
   ['Graphite', [['#1E2023', 'Graphite 8B'], ['#2E3238', 'Graphite 4B'], ['#454A52', 'Graphite 2B'], ['#5E646C', 'Graphite HB'], ['#7C828A', 'Graphite 2H'], ['#A2A7AD', 'Graphite 4H']]],
   ['Drawing inks', [['#111418', 'Lamp black'], ['#1D2A3A', 'Blue-black'], ['#2B3A55', 'Indigo'], ['#4A5560', "Payne's grey"], ['#5C3A21', 'Sepia'], ['#8A3B2E', 'Sanguine']]],
@@ -845,7 +846,10 @@ function renderColorPanel() {
   $('hue').value = Math.round(hsv[0]); $('hue-out').textContent = Math.round(hsv[0]) + '°';
   $('hex').value = prefs.color; $('color-now').style.background = prefs.color;
   const pal = $('palettes'); pal.innerHTML = '';
-  for (const [title, cols] of PALETTES) {
+  const worldColors=!!streetNonce&&cityAccess&&!ui.storageBlocked;
+  $('world-color-tip').hidden=!worldColors;
+  const palettes=worldColors?[['Artist World · natural colours',WORLD_PALETTE],...PALETTES]:PALETTES;
+  for (const [title, cols] of palettes) {
     const t = document.createElement('div'); t.className = 'palname'; t.textContent = title;
     const g = document.createElement('div'); g.className = 'palette'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', title);
     for (const [hex, label] of cols) g.append(swatch(hex, label));

@@ -199,6 +199,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <canvas id="sv" aria-label="Saturation and brightness. Drag to choose."></canvas>
       <div class="field"><label for="hue">Hue</label><input id="hue" type="range" min="0" max="359" step="1"><output id="hue-out"></output></div>
       <div class="row"><label class="muted" for="hex">Hex</label><input class="hex" id="hex" maxlength="7" spellcheck="false" autocomplete="off"><span class="grow"></span><span class="chip" id="color-now" style="width:44px;height:44px;border-radius:10px"></span></div>
+      <p id="world-color-tip" class="muted" hidden>Try a separate colour layer below your outlines. Lower its opacity for a light wash. These are colour swatches, not a wet-water brush.</p>
       <div id="palettes"></div>
       <div class="palname">Recent</div><div class="palette" id="recent"></div>
     </section>
