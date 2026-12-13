@@ -1,7 +1,7 @@
 name: Perspective World chapter verification
 on:
   push:
-    branches: [main, chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1, chatgpt-world-mobile-v15-2, chatgpt-living-city-v15-3, chatgpt-car-mobile-v15-4, chatgpt-city-builder-v16, chatgpt-city-studio-v17, chatgpt-world-entry-v18, chatgpt-world-briefings-v19, claude-data-guard-v17-1, chatgpt-artist-first-city, claude-car-details-guard-v17-2, chatgpt-world-viewport, chatgpt-world-drag-placement, chatgpt-studio-first-city, chatgpt-artist-workshop, chatgpt-integrated-plot-studio, chatgpt-world-welcome]
+    branches: [main, chatgpt-perspective-world-v15, chatgpt-world-replay-v15-1, chatgpt-world-mobile-v15-2, chatgpt-living-city-v15-3, chatgpt-car-mobile-v15-4, chatgpt-city-builder-v16, chatgpt-city-studio-v17, chatgpt-world-entry-v18, chatgpt-world-briefings-v19, claude-data-guard-v17-1, chatgpt-artist-first-city, claude-car-details-guard-v17-2, chatgpt-world-viewport, chatgpt-world-drag-placement, chatgpt-studio-first-city, chatgpt-artist-workshop, chatgpt-integrated-plot-studio, chatgpt-world-welcome, chatgpt-sketch-ruler]
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,7 @@ jobs:
       - run: node tests/city-builder.mjs
       - run: node tests/city-storage.mjs
       - run: node tests/studio-city.mjs
+      - run: node studio/studio-graphite-ruler.test.mjs
       - run: node tests/data-guard.mjs
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps webkit
@@ -26,6 +27,7 @@ jobs:
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/world-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/ >/dev/null && exit 0; sleep 1; done
           exit 1
+      - run: python studio/tests/studio-graphite-ruler.py
       - run: python tests/car-mobile-v15.py
       - run: python tests/world-v15.py
       - run: python tests/city-builder.py
