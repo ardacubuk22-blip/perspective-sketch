@@ -14,8 +14,8 @@ export function streetView(state,district=0,stop=0,frog=false,portrait=false){
   html+='<path d="M'+xy(end)+'L'+xy(edge)+'" stroke="#e8d6aa" stroke-width="14"/>';
  }
  for(let i=0;i<8;i++){const t=(i/8)**1.7,a=hy+(h-hy)*t,b=hy+(h-hy)*Math.min(1,t+.018+.04*t);html+='<path d="M'+cx+' '+a+'V'+b+'" stroke="#eadbb3" stroke-width="'+(1+4*t)+'"/>'}
- for(let row=2;row>=0;row--){
-  const offset=(row-stop+3)%3,t=[.86,.49,.24][offset];
+ for(let offset=2;offset>=0;offset--){
+  const row=(stop+offset)%3,t=[.86,.49,.24][offset];
   for(const side of [-1,1]){
    const id=district*6+row*2+(side===1?1:0),p=state.plots[id];
    const [x,y]=point(side,t),scale=(portrait?.95:1.15)*(.30+t*1.45)*(frog?1.2:1);
