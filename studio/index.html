@@ -113,6 +113,10 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 .fitbtn{position:absolute;right:10px;top:10px;z-index:4;background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);font-variant-numeric:tabular-nums;font-size:13px}
 .fitbtn[hidden]{display:none}
 #edit-done{left:10px;right:auto;font-weight:700}
+.app:fullscreen{height:100%;width:100%;background:var(--stage)}
+.app.focus-mode .top .title .tag,.app.focus-mode .top .title .word{display:none}
+.app.focus-mode .top .title{padding:0;min-width:0}
+.app.focus-mode .top{padding-block:0}
 #view canvas{transform-origin:0 0;will-change:transform}
 .home{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:10px;color:var(--ink)}
 .home:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
@@ -163,6 +167,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button id="undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
     <button id="redo" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
     <a class="home" href="../" aria-label="Back to Perspective Sketch"><svg class="i"><use href="#i-back"/></svg></a>
+    <button type="button" id="studio-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <span class="title grow"><span class="word">Studio </span><small class="tag">Preview</small></span>
     <button class="bordered" id="city-back-shortcut" hidden>Back to city</button><button class="bordered" id="city-send-shortcut" hidden aria-label="Send artwork to city plot"><span id="city-plot-label">Send to plot</span></button>
     <button type="button" id="open-project-shortcut" aria-label="Open Studio project" hidden>Open</button>
@@ -234,6 +239,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="row" role="group" aria-label="Guides">
         <button class="bordered" data-toggle="grid">Grid</button><button class="bordered" data-toggle="guide">Guide</button><button class="bordered" data-toggle="assist">Assist</button>
       </div>
+      <div class="field"><label for="guide-opacity">Guide opacity</label><input id="guide-opacity" type="range" min="10" max="80" step="1" value="28"><output id="guide-opacity-out" for="guide-opacity">28%</output></div>
       <p class="muted">Grid, Guide and Assist work independently. Assist bends the Line tool toward the nearest perspective direction and keeps your start point.</p>
     </section>
 
@@ -286,7 +292,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=canvas-fit-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=canvas-fit-3').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>
