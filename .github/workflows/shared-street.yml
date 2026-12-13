@@ -1,0 +1,28 @@
+name: Garden Street pilot
+on:
+  push:
+    branches: [chatgpt-shared-street-pilot]
+  pull_request:
+    paths:
+      - 'shared-street/**'
+      - 'supabase/shared-street-v1-staging.sql'
+      - 'tests/shared-street*'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check shared-street/street.mjs && node tests/shared-street.mjs
+      - run: |
+          docker run -d --name ps-street-qa -e POSTGRES_PASSWORD=synthetic-fixture-only -v "$PWD/supabase:/qa:ro" postgres:16
+          trap 'docker rm -f ps-street-qa >/dev/null' EXIT
+          for i in $(seq 1 30); do docker exec ps-street-qa pg_isready -U postgres && break; sleep 1; done
+          docker exec -i ps-street-qa psql -U postgres -v ON_ERROR_STOP=1 < tests/shared-street-postgres.sql

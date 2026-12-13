@@ -16,8 +16,11 @@ async def main():
     if mode=='kid':
      await pg.wait_for_function("document.body.classList.contains('kid')")
      assert await pg.locator('#ps-enter-world').count()==0
+     assert await pg.locator('#ps-shared-street').count()==0
     else:
      await pg.locator('#ps-enter-world').wait_for()
+     assert await pg.locator('#ps-shared-street').get_attribute('href')=='shared-street/'
+     assert await pg.locator('#ps-shared-street').is_visible()
      await pg.screenshot(path=f'/tmp/world-entry-v18-{engine}-{mode}.png')
      assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
      before=await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
