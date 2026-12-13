@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
 #open-project-shortcut{border-color:var(--line);background:#fff;font-weight:700}
 #open-project-shortcut[hidden]{display:none!important}
 @media(max-width:550px){.top .title .tag{display:none}.top .file-label{font-size:12px}.bar.top [data-sheet=file]{gap:4px;padding-inline:5px}.bar.top [data-sheet=file] svg{width:18px;height:18px}}
-@media(max-width:355px){html:not(.city-context) .bar.top [data-sheet=file] svg{display:none}}
+@media(max-width:355px){html:not(.city-context) .bar.top{gap:1px;padding-inline:2px}html:not(.city-context) .bar.top .title,html:not(.city-context) .bar.top [data-sheet=file] svg{display:none}html:not(.city-context) .bar.top>button,html:not(.city-context) .bar.top>a.home{width:44px;min-width:44px;max-width:44px;padding-inline:0;box-sizing:border-box;flex:0 0 44px}}
 .city-context .top .file-label{display:none}
 
 .area-controls{position:absolute;z-index:3;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap;background:var(--bar);border:1px solid var(--line);padding:4px;border-radius:12px;box-shadow:0 4px 14px #1d2a3a22}
