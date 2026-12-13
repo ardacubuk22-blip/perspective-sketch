@@ -22,6 +22,7 @@ async def verify(b,name):
   await draw([[25,25],[25,225]],[210,95]); await draw([[395,225]],[210,95],.45)
   await p.locator('#evaluate').click()
   await expect(p.locator('#feedback')).to_contain_text('50%')
+  await expect(p.locator('#feedback')).to_contain_text('same layout')
   # Delara is silent until asked: toggle visible, note closed, no hint drawn.
   await expect(p.locator('#mentor-toggle')).to_be_visible()
   await expect(p.locator('#mentor-advice')).to_be_hidden()
@@ -62,6 +63,18 @@ async def verify(b,name):
    await p.locator('#mentor-show').click()
    anim=await p.locator('#mentor-hint .hint-wash').evaluate("e=>getComputedStyle(e).animationName")
    assert anim=='none',anim
+  # Seeing the hint cannot become independent evidence by drawing over it or switching layouts.
+  if w==393:
+   await p.locator('#evaluate').click()
+   await expect(p.locator('#feedback')).to_contain_text('Guided practice')
+   await expect(p.locator('#dna-summary')).to_have_text('Not measured yet')
+   await p.locator('#other').click(); await p.locator('#other').click()
+   await p.locator('#board').scroll_into_view_if_needed()
+   await draw([[25,25],[25,225],[395,225]],[210,95])
+   await p.locator('#evaluate').click()
+   await expect(p.locator('#feedback')).to_contain_text('100%')
+   await expect(p.locator('#feedback')).to_contain_text('Guided practice')
+   await expect(p.locator('#dna-summary')).to_have_text('Not measured yet')
   # Kids mode never sees the exercise or Delara.
   await p.evaluate("localStorage.setItem('ps-proto-v1',JSON.stringify({mode:'kid'}))"); await p.reload()
   await expect(p.locator('#gate')).to_be_visible(); await expect(p.locator('#mentor')).to_be_hidden()
