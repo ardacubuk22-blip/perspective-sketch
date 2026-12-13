@@ -116,10 +116,35 @@ function paintPencil(c, st, X) {
   c.globalAlpha = 1;
 }
 
+// Feathered brush: bounded, overlapping rounded bands, with deterministic replay.
+// No large temporary buffers or per-pixel work. Layer opacity controls overall intensity.
+function paintSoft(c, st, X) {
+ const width=Math.max(X.minW, widthOf(st)*X.s);
+ c.lineCap='round';c.lineJoin='round';c.strokeStyle=st.style.color;
+ smoothPath(c,st.points,X);
+ const bands=20;
+ for(let i=0;i<bands;i++){
+  const t=(i+.5)/bands,falloff=t*t*(3-2*t);
+  c.lineWidth=Math.max(X.minW,width*(1-i/bands));
+  c.globalAlpha=.012+.15*falloff;
+  c.stroke();
+ }
+}
+// A color-to-transparent wash across the document. All endpoints are in document coordinates.
+function paintWash(c,st,X){
+ const a=st.points[0],b=st.points.at(-1),p=(q)=>[X.a*q.x+X.c*q.y+X.e,X.b*q.x+X.d*q.y+X.f],u=p(a),v=p(b);
+ const radius=Math.hypot(v[0]-u[0],v[1]-u[1]);if(!(radius>1e-6)||!Number.isFinite(radius))return;
+ const g=st.tool==='gradient-radial'?c.createRadialGradient(...u,0,...u,radius):c.createLinearGradient(...u,...v);
+ const color=st.style.color,rr=parseInt(color.slice(1,3),16),gg=parseInt(color.slice(3,5),16),bb=parseInt(color.slice(5,7),16);
+ g.addColorStop(0,color);g.addColorStop(1,'rgba('+rr+','+gg+','+bb+',0)');
+ c.fillStyle=g;c.fillRect(0,0,c.canvas.width,c.canvas.height);
+}
 export function paintStroke(c, st, X) {
   const pts = st.points;
   if (!pts || pts.length < 2) return;
   c.save();
+  if(st.tool==='soft'){if(st.style)paintSoft(c,st,X);c.restore();return;}
+  if(st.tool==='gradient-linear'||st.tool==='gradient-radial'){if(st.style)paintWash(c,st,X);c.restore();return;}
   if(st.tool === 'fill'){
     c.fillStyle=st.style.color;c.beginPath();
     for(const [i,p] of pts.entries()){
