@@ -9,10 +9,10 @@ import {openLibrary,record} from './studio-library.mjs';
 import { guideLines, constrainLine } from './studio-geometry.mjs';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=shadow-brush-1';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=art-engine-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=city-object-1';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=art-engine-1';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
@@ -81,8 +81,11 @@ const PALETTES = [
   ['Architect markers', [['#3F4448', 'Cool grey 90'], ['#6B7176', 'Cool grey 70'], ['#9CA1A5', 'Cool grey 40'], ['#C9CCCE', 'Cool grey 20'], ['#8D8479', 'Warm grey 60'], ['#BDB4A8', 'Warm grey 30']]],
   ['Earth and sky', [['#C99A3B', 'Yellow ochre'], ['#A0522D', 'Burnt sienna'], ['#6B4A2E', 'Burnt umber'], ['#4E6B3A', 'Sap green'], ['#2F6F8F', 'Cerulean'], ['#2C3E87', 'Ultramarine'], ['#9E2B3A', 'Alizarin'], ['#D9C8A9', 'Stone']]],
 ];
-const TOOL_NAMES = { area:'Fill Area', sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
+const TOOL_NAMES = { soft:'Soft brush', 'gradient-linear':'Linear gradient', 'gradient-radial':'Radial gradient', area:'Fill Area', sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
 const HINTS = {
+  soft:'Draw a feathered stroke. Adjust Size and layer opacity.',
+  'gradient-linear':'Drag from full color to transparent. Use a separate layer.',
+  'gradient-radial':'Drag from the center to the outer radius. Use a separate layer.',
   area:'Tap each corner, then Fill. To preserve outlines, use a layer below your ink.',
   sketch: 'Sketch Ruler: drag a straight graphite line with soft ends. Turn on Assist to follow perspective.',
   pencil: 'Pencil: graphite on paper. Press lighter for a finer line.',
@@ -94,11 +97,11 @@ const HINTS = {
 // ---------- preferences (tool settings, not artwork) ----------
 const IDENTITY = [[0, 0], [1, 1]];
 const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
+const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
-  if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH, sketch: 7 }; for (const k in out.size) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= 60) out.size[k] = p.size[k]; }
+  if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1 }; for (const k in out.size) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= (k==='soft'?200:60)) out.size[k] = p.size[k]; }
   if (hex(p.color)) out.color = p.color.toUpperCase();
   if (Array.isArray(p.recent)) out.recent = p.recent.filter(hex).slice(0, 8);
   if (Number.isFinite(p.stab) && p.stab >= 0 && p.stab <= 100) out.stab = p.stab;
@@ -868,7 +871,8 @@ function renderColorPanel() {
 function renderBrushPanel() {
   const t = selectedTool();
   $('brush-title').textContent = t === 'line' ? 'Ruler and shapes' : TOOL_NAMES[t];
-  $('size').disabled=t==='area';$('size').value = prefs.size[t]??1; $('size-out').textContent = t==='area'?'—':prefs.size[t];
+  $('size').max=t==='soft'?200:60; $('size').disabled=t==='area'||t.startsWith('gradient-');$('size').value = prefs.size[t]??1; $('size-out').textContent = $('size').disabled?'—':prefs.size[t];
+  for(const b of document.querySelectorAll('[data-art-tool]'))b.setAttribute('aria-pressed',String(b.dataset.artTool===t));
   $('stab').value = prefs.stab; $('stab-out').textContent = prefs.stab + '%';
   $('f-stab').style.display = t === 'pencil' || t === 'pen' ? '' : 'none';
   $('f-curve').hidden = t !== 'pencil';
@@ -884,6 +888,9 @@ function renderBrushPanel() {
   for (const b of document.querySelectorAll('[data-curve]')) b.setAttribute('aria-pressed', String(JSON.stringify(CURVES[b.dataset.curve]) === JSON.stringify(prefs.curve)));
   $('brush-note').textContent = {
     pencil: 'Graphite with paper grain. With a stylus, the curve sets how pressure becomes width and darkness. Mouse and finger draw at even pressure.',
+    soft:'Feathered round brush. Use layer opacity for intensity. This first version uses a fixed falloff, not pressure-driven width.',
+    'gradient-linear':'Color to transparent across the page, along your drag direction.',
+    'gradient-radial':'Color to transparent from the center outwards.',
     area: 'Fill a polygon in the selected colour. Use layer opacity for a lighter wash.',
     sketch: 'Straight centreline, graphite grain and soft ends. The Width slider sets the overall line weight.',
     pen: 'Technical pen: one even line weight, like a fineliner. Pressure is ignored on purpose.',
@@ -962,6 +969,11 @@ function startShadowLayer(area){
 }
 $('shadow-area').onclick=()=>startShadowLayer(true);
 $('shadow-pencil').onclick=()=>startShadowLayer(false);
+for(const b of document.querySelectorAll('[data-art-tool]'))b.onclick=()=>{
+ if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;
+ if(ui.edit)setEdit(false); clearArea();ui.area=false;ui.sketch=false;
+ studio.setTool(b.dataset.artTool);syncUI();openSheet(null);view.focus();hint(HINTS[b.dataset.artTool]);
+};
 
 
 // ---------- controls ----------
