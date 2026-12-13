@@ -23,6 +23,16 @@ export function frogOptions(width,height){
  const fov=Math.min(112,Math.max(70,2*Math.atan(Math.tan(25*Math.PI/180)/aspect)*180/Math.PI));
  return {width,height,position:[-12,.25,-14],yaw:40,pitch:27,fov};
 }
+export const STATIONS=Object.freeze([
+ Object.freeze({name:'West approach',x:-12,z:-14,yaw:40}),
+ Object.freeze({name:'Central approach',x:-6,z:-14,yaw:28}),
+ Object.freeze({name:'East approach',x:0,z:-14,yaw:12})
+]);
+export function cameraOptions(mode,width,height,station=0){
+ if(!['street','frog'].includes(mode)||!Number.isInteger(station)||!STATIONS[station])throw new RangeError('Invalid view');
+ const s=STATIONS[station],base=frogOptions(width,height);
+ return {...base,position:[s.x,mode==='street'?1.6:.25,s.z],yaw:s.yaw,pitch:mode==='street'?0:27};
+}
 export const SITE=Object.freeze([
  {fill:'#c4c8bd',points:[[-30,0,-30],[30,0,-30],[30,0,30],[-30,0,30]]},
  {fill:'#777e80',points:[[-30,0,-8],[30,0,-8],[30,0,-2],[-30,0,-2]]},
