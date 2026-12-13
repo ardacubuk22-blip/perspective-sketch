@@ -27,12 +27,12 @@ async def verify(b,name):
    shapes=await p.locator(f'[data-plot-id="{pid}"] rect').count(); assert shapes==2,(pid,shapes)
   n=await p.evaluate("document.querySelectorAll('#city *').length"); assert n<=900,n
   assert await p.evaluate("getComputedStyle(document.querySelector('#city .lamp')).display")=='none'
-  await p.screenshot(path=f'{OUT}/world-{name}-{w}-overview.png')
+  await p.screenshot(path=f'{OUT}/world-{name}-{w}-overview.png',caret='initial')
   await p.locator('#garden').click()
   assert await p.evaluate("document.getElementById('city').dataset.zoom")=='district'
   assert await p.evaluate("getComputedStyle(document.querySelector('#city .lamp')).display")!='none'
-  await p.screenshot(path=f'{OUT}/world-{name}-{w}-garden.png')
-  await p.locator('#modern').click(); await p.screenshot(path=f'{OUT}/world-{name}-{w}-modern.png')
+  await p.screenshot(path=f'{OUT}/world-{name}-{w}-garden.png',caret='initial')
+  await p.locator('#modern').click(); await p.screenshot(path=f'{OUT}/world-{name}-{w}-modern.png',caret='initial')
   await p.locator('#all').click(); await expect(p.locator('#city')).to_have_attribute('viewBox','0 0 1200 640')
   await common(p); assert not errs,errs
   await p.goto(BASE+'world-design.html')
@@ -40,7 +40,7 @@ async def verify(b,name):
   await expect(p.locator('svg.map')).to_have_count(4)
   assert await p.locator('[data-board] [data-plot-id]').count()==0, 'sample plots must not reuse registry IDs'
   await common(p); assert not errs,errs
-  await p.screenshot(path=f'{OUT}/world-design-{name}-{w}.png',full_page=True)
+  await p.screenshot(path=f'{OUT}/world-design-{name}-{w}.png',full_page=True,caret='initial')
   await c.close()
  if name=='chromium':
   # Low-end phone proxy: 6x CPU throttle, 393px. Time to paint the map and to switch views.
