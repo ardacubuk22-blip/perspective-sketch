@@ -1,6 +1,7 @@
 import {croppedPNG} from '../world/city-object.mjs';
 import {AREA_KEY,areaStorage} from './studio-area-storage.mjs';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
+import {facadeWindows} from './studio-perspective-repeat.mjs';
 import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
 // Studio adapter v0.3 (beta). UI, view, rendering and art direction: Claude.
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
@@ -9,7 +10,7 @@ import {openLibrary,record} from './studio-library.mjs';
 import { guideLines, constrainLine } from './studio-geometry.mjs';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=repeat-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=city-object-1';
@@ -117,7 +118,8 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 // View changes never touch the document, saved strokes, vanishing points or export.
 const ui = { sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
 const selectedTool = () => ui.area?'area':ui.sketch?'sketch':studio.tool();
-let areaPoints=[],areaLayer=null,areaCursor=null;
+let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false;
+function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeWindows(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
 let proj = studio.snapshot().project;
 let drag = null, liveQueued = false, saveTimer = 0, idleTimer = 0;
@@ -643,34 +645,42 @@ function paintAreaDraft(c){
  const pts=areaPoints.map(p=>apply(X,p.x,p.y)),okay=validArea(areaPoints,PAGE.width,PAGE.height);
  c.save();c.setLineDash([5*dpr,4*dpr]);c.strokeStyle=okay?'#2F6F8F':'#956233';c.lineWidth=1.5*dpr;
  c.beginPath();pts.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(pts.length>=3)c.closePath();
- if(okay){c.fillStyle=prefs.color;c.globalAlpha=.22;c.fill();c.globalAlpha=1;}
- c.stroke();c.setLineDash([]);c.fillStyle='#2F6F8F';
+ if(okay&&!repeatMode){c.fillStyle=prefs.color;c.globalAlpha=.22;c.fill();c.globalAlpha=1;}
+ c.stroke();c.setLineDash([]);
+ const windows=repeatPolygons();if(windows){c.fillStyle=prefs.color;c.globalAlpha=.65;for(const polygon of windows){c.beginPath();polygon.forEach((p,i)=>{const q=apply(X,p.x,p.y);i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y);});c.closePath();c.fill();}c.globalAlpha=1;}
+ c.fillStyle='#2F6F8F';
  if(areaCursor){const q=apply(X,areaCursor.x,areaCursor.y);c.beginPath();c.moveTo(q.x-8*dpr,q.y);c.lineTo(q.x+8*dpr,q.y);c.moveTo(q.x,q.y-8*dpr);c.lineTo(q.x,q.y+8*dpr);c.stroke();}
  for(const {x,y} of pts){c.beginPath();c.arc(x,y,3*dpr,0,Math.PI*2);c.fill();}
  c.restore();
 }
 function syncArea(){
  $('area-controls').hidden=!ui.area||ui.edit||!!ui.sheet;
- $('area-apply').disabled=ui.storageBlocked||!validArea(areaPoints,PAGE.width,PAGE.height)||selected().locked||!selected().visible;
+ $('area-apply').textContent=repeatMode?'Repeat':'Fill';
+ $('area-apply').disabled=ui.storageBlocked||!(repeatMode?repeatPolygons():validArea(areaPoints,PAGE.width,PAGE.height))||selected().locked||!selected().visible;
  $('area-back').disabled=!areaPoints.length;
  $('area-cancel').disabled=!areaPoints.length;
 }
 function clearArea(){areaPoints=[];areaLayer=null;areaCursor=null;syncArea();queueLive();}
 function addAreaPoint(p){
- if(areaPoints.length>=3&&Math.hypot(p.x-areaPoints[0].x,p.y-areaPoints[0].y)*zoomOf(V)<10){commitArea();return;}
+ // Explicit Apply prevents accidental closure of tiny polygons.
+ if(repeatMode&&areaPoints.length>=4){hint('Four corners selected. Repeat or remove the last point.');return;}
  if(areaPoints.length>=AREA_LIMIT){hint('64 corners maximum. Fill or remove the last corner.');return;}
- if(areaPoints.some(q=>Math.hypot(p.x-q.x,p.y-q.y)*zoomOf(V)<2))return;
+ if(areaPoints.some(q=>Math.hypot(p.x-q.x,p.y-q.y)*zoomOf(V)<.5))return;
  areaLayer=studio.selectedId();areaPoints.push({x:p.x,y:p.y});syncArea();queueLive();
- if(areaPoints.length>2&&$('area-apply').disabled)hint('Use at least three corners without crossing the boundary.');
+ if(repeatMode){hint(areaPoints.length<4?'Select the next facade corner ('+areaPoints.length+'/4).':$('area-apply').disabled?'Use a larger convex face or fewer windows.':'Preview ready. Tap Repeat.');}
+ else if(areaPoints.length>2&&$('area-apply').disabled)hint('Use at least three corners without crossing the boundary.');
  else hint(HINTS.area);
 }
 function commitArea(){
  if(drag||libraryBusy||ui.storageBlocked||$('area-apply').disabled)return;
- const res=studio.commitShape({kind:'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:[areaPoints],style:{width:1,color:prefs.color}});
- if(!res.ok){hint('Fill not added · '+res.reason);return;}
- clearArea();changed();hint('Area filled. One undo removes the color.');
+ const windows=repeatMode?repeatPolygons():null;
+ const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:{width:1,color:prefs.color}});
+ if(!res.ok){hint((repeatMode?'Repeat':'Fill')+' not added · '+res.reason);return;}
+ clearArea();changed();hint(repeatMode?windows.length+' windows added. One undo removes the array.':'Area filled. One undo removes the color.');
 }
 $('area-apply').onclick=commitArea;
+$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
+for(const id of ['repeat-columns','repeat-rows','repeat-gap'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
 $('area-cancel').onclick=clearArea;
 $('area-back').onclick=()=>{areaPoints.pop();if(!areaPoints.length)areaLayer=null;syncArea();queueLive();};
 let shapeDraft = null;
@@ -953,7 +963,8 @@ function setEdit(on) {
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
   if (drag) return; if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
-  if(ui.area&&b.dataset.tool!=='area')clearArea();
+  if(ui.area&&(b.dataset.tool!=='area'||repeatMode))clearArea();
+  repeatMode=false;
   ui.area=b.dataset.tool==='area';ui.sketch=b.dataset.tool==='sketch'; studio.setTool(ui.area||ui.sketch?'pencil':b.dataset.tool); syncUI(); hint(HINTS[b.dataset.tool]);
 });
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
