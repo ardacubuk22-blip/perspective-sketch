@@ -1,4 +1,5 @@
 import {camera,projectPolygon,vanishing,horizon,visibleFaces,BLOCK} from './projection.mjs';
+import {facade,frogOptions,SITE} from './facade.mjs';
 const $=id=>document.getElementById(id),svg=$('scene'),NS='http://www.w3.org/2000/svg';
 let mode='map',selected='tower',guides=false;
 function add(tag,attrs={},label=''){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label)e.textContent=label;svg.append(e);return e}
@@ -13,12 +14,20 @@ function render(){const w=Math.max(1,svg.clientWidth),h=Math.max(1,svg.clientHei
   for(const a of BLOCK){const pts=[p(a.x,a.z),p(a.x+a.w,a.z),p(a.x+a.w,a.z+a.d),p(a.x,a.z+a.d)];const el=poly(pts,a.colors[2],a.id===selected?'#31594d':'#82938b',{'stroke-width':a.id===selected?3:1,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));const q=p(a.x+a.w/2,a.z+a.d/2);add('text',{x:q[0],y:q[1]+4,'text-anchor':'middle'},a.id==='tower'?'Tower':a.id==='west'?'West':'East');}
   $('status').textContent=b.name+' selected · Tap a building or switch to Frog to view the same block from below.';
  }else{
-  const c=camera({width:w,height:h,position:[-12,.25,-14],yaw:40,pitch:27,fov:70});
-  add('rect',{width:w,height:h,fill:'#bcd7e5'});const hy=horizon(c);
-  add('rect',{x:0,y:Math.max(0,hy),width:w,height:Math.max(0,h-hy),fill:'#d1c6ad'});
-  const ground=projectPolygon(c,[[-30,0,-30],[30,0,-30],[30,0,30],[-30,0,30]]);if(ground.length)poly(ground,'#d1c6ad');
-  for(const f of visibleFaces(c,BLOCK)){const a=BLOCK.find(b=>b.id===f.id);const el=poly(f.points,a.colors[f.tone],a.id===selected?'#294c55':'#526e71',{'stroke-width':a.id===selected?2:1,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));}
-  let desc=b.name+' selected · Low camera, tilted upward. Vertical edges converge above.';
+  const c=camera(frogOptions(w,h));
+  const defs=add('defs'),gradient=document.createElementNS(NS,'linearGradient');
+  gradient.id='sky';gradient.setAttribute('x2','0');gradient.setAttribute('y2','1');defs.append(gradient);
+  for(const [offset,color] of [['0%','#719fbe'],['65%','#c9e0e6'],['100%','#f2e9d2']]){const stop=document.createElementNS(NS,'stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color',color);gradient.append(stop)}
+  add('rect',{width:w,height:h,fill:'url(#sky)'});const hy=horizon(c);
+  add('rect',{x:0,y:Math.max(0,hy),width:w,height:Math.max(0,h-hy),fill:'#c4c8bd'});
+  for(const s of SITE){const p=projectPolygon(c,s.points);if(p.length)poly(p,s.fill);}
+  for(const f of visibleFaces(c,BLOCK)){
+   const a=BLOCK.find(b=>b.id===f.id);
+   const el=poly(f.points,a.colors[f.tone],'#435961',{'stroke-width':1.2,'data-id':a.id});el.addEventListener('click',()=>choose(a.id));
+   for(const d of facade(a,f.tone,c.position)){const p=projectPolygon(c,d.points);if(p.length)poly(p,d.fill,'none',{'pointer-events':'none','data-facade':d.kind});}
+   poly(f.points,'none',a.id===selected?'#314f59':'#526e71',{'stroke-width':a.id===selected?1.6:.8,'pointer-events':'none'});
+  }
+  let desc=b.name+' selected · Ground-level view · look up to see vertical edges converge.';
   if(guides){add('line',{x1:0,y1:hy,x2:w,y2:hy,stroke:'#704a24','stroke-width':2,'stroke-dasharray':'7 5','pointer-events':'none'});
    if(hy>=12&&hy<h-8)add('text',{x:8,y:hy-6},'Horizon');else desc+=' Horizon is off screen.';
    [[1,0,0],[0,0,1],[0,1,0]].forEach((d,i)=>{const p=vanishing(c,d);if(p&&p[0]>=10&&p[0]<=w-10&&p[1]>=10&&p[1]<=h-10){add('circle',{cx:p[0],cy:p[1],r:5,fill:'#fff',stroke:'#704a24','stroke-width':2,'pointer-events':'none'});add('text',{x:p[0]+8,y:p[1]-8},'VP '+(i+1));}else desc+=' VP '+(i+1)+' is off screen.';});
