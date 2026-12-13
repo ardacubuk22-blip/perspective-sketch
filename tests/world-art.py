@@ -24,8 +24,9 @@ async def verify(b,name):
  if noise: print(name+' harness-only console noise (ignored):',sorted(noise),flush=True)
  for w,h in WIDTHS:
   c=await b.new_context(viewport={'width':w,'height':h}); p=await c.new_page(); errs=[]
-  p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m:errs.append(m.text) if m.type=='error' and m.text not in noise else None)
+  p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m:errs.append(m.text+' @'+json.dumps(m.location)) if m.type=='error' and m.text not in noise else None)
   await p.goto(BASE+'world-preview.html')
+  print(name,w,'after load',errs,flush=True)
   await expect(p.locator('#city [data-district]')).to_have_count(2)
   await expect(p.locator('#city [data-plot-id]')).to_have_count(12)
   ids=await p.evaluate("[...document.querySelectorAll('#city [data-plot-id]')].map(e=>e.dataset.plotId)")
