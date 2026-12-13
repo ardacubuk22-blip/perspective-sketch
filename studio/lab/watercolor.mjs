@@ -7,6 +7,8 @@ import { makeCanvas } from '../studio-render.mjs';
 
 export const WATERCOLOR_VERSION = 1;
 export const WC_DEFAULT = { width: 28, flow: 0.6 };
+// Profiling switches for the lab only (never part of a stroke): skip one stage to measure its cost.
+export const WC_PROFILE = { texture: true, multiply: true, union: true };
 const TILE = 256;                       // document units per texture tile (texture belongs to the paper)
 const FEATHER = 1.08, FEATHER_A = 0.16; // soft bleed just outside the edge (width fraction, alpha)
 const INNER = 0.8;                      // interior core width; the band outside it is the darker wet edge
@@ -93,12 +95,14 @@ function piece(s, G, i, f, toEnd) {
 // Texture, colour and glaze over a prepared mask on s (device box bx,by,bw,bh).
 function finishWash(c, s, S, G, X, bx, by, bw, bh) {
   s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'destination-in'; s.globalAlpha = 1;
-  const pat = s.createPattern(textureTile(), 'repeat');
-  pat.setTransform(new DOMMatrix([X.a, X.b, X.c, X.d, X.e - bx, X.f - by]));
-  s.fillStyle = pat; s.fillRect(0, 0, bw, bh);
+  if (WC_PROFILE.texture) {
+    const pat = s.createPattern(textureTile(), 'repeat');
+    pat.setTransform(new DOMMatrix([X.a, X.b, X.c, X.d, X.e - bx, X.f - by]));
+    s.fillStyle = pat; s.fillRect(0, 0, bw, bh);
+  }
   s.globalCompositeOperation = 'source-in'; s.fillStyle = G.style.color || '#8FAEB5'; s.fillRect(0, 0, bw, bh);
   // Glaze: multiply, so overlapping washes deepen like pigment and line work underneath stays visible.
-  c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = .3 + .65 * G.flow;   // flow = pigment load
+  c.save(); c.globalCompositeOperation = WC_PROFILE.multiply ? 'multiply' : 'source-over'; c.globalAlpha = .3 + .65 * G.flow;   // flow = pigment load
   c.drawImage(S, 0, 0, bw, bh, bx, by, bw, bh); c.restore();
 }
 

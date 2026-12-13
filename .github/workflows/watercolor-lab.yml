@@ -29,6 +29,7 @@ jobs:
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/studio/lab/watercolor.html >/dev/null && break; sleep 1; done
           SHOT_DIR=/tmp/watercolor python tests/watercolor-lab.py
+          python tests/watercolor-profile.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
