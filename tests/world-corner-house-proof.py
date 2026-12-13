@@ -39,10 +39,12 @@ async def main():
    for pts in paths:await line(pts,steps)
   async def add_layer(name,back=False):
    await panel('layers')
+   if back: await pg.locator('#layer-list button.name').last.click()
    await pg.locator('#layer-add').click()
    if back:
-    while await pg.locator('#layer-down').is_enabled():
-     await pg.locator('#layer-down').click()
+    await expect(pg.locator('#layer-down')).to_be_enabled()
+    await pg.locator('#layer-down').click()
+    await expect(pg.locator('#layer-list li').last).to_have_class('on')
    await pg.locator('#layer-rename').click()
    field=pg.locator('#layer-list input').first;await field.fill(name);await field.press('Enter')
    await close('layers')
@@ -119,7 +121,7 @@ async def main():
   await use('pen','#DCD8C7',31);await wash([(.15,.654),(.50,.758),(.85,.646),(.86,.661),(.50,.779),(.15,.674)],.010,.009)
   # Select top, then add new finish layers above the original.
   await panel('layers')
-  while await pg.locator('#layer-up').is_enabled():await pg.locator('#layer-up').click()
+  await pg.locator('#layer-list button.name').first.click()
   await close('layers')
   await add_layer('Walnut, sky glass and graphite edges')
   await use('pen','#465E64',12)
