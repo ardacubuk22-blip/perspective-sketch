@@ -1,0 +1,74 @@
+name: Shadow brush verification
+on:
+  push:
+    branches: [chatgpt-studio-shadow-brush-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native layer and shadow regression
+        run: |
+          set -eu
+          for f in studio/*.test.mjs; do node "$f"; done
+      - run: python -m pip install playwright
+      - name: Verify shadow brush
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/shadow-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+              for width,height in [(393,851),(1280,900)]:
+                  page=browser.new_page(viewport={'width':width,'height':height})
+                  errors=[]
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.goto('http://localhost:8765/studio/?test')
+                  page.wait_for_function('window.__studio')
+                  page.locator('.bottom [data-sheet=brush]').click()
+                  page.locator('#shadow-opacity').fill('35')
+                  page.locator('#shadow-area').click()
+                  assert page.evaluate('__studio.studio.selectedLayerMeta().opacity') == .35
+                  for x,y in [(200,350),(450,400),(600,800),(250,750)]:
+                      u,v=page.evaluate('([x,y])=>__studio.toClient(x,y)',[x,y])
+                      page.mouse.click(u,v)
+                  page.locator('#area-apply').click()
+                  assert page.evaluate('__studio.studio.snapshot().project.layers.at(-1).strokes.length') == 1
+                  before=page.evaluate('__studio.exportHash(.5)')
+                  page.locator('#undo').click()
+                  assert page.evaluate('__studio.exportHash(.5)') != before
+                  page.locator('#redo').click()
+                  assert page.evaluate('__studio.exportHash(.5)') == before
+                  page.wait_for_timeout(1000)
+                  page.reload()
+                  page.wait_for_function('window.__studio')
+                  assert page.evaluate('__studio.exportHash(.5)') == before
+                  page.locator('.bottom [data-sheet=brush]').click()
+                  page.locator('#shadow-pencil').click()
+                  assert page.evaluate('__studio.studio.selectedLayerMeta().name') == 'Graphite shade'
+                  u,v=page.evaluate('__studio.toClient(300,500)')
+                  a,b=page.evaluate('__studio.toClient(500,600)')
+                  page.mouse.move(u,v)
+                  page.mouse.down()
+                  page.mouse.move(a,b,steps=15)
+                  page.mouse.up()
+                  assert page.evaluate('__studio.studio.snapshot().project.layers.at(-1).strokes[0].tool') == 'pencil'
+                  assert not errors,errors
+                  page.screenshot(path=f'/tmp/shadow-brush-{width}.png')
+                  page.close()
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shadow-brush-preview
+          path: /tmp/shadow-brush-*.png
+          if-no-files-found: warn
