@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {streetClient} from '../shared-street/client.mjs';
+const url='https://hwuetonknphmpnnnvjhi.supabase.co';
+const key='sb_publishable_fakekeyfortesting';
+const apiCalls=[];
+const fetcher=async(u,opt)=>{
+ apiCalls.push({u,opt});
+ if(u.includes('/token?'))return new Response(JSON.stringify({access_token:'synthetic-test-token',expires_in:3600,user:{email_confirmed_at:'fixture'}}));
+ return new Response('null');
+};
+assert.equal(streetClient({url:'https://production.invalid',key},fetcher).enabled,false);
+assert.equal(streetClient({url,key:'sb_secret_notallowed'},fetcher).enabled,false);
+const a=streetClient({url,key},fetcher),b=streetClient({url,key},fetcher);
+assert.equal(a.signed(),false);
+assert.throws(()=>a.publish(0,'House','art',null),/Sign in/);
+await a.list();assert.equal(apiCalls.at(-1).opt.headers.Authorization,undefined);
+await a.login('artist@example.com','not-a-real-password');
+assert.equal(a.signed(),true);assert.equal(b.signed(),false);
+await a.publish(0,'House','art',null);
+assert.equal(apiCalls.at(-1).opt.headers.Authorization,'Bearer synthetic-test-token');
+assert.deepEqual(JSON.parse(apiCalls.at(-1).opt.body),{p_plot:0,p_title:'House',p_art:'art',p_consent:true,p_revision:null});
+await a.list();assert.equal(apiCalls.at(-1).opt.headers.Authorization,undefined);
+await a.logout();assert.equal(a.signed(),false);
+assert.equal(apiCalls.at(-1).opt.credentials,'omit');
+console.log('Shared street rejects wrong environment and isolates authenticated/published requests.');

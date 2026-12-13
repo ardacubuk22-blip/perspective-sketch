@@ -1,0 +1,168 @@
+import {cityPlan,cityDistrict,cityLot} from '../world/city-plan.mjs';
+import {cutoutOK,studioAvailable} from '../world/studio-bridge.mjs?v=city-object-1';
+import {localBuildingImage} from '../world/city-object.mjs';
+import {streetClient} from './client.mjs?v=garden-explore-1';
+import {explore} from './explore.mjs';
+import {stage} from './stage-config.mjs';
+
+const $=id=>document.getElementById(id),api=streetClient(stage);
+const canPublish=()=>studioAvailable(localStorage);
+let houses=new Map(),mine=null,chosen=null,loaded=false,busy=false,read=0,signature=null,reading=false;
+const validPlot=n=>Number.isInteger(n)&&n>=0&&n<6;
+const status=t=>$('street-status').textContent=t;
+const camera=explore($('map'),cityDistrict(0),msg=>$('explore-status').textContent=msg);
+let inside=new Map(),zones={},streetRights=null,detailsReady=false,roomId=null;
+const presets={flowers:['sage','wildflowers','roses'],paving:['stone','brick','gravel']};
+function explorerState(){
+ const walking=camera.mode==='walk';$('walk-mode').setAttribute('aria-pressed',String(walking));$('walk-controls').hidden=!walking;
+}
+$('zoom-in').onclick=()=>camera.zoom(1.3);$('zoom-out').onclick=()=>camera.zoom(1/1.3);
+$('rotate').onclick=()=>camera.rotate(90);
+$('overview').onclick=()=>{camera.reset();explorerState()};
+$('studio-view').onclick=()=>{
+ const active=document.body.classList.toggle('studio');$('studio-view').setAttribute('aria-pressed',String(active));
+ $('studio-view').textContent=active?'Exit Studio view':'Studio view';
+};
+$('walk-mode').onclick=()=>{if(camera.mode==='walk')camera.reset();else camera.walkMode();explorerState()};
+$('walk-prev').onclick=()=>camera.step(-1);$('walk-next').onclick=()=>camera.step(1);
+$('walk-to').onclick=()=>{if(validPlot(chosen)){camera.stroll(chosen,cityLot(chosen));explorerState();$('map').scrollIntoView({block:'center'});$('map').focus({preventScroll:true})}};
+function stewards(reset=false){
+ const editable=detailsReady&&loaded&&api.signed()&&canPublish()&&streetRights?.steward===true;
+ $('landscape').hidden=!editable;
+ if(editable&&reset)for(const k of Object.keys(presets))$(k).value=zones[k]||presets[k][0];
+}
+function room(reset=false){
+ if(!validPlot(roomId)||!houses.has(roomId)){
+  if($('room').open)$('room').close();return;
+ }
+ const home=houses.get(roomId),view=inside.get(roomId),mineRoom=streetRights?.interior;
+ const edit=detailsReady&&loaded&&api.signed()&&canPublish()&&mine?.plot===roomId;
+ $('room-name').textContent=view?.title||home.title;$('room-credit').textContent='By '+home.artist+' · @'+home.handle;
+ const img=$('room-image');img.hidden=!view;
+ if(view){if(img.getAttribute('src')!==view.art)img.src=view.art;img.alt='Interior artwork for '+home.title}
+ else img.removeAttribute('src');
+ $('room-edit').hidden=!edit;$('withdraw-room').hidden=!(edit&&mineRoom?.plot===roomId);
+ if(reset){$('room-edit').reset();$('room-title').value=view?.title||'';$('room-status').textContent=view?'An artist-published interior illustration.':'This artist has not published an interior yet.'}
+}
+$('visit-room').onclick=()=>{if(houses.has(chosen)){roomId=chosen;room(true);$('room').showModal()}};
+$('close-room').onclick=()=>$('room').close();
+$('room').addEventListener('close',()=>{roomId=null;$('room-edit').reset();if(!$('visit-room').hidden)$('visit-room').focus()});
+async function rights(){streetRights=null;if(api.signed())try{streetRights=await api.detailsMine()}catch{}stewards(true)}
+
+function paint(){
+ const plots=Object.fromEntries([...houses].map(([i,h])=>[i,{name:h.title,image:h.art}]));
+ $('map').innerHTML=cityPlan({plots},0);
+ const map=$('map').firstElementChild;camera.install(map,zones);
+ map.setAttribute('aria-label','Garden Street, six shared plots');
+ $('plots').replaceChildren(...Array.from({length:6},(_,i)=>{
+  const b=document.createElement('button');b.type='button';b.dataset.choice=i;b.textContent='Plot '+(i+1)+(houses.has(i)?' · built':'');return b;
+ }));
+ for(const g of map.querySelectorAll('[data-plot]'))g.setAttribute('tabindex','-1');
+ selection(false);
+}
+function selection(reset=true){
+ for(const b of $('plots').children)b.setAttribute('aria-pressed',String(Number(b.dataset.choice)===chosen));
+ for(const g of $('map').querySelectorAll('[data-plot]'))g.toggleAttribute('data-selected',chosen===Number(g.dataset.plot));
+ const h=houses.get(chosen),edit=mine?.plot===chosen&&!!mine;
+ $('plot-kicker').textContent=chosen===null?'THE SHARED STREET':'GARDEN STREET · PLOT '+(chosen+1);
+ $('plot-name').textContent=h?.title||(chosen===null?'Explore the neighborhood':'Available plot');
+ $('plot-info').textContent=h?('By '+h.artist+' · @'+h.handle):(chosen===null?'Choose a plot to see the building and artist.':'An invited artist can publish a building here.');
+ $('art').hidden=!(loaded&&api.signed()&&canPublish()&&validPlot(chosen)&&(edit||!mine&&!h));
+ $('building-actions').hidden=!validPlot(chosen);$('visit-room').hidden=!h;
+ $('withdraw').hidden=!edit;$('publish').textContent=edit?'Update my artwork':'Publish to street';
+ if(reset){$('art').reset();$('title').value=edit?(h?.title||mine?.title||''):''}
+}
+function choose(i){if(!validPlot(i)||busy)return;chosen=i;status('');selection()}
+$('plots').onclick=e=>{const b=e.target.closest('[data-choice]');if(b)choose(Number(b.dataset.choice))};
+$('map').onclick=e=>{const g=e.target.closest('[data-plot]');if(g)choose(Number(g.dataset.plot))};
+function account(){
+ const s=api.signed();$('login').hidden=s;$('signout').hidden=!s;$('signin').hidden=!canPublish()||!api.enabled;
+}
+async function refresh(interactive=false,priority=interactive){
+ if(reading&&!priority)return;
+ reading=true;const request=++read;
+ try{
+  const [rows,detail]=await Promise.all([api.list(),api.details().catch(()=>null)]);if(request!==read)return;
+  if(!Array.isArray(rows))throw Error('Invalid listing');
+  if(interactive&&api.signed()){
+   try{const [current,privateDetails]=await Promise.all([api.mine(),detail?api.detailsMine().catch(()=>null):null]);if(request!==read)return;mine=current;streetRights=privateDetails;}
+   catch{api.clear();mine=null;account();}
+  }
+  const next=new Map(rows.filter(r=>validPlot(r?.plot)&&typeof r.title==='string'&&r.title.length<=48&&typeof r.artist==='string'&&r.artist.length<=80&&typeof r.handle==='string'&&/^[a-z][a-z0-9_]{2,23}$/.test(r.handle)&&cutoutOK(r.art)).map(r=>[r.plot,r]));
+  detailsReady=!!detail;
+  inside=new Map((Array.isArray(detail?.interiors)?detail.interiors:[]).filter(row=>validPlot(row?.plot)&&typeof row.title==='string'&&row.title.length<=48&&cutoutOK(row.art)).map(row=>[row.plot,row]));
+  zones=Object.fromEntries((Array.isArray(detail?.landscape)?detail.landscape:[]).filter(row=>Object.hasOwn(presets,row?.zone)&&presets[row.zone].includes(row.preset)).map(row=>[row.zone,row.preset]));
+  const stamp=JSON.stringify([[...next.values()],zones]);houses=next;loaded=true;
+  if(stamp!==signature){signature=stamp;paint()}else selection(false);
+  stewards(interactive);if($('room').open)room(false);
+  if(interactive)status('You’re seeing the latest published artwork.');
+ }catch{if(request===read){loaded=false;status('Couldn’t reach the shared street. Refresh to try again.');selection(false)}}
+ finally{if(request===read)reading=false}
+}
+$('refresh').onclick=()=>refresh(true);
+$('login').onsubmit=async e=>{
+ e.preventDefault();if(busy||!canPublish()||!$('adult').checked)return;
+ busy=true;$('login').querySelector('button').disabled=true;
+ try{
+  mine=await api.login($('email').value.trim(),$('password').value);await rights();account();selection();$('account-status').textContent='Signed in to the artist pilot.';
+ }catch{$('account-status').textContent='Sign-in requires a verified account invited to this pilot.';}
+ finally{$('password').value='';$('login').querySelector('button').disabled=false;busy=false}
+};
+$('signout').onclick=async()=>{if(busy)return;mine=null;streetRights=null;const q=api.logout();account();selection();stewards();$('account-status').textContent='Signed out.';await q};
+$('art').onsubmit=async e=>{
+ e.preventDefault();if(busy||!canPublish()||!api.signed()||!loaded||$('art').hidden||!$('consent').checked)return;
+ const id=chosen,rev=mine?.plot===id?mine.rev:null,title=$('title').value.trim(),f=$('file').files[0];
+ busy=true;$('publish').disabled=true;$('withdraw').disabled=true;
+ try{
+  const art=f?await localBuildingImage(f,$('remove-paper').checked):rev?houses.get(id)?.art:null;
+  if(!cutoutOK(art)||!title)throw Error('Choose a building image and give it a title.');
+  if(!canPublish())throw Error('Artist publishing is unavailable.');
+  const saved=await api.publish(id,title,art,rev);mine={plot:id,rev:saved,title};await rights();
+  await refresh(false,true);selection();status('Artwork published. Other visitors can see it now.');
+ }catch(e){if(e.status===409)await refresh(true);status(e.status===409?'The plot or version changed. Refresh before trying again.':e.message||'Artwork was not published.');}
+ finally{busy=false;$('publish').disabled=false;$('withdraw').disabled=false}
+};
+$('withdraw').onclick=async()=>{
+ if(busy||!mine||mine.plot!==chosen||!canPublish()||!confirm('Take your artwork down from the shared street? Your original file is not affected.'))return;
+ busy=true;$('withdraw').disabled=true;
+ try{if(!await api.withdraw(mine.plot,mine.rev))throw Error('The published version changed.');mine=null;await rights();await refresh(false,true);selection();status('Artwork removed from the shared street.');}
+ catch(e){status(e.message||'Could not take down artwork.');}
+ finally{busy=false;$('withdraw').disabled=false}
+};
+
+$('room-edit').onsubmit=async e=>{
+ e.preventDefault();
+ if(busy||!canPublish()||!api.signed()||!detailsReady||!mine||mine.plot!==roomId||!$('room-consent').checked)return;
+ const id=roomId,house=mine.rev,prev=streetRights?.interior?.rev||null,f=$('room-file').files[0],title=$('room-title').value.trim();
+ busy=true;$('save-room').disabled=true;
+ try{
+  const art=f?await localBuildingImage(f,false):inside.get(id)?.art;
+  if(!title||!cutoutOK(art))throw Error('Choose an interior drawing and give it a title.');
+  await api.interior(id,title,art,house,prev);await rights();await refresh(false,true);
+  if(roomId===id){room(true);$('room-status').textContent='Interior published for visitors.'}
+ }catch(e){if(roomId===id)$('room-status').textContent=e.status===409?'The street changed. Refresh before editing.':e.message}
+ finally{busy=false;$('save-room').disabled=false}
+};
+$('withdraw-room').onclick=async()=>{
+ if(busy||!canPublish()||!mine||mine.plot!==roomId||!streetRights?.interior||!confirm('Take down this interior illustration? The outside artwork stays.'))return;
+ const id=roomId;busy=true;$('withdraw-room').disabled=true;
+ try{if(!await api.removeInterior(id,mine.rev,streetRights.interior.rev))throw Error('The interior changed. Refresh and try again.');
+  await rights();await refresh(false,true);if(roomId===id)room(true);
+ }catch(e){if(roomId===id)$('room-status').textContent=e.message}
+ finally{busy=false;$('withdraw-room').disabled=false}
+};
+$('landscape-form').onsubmit=async e=>{
+ e.preventDefault();const k=e.submitter?.value;
+ if(busy||!canPublish()||!detailsReady||!api.signed()||streetRights?.steward!==true||!Object.hasOwn(presets,k)||!presets[k].includes($(k).value))return;
+ const target=$(k).value,rev=streetRights.landscape?.find(item=>item.zone===k)?.rev||null;
+ busy=true;e.submitter.disabled=true;
+ try{await api.landscape(k,target,rev);await rights();await refresh(false,true);stewards(true);$('landscape-status').textContent='Street change published.';}
+ catch(err){if(err.status===409){await rights();await refresh(false,true);stewards(true)}$('landscape-status').textContent=err.status===409?'The street changed. Choose your preset again.':'This change could not be published.';}
+ finally{busy=false;e.submitter.disabled=false}
+};
+
+paint();account();
+if(api.enabled){
+ refresh();
+ setInterval(()=>{if(!document.hidden&&!busy){if(!api.signed()) {mine=null;streetRights=null;account();selection(false);stewards()}refresh()}},30000);
+}else{status('This is not connected to the pilot database. Your local city is unchanged.');}
