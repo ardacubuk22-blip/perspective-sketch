@@ -1,7 +1,8 @@
 import {validArea} from './studio-area.mjs';
 import {createGeometry,moveVP,constrainLine} from './studio-geometry.mjs';
 export const STORAGE_KEY='psst-project-v1';
-const TOOLS=['pencil','pen','line','eraser'];
+const TOOLS=['pencil','pen','line','eraser','soft','gradient-linear','gradient-radial'];
+const gradient=t=>t==='gradient-linear'||t==='gradient-radial';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Optional per-stroke style (Claude, pending ChatGPT review): width in document units, colour as #rrggbb.
@@ -18,7 +19,7 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
  let project={version:1,width,height,geometry:createGeometry({width,height}),grid:false,guide:true,assist:false,strokes:[]},redo=[],active=null,tool='pencil',dirty=false;
  const snap=()=>({project:copy(project),tool,active:active?copy(active):null,canUndo:project.strokes.length>0&&!active,canRedo:redo.length>0&&!active,dirty});
  function begin(id,point){
-  if(active||!Number.isInteger(id)||!validPoint(point,width,height)||project.strokes.length>=maxStrokes)return false;
+  if(active||((tool==='soft'||gradient(tool))&&!style)||!Number.isInteger(id)||!validPoint(point,width,height)||project.strokes.length>=maxStrokes)return false;
   active={id,tool,style:style?{...style}:null,raw:[copy(point)],points:[copy(point)],assisted:false,family:null,geometry:copy(project.geometry),assist:project.assist};return true;
  }
  function sample(id,point){
@@ -28,7 +29,8 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
   if(s.tool==='line'){
    const start=s.raw[0],r=constrainLine(s.geometry,start,point,{assist:s.assist,lockedFamily:s.family});
    s.family=r.family;s.assisted=r.assisted;s.points=[copy(start),{...r.end,pressure:point.pressure}];
-  }else s.points.push(copy(point));
+  }else if(gradient(s.tool))s.points=[copy(s.raw[0]),copy(point)];
+  else s.points.push(copy(point));
   return true;
  }
  function end(id,point){
@@ -60,6 +62,8 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
    let total=0;
    const clean=[];for(const s of d.strokes){
     if(!s||!(TOOLS.includes(s.tool)||s.tool==='fill')||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>validPoint(p,width,height))||!s.points.every(p=>validPoint(p,width,height))||!validStyle(s.style))return {ok:false,reason:'invalid-stroke'};
+    if((s.tool==='soft'||gradient(s.tool))&&(!s.style||s.assisted||s.family!==null))return {ok:false,reason:'invalid-art-stroke'};
+    if(gradient(s.tool)&&(s.points.length!==2||s.points[0].x!==s.raw[0].x||s.points[0].y!==s.raw[0].y||s.points[1].x!==s.raw.at(-1).x||s.points[1].y!==s.raw.at(-1).y||(s.points[0].x===s.points[1].x&&s.points[0].y===s.points[1].y)))return {ok:false,reason:'invalid-gradient'};
     if(s.tool==='fill'&&(!s.style||s.assisted||s.family!==null||!validArea(s.points,width,height)||s.raw.length!==s.points.length||s.raw.some((p,i)=>p.x!==s.points[i].x||p.y!==s.points[i].y)))return {ok:false,reason:'invalid-area'};
     total+=s.raw.length+s.points.length;if(total>maxPoints)return {ok:false,reason:'size-limit'};
     clean.push({tool:s.tool,raw:s.raw.map(({x,y,pressure})=>({x,y,pressure})),points:s.points.map(({x,y,pressure})=>({x,y,pressure})),assisted:s.assisted,family:s.family,...(s.style?{style:{width:s.style.width,color:s.style.color}}:{})});
@@ -67,5 +71,5 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
    project={version:1,width,height,geometry:{...g,vps:d.geometry.vps.map(({x,y})=>({x,y})),horizon:d.geometry.horizon},grid:d.grid,guide:d.guide,assist:d.assist,strokes:clean};redo=[];dirty=false;return {ok:true};
   }catch(e){return {ok:false,reason:'storage-or-parse-error'};}
  }
- return {snapshot:snap,tool:()=>tool,style:()=>style?{...style}:null,activeTip:()=>active?{id:active.id,tool:active.tool,style:active.style?{...active.style}:null,assisted:active.assisted,family:active.family,points:active.tool==='line'?active.points.map(p=>({...p})):null}:null,setStyle,begin,sample,end,cancel,setTool,setToggle,setMode,setVP,undo,redo:reapply,save,load};
+ return {snapshot:snap,tool:()=>tool,style:()=>style?{...style}:null,activeTip:()=>active?{id:active.id,tool:active.tool,style:active.style?{...active.style}:null,assisted:active.assisted,family:active.family,points:(active.tool==='line'||gradient(active.tool))?active.points.map(p=>({...p})):null}:null,setStyle,begin,sample,end,cancel,setTool,setToggle,setMode,setVP,undo,redo:reapply,save,load};
 }
