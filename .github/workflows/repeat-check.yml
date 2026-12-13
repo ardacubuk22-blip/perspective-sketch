@@ -1,7 +1,7 @@
 name: Perspective repeat verification
 on:
   push:
-    branches: [chatgpt-perspective-repeat-v1]
+    branches: [chatgpt-perspective-repeat-v1, chatgpt-perspective-repeat-v2]
 permissions:
   contents: read
 jobs:
@@ -62,6 +62,18 @@ jobs:
                   pg.wait_for_function('window.__studio')
                   assert count()==49
                   assert pg.evaluate('__studio.exportHash(.5)')==saved
+                  for preset in ['door','column','tile','baluster']:
+                      pg.locator('.bottom [data-sheet=brush]').click()
+                      pg.locator('#repeat-preset').select_option(preset)
+                      pg.locator('#repeat-columns').fill('4')
+                      pg.locator('#repeat-rows').fill('2')
+                      pg.locator('#repeat-start').click()
+                      for x,y in [(200,300),(900,450),(850,1050),(250,1150)]:click_doc(x,y)
+                      pg.locator('#area-apply').click()
+                      assert count()==57
+                      pg.locator('#undo').click()
+                      assert count()==49
+
                   assert not errors, errors
                   pg.screenshot(path=f'/tmp/repeat-{width}.png')
                   pg.close()
