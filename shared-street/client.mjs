@@ -27,6 +27,10 @@ export function streetClient(raw,fetcher=globalThis.fetch,now=()=>Date.now()){
   },
   async logout(){const token=signed()?session.token:null;clear();if(token)try{await send('/auth/v1/logout?scope=local',{},token)}catch{}},
   list:()=>rpc('map'),mine:()=>rpc('mine',{},true),
+  details:()=>rpc('details'),detailsMine:()=>rpc('details_mine',{},true),
+  interior:(p,t,a,h,r)=>rpc('set_interior',{p_plot:p,p_title:t,p_art:a,p_consent:true,p_house_revision:h,p_interior_revision:r},true),
+  removeInterior:(p,h,r)=>rpc('withdraw_interior',{p_plot:p,p_house_revision:h,p_interior_revision:r},true),
+  landscape:(z,p,r)=>rpc('set_landscape',{p_zone:z,p_preset:p,p_revision:r},true),
   publish:(i,t,a,r)=>rpc('publish',{p_plot:i,p_title:t,p_art:a,p_consent:true,p_revision:r},true),
   withdraw:(i,r)=>rpc('withdraw',{p_plot:i,p_revision:r},true)
  };

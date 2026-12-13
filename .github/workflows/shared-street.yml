@@ -1,12 +1,13 @@
 name: Garden Street pilot
 on:
   push:
-    branches: [chatgpt-shared-street-pilot]
+    branches: [chatgpt-shared-street-pilot, chatgpt-garden-explore-v1]
   pull_request:
     paths:
       - 'shared-street/**'
-      - 'supabase/shared-street-v1-staging.sql'
+      - 'supabase/shared-street*-staging.sql'
       - 'tests/shared-street*'
+      - 'tests/garden-explore.mjs'
 permissions:
   contents: read
 jobs:
@@ -20,9 +21,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check shared-street/street.mjs && node tests/shared-street.mjs
+      - run: node --check shared-street/street.mjs && node tests/shared-street.mjs && node tests/garden-explore.mjs
       - run: |
           docker run -d --name ps-street-qa -e POSTGRES_PASSWORD=synthetic-fixture-only -v "$PWD/supabase:/qa:ro" postgres:16
           trap 'docker rm -f ps-street-qa >/dev/null' EXIT
           for i in $(seq 1 30); do docker exec ps-street-qa pg_isready -U postgres && break; sleep 1; done
-          docker exec -i ps-street-qa psql -U postgres -v ON_ERROR_STOP=1 < tests/shared-street-postgres.sql
+          docker exec -i ps-street-qa psql -U postgres -v ON_ERROR_STOP=1 < tests/shared-street-details-postgres.sql
+      - run: python -m pip install playwright
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/garden-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8765/shared-street/ >/dev/null && break; sleep 1; done
+          python tests/garden-explore-browser.py
