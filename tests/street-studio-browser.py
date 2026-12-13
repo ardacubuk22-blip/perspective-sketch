@@ -4,16 +4,18 @@ ROOT=os.environ.get('STREET_BASE','http://127.0.0.1:8765')
 ART='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII='
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('GARDEN_CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
- published=[];requests=[]
+ published=[];requests=[];interiors=[];room_requests=[]
  def make(w):
   c=b.new_context(viewport={'width':w,'height':870},has_touch=True,service_workers='block')
   def relay(r):
    name=r.request.url.rsplit('/',1)[-1]
    if 'token?grant_type=password' in name:return r.fulfill(json={'access_token':'local-fixture','expires_in':3600,'user':{'id':'00000000-0000-0000-0000-000000000012','email_confirmed_at':'fixture'}})
    if name=='ps_street_map_placement_v1':return r.fulfill(json=published)
-   if name=='ps_street_details_v1':return r.fulfill(json={'interiors':[],'landscape':[]})
-   if name=='ps_street_details_mine_v1':return r.fulfill(json={'interior':None,'steward':False,'landscape':[]})
-   if name=='ps_street_mine_v1':return r.fulfill(status=200,body='null',content_type='application/json')
+   if name=='ps_street_details_v1':return r.fulfill(json={'interiors':interiors,'landscape':[]})
+   if name=='ps_street_details_mine_v1':return r.fulfill(json={'interior':{'plot':2,'rev':'room-rev'} if interiors else None,'steward':False,'landscape':[]})
+   if name=='ps_street_mine_v1':return r.fulfill(json={'plot':2,'rev':'00000000-0000-0000-0000-000000000059'} if published else None)
+   if name=='ps_street_set_interior_v1':
+    data=r.request.post_data_json;room_requests.append(data);interiors.append(dict(plot=data['p_plot'],title=data['p_title'],art=data['p_art']));return r.fulfill(json='room-rev')
    if name=='ps_street_publish_placement_v1':
     data=r.request.post_data_json
     requests.append(data)
@@ -111,6 +113,35 @@ with sync_playwright() as p:
  guest.reload();expect(guest.locator('[data-plot="2"] image')).to_have_count(1)
  assert 'rotate(-14)' in guest.locator('[data-plot="2"] [data-city-art]').get_attribute('transform')
  assert 'skewX(12)' in guest.locator('[data-plot="2"] [data-city-art]').get_attribute('transform')
+ exterior=artist.evaluate("Object.entries(localStorage).find(([k,v])=>k.startsWith('ps-shared-studio-draft:')&&k.endsWith(':2'))?.[1]")
+ assert exterior
+ artist.locator('#visit-room').click()
+ expect(artist.locator('#draw-room')).to_be_visible()
+ artist.locator('#draw-room').click()
+ expect(f.locator('#city-send-shortcut')).to_contain_text('Preview interior')
+ expect(f.locator('#street-perspective')).to_be_visible()
+ f.locator('[data-tool=pen]').click()
+ q=f.locator('#view').bounding_box()
+ artist.mouse.move(q['x']+q['width']*.35,q['y']+q['height']*.4);artist.mouse.down()
+ artist.mouse.move(q['x']+q['width']*.65,q['y']+q['height']*.6,steps=12);artist.mouse.up()
+ f.locator('#city-send-shortcut').click()
+ expect(artist.locator('#room-draft')).to_be_visible(timeout=12000)
+ interior=artist.evaluate("Object.entries(localStorage).find(([k,v])=>k.startsWith('ps-shared-studio-draft:')&&k.endsWith(':2:interior'))?.[1]")
+ assert interior and interior!=exterior
+ assert not room_requests and len(requests)==1
+ guest.locator('[data-choice="2"]').click();guest.locator('#visit-room').click()
+ expect(guest.locator('#room-image')).to_be_hidden()
+ expect(guest.locator('#draw-room')).to_be_hidden()
+ artist.locator('#room-title').fill('My interior')
+ artist.locator('#save-room').click();assert not room_requests
+ artist.locator('#room-consent').check();artist.locator('#save-room').click()
+ expect(artist.locator('#room-status')).to_contain_text('Interior published')
+ assert len(room_requests)==1 and room_requests[0]['p_plot']==2
+ assert not ({'project','layers','user_id'} & room_requests[0].keys())
+ assert len(requests)==1
+ guest.reload();guest.locator('[data-choice="2"]').click();guest.locator('#visit-room').click()
+ expect(guest.locator('#room-name')).to_have_text('My interior')
+ expect(guest.locator('#room-image')).to_be_visible()
  assert not errs,errs
  b.close()
 print('Studio ink → private preview → reopen saved layers → consent → public placement PASS')

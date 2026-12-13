@@ -42,7 +42,9 @@
 <dialog id="room" aria-labelledby="room-name"><div class="card-head"><div><p class="label">GARDEN STREET · INTERIOR</p><h2 id="room-name"></h2></div><button type="button" id="close-room" aria-label="Close interior">×</button></div>
  <p id="room-credit"></p><img id="room-image" alt="" hidden><p id="room-status" role="status"></p>
  <form id="room-edit" hidden><label for="room-title">Interior title</label><input id="room-title" maxlength="48" required>
- <label for="room-file">Interior artwork</label><input id="room-file" type="file" accept="image/png,image/jpeg,image/webp">
+ <button id="draw-room" type="button" class="primary">Draw interior in Studio</button>
+ <div id="room-draft" hidden><p class="label">PRIVATE PREVIEW · NOT PUBLISHED</p><img id="room-draft-image" alt="Your unpublished interior illustration"><button type="button" id="discard-room-draft">Clear private preview</button></div>
+ <label for="room-file">Or import interior artwork</label><input id="room-file" type="file" accept="image/png,image/jpeg,image/webp">
  <label class="check"><input type="checkbox" id="room-consent" required> I made this drawing and agree to publish it here.</label>
  <div class="actions"><button id="save-room" class="primary" type="submit">Publish interior</button><button id="withdraw-room" type="button" hidden>Take down interior</button></div>
  </form>

@@ -38,6 +38,7 @@ let parentPath='';
 try{const parentURL=new URL(document.referrer);if(parentURL.origin===location.origin)parentPath=parentURL.pathname;}catch{}
 const askedStreet=QS.has('streetBridge');
 const streetNonce=askedStreet?(await import('../shared-street/studio-link.mjs')).bridgeNonce(QS.get('streetBridge'),parentPath,window.parent!==window):null;
+const streetInterior=!!streetNonce&&QS.get('streetPurpose')==='interior';
 const cityAccess=inCity&&studioAvailable(localStorage)&&(!askedStreet||!!streetNonce);
 const sendStreet=(type,project=null,image=null)=>parent.postMessage({type:'ps-street-studio-v1',stage:type,nonce:streetNonce,plot:cityPlot,project,image},location.origin);
 const SESSION_PROJECT='psst-library-active-v1';
@@ -55,7 +56,7 @@ if(inCity){
    if(!bootRecord)throw Error('missing-project');
   }else{
    const id='p-'+crypto.randomUUID(),engine=createLayerStudio({...screenPage(),largeProject:true});
-   [bootRecord]=await lib.create([record(id,(streetNonce?'Garden Street draft · plot ':'City drawing · plot ')+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
+   [bootRecord]=await lib.create([record(id,(streetInterior?'Garden Street interior · plot ':streetNonce?'Garden Street draft · plot ':'City drawing · plot ')+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
    QS.set('cityProject',id);history.replaceState(null,'','?'+QS.toString());
   }
  }catch{bootFailed=true;}
@@ -1004,8 +1005,8 @@ async function exportPNG(scale) {
 if(inCity){
  $('city-transfer-row').hidden=false;
  document.documentElement.classList.add('city-context');
- const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent=streetNonce?'Preview on map':'Send to plot '+(cityPlot%6+1);
- if(streetNonce){$('city-send').textContent='Preview on shared map';$('city-return').textContent='Back to shared map';$('city-back-shortcut').textContent='Back to map';}
+ const shortcut=$('city-send-shortcut');shortcut.hidden=false;$('city-plot-label').textContent=streetInterior?'Preview interior':streetNonce?'Preview on map':'Send to plot '+(cityPlot%6+1);
+ if(streetNonce){$('city-send').textContent=streetInterior?'Preview interior':'Preview on shared map';$('city-return').textContent=streetInterior?'Back to interior':'Back to shared map';$('city-back-shortcut').textContent=streetInterior?'Back to room':'Back to map';}
  let leavingCity=false;
  async function leaveCity(send){
   if(leavingCity)return;
