@@ -130,6 +130,18 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 @media (max-width:340px){.title .tag{display:none}}
 #box-dialog{width:min(960px,calc(100% - 16px));height:min(900px,calc(100% - 16px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bar)}
 #box-dialog[open]{display:flex;flex-direction:column}#box-dialog::backdrop{background:#1d2a3a88}#box-dialog .sh{padding:6px 12px;margin:0;border-bottom:1px solid var(--line)}#box-frame{flex:1;min-height:0;border:0;width:100%}
+/* Keep every touch target accessible without horizontal scrolling on narrow devices. */
+@media(max-width:550px){
+ .bar.top,.bar.bottom{flex-wrap:wrap;overflow-x:hidden;justify-content:center;gap:2px;padding-inline:3px}
+ .bar.top .title{display:none}
+ .bar.top>button,.bar.top>a.home,.bar.bottom>button{padding-inline:0;flex:0 0 44px;min-width:44px;max-width:44px}
+ .bar.top #open-project-shortcut,.bar.top [data-sheet=file],.bar.top #city-back-shortcut,.bar.top #city-send-shortcut{flex:0 0 auto;max-width:none;padding-inline:6px}
+ .bar.top [data-sheet=file] .file-label{display:none}
+ .bar.top [data-sheet=file] svg{display:block}
+ .bar.bottom .sep{display:none}
+ /* Gallery is a dedicated focus surface, not restricted by the wrapped drawing bars. */
+ #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
+}
 </style>
 </head>
 <body>
@@ -292,7 +304,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=canvas-fit-3').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=canvas-fit-6').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 </body>
 </html>

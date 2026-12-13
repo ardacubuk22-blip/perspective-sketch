@@ -43,12 +43,14 @@ async def main():
             check(await pg.locator('#guide-opacity-out').inner_text() == '65%', f'{tag}: opacity control updates')
             check(before == await pg.evaluate('JSON.stringify(__studio.studio.snapshot().project)'), f'{tag}: guide opacity does not alter artwork')
             await pg.click('.bar [data-sheet=persp]')
-            # zoom + rotate: off-screen markers must sit on the drawn horizon line
-            await pg.evaluate('''(()=>{const V=__studio.V(),a=.4,k=3,c=Math.cos(a)*k,s=Math.sin(a)*k;__studio.setView({a:V.a*c,b:V.a*s,c:-V.a*s,d:V.a*c,e:V.e*1,f:V.f})})()''')
-            await pg.wait_for_timeout(100)
+            # Test two distinct cases: a horizon passing through the safe viewport, and a fully off-view horizon.
+            await pg.evaluate('''(()=>{const V=__studio.V(),g=__studio.studio.snapshot().project.geometry,r=document.querySelector('#view').getBoundingClientRect(),a=.4,k=3,c=V.a*Math.cos(a)*k,s=V.a*Math.sin(a)*k,x=g.width/2,y=g.horizon;__studio.setView({a:c,b:s,c:-s,d:c,e:r.width/2-c*x+s*y,f:r.height/2-s*x-c*y})})()''')
             on = await pg.evaluate('''(()=>{const g=__studio.studio.snapshot().project.geometry,V=__studio.V();const S=(x,y)=>({x:V.a*x+V.c*y+V.e,y:V.b*x+V.d*y+V.f});
-              const a=S(-1e4,g.horizon),b=S(1e4,g.horizon);const ok=[];for(let i=0;i<2;i++){const m=__studio.marker(i);const d=Math.abs((b.x-a.x)*(a.y-m.y)-(a.x-m.x)*(b.y-a.y))/Math.hypot(b.x-a.x,b.y-a.y);ok.push([m.off,d])}return ok})()''')
-            check(all(d < .5 for _, d in on), f'{tag}: rotated and zoomed, both VP markers lie on the horizon (px off: {[round(d,2) for _, d in on]})')
+              const a=S(-1e4,g.horizon),b=S(1e4,g.horizon);return [0,1].map(i=>{const m=__studio.marker(i),d=Math.abs((b.x-a.x)*(a.y-m.y)-(a.x-m.x)*(b.y-a.y))/Math.hypot(b.x-a.x,b.y-a.y);return [m.lineOutside,d]})})()''')
+            check(all(not outside and d < .5 for outside, d in on), f'{tag}: rotated and zoomed, visible horizon markers aligned ({on})')
+            await pg.evaluate('''(()=>{const V=__studio.V(),r=document.querySelector('#view').getBoundingClientRect();__studio.setView({...V,f:V.f+3*(r.width+r.height)})})()''')
+            outside = await pg.evaluate('[__studio.marker(0),__studio.marker(1)]')
+            check(all(m['off'] and m['lineOutside'] for m in outside), f'{tag}: fully off-view horizon explicitly marked as outside')
             await pg.click('#fit')
             # all five modes available and draw guides without errors
             for m in range(1, 6):
