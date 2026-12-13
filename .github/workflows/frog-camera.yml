@@ -1,0 +1,20 @@
+name: Frog camera geometry
+on:
+  pull_request:
+    branches: [chatgpt-world-districts-v1, main]
+    paths:
+      - 'shared-street/frog-camera/**'
+      - 'tests/frog-camera.mjs'
+      - '.github/workflows/frog-camera.yml'
+permissions:
+  contents: read
+jobs:
+  math:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/frog-camera.mjs
+      - run: node --check shared-street/frog-camera/lab.mjs
