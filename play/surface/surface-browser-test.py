@@ -8,6 +8,8 @@ with sync_playwright() as p:
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto('http://127.0.0.1:8765/play/surface/',wait_until='networkidle')
         page.wait_for_function("document.querySelector('#stage').width >= innerWidth")
+        assert page.locator('#stage').get_attribute('data-shape')=='blank'
+        assert page.locator('#stage').get_attribute('data-guide')=='false'
         # Layout gate: controls stay in the outer margins, never over the canvas center.
         for selector in ['.top','.view-control','.rail','.dock']:
             box=page.locator(selector).bounding_box()
@@ -33,6 +35,7 @@ with sync_playwright() as p:
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
         assert len(first['points'])>3
+        assert all(abs(p[2])<1e-5 for p in first['points'])
         before=page.locator('#stage').get_attribute('data-view')
         page.locator('#near').click()
         assert page.locator('#view-zoom').inner_text()=='125%'
@@ -61,6 +64,7 @@ with sync_playwright() as p:
         page.locator('[data-open=shape]').click()
         page.locator('[data-shape=torus]').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='torus'")
+        assert page.evaluate("JSON.parse(localStorage.getItem(localStorage.getItem('ps-surface-studio-v1-last-archive'))).strokes.length")==2
         page.locator('[data-open=shape]').click()
         page.locator('[data-shape=tree]').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='tree'")
