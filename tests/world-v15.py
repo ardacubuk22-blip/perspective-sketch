@@ -8,7 +8,10 @@ async def main():
     c=await b.new_context(viewport={'width':w,'height':h},service_workers='block');pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
     # Always start on the real homepage in a new, empty browser context.
     await pg.goto('http://127.0.0.1:8765/')
-    await pg.locator('#ps-enter-world').click()
+    await pg.locator('.cu-world').wait_for()
+    await pg.locator('.cu-portal.cu-city').click()
+    assert '/world/' in pg.url
+    assert await pg.evaluate("!JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode")
     async def open_missions():
      if not await pg.locator('#world-drawer').is_visible():
       await pg.locator('#world-missions').click()
