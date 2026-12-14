@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import {profileToLathe,validArt} from './surface-geometry.mjs';
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
-let data={shape:'sphere',profile:null,strokes:[]},redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=true,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
+let data={shape:'sphere',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=true,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
 let renderer,scene,camera,surface,wire,hemi,sun,markGroup,activeMesh,yaw=.38,pitch=.14,distance=4.8,aspect=1,zoom=1,showClay=true;const textures=new Map();
 const ray=new T.Raycaster(),ndc=new T.Vector2(),zAxis=new T.Vector3(0,0,1),matrix=new T.Matrix4(),quat=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3(),normal=new T.Vector3();
 function tell(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,2200)}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));$('status').textContent='Saved on device'}catch(e){$('status').textContent='Save failed · export JSON'}}function save(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,220)}addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}});
+function persist(){try{localStorage.setItem(study?KEY+'-study':KEY,JSON.stringify(data));$('status').textContent=study?'Study saved':'Saved on device'}catch(e){$('status').textContent='Save failed · export JSON'}}function save(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,220)}addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}});
 function dispose(obj){obj.geometry?.dispose();obj.material?.dispose()}
 function treeGeometry(){
  // A single raycastable guide with trunk, branch and irregular overlapping crowns.
@@ -36,7 +36,8 @@ function init(){
  setSurface();rebuild();resize();addEventListener('resize',resize);update();texturePaper();drawProfile();requestAnimationFrame(frame);
 }
 function frame(){if(dirty){renderer.render(scene,camera);dirty=false}requestAnimationFrame(frame)}
-function hit(x,y){const b=canvas.getBoundingClientRect();ndc.set((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);const h=ray.intersectObject(surface,false)[0];if(!h||!h.face)return null;const n=(h.normal||h.face.normal).clone().transformDirection(surface.matrixWorld).normalize();if(n.dot(ray.ray.direction)>0)n.negate();return [h.point.x,h.point.y,h.point.z,n.x,n.y,n.z]}
+function hit(x,y){const b=canvas.getBoundingClientRect();ndc.set((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);const h=ray.intersectObject(surface,false)[0];if(!h||!h.face)return null;return sampleHit(h,ray.ray.direction)}
+function sampleHit(h,direction){const n=(h.normal||h.face.normal).clone().transformDirection(surface.matrixWorld).normalize();if(n.dot(direction)>0)n.negate();return [h.point.x,h.point.y,h.point.z,n.x,n.y,n.z]}
 function markGeo(kind){
  if(kind==='leaf'){
   // Each stamp is a tiny cluster, with angular edges, a center ridge and varied pigment.
@@ -53,14 +54,14 @@ function markGeo(kind){
 function brushTexture(kind){if(textures.has(kind))return textures.get(kind);const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),im=g.createImageData(64,64);let seed=217;for(let y=0;y<64;y++)for(let x=0;x<64;x++){seed=seed*16807%2147483647;const n=seed/2147483647,d=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5),a=kind==='graphite'?Math.max(0,1-d)*(.12+.88*n):Math.max(0,1-d*d)*(.8+.2*n);const i=(y*64+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=255;im.data[i+3]=Math.round(a*255)}g.putImageData(im,0,0);const t=new T.CanvasTexture(c);textures.set(kind,t);return t}
 function meshFor(s,capacity){const m=new T.InstancedMesh(markGeo(s.brush),new T.MeshBasicMaterial({color:s.color,vertexColors:s.brush==='leaf',transparent:s.opacity<.99||['wash','graphite'].includes(s.brush),map:['wash','graphite'].includes(s.brush)?brushTexture(s.brush):null,opacity:s.brush==='wash'?s.opacity*.32:s.opacity,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),Math.max(1,capacity));m.count=0;m.frustumCulled=false;m.renderOrder=2;return m}
 function put(m,s,i){const p=s.points[i];if(!p)return;normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
- const pressure=.55+.9*p[6],w=s.size*.0045*pressure*(s.brush==='leaf'?1.55:1),angle=s.brush==='leaf'?i*2.399963:s.brush==='graphite'?i*1.618:0;
+ const pressure=.55+.9*p[6],w=s.size*.0045*pressure*(s.brush==='leaf'?1.75:1),angle=s.brush==='leaf'?i*2.399963:s.brush==='graphite'?i*1.618:0;
  if(angle)quat.multiply(new T.Quaternion().setFromAxisAngle(zAxis,angle));scale.set(w,s.brush==='leaf'?w*.87:w,s.brush==='leaf'?w:1);matrix.compose(pos,quat,scale);m.setMatrixAt(i,matrix);
- if(s.brush==='leaf'||s.brush==='graphite'){const c=new T.Color('#ffffff');c.multiplyScalar(.66+((i*73)%97)/97*.34);m.setColorAt(i,c)}
+ if(s.brush==='leaf'||s.brush==='graphite'){const c=new T.Color('#ffffff');c.multiplyScalar(s.brush==='leaf'?(.72+((i*73)%97)/97*.28):(.66+((i*73)%97)/97*.34));m.setColorAt(i,c)}
  m.count=i+1;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
 }
 function addMesh(s){const m=meshFor(s,s.points.length);for(let i=0;i<s.points.length;i++)put(m,s,i);m.userData.stroke=true;markGroup.add(m)}
 function rebuild(){for(const m of [...markGroup.children]){markGroup.remove(m);dispose(m)}for(const s of data.strokes)addMesh(s);dirty=true}
-function update(){$('brush-name').textContent=brush==='leaf'?'Leaf':brush==='graphite'?'Pencil':brush==='wash'?'Wash':'Ink';$('color-swatch').style.background=color;$('size').value=size;$('size-label').textContent=size;$('opacity').value=opacity*100;$('color').value=color;$('draw-mode').setAttribute('aria-pressed',String(mode==='draw'));$('orbit-mode').setAttribute('aria-pressed',String(mode==='orbit'));$('eraser').setAttribute('aria-pressed',String(erase));$('guide').setAttribute('aria-pressed',String(grid));$('undo').disabled=!history.length;$('redo').disabled=!redo.length;for(const b of document.querySelectorAll('[data-brush]'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));for(const b of document.querySelectorAll('[data-shape]'))b.setAttribute('aria-pressed',String(b.dataset.shape===data.shape))}
+function update(){$('study').textContent=study?'← My artwork':'Tree study';$('study').setAttribute('aria-pressed',String(study));$('brush-name').textContent=brush==='leaf'?'Leaf':brush==='graphite'?'Pencil':brush==='wash'?'Wash':'Ink';$('color-swatch').style.background=color;$('size').value=size;$('size-label').textContent=size;$('opacity').value=opacity*100;$('color').value=color;$('draw-mode').setAttribute('aria-pressed',String(mode==='draw'));$('orbit-mode').setAttribute('aria-pressed',String(mode==='orbit'));$('eraser').setAttribute('aria-pressed',String(erase));$('guide').setAttribute('aria-pressed',String(grid));$('undo').disabled=!history.length;$('redo').disabled=!redo.length;for(const b of document.querySelectorAll('[data-brush]'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));for(const b of document.querySelectorAll('[data-shape]'))b.setAttribute('aria-pressed',String(b.dataset.shape===data.shape))}
 function modeSet(v){mode=v;erase=false;$('hint').textContent=v==='orbit'?'Drag to rotate your artwork in 3D.':'Draw on the surface. Two fingers rotate and zoom.';update()}
 function open(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;if(panel==='shape')drawProfile()}
 function startStroke(e){if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[]};activeMesh=meshFor(active,900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
@@ -99,7 +100,58 @@ $('size').oninput=e=>{size=+e.target.value;update()};$('opacity').oninput=e=>opa
 for(const c of ['#343b35','#6c4833','#a27d52','#526a3b','#78984a','#adbf6a','#d5dcab','#496d79','#8d5861','#d5a04c','#e9e2cc','#ffffff']){const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',c);b.onclick=()=>{color=c;update();open('')};$('palette').append(b)}
 $('clay').onclick=()=>{showClay=!showClay;surface.material.colorWrite=showClay;$('clay').setAttribute('aria-pressed',String(showClay));dirty=true};$('zoom-in').onclick=()=>{zoom=clamp(zoom*1.18,.65,2.4);cameraUpdate()};$('zoom-out').onclick=()=>{zoom=clamp(zoom/1.18,.65,2.4);cameraUpdate()};
 $('paper-color').onchange=e=>{paper=e.target.value;document.body.style.background=paper};$('lighting').oninput=e=>{light=+e.target.value/100;sun.intensity=2.5*light;hemi.intensity=1.55*Math.sqrt(light);dirty=true};
-function texturePaper(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),im=g.createImageData(128,128);let s=121;for(let i=0;i<im.data.length;i+=4){s=s*16807%2147483647;const n=220+Math.floor(s/2147483647*35);im.data[i]=n;im.data[i+1]=n;im.data[i+2]=n;im.data[i+3]=55}g.putImageData(im,0,0);$('paper').style.backgroundImage='url('+c.toDataURL()+')'}
+function texturePaper(){
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),im=g.createImageData(256,256);let s=121;
+ const rand=()=> (s=s*16807%2147483647)/2147483647;
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const n=203+Math.floor(rand()*52),i=(y*256+x)*4;im.data[i]=n;im.data[i+1]=n;im.data[i+2]=n;im.data[i+3]=70}
+ g.putImageData(im,0,0);for(let i=0;i<600;i++){const x=rand()*256,y=rand()*256;g.strokeStyle=rand()>.5?'#ffffff50':'#b8a68a18';g.lineWidth=.5+rand();g.beginPath();g.moveTo(x,y);g.lineTo(x+2+rand()*7,y+(rand()-.5)*3);g.stroke()}
+ $('paper').style.backgroundImage='url('+c.toDataURL()+')'
+}
+function createStudy(){
+ // Editable marks sampled on the same 3D guide as the artist's strokes.
+ const collector=new Map(),probe=new T.Raycaster();let seed=13913;
+ const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+ function add(kind,color,size,opacity,p){const k=[kind,color,size,opacity].join('|');let list=collector.get(k);if(!list){list=[];collector.set(k,list)}list.push(p)}
+ const greens=['#294326','#3b592d','#507333','#64813e','#7f9d45','#a4b85d','#c7d28e'];
+ const browns=['#4c352a','#71513a','#98744e','#c1a075'];
+ const sunDir=new T.Vector3(-.57,.78,.37).normalize();
+ surface.updateMatrixWorld(true);
+ for(let band=0;band<6;band++){
+  const angle=band*Math.PI/3,dir=new T.Vector3(-Math.sin(angle),0,-Math.cos(angle)),side=new T.Vector3(Math.cos(angle),0,-Math.sin(angle));
+  for(let iy=0;iy<25;iy++)for(let ix=0;ix<21;ix++){
+   const y=-1.28+iy*.118+(rand()-.5)*.080,x=-1.30+ix*.13+(rand()-.5)*.090;
+   const o=side.clone().multiplyScalar(x).add(new T.Vector3(0,y,0)).addScaledVector(dir,-4);
+   probe.set(o,dir);const hit=probe.intersectObject(surface,false)[0];if(!hit)continue;
+   const p=sampleHit(hit,dir),n=new T.Vector3(p[3],p[4],p[5]);
+   const lum=clamp(.44+n.dot(sunDir)*.38+y*.12+(rand()-.5)*.20,0,.999);
+   if(y<-.21){add('ink',browns[Math.min(3,Math.floor(lum*4))],30,1,[...p,.62+rand()*.27]);if(rand()<.29)add('graphite','#4b3729',8,.75,[...p,.5]);}
+   else{
+    const level=Math.min(greens.length-1,Math.floor(lum*greens.length));
+    add('leaf',greens[level],46,1,[...p,.48+rand()*.46]);
+    if(rand()>.43)add('leaf',greens[Math.min(greens.length-1,level+1)],25,1,[...p,.45+rand()*.48]);
+   }
+  }
+ }
+ for(let i=0;i<12;i++){const a=i*2*Math.PI/12,dir=new T.Vector3(-Math.sin(a),0,-Math.cos(a));for(let j=0;j<20;j++){
+  const y=-1.24+j*.052,x=Math.sin(y*8+i)*.018;const o=new T.Vector3(Math.sin(a)*3+x,y,Math.cos(a)*3);probe.set(o,dir);
+  const hit=probe.intersectObject(surface,false)[0];if(hit&&hit.point.y<-.25)add('graphite',i%3?'#644830':'#c1a075',9,.85,[...sampleHit(hit,dir),.38+rand()*.25])
+ }}
+ const order=['ink','graphite','leaf'];const groups=[...collector.entries()].sort(([a],[b])=>order.indexOf(a.split('|')[0])-order.indexOf(b.split('|')[0]));
+ const strokes=[];
+ for(const [key,points] of groups){const [brush,color,size,opacity]=key.split('|');for(let i=0;i<points.length;i+=750)strokes.push({brush,color,size:+size,opacity:+opacity,points:points.slice(i,i+750)})}
+ return {shape:'tree',profile:null,strokes}
+}
+function switchStudy(){
+ if(drag||active)return;clearTimeout(saveTimer);persist();open('');
+ if(study){data=personal;history=personalHistory;redo=personalRedo;personal=personalHistory=personalRedo=null;study=false;showClay=true;grid=true;setSurface()}
+ else{personal=data;personalHistory=history;personalRedo=redo;study=true;data={shape:'tree',profile:null,strokes:[]};history=[];redo=[];grid=false;showClay=false;setSurface();
+  let saved;try{saved=JSON.parse(localStorage.getItem(KEY+'-study')||'null')}catch(e){}
+  if(validArt(saved)&&saved.shape==='tree'){data=saved}else data=createStudy();
+  history=data.strokes.map((stroke,index)=>({type:'add',stroke,index}));persist()
+ }
+ $('clay').setAttribute('aria-pressed',String(showClay));yaw=.38;pitch=.08;zoom=1;fitDistance();cameraUpdate();rebuild();modeSet('draw');update();tell(study?'Editable tree study — your original artwork is safe.':'Your artwork restored.')
+}
+$('study').onclick=switchStudy;
 const pc=$('profile'),pg=pc.getContext('2d');
 function drawProfile(){const w=pc.width,h=pc.height;pg.fillStyle='#f8f4eb';pg.fillRect(0,0,w,h);pg.strokeStyle='#ddd4c6';for(let x=0;x<w;x+=20){pg.beginPath();pg.moveTo(x,0);pg.lineTo(x,h);pg.stroke()}for(let y=0;y<h;y+=20){pg.beginPath();pg.moveTo(0,y);pg.lineTo(w,y);pg.stroke()}pg.strokeStyle='#b35b55';pg.beginPath();pg.moveTo(w*.15,0);pg.lineTo(w*.15,h);pg.stroke();pg.strokeStyle='#3c4d49';pg.lineWidth=2;pg.beginPath();profile.forEach((p,i)=>{const x=w*.15+p.x*w*.85,y=p.y*h;i?pg.lineTo(x,y):pg.moveTo(x,y)});pg.stroke();pg.lineWidth=1}
 function pp(e){const r=pc.getBoundingClientRect();return{x:clamp(((e.clientX-r.left)/r.width-.15)/.85,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)}}

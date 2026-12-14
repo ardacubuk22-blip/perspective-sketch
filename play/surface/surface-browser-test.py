@@ -36,6 +36,17 @@ with sync_playwright() as p:
         page.locator('[data-shape=tree]').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='tree'")
         page.screenshot(path=f'/tmp/surface-tree-{w}.png')
+        page.locator('#study').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')||'{}').strokes?.length>5")
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.reduce((n,s)=>n+s.points.length,0)")>400
+        page.wait_for_timeout(2400)
+        page.screenshot(path=f'/tmp/surface-painted-{w}.png')
+        page.locator('#orbit-mode').click()
+        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.75,h*.49,steps=12);page.mouse.up()
+        page.screenshot(path=f'/tmp/surface-orbit-{w}.png')
+        page.locator('#study').click()
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape")=='tree'
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==0
         assert not errors,errors
         page.close()
     browser.close()
