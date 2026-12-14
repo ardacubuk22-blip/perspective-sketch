@@ -4175,6 +4175,66 @@ function cuPersonalize(){
  }).catch(()=>{});
 }
 
+
+/* GA4: adult opt-in only; no tag request in unknown or Kids mode. */
+const PS_GA_ID='G-FQ1HP350NL', PS_GA_KEY='ps-ga4-consent-v1';
+let psGaLoaded=false,psGaLast='',psGaChoice=null;
+try{psGaChoice=localStorage.getItem(PS_GA_KEY)}catch(_){}
+window['ga-disable-'+PS_GA_ID]=true;
+function psGaSet(choice){
+  psGaChoice=choice;
+  try{localStorage.setItem(PS_GA_KEY,choice)}catch(_){}
+  if(choice!=='yes'){window['ga-disable-'+PS_GA_ID]=true;psGaLast='';}
+}
+function psGaSync(name){
+  const adult=S.mode==='adult'&&!S.owner;
+  if(!adult){
+    window['ga-disable-'+PS_GA_ID]=true;psGaLast='';
+    if(S.mode==='kid'&&psGaChoice==='yes')psGaSet('no');
+    return;
+  }
+  if(psGaChoice!=='yes'||location.search||location.hash||!['perspective-sketch.com','www.perspective-sketch.com'].includes(location.hostname)){
+    window['ga-disable-'+PS_GA_ID]=true;psGaLast='';return;
+  }
+  window['ga-disable-'+PS_GA_ID]=false;
+  const url=location.origin+location.pathname;
+  if(!psGaLoaded){
+    window.dataLayer=window.dataLayer||[];
+    window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};
+    const g=window.gtag;
+    g('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+    g('js',new Date());
+    g('config',PS_GA_ID,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:url,page_referrer:'',page_title:'Perspective Sketch'});
+    const tag=document.createElement('script');tag.async=true;
+    tag.referrerPolicy='no-referrer';
+    tag.src='https://www.googletagmanager.com/gtag/js?id='+PS_GA_ID;
+    document.head.appendChild(tag);psGaLoaded=true;
+  }
+  // Only fixed internal route names; no artwork, account details or user input.
+  if(/^[a-z0-9]{1,32}$/.test(name)&&name!==psGaLast){
+    window.gtag('event','page_view',{send_to:PS_GA_ID,page_location:url,page_referrer:'',page_title:'Perspective Sketch · '+name});
+    psGaLast=name;
+  }
+}
+function psGaControls(name){
+  if(S.mode!=='adult'||S.owner)return;
+  if(psGaChoice!==null&&name!=='profile')return;
+  const panel=document.createElement('section');
+  panel.setAttribute('aria-label','Optional analytics');
+  panel.style.cssText='margin:8px auto;padding:12px;max-width:560px;border:1px solid #8c9299;border-radius:12px;background:#fff;color:#182538;font:14px/1.45 system-ui';
+  const p=document.createElement('p');p.style.margin='0 0 8px';
+  p.textContent='Optional analytics: if you are 18 or older, allow Google Analytics to measure visits and improve lessons. Advertising personalization is off. You can change this in Profile settings.';
+  panel.appendChild(p);
+  const buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+  for(const [label,choice] of [['Allow analytics (18+)','yes'],['No thanks','no']]){
+    const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=label;b.style.minHeight='44px';
+    b.setAttribute('aria-pressed',String(psGaChoice===choice));
+    b.onclick=()=>{psGaSet(choice);psGaSync(name);panel.remove();if(name==='profile')psGaControls(name)};
+    buttons.appendChild(b);
+  }
+  panel.appendChild(buttons);app.insertAdjacentElement('afterbegin',panel);
+}
+
 function render(scrollTop,quiet){
   ag3Close(false);pfRelease();c3Dispose();
   if(S.mode&&view.name==='talk'&&isKid())view={name:'learn'};
@@ -4182,6 +4242,7 @@ function render(scrollTop,quiet){
   if(view.name!=='foundation')fdStopVoice();
   document.body.classList.toggle('kid',isKid());document.body.dataset.paper=S.paper||'grid';
   const name=view.name==='setup'?'onboard':view.name==='universe'&&!isKid()?'universe':S.mode?view.name:'onboard';document.body.dataset.screen=name;document.body.classList.toggle("route-shell",!isKid()&&["learn","draw","challenge","talk","profile","mine","games","psprojects","artistshop","artistavatar","world","pwplace","pwbuild","pwgallery","pwinterior","ctvenue","artistlife","ceplot","cdvenue","citybuilder","city3d","academy"].includes(name));
+  psGaSync(name);
   document.body.classList.toggle('kless',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('full',name==='lesson'||name==='complete'||name==='color');
   app.classList.toggle('lessonv',name==='lesson');app.classList.toggle('colorv',name==='color');app.classList.toggle('learnv',name==='learn');
@@ -4214,6 +4275,7 @@ function render(scrollTop,quiet){
   if(window.PS58)window.PS58.mount();
   if(window.PS55)window.PS55.after(name);
   if(window.PS54)window.PS54.afterRender(name,app);
+  psGaControls(name);
   if(scrollTop)window.scrollTo(0,0);
 }
 /* ---------- v62: Perspective Studio (1–5 point, zoom, pro export) ---------- */
