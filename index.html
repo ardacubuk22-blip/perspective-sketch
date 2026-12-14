@@ -2860,7 +2860,16 @@ const onTrial=()=>!S.pro&&Date.now()<S.trialEnd;
 const trialOver=()=>!S.pro&&S.trialEnd>0&&Date.now()>=S.trialEnd;
 const daysLeft=()=>Math.max(0,Math.ceil((S.trialEnd-Date.now())/864e5));
 function myCode(){if(!S.myCode){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='PS-';for(let i=0;i<4;i++)c+=a[Math.floor(Math.random()*a.length)];S.myCode=c;save()}return S.myCode}
-function track(ev){if(S&&S.owner)return;try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:ev,title:ev,event:true})}catch(e){}}
+// Keep internal validation traffic separate, including reloads in this tab.
+const psTestVisit=(()=>{
+ const flag=new URLSearchParams(location.search).get('qa');
+ try{
+   if(flag==='1')sessionStorage.setItem('ps-qa','1');
+   if(flag==='0')sessionStorage.removeItem('ps-qa');
+   return sessionStorage.getItem('ps-qa')==='1';
+ }catch{return flag==='1'}
+})();
+function track(ev){if(psTestVisit||(S&&S.owner))return;try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:ev,title:ev,event:true})}catch(e){}}
 function applyCode(raw){
   const c=String(raw||'').trim().toUpperCase();
   if(!validCode(c))return 'bad';
@@ -2962,7 +2971,7 @@ async function loadMine(quiet){
 }
 /* ---------- analytics (GoatCounter, set the code to turn on) ---------- */
 const GC_CODE='perspective-sketch';
-if(GC_CODE){try{const g=document.createElement('script');g.async=true;g.src='https://gc.zgo.at/count.js';g.dataset.goatcounter='https://'+GC_CODE+'.goatcounter.com/count';document.head.appendChild(g)}catch(e){}}
+if(GC_CODE&&!psTestVisit&&!S.owner){try{const g=document.createElement('script');g.async=true;g.src='https://gc.zgo.at/count.js';g.dataset.goatcounter='https://'+GC_CODE+'.goatcounter.com/count';document.head.appendChild(g)}catch(e){}}
 /* ---------- Ask Arda (adults) and e-mail list ---------- */
 let asks={rows:null,loading:false,err:'',sending:false};
 async function loadAsks(){
@@ -3211,6 +3220,7 @@ function fdCard(){
 function fdAdvance(){
  const v=view;if(v.name!=='foundation'||v.step>=5||!v.solved)return false;
  if(!S.foundation||typeof S.foundation!=='object')S.foundation={};
+ psMilestone('continue',v);
  S.foundation[fdKey()]=Math.max(fdSaved(),v.step+1);save();view={name:'foundation',step:v.step+1,line:0,solved:false,wrong:false,alternate:false};return true;
 }
 function fdAcceptLine(){
@@ -3304,7 +3314,7 @@ function vFoundation(){
  const trace=q.kind==='trace',prompt=w.prompt[n];
  const feedback=v.solved?(n===2?w.point:'✓ '+w.good):v.wrong?(n===2?w.pointRetry:w.retry):trace?'● ↔ ○':n===0?'':'A or B?';
  const ready=n===0||v.solved;
- return '<section class="fd-world"><div class="fd-top"><button class="fd-quiet" data-act="tab" data-tab="learn" aria-label="Back to learning">←</button><b>WORLD 01 · FOUNDATION</b><span>'+(n+1)+'/5</span></div>'+fdMap(n)+'<div class="fd-title"><small>ONE-POINT PERSPECTIVE</small><h1 id="fd-title" tabindex="-1">'+w.title[n]+'</h1><p dir="auto">'+prompt+'</p></div>'+fdToolbar(trace&&!v.solved)+'<div class="fd-art">'+fdBoard(v)+'</div>'+(trace?'<div class="fd-line-count" aria-label="'+v.line+' of '+q.lines.length+' lines complete">'+q.lines.map((_,i)=>'<i class="'+(i<v.line?'done':i===v.line?'current':'')+'"></i>').join('')+'</div>':'')+(n===2?'<div class="fd-picks"><button data-act="fdpick" data-i="0" '+(v.solved?'disabled':'')+'>A</button><button data-act="fdpick" data-i="1" '+(v.solved?'disabled class="done"':'')+'>B</button></div>':'')+'<p class="fd-feedback" role="status" dir="auto" lang="'+w.lang+'">'+feedback+'</p>'+(ready?'<button class="fd-primary" data-act="'+(n===0?'fdobserve':'fdnext')+'">'+(n===4?w.finish:w.next)+' <span>→</span></button>':trace?'<button class="fd-secondary" data-act="fdguide">'+w.tap+'</button>':'')+'</section>';
+ return '<section class="fd-world"><div class="fd-top"><button class="fd-quiet" data-act="tab" data-tab="learn" aria-label="Back to learning">←</button><b>WORLD 01 · FOUNDATION</b><span>'+(n+1)+'/5</span></div>'+fdMap(n)+'<div class="fd-title"><small>ONE-POINT PERSPECTIVE</small><h1 id="fd-title" tabindex="-1">'+w.title[n]+'</h1><p dir="auto">'+prompt+'</p></div>'+fdToolbar(trace&&!v.solved)+'<div class="fd-art">'+fdBoard(v)+'</div>'+(trace?'<div class="fd-line-count" aria-label="'+v.line+' of '+q.lines.length+' lines complete">'+q.lines.map((_,i)=>'<i class="'+(i<v.line?'done':i===v.line?'current':'')+'"></i>').join('')+'</div>':'')+(n===2?'<div class="fd-picks"><button data-act="fdpick" data-i="0" '+(v.solved?'disabled':'')+'>A</button><button data-act="fdpick" data-i="1" '+(v.solved?'disabled class="done"':'')+'>B</button></div>':'')+'<p class="fd-feedback" role="status" dir="auto" lang="'+w.lang+'">'+feedback+'</p>'+(ready?'<button class="fd-primary" data-act="'+(n===0?'fdobserve':'fdnext')+'">'+(n===4?w.finish:w.title[n+1])+' <span>→</span></button>':trace?'<button class="fd-secondary" data-act="fdguide">'+w.tap+'</button>':'')+'</section>';
 }
 
 function fdInit(){
@@ -3316,14 +3326,14 @@ function fdInit(){
  const closest=p=>{const a=Math.hypot(p[0]-line[0],p[1]-line[1]),b=Math.hypot(p[0]-line[2],p[1]-line[3]);const limit=Math.min(30,Math.max(20,Math.hypot(line[2]-line[0],line[3]-line[1])*.23));return Math.min(a,b)<=limit?(a<=b?0:1):null};
  const endpoint=k=>k===0?line.slice(0,2):line.slice(2,4);
  const mark=k=>{const p=endpoint(k);ink.setAttribute('d','M'+p[0]+' '+p[1]+'l.1 .1');ink.setAttribute('stroke','#91B72C')};
- const finish=()=>{fdAcceptLine();if(S.sfx!==false)sfx('step');render(false,true)};
+ const finish=(tapOnly=false)=>{if(view.line===0)psMilestone(tapOnly?'first_tap':'first_line');fdAcceptLine();if(S.sfx!==false)sfx('step');render(false,true)};
  const add=e=>{const p=pos(e);if(!p)return;points.push(p);if(points.length>1500)points=points.filter((_,i)=>i===0||i%2===0||i===points.length-1);
   ink.setAttribute('stroke','#222');const path=fdRuler()?[endpoint(origin),p]:points;ink.setAttribute('d',path.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '))};
  svg.addEventListener('pointerdown',e=>{if(id!==null||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();const p=pos(e);if(!p)return;const k=closest(p);if(k===null){view.wrong=true;render(false,true);return}id=e.pointerId;origin=k;points=[];try{svg.setPointerCapture(id)}catch(_){}add(e)});
  svg.addEventListener('pointermove',e=>{if(e.pointerId===id){e.preventDefault();add(e)}});
  svg.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;add(e);id=null;if(!points.length)return;
   const a=points[0],b=points[points.length-1],moved=Math.hypot(a[0]-b[0],a[1]-b[1]);
-  if(moved<8){if(tap!==null&&tap!==origin){finish();return}tap=origin;mark(tap);return}
+  if(moved<8){if(tap!==null&&tap!==origin){finish(true);return}tap=origin;mark(tap);return}
   if(fdCheckTrace(points,line,fdRuler())){finish();return}
   view.wrong=true;render(false,true)
  });
@@ -4186,8 +4196,25 @@ function psGaSet(choice){
   try{localStorage.setItem(PS_GA_KEY,choice)}catch(_){}
   if(choice!=='yes'){window['ga-disable-'+PS_GA_ID]=true;psGaLast='';}
 }
+// Track a step once per attempt. Renders, language changes and retries
+// reuse the same view. Replays have a new view and are labelled separately.
+const psAttempts=new WeakMap();
+function psMilestone(action,v=view){
+  if(!psGaLoaded||window['ga-disable-'+PS_GA_ID]!==false||psGaChoice!=='yes'||
+     S.mode!=='adult'||S.owner||psTestVisit||location.search||location.hash||
+     v.name!=='foundation'||!Number.isInteger(v.step)||v.step<0||v.step>4)return;
+  let seen=psAttempts.get(v);
+  if(!seen){seen=new Set();psAttempts.set(v,seen)}
+  if(seen.has(action))return;
+  seen.add(action);
+  const step=['depth','lines','point','box','room'][v.step];
+  try{window.gtag('event','foundation_'+action+'_'+step,{
+    send_to:PS_GA_ID,step_number:v.step+1,attempt_type:fdSaved()>v.step?'replay':'progress',
+    page_location:location.origin+'/',page_referrer:''
+  })}catch{}
+}
 function psGaSync(name){
-  const adult=S.mode==='adult'&&!S.owner;
+  const adult=S.mode==='adult'&&!S.owner&&!psTestVisit;
   if(!adult){
     window['ga-disable-'+PS_GA_ID]=true;psGaLast='';
     if(S.mode==='kid'&&psGaChoice==='yes')psGaSet('no');
@@ -4215,9 +4242,13 @@ function psGaSync(name){
     window.gtag('event','page_view',{send_to:PS_GA_ID,page_location:url,page_referrer:'',page_title:'Perspective Sketch · '+name});
     psGaLast=name;
   }
+  if(name==='foundation'){
+    psMilestone('view');
+    if(view.solved)psMilestone('solve');
+  }
 }
 function psGaControls(name){
-  if(S.mode!=='adult'||S.owner)return;
+  if(S.mode!=='adult'||S.owner||psTestVisit)return;
   if(psGaChoice!==null&&name!=='profile')return;
   const panel=document.createElement('section');
   panel.setAttribute('aria-label','Optional analytics');
