@@ -32,6 +32,10 @@ with sync_playwright() as p:
         page.locator('[data-open=shape]').click()
         page.locator('[data-shape=torus]').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='torus'")
+        page.locator('[data-open=shape]').click()
+        page.locator('[data-shape=tree]').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='tree'")
+        page.screenshot(path=f'/tmp/surface-tree-{w}.png')
         assert not errors,errors
         page.close()
     browser.close()
