@@ -39,6 +39,7 @@ with sync_playwright() as p:
         page.locator('#study').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')||'{}').strokes?.length>5")
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.reduce((n,s)=>n+s.points.length,0)")>400
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.some(s=>s.brush==='bark')")
         page.wait_for_timeout(2400)
         page.screenshot(path=f'/tmp/surface-painted-{w}.png')
         page.locator('#orbit-mode').click()
