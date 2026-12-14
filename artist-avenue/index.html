@@ -167,7 +167,7 @@ function drawDesign(i,d,preview=false){
  const p=designLots[i],group=new T.Group(),wall=new T.MeshStandardMaterial({color:d.color,roughness:.9});group.userData.owned=[wall];
  if(d.sketch){
   const points=d.sketch.points,shape=new T.Shape(),depth=d.sketch.depth;
-  points.forEach((q,j)=>{const u=(q[0]-.5)*12.2,v=q[1]*12.0;j?shape.lineTo(u,v):shape.moveTo(u,v)});shape.closePath();
+  points.forEach((q,j)=>{const u=(.5-q[0])*12.2,v=q[1]*12.0;j?shape.lineTo(u,v):shape.moveTo(u,v)});shape.closePath();
   const geometry=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:1});group.userData.geometries=[geometry];
   const mesh=new T.Mesh(geometry,[wall,mat(0x9b9f91)]);mesh.rotation.y=p.side*Math.PI/2;mesh.position.set(p.side*10,.16,p.z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
   group.userData.preview=preview;scene.add(group);designGroups[i]=group;renderer.shadowMap.needsUpdate=true;dirty=true;return;
