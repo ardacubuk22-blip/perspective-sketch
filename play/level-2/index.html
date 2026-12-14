@@ -50,7 +50,8 @@ h1{font:800 clamp(34px,9vw,52px)/1.02 'Bricolage Grotesque';margin:0 0 12px;lett
 .locked{pointer-events:none;opacity:.55}
 .link{display:inline-block;margin-top:16px;color:#fff;opacity:.7;font:500 13.5px 'Instrument Sans'}
 
-body{background:linear-gradient(#537e9e 0%,#a5c0c9 30%,#f1caa0 59%,#d5bd9b 100%)}
+body{background:radial-gradient(ellipse at 100% 46%,#ffe1a8a0 0%,transparent 42%),linear-gradient(170deg,#486d97 0%,#99a8c3 28%,#e2b3b0 48%,#f6cf9d 60%,#c3a68f 100%)}
+#skip-walk{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:4}#skip-walk[hidden]{display:none}.prompt[hidden]{display:none}
 #ink{pointer-events:auto;touch-action:none;outline:none} #ink:focus-visible{outline:2px solid #ffcf75;outline-offset:-4px}
 .prompt{width:min(94vw,500px);flex-wrap:wrap;gap:10px;padding:14px 15px;bottom:calc(env(safe-area-inset-bottom) + 12px)}
 .prompt .txt{flex:1 1 190px}.prompt .num{width:36px;height:36px}.prompt .t1{font-size:17px}.prompt .t2{font-size:13px}
@@ -64,6 +65,6 @@ body{background:linear-gradient(#537e9e 0%,#a5c0c9 30%,#f1caa0 59%,#d5bd9b 100%)
 <canvas id="gl" aria-hidden="true"></canvas><canvas id="ink" tabindex="0" aria-label="Perspective exercise. Use touch or mouse; arrow keys and Enter also move and select a point."></canvas>
 <div id="hud"><div class="top"><a class="chip" href="../">← Level 1</a><div class="spacer"></div><a class="chip" href="../../">Perspective Sketch</a></div><div id="steps" class="steps" aria-label="Progress"></div><div id="notice" role="status"></div>
 <div class="prompt" id="prompt"><div class="num" id="pnum">1</div><div class="txt" aria-live="polite"><p class="t1" id="pt1">Find the left vanishing point</p><p class="t2" id="pt2">Follow the left roof edge toward eye level.</p></div><div class="actions"><button id="hint" class="btn ghost">Hint</button><button id="assist" class="btn ghost" hidden>Guide me</button></div></div></div>
-<div id="result" class="overlay hide"><div class="panel"><div class="kicker">Two-point perspective · Level 2</div><h1 id="rtitle">Your atelier is built.</h1><p class="lead" id="summary"></p><div class="row"><button class="btn" id="again">Play again</button><a class="btn ghost" href="../../studio/">Open Studio</a></div><a class="link" href="../">← Level 1</a></div></div>
+<button id="skip-walk" class="btn" hidden>Skip walk →</button><div id="result" class="overlay hide"><div class="panel"><div class="kicker">Two-point perspective · Level 2</div><h1 id="rtitle">Your atelier is built.</h1><p class="lead" id="summary"></p><div class="row"><button class="btn" id="again">Play again</button><a class="btn ghost" href="../../studio/">Open Studio</a></div><a class="link" href="../">← Level 1</a></div></div>
 <noscript><p style="position:fixed;inset:20%;background:#172b40;padding:20px">JavaScript is required to play. <a href="../">Back to Level 1</a></p></noscript>
-<script type="module" src="./game.js"></script></body></html>
+<script type="module" src="./game.js?v=cafe-render-2"></script></body></html>
