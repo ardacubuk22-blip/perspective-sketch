@@ -1,0 +1,38 @@
+from playwright.sync_api import sync_playwright
+import json
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    for w,h in [(393,851),(768,1024),(1440,900)]:
+        page=browser.new_page(viewport={'width':w,'height':h})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto('http://127.0.0.1:8765/play/surface/',wait_until='networkidle')
+        page.wait_for_function("document.querySelector('#stage').width >= innerWidth")
+        page.mouse.move(w*.45,h*.48);page.mouse.down();page.mouse.move(w*.55,h*.52,steps=18);page.mouse.up()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
+        first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
+        assert len(first['points'])>3
+        page.locator('#orbit-mode').click()
+        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.68,h*.49,steps=12);page.mouse.up()
+        page.locator('#draw-mode').click()
+        page.locator('[data-open=brush]').click()
+        page.locator('[data-brush=leaf]').click()
+        page.mouse.move(w*.48,h*.46);page.mouse.down();page.mouse.move(w*.55,h*.50,steps=15);page.mouse.up()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1].brush")=='leaf'
+        page.locator('#undo').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
+        page.locator('#redo').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
+        page.locator('#guide').click()
+        page.screenshot(path=f'/tmp/surface-{w}.png')
+        page.reload(wait_until='networkidle')
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==2
+        page.on('dialog',lambda d:d.accept())
+        page.locator('[data-open=shape]').click()
+        page.locator('[data-shape=torus]').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='torus'")
+        assert not errors,errors
+        page.close()
+    browser.close()
+print('Surface interaction scenarios passed')

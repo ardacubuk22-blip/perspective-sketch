@@ -1,0 +1,31 @@
+name: Surface Studio verification
+on:
+  push:
+    branches: [main]
+    paths: ['play/surface/**', '.github/workflows/surface-browser.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node play/surface/surface-geometry.test.mjs
+      - run: python -m pip install playwright
+      - name: Browser interaction checks
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/surface-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/play/surface/ >/dev/null && break; sleep 1; done
+          python play/surface/surface-browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: surface-browser-preview
+          path: /tmp/surface-*.png
+          if-no-files-found: warn
