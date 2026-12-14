@@ -37,6 +37,9 @@ const QS = new URLSearchParams(location.search);
 const cityParam=QS.get('cityPlot'),cityPlot=cityParam!==null&&/^([0-9]|1[0-7])$/.test(cityParam)?Number(cityParam):null;
 const inCity=validPlot(cityPlot),cityProject=QS.get('cityProject'),cityUpdate=QS.get('update')==='1';
 const cityAccess=inCity&&studioAvailable(localStorage);
+const avenueContext=inCity&&cityPlot<3&&QS.get('avenue')==='1';
+const cityTransferKey=avenueContext?TRANSFER+'-avenue':TRANSFER;
+const cityReturnURL=(avenueContext?'../artist-avenue/':'../world/')+'?studioPlot='+cityPlot;
 const SESSION_PROJECT='psst-library-active-v1';
 let libraryPromise=null,activeRecord=null,bootRecord=null,bootFailed=false,libraryBusy=false,pendingLibrarySave=Promise.resolve();
 function library(){return libraryPromise||(libraryPromise=openLibrary().catch(e=>{libraryPromise=null;throw e;}));}
@@ -52,7 +55,7 @@ if(inCity){
    if(!bootRecord)throw Error('missing-project');
   }else{
    const id='p-'+crypto.randomUUID(),engine=createLayerStudio({...screenPage(),largeProject:true});
-   [bootRecord]=await lib.create([record(id,'City drawing · plot '+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
+   [bootRecord]=await lib.create([record(id,(avenueContext?'Artist Avenue · plot ':'City drawing · plot ')+(cityPlot%6+1),JSON.stringify(engine.snapshot().project))]);
    QS.set('cityProject',id);history.replaceState(null,'','?'+QS.toString());
   }
  }catch{bootFailed=true;}
@@ -1088,7 +1091,7 @@ if(inCity){
   leavingCity=true;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=true;
   try{
    const snap=studio.snapshot(),p=snap.project,raw=JSON.stringify(p);
-   if(!send&&(!activeRecord||ui.storageBlocked)){location.href='../world/?studioPlot='+cityPlot;return;}
+   if(!send&&(!activeRecord||ui.storageBlocked)){location.href=cityReturnURL;return;}
    if(snap.active||ui.storageBlocked||libraryBusy||!activeRecord||!studioAvailable(localStorage))throw Error('finish-and-save');
    if(send&&!p.layers.some(l=>l.visible!==false&&l.strokes.length)){hint('Draw something before sending it to the city.');return;}
    clearTimeout(saveTimer);
@@ -1099,9 +1102,9 @@ if(inCity){
     const out=renderDocument(p,Math.min(1,480/Math.max(PAGE.width,PAGE.height)),PAGE,true);
     let image;try{image=croppedPNG(out);}finally{out.width=out.height=1;}
     if(!cutoutOK(image)){hint('No visible ink to place. Check your layers and try again.');return;}
-    sessionStorage.setItem(TRANSFER,JSON.stringify({version:3,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
-   }else sessionStorage.removeItem(TRANSFER);
-   location.href='../world/?studioPlot='+cityPlot;
+    sessionStorage.setItem(cityTransferKey,JSON.stringify({version:3,plot:cityPlot,image,project:activeRecord.id,update:cityUpdate}));
+   }else sessionStorage.removeItem(cityTransferKey);
+   location.href=cityReturnURL;
   }catch{hint('Could not save or transfer. Your drawing is still open; save a project backup before leaving.');}
   finally{leavingCity=false;shortcut.disabled=$('city-send').disabled=$('city-return').disabled=false;}
  }
