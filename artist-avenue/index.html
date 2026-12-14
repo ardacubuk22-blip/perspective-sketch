@@ -6,11 +6,34 @@
 <title>Perspective · Artist Avenue 3D</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#172b32;color:#fff;font:14px system-ui,sans-serif}#stage{position:absolute;inset:0;touch-action:none}canvas{display:block;width:100%;height:100%;outline:none}button,a{font:inherit;touch-action:manipulation}button{cursor:pointer;color:#fff;background:#172c37dd;border:1px solid #ffffff45;border-radius:13px;min-width:44px;min-height:44px;font-weight:650}button:focus-visible,a:focus-visible{outline:3px solid #f2cf95;outline-offset:3px}button[aria-pressed=true]{background:#f4d6a0;color:#172b32;border-color:#f4d6a0}.top{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:start;gap:8px;pointer-events:none}.top a,.top button{pointer-events:auto}.back{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:14px;background:#172c37dd;border:1px solid #ffffff45;color:#fff;text-decoration:none;font-size:23px}.title{margin-right:auto;text-shadow:0 2px 8px #263b40;padding:5px 2px}.title strong{display:block;font-size:17px;letter-spacing:-.035em}.title small{font-size:10px;letter-spacing:.15em;color:#fff9e6;font-weight:700}.modes{display:flex;gap:5px}.modes button{padding:8px 10px;font-size:12px}.bottom{position:absolute;bottom:max(13px,env(safe-area-inset-bottom));left:14px;right:14px;display:flex;align-items:end;justify-content:space-between;gap:10px;pointer-events:none}.pad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px;pointer-events:auto;touch-action:none}.pad button{font-size:20px;background:#172c37bf;user-select:none;-webkit-user-select:none}.pad button:active{background:#e3be81;color:#233638}.forward{grid-column:2}.left{grid-row:2;grid-column:1}.backward{grid-row:2;grid-column:2}.right{grid-row:2;grid-column:3}.hint{font-size:11px;color:#fff;line-height:1.45;max-width:175px;text-align:right;text-shadow:0 1px 6px #122b34;background:#172c37b8;padding:9px 11px;border-radius:12px}.hint b{display:block;color:#f9ddb0;font-size:12px}.error{position:absolute;inset:0;display:grid;place-items:center;background:#182f38;padding:28px;text-align:center}.error[hidden]{display:none}.error a{color:#ffdc9a}#reticle{position:absolute;left:50%;top:50%;width:8px;height:8px;transform:translate(-50%,-50%);border:1px solid #fff9;border-radius:50%;pointer-events:none}#reticle[hidden],.pad[hidden]{display:none}@media(max-width:390px){.top{left:9px;right:9px;gap:5px}.title strong{font-size:14px}.title small{letter-spacing:.08em;font-size:9px}.modes button{padding:6px 7px;font-size:11px}.bottom{left:10px;right:10px}.hint{max-width:135px}}
+
+#design-open{pointer-events:auto;min-height:46px;padding:0 16px;background:#f4d6a0;color:#172b32;border:0;box-shadow:0 3px 12px #172c3744}
+.bottom .actions{display:grid;gap:8px;justify-items:end;pointer-events:none}
+#designer{position:absolute;bottom:0;left:0;right:0;z-index:5;max-height:48dvh;overflow:auto;background:#172c37f5;border-top:1px solid #ffffff35;border-radius:22px 22px 0 0;padding:12px 15px max(12px,env(safe-area-inset-bottom));color:#fff}
+#designer[hidden],.bottom[hidden],.modes[hidden]{display:none}
+#designer .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+#designer h2{font-size:17px;margin:0}#designer .sheet-head small{color:#c0d4d2}#designer label{display:grid;gap:4px;color:#cbdcda;font-size:12px;min-width:0}
+#designer select,#designer input[type=range]{width:100%;min-width:0}
+#designer select{background:#2a424b;color:white;border:1px solid #ffffff40;border-radius:9px;padding:8px;min-height:40px;font:inherit}
+#designer .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#designer .sheet-actions{display:flex;align-items:center;gap:8px;margin-top:10px}
+#designer .sheet-actions button{padding:8px 14px}#design-save{background:#f4d6a0;color:#172b32;flex:1}
+#design-status{font-size:11px;color:#d7e6e0;min-height:15px;margin:6px 0 0}
+#design-color{min-height:40px;width:100%;padding:3px;background:#2a424b;border:1px solid #ffffff40;border-radius:9px}
+@media(min-width:800px){#designer{left:auto;right:16px;bottom:16px;width:345px;border-radius:18px;max-height:80vh;border:1px solid #ffffff35}}
 </style></head>
 <body><div id="stage" aria-label="Interactive three-dimensional artist avenue"></div>
 <header class="top"><a class="back" href="../" aria-label="Back to Perspective">‹</a><div class="title"><small>PERSPECTIVE WORLD</small><strong>Artist Avenue</strong></div><nav class="modes" aria-label="Camera view"><button id="eye" aria-pressed="true">Eye</button><button id="low" aria-pressed="false">Low</button><button id="aerial" aria-pressed="false">City</button></nav></header>
 <div id="reticle"></div>
-<div class="bottom"><div class="pad" aria-label="Movement"><button class="forward" data-move="forward" aria-label="Move forward">↑</button><button class="left" data-move="left" aria-label="Move left">←</button><button class="backward" data-move="backward" aria-label="Move backward">↓</button><button class="right" data-move="right" aria-label="Move right">→</button></div><div class="hint"><b id="mode-label">Street level</b><span id="hint-text">Hold arrows to walk. Drag the scene to look around.</span></div></div>
+<div class="bottom"><div class="pad" aria-label="Movement"><button class="forward" data-move="forward" aria-label="Move forward">↑</button><button class="left" data-move="left" aria-label="Move left">←</button><button class="backward" data-move="backward" aria-label="Move backward">↓</button><button class="right" data-move="right" aria-label="Move right">→</button></div><div class="actions"><button id="design-open">＋ Design</button><div class="hint"><b id="mode-label">Street level</b><span id="hint-text">Hold arrows to walk. Drag the scene to look around.</span></div></div></div>
+<section id="designer" hidden aria-label="Building design tools"><div class="sheet-head"><div><small>YOUR ARTIST DISTRICT</small><h2>Design a building</h2></div><button id="design-close" aria-label="Close designer">×</button></div><div class="fields">
+<label>Plot<select id="design-plot"><option value="0">Plot 1 · East</option><option value="1">Plot 2 · East</option><option value="2">Plot 3 · West</option></select></label>
+<label>Style<select id="design-style"><option value="modern">Modern</option><option value="atelier">Atelier</option><option value="classic">Classic</option></select></label>
+<label>Floors<select id="design-floors"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+<label>Width<select id="design-width"><option value="7">7 m</option><option value="9">9 m</option><option value="12">12 m</option></select></label>
+<label>Roof<select id="design-roof"><option value="flat">Flat</option><option value="gable">Gable</option></select></label>
+<label>Wall color<input type="color" id="design-color" value="#d5b69c"></label>
+</div><div class="sheet-actions"><button id="design-cancel">Cancel</button><button id="design-save">Place in my city</button></div><p id="design-status" role="status" aria-live="polite"></p></section>
 <div class="error" id="error" hidden><div><h1>3D is unavailable</h1><p>This device could not start WebGL. Your drawings are safe.</p><a href="../">Return to Perspective</a></div></div>
 <script src="../lib/three-r128.min.js"></script>
 <script>
@@ -103,29 +126,79 @@ function building(side,z,i){
  planter(fx(.65),z-1.35);planter(fx(.65),z+1.35);
  box(center,h+.65,z,1.8,.55,2.1,stone);
 }
-for(const side of [-1,1]){for(let i=0;i<6;i++){const z=-45+i*18;building(side,z,i);tree(side*8.05,z+7,.85+rand()*.26);lamp(side*5.7,z-6);if(i%2===0)bench(side*8.35,z+3);}}
+const designLots=[{side:1,z:27},{side:1,z:9},{side:-1,z:9}];
+for(const side of [-1,1]){for(let i=0;i<6;i++){const z=-45+i*18;if(!designLots.some(p=>p.side===side&&p.z===z))building(side,z,i);else{box(side*14,.07,z,8,.14,14,stone);for(const dz of [-6.6,6.6])box(side*14,.155,z+dz,8,.025,.12,curb);box(side*17.9,.155,z,.12,.025,13.2,curb);box(side*10.1,.155,z,.12,.025,13.2,curb);}tree(side*8.05,z+7,.85+rand()*.26);lamp(side*5.7,z-6);if(i%2===0)bench(side*8.35,z+3);}}
 for(const side of [-1,1])for(let i=0;i<7;i++){const x=side*(26+rand()*14),z=-60+i*19,h=8+rand()*13;box(x,h/2,z,9,h,11,mat(0xaebfc1));}
 for(const batch of batches.values()){
  const mesh=new T.InstancedMesh(batch.geo,batch.material,batch.matrices.length);batch.matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=batch.shadow;mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);
 }
 let mode='eye',yaw=.13,pitch=-.045,px=2.5,pz=37,overviewYaw=.60,running=true,dirty=true,last=0,drag=null;
+const DESIGN_KEY='ps-artist-avenue-design-v1';
+const designDefaults=()=>({style:'modern',floors:2,width:9,roof:'flat',color:'#d5b69c'});
+function validDesign(v){return v&&['modern','atelier','classic'].includes(v.style)&&[1,2,3,4].includes(v.floors)&&[7,9,12].includes(v.width)&&['flat','gable'].includes(v.roof)&&/^#[0-9a-f]{6}$/i.test(v.color)?{style:v.style,floors:v.floors,width:v.width,roof:v.roof,color:v.color}:null}
+let savedDesigns=[null,null,null],storageReadable=true;
+try{const raw=localStorage.getItem(DESIGN_KEY);if(raw){const v=JSON.parse(raw);if(v.version!==1||!Array.isArray(v.plots)||v.plots.length!==3||v.plots.some(p=>p!==null&&!validDesign(p)))throw Error('Invalid saved layout');savedDesigns=v.plots.map(validDesign)}}catch(_){storageReadable=false}
+const designGroups=[null,null,null];let designIndex=0,draftDesign=designDefaults(),editingDesign=false,priorMode='eye',designOrbit=.38;
+const roofGeo=new T.CylinderGeometry(1,1,1,3); // unused for walls; roof built with explicit triangular prism below
+const gableShape=new T.Shape();gableShape.moveTo(-.5,0);gableShape.lineTo(.5,0);gableShape.lineTo(0,1);gableShape.closePath();
+const gableGeo=new T.ExtrudeGeometry(gableShape,{depth:1,bevelEnabled:false});gableGeo.translate(0,0,-.5);
+function clearDesign(i){const group=designGroups[i];if(!group)return;scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose?.()});for(const m of group.userData.owned||[])m.dispose();designGroups[i]=null;}
+function drawDesign(i,d,preview=false){
+ clearDesign(i);if(!d){renderer.shadowMap.needsUpdate=true;dirty=true;return}
+ const p=designLots[i],group=new T.Group(),wall=new T.MeshStandardMaterial({color:d.color,roughness:.9});group.userData.owned=[wall];const buckets=new Map(),h=d.floors*3.0,depth=7.4;
+ function part(g,m,x,y,z,sx,sy,sz,ry=0){const k=g.uuid+m.uuid;let b=buckets.get(k);if(!b){b={g,m,ms:[]};buckets.set(k,b)}dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.ms.push(dummy.matrix.clone())}
+ const B=(m,x,y,z,sx,sy,sz)=>part(unit,m,x,y,z,sx,sy,sz),fx=o=>p.side*(10.0-o),cx=p.side*(10+depth/2),z=p.z;
+ B(wall,cx,h/2+.16,z,depth,h,d.width);B(trim,cx,.29,z,depth+.12,.25,d.width+.15);
+ B(trim,cx,h+.21,z,depth+.35,.22,d.width+.35);
+ if(d.roof==='gable')part(gableGeo,roof,cx,h+.32,z,d.width+.25,1.9,depth+.5,Math.PI/2);
+ else B(roof,cx,h+.39,z,depth+.12,.16,d.width+.13);
+ const cols=d.style==='modern'?2:3;
+ for(let f=0;f<d.floors;f++){const y=1.68+f*3;
+  if(f>0&&d.style==='classic')B(trim,fx(.1),f*3+.2,z,.22,.19,d.width);
+  for(let j=0;j<cols;j++){const zz=z+(j-(cols-1)/2)*d.width/(cols+1),ww=d.style==='modern'?d.width*.28:1.32,wh=d.style==='atelier'?1.83:1.48;
+   if(f===0&&j===0){B(wood,fx(.07),1.34,zz,.16,2.36,1.12);B(glass,fx(.16),1.7,zz,.04,.89,.75);continue}
+   B(d.style==='modern'?dark:trim,fx(.025),y,zz,.15,wh+.17,ww+.18);B(glass,fx(.12),y,zz,.05,wh,ww);
+   B(dark,fx(.15),y,zz,.035,wh,.055);B(dark,fx(.15),y,zz,.035,.05,ww);
+   if(d.style==='classic'){B(trim,fx(.17),y-wh/2-.10,zz,.28,.14,ww+.22)}
+   if(d.style==='atelier'&&f>0){B(stone,fx(.48),y-.95,zz,.95,.12,ww+.30);B(dark,fx(.86),y-.48,zz,.055,.055,ww+.25);for(let n=-1;n<=1;n++)B(dark,fx(.86),y-.72,zz+n*.46,.045,.50,.045)}
+  }
+  for(const side of [-1,1]){const zz=z+side*(d.width/2+.015);for(const x of [cx-1.55,cx+1.55]){B(trim,x,y,zz,1.17,1.42,.13);B(glass,x,y,zz+side*.085,1,1.23,.045)}}
+ }
+ if(d.style==='modern'){B(dark,fx(.08),h/2,z-d.width/2+.22,.18,h,.32)}
+ if(d.style==='classic')for(const side of [-1,1])B(trim,fx(.12),h/2,z+side*(d.width/2-.21),.25,h,.33);
+ for(const b of buckets.values()){const m=new T.InstancedMesh(b.g,b.m,b.ms.length);b.ms.forEach((v,j)=>m.setMatrixAt(j,v));m.instanceMatrix.needsUpdate=true;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;group.add(m)}
+ group.userData.preview=preview;scene.add(group);designGroups[i]=group;renderer.shadowMap.needsUpdate=true;dirty=true;
+}
+function syncFields(){for(const k of ['style','floors','width','roof','color'])el('design-'+k).value=String(draftDesign[k]);el('design-plot').value=String(designIndex)}
+function readFields(){return validDesign({style:el('design-style').value,floors:Number(el('design-floors').value),width:Number(el('design-width').value),roof:el('design-roof').value,color:el('design-color').value})}
+function selectDesign(i){if(!Number.isInteger(i)||i<0||i>2)return;drawDesign(designIndex,savedDesigns[designIndex]);designIndex=i;draftDesign=savedDesigns[i]?{...savedDesigns[i]}:designDefaults();syncFields();drawDesign(i,draftDesign,true);el('design-status').textContent=savedDesigns[i]?'Editing your saved building.':'Choose your own shape and materials.';pose()}
+function openDesign(){if(editingDesign)return;priorMode=mode;editingDesign=true;held.clear();el('designer').hidden=false;document.querySelector('.bottom').hidden=true;document.querySelector('.modes').hidden=true;el('reticle').hidden=true;designOrbit=.38;selectDesign(designIndex);el('design-style').focus({preventScroll:true})}
+function closeDesign(){drawDesign(designIndex,savedDesigns[designIndex]);editingDesign=false;el('designer').hidden=true;document.querySelector('.bottom').hidden=false;document.querySelector('.modes').hidden=false;change(priorMode);el('design-open').focus({preventScroll:true})}
 const held=new Set(),keys={w:'forward',arrowup:'forward',s:'backward',arrowdown:'backward',a:'left',arrowleft:'left',d:'right',arrowright:'right'};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function pose(){
- if(mode==='aerial'){camera.position.set(Math.sin(overviewYaw)*49,39,Math.cos(overviewYaw)*49);camera.lookAt(0,1,0);}
+ if(editingDesign){const p=designLots[designIndex],x=p.side*13.5;camera.position.set(x-p.side*Math.cos(designOrbit)*20,9,p.z+Math.sin(designOrbit)*20);camera.lookAt(x,4,p.z);}
+ else if(mode==='aerial'){camera.position.set(Math.sin(overviewYaw)*49,39,Math.cos(overviewYaw)*49);camera.lookAt(0,1,0);}
  else{camera.position.set(px,mode==='low'?.43:1.67,pz);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);}
  camera.updateMatrixWorld();dirty=true;
 }
 function change(m){mode=m;held.clear();for(const id of ['eye','low','aerial'])el(id).setAttribute('aria-pressed',String(id===m));document.querySelector('.pad').hidden=m==='aerial';el('reticle').hidden=m==='aerial';el('mode-label').textContent=m==='aerial'?'City overview':m==='low'?'Low viewpoint':'Street level';el('hint-text').textContent=m==='aerial'?'Drag to orbit. Tap Eye to return.':'Hold arrows to walk. Drag the scene to look around.';if(m!=='aerial')pitch=m==='low'?.13:-.045;pose();}
 for(const id of ['eye','low','aerial'])el(id).onclick=()=>change(id);
+savedDesigns.forEach((d,i)=>drawDesign(i,d));
+el('design-open').onclick=openDesign;el('design-close').onclick=closeDesign;el('design-cancel').onclick=closeDesign;
+el('design-plot').onchange=e=>selectDesign(Number(e.target.value));
+for(const k of ['style','floors','width','roof','color'])el('design-'+k).addEventListener('change',()=>{const d=readFields();if(d){draftDesign=d;drawDesign(designIndex,d,true)}});
+el('design-save').onclick=()=>{const d=readFields();if(!d)return;const next=savedDesigns.slice();next[designIndex]=d;if(!storageReadable){el('design-status').textContent='Saved data could not be read. Nothing was overwritten.';return}try{localStorage.setItem(DESIGN_KEY,JSON.stringify({version:1,plots:next}));savedDesigns=next;drawDesign(designIndex,d);stage.dataset.savedPlots=String(next.filter(Boolean).length);stage.dataset.lastSaved=String(designIndex);const p=designLots[designIndex];px=0;pz=p.z+3;yaw=-p.side*Math.PI/2;priorMode='eye';closeDesign();el('hint-text').textContent='Your building is saved. Walk around it or design another plot.'}catch(_){el('design-status').textContent='Could not save. Your existing designs are unchanged.'}};
+stage.dataset.savedPlots=String(savedDesigns.filter(Boolean).length);
+window.addEventListener('keydown',e=>{if(editingDesign&&e.key==='Escape')closeDesign()});
 for(const b of document.querySelectorAll('[data-move]')){
  const d=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.add(d)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>held.delete(d));
 }
-window.addEventListener('keydown',e=>{const k=keys[e.key.toLowerCase()];if(k&&mode!=='aerial'){e.preventDefault();held.add(k)}});
+window.addEventListener('keydown',e=>{const k=keys[e.key.toLowerCase()];if(k&&!editingDesign&&mode!=='aerial'){e.preventDefault();held.add(k)}});
 window.addEventListener('keyup',e=>held.delete(keys[e.key.toLowerCase()]));
 window.addEventListener('blur',()=>held.clear());document.addEventListener('visibilitychange',()=>{held.clear();drag=null;last=0;});
 stage.addEventListener('pointerdown',e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);});
-stage.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(mode==='aerial')overviewYaw-=dx*.007;else{yaw-=dx*.0045;pitch=clamp(pitch-dy*.004,-.68,.65);}pose();});
+stage.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(editingDesign)designOrbit=clamp(designOrbit-dx*.007,-1.1,1.1);else if(mode==='aerial')overviewYaw-=dx*.007;else{yaw-=dx*.0045;pitch=clamp(pitch-dy*.004,-.68,.65);}pose();});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null;});
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w<h?69:59;camera.updateProjectionMatrix();renderer.setSize(w,h,false);dirty=true;}
 window.addEventListener('resize',resize);resize();pose();
@@ -133,12 +206,12 @@ function frame(now){
  if(!running)return;requestAnimationFrame(frame);if(document.hidden)return;
  const dt=last?Math.min((now-last)/1000,.07):0;
  if(now-last<31)return;last=now;
- if(mode!=='aerial'&&held.size){
+ if(!editingDesign&&mode!=='aerial'&&held.size){
   let f=Number(held.has('forward'))-Number(held.has('backward')),s=Number(held.has('right'))-Number(held.has('left')),n=Math.hypot(f,s)||1;
   px=clamp(px+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*dt*3.7/n,-8.6,8.6);
   pz=clamp(pz+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*dt*3.7/n,-55,55);pose();
  }
- if(dirty){renderer.render(scene,camera);dirty=false;stage.dataset.ready='true';stage.dataset.view=mode;stage.dataset.cameraX=px.toFixed(3);stage.dataset.cameraZ=pz.toFixed(3);stage.dataset.drawCalls=String(renderer.info.render.calls);}
+ if(dirty){renderer.render(scene,camera);dirty=false;stage.dataset.ready='true';stage.dataset.view=editingDesign?'design':mode;stage.dataset.cameraX=px.toFixed(3);stage.dataset.cameraZ=pz.toFixed(3);stage.dataset.drawCalls=String(renderer.info.render.calls);}
 }
 requestAnimationFrame(frame);
 })();
