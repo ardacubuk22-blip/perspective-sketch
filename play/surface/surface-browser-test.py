@@ -65,6 +65,22 @@ with sync_playwright() as p:
         page.screenshot(path=f'/tmp/surface-ink-curve-{w}.png')
         page.locator('#undo').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
+        if w==393:
+            # A long gesture must expand the live mesh instead of stopping at 900 samples.
+            page.mouse.move(w*.30,h*.38);page.mouse.down()
+            for i in range(26):
+                page.mouse.move(w*(.70 if i%2==0 else .30),h*(.38+i*.008),steps=1)
+            page.mouse.up()
+            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
+            long=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1]")
+            assert 900<len(long['points'])<=3600, len(long['points'])
+            assert long['continuous'] and long['breaks']==[]
+            page.screenshot(path='/tmp/surface-long-ink-393.png')
+            page.reload(wait_until='networkidle')
+            assert page.locator('#stage').get_attribute('data-shape')=='blank'
+            assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1].points.length")==len(long['points'])
+            page.locator('#undo').click()
+            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         assert all(abs(p[2])<1e-5 for p in first['points'])
         before=page.locator('#stage').get_attribute('data-view')
         page.locator('#near').click()

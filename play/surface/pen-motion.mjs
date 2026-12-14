@@ -10,3 +10,6 @@ export function smoothPoint(previous,next,strength,force=false){
  const s=clamp(strength,0,.95),gain=clamp(1-s*.90+distance*.045,.17,1);
  return{x:previous.x+(next.x-previous.x)*gain,y:previous.y+(next.y-previous.y)*gain,p:previous.p+(next.p-previous.p)*gain}
 }
+
+export const MAX_INK_POINTS=3600;
+export function nextInkCapacity(current,required){return Math.min(MAX_INK_POINTS,Math.max(required,Math.max(128,current)*2))}

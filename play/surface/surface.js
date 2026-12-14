@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {profileToLathe,validArt} from './surface-geometry.mjs';
-import {samplesBetween,smoothPoint} from './pen-motion.mjs';
+import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity} from './pen-motion.mjs';
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
 let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
@@ -39,7 +39,8 @@ function init(){
  setSurface();rebuild();resize();addEventListener('resize',resize);modeSet('draw');texturePaper();drawProfile();requestAnimationFrame(frame);
 }
 function frame(){if(dirty){renderer.render(scene,camera);dirty=false}requestAnimationFrame(frame)}
-function hit(x,y){const b=canvas.getBoundingClientRect();ndc.set((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);const h=ray.intersectObject(surface,false)[0];if(!h||!h.face)return null;return sampleHit(h,ray.ray.direction)}
+const paperPlane=new T.Plane(new T.Vector3(0,0,1),0),paperHit=new T.Vector3();
+function hit(x,y){const b=canvas.getBoundingClientRect();ndc.set((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);if(data.shape==='blank'){const p=ray.ray.intersectPlane(paperPlane,paperHit);if(!p||Math.abs(p.x)>3||Math.abs(p.y)>3)return null;return [p.x,p.y,0,0,0,ray.ray.direction.z>0?-1:1]}const h=ray.intersectObject(surface,false)[0];if(!h||!h.face)return null;return sampleHit(h,ray.ray.direction)}
 function sampleHit(h,direction){const n=(h.normal||h.face.normal).clone().transformDirection(surface.matrixWorld).normalize();if(n.dot(direction)>0)n.negate();return [h.point.x,h.point.y,h.point.z,n.x,n.y,n.z]}
 function markGeo(kind){
  if(kind==='leaf'){
@@ -73,7 +74,7 @@ function inkPatch(prev,p,size,broken=false){
  if(!joined)emit(c,c,c,c,c,c);return out
 }
 function meshFor(s,capacity){if(s.brush==='ink'&&s.continuous===true){const geo=new T.BufferGeometry(),attr=new T.BufferAttribute(new Float32Array(Math.max(1,capacity)*inkVertices*3),3);attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr);geo.setDrawRange(0,0);const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:s.color,side:T.DoubleSide,transparent:s.opacity<.99,opacity:s.opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));m.frustumCulled=false;m.renderOrder=2;m.userData.continuous=true;return m}const m=new T.InstancedMesh(markGeo(s.brush),new T.MeshBasicMaterial({color:s.color,vertexColors:s.brush==='leaf',transparent:s.opacity<.99||['wash','graphite'].includes(s.brush),map:['wash','graphite'].includes(s.brush)?brushTexture(s.brush):null,opacity:s.brush==='wash'?s.opacity*.32:s.opacity,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),Math.max(1,capacity));m.count=0;m.frustumCulled=false;m.renderOrder=2;return m}
-function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){const attr=m.geometry.attributes.position;attr.array.set(inkPatch(s.points[i-1],p,s.size,Array.isArray(s.breaks)&&s.breaks.includes(i)),i*inkVertices*3);attr.needsUpdate=true;m.geometry.setDrawRange(0,(i+1)*inkVertices);return}normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
+function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){let attr=m.geometry.attributes.position;const required=i+1,capacity=attr.count/inkVertices;if(required>capacity){const old=m.geometry,g=new T.BufferGeometry();const next=new T.BufferAttribute(new Float32Array(nextInkCapacity(capacity,required)*inkVertices*3),3);next.setUsage(T.DynamicDrawUsage);next.array.set(attr.array);g.setAttribute('position',next);m.geometry=g;old.dispose();attr=next}const offset=i*inkVertices*3;attr.array.set(inkPatch(s.points[i-1],p,s.size,Array.isArray(s.breaks)&&s.breaks.includes(i)),offset);if(typeof attr.addUpdateRange==='function')attr.addUpdateRange(offset,inkVertices*3);attr.needsUpdate=true;m.geometry.setDrawRange(0,(i+1)*inkVertices);return}normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
  const pressure=.55+.9*p[6],w=s.size*.0045*pressure*(s.brush==='leaf'?1.75:1),angle=s.brush==='leaf'?i*2.399963:s.brush==='graphite'?i*1.618:0;
  if(s.brush==='bark'){
   up.copy(yAxis).addScaledVector(normal,-normal.y);if(up.lengthSq()<.001)up.set(0,0,1).addScaledVector(normal,-normal.z);up.normalize();across.crossVectors(up,normal).normalize();basis.makeBasis(across,up,normal);quat.setFromRotationMatrix(basis);
@@ -91,9 +92,9 @@ function open(name){panel=panel===name?'':name;for(const p of document.querySele
 addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){const trigger=document.querySelector('[data-open="'+panel+'"]');open('');trigger?.focus()}});
 let missedSurface=false;
 function penPressure(e){return e.pointerType==='pen'&&e.pressure>0?clamp(e.pressure,0,1):.5}
-function startStroke(e){filtered=null;missedSurface=false;if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
+function startStroke(e){filtered=null;missedSurface=false;if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,active.continuous?128:900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
 function sample(x,y,e,force=false,pressure=penPressure(e)){
- if(!active||active.points.length>=900)return;
+ if(!active)return;const cap=active.continuous?MAX_INK_POINTS:900;if(active.points.length>=cap){if(!active.limitNotified){active.limitNotified=true;tell('Long stroke limit reached. Lift your pen to continue.')}return}
  filtered=smoothPoint(filtered,{x,y,p:pressure},smoothness,force);
  const p=hit(filtered.x,filtered.y);if(!p){missedSurface=true;return}
  const q=active.points.at(-1),pr=filtered.p,spacing=Math.max(.001,active.size*.0045*(active.brush==='leaf'?.42:active.brush==='wash'?.22:active.brush==='bark'?.18:.105));
@@ -101,7 +102,7 @@ function sample(x,y,e,force=false,pressure=penPressure(e)){
  if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.00001)return;
  if(missedSurface&&q&&active.continuous)active.breaks.push(active.points.length);missedSurface=false;active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
 }
-function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
+function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
 function touchFrame(){const [a,b]=touches.values();if(!a||!b)return null;return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
