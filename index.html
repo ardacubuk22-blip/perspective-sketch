@@ -4243,10 +4243,10 @@ let cuLatest=null;
 function cuRoute(route){
  if(isKid()){view={name:'learn'};render(true);return}
  if(route==='home'){view={name:'universe'};render(true);cuFocus();return}
+ if(route==='city'){let finished=false;try{finished=!!JSON.parse(localStorage.getItem('ps-world-chapter-v1')||'null')?.exhibit}catch(_){}location.assign(finished?'./world/?view=city':'./world/');return}
  if(S.mode!=='adult'){setupDraft={step:0,path:null,goal:null,level:null};view={name:'setup'};render(true);document.getElementById('setup-title')?.focus();return}
  if(route==='start'){if(fdSaved()<5){fdStart();render(true);document.getElementById('fd-title')?.focus()}else location.assign('./studio/');return}
  if(route==='studio'||route==='resume'){if(route==='resume'&&cuLatest){try{sessionStorage.setItem('psst-library-active-v1',cuLatest)}catch(_){toast('Saved drawing could not be selected.');return}}location.assign('./studio/');return}
- if(route==='city'){let finished=false;try{finished=!!JSON.parse(localStorage.getItem('ps-world-chapter-v1')||'null')?.exhibit}catch(_){}location.assign(finished?'./world/?view=city':'./world/');return}
  const target={learn:'learn',gallery:'pwgallery',play:'games',profile:'profile'}[route];
  if(target){view={name:target};render(true);cuFocus()}
 }
