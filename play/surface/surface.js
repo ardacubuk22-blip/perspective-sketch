@@ -1,6 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {profileToLathe,validArt} from './surface-geometry.mjs';
 import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity} from './pen-motion.mjs';
+import {INK_VERTICES as inkVertices,writeInkPatch,accumulateRange} from './ink-geometry.mjs';
+const pendingInk=new Set();
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
 let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
@@ -8,7 +10,7 @@ let renderer,scene,camera,surface,wire,hemi,sun,markGroup,activeMesh,yaw=0,pitch
 const ray=new T.Raycaster(),ndc=new T.Vector2(),zAxis=new T.Vector3(0,0,1),matrix=new T.Matrix4(),quat=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3(),normal=new T.Vector3();
 function tell(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,2200)}
 function persist(){try{localStorage.setItem(study?KEY+'-study':KEY,JSON.stringify(data));$('status').textContent=study?'Study saved':'Saved on device'}catch(e){$('status').textContent='Save failed · export JSON'}}function save(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,220)}addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}});
-function dispose(obj){obj.dispose?.();obj.geometry?.dispose();obj.material?.dispose()}
+function dispose(obj){pendingInk.delete(obj);obj.dispose?.();obj.geometry?.dispose();obj.material?.dispose()}
 function treeGeometry(){
  // A single raycastable guide with trunk, branch and irregular overlapping crowns.
  const positions=[],normals=[];
@@ -38,7 +40,8 @@ function init(){
  markGroup=new T.Group();scene.add(markGroup);try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(validArt(saved)&&!(saved.shape==='sphere'&&!saved.strokes.length)){data=saved;history=data.strokes.map((stroke,index)=>({type:'add',stroke,index}));if(data.shape!=='blank'){yaw=.38;pitch=.14;grid=true;showClay=true}}}catch(e){}
  setSurface();rebuild();resize();addEventListener('resize',resize);modeSet('draw');texturePaper();drawProfile();requestAnimationFrame(frame);
 }
-function frame(){if(dirty){renderer.render(scene,camera);dirty=false}requestAnimationFrame(frame)}
+function flushInk(){for(const m of pendingInk){const range=m.userData.inkRange,attr=m.geometry.attributes.position;if(range){if(typeof attr.addUpdateRange==='function')attr.addUpdateRange(range.start,range.end-range.start);attr.needsUpdate=true}m.userData.inkRange=null}pendingInk.clear()}
+function frame(){if(dirty){flushInk();renderer.render(scene,camera);dirty=false}requestAnimationFrame(frame)}
 const paperPlane=new T.Plane(new T.Vector3(0,0,1),0),paperHit=new T.Vector3();
 function hit(x,y){const b=canvas.getBoundingClientRect();ndc.set((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);if(data.shape==='blank'){const p=ray.ray.intersectPlane(paperPlane,paperHit);if(!p||Math.abs(p.x)>3||Math.abs(p.y)>3)return null;return [p.x,p.y,0,0,0,ray.ray.direction.z>0?-1:1]}const h=ray.intersectObject(surface,false)[0];if(!h||!h.face)return null;return sampleHit(h,ray.ray.direction)}
 function sampleHit(h,direction){const n=(h.normal||h.face.normal).clone().transformDirection(surface.matrixWorld).normalize();if(n.dot(direction)>0)n.negate();return [h.point.x,h.point.y,h.point.z,n.x,n.y,n.z]}
@@ -58,23 +61,8 @@ function markGeo(kind){
 }
 function brushTexture(kind){if(textures.has(kind))return textures.get(kind);const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),im=g.createImageData(64,64);let seed=217;for(let y=0;y<64;y++)for(let x=0;x<64;x++){seed=seed*16807%2147483647;const n=seed/2147483647,d=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5),a=kind==='graphite'?Math.max(0,1-d)*(.12+.88*n):Math.max(0,1-d*d)*(.8+.2*n);const i=(y*64+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=255;im.data[i+3]=Math.round(a*255)}g.putImageData(im,0,0);const t=new T.CanvasTexture(c);textures.set(kind,t);return t}
 // Connected ink patches preserve the artist's 3D surface coordinates.
-const inkVertices=42;
-function inkPatch(prev,p,size,broken=false){
- const n=new T.Vector3(...p.slice(3,6)).normalize(),c=new T.Vector3(...p.slice(0,3)).addScaledVector(n,.009),radius=size*.0045*(.55+.9*p[6])*.5;
- const u=new T.Vector3().crossVectors(Math.abs(n.y)<.9?yAxis:zAxis,n).normalize(),v=new T.Vector3().crossVectors(n,u),out=[];
- const emit=(...vs)=>{for(const q of vs)out.push(q.x,q.y,q.z)};
- const ring=i=>c.clone().addScaledVector(u,radius*Math.cos(i*Math.PI/6)).addScaledVector(v,radius*Math.sin(i*Math.PI/6));
- for(let i=0;i<12;i++)emit(c,ring(i),ring(i+1));
- let joined=false;
- if(prev&&!broken){const pn=new T.Vector3(...prev.slice(3,6)).normalize(),pc=new T.Vector3(...prev.slice(0,3)).addScaledVector(pn,.009),d=c.clone().sub(pc),len=d.length();
- if(len>1e-7&&len<=Math.max(.16,radius*5)&&pn.dot(n)>.5){
- const a=new T.Vector3().crossVectors(pn,d).normalize(),b=new T.Vector3().crossVectors(n,d).normalize(),r0=size*.0045*(.55+.9*prev[6])*.5;
- if(a.lengthSq()>.5&&b.lengthSq()>.5){const l=pc.clone().addScaledVector(a,r0),r=pc.clone().addScaledVector(a,-r0),j=c.clone().addScaledVector(b,radius),k=c.clone().addScaledVector(b,-radius);emit(l,r,j,r,k,j);joined=true}
- }}
- if(!joined)emit(c,c,c,c,c,c);return out
-}
 function meshFor(s,capacity){if(s.brush==='ink'&&s.continuous===true){const geo=new T.BufferGeometry(),attr=new T.BufferAttribute(new Float32Array(Math.max(1,capacity)*inkVertices*3),3);attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr);geo.setDrawRange(0,0);const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:s.color,side:T.DoubleSide,transparent:s.opacity<.99,opacity:s.opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));m.frustumCulled=false;m.renderOrder=2;m.userData.continuous=true;return m}const m=new T.InstancedMesh(markGeo(s.brush),new T.MeshBasicMaterial({color:s.color,vertexColors:s.brush==='leaf',transparent:s.opacity<.99||['wash','graphite'].includes(s.brush),map:['wash','graphite'].includes(s.brush)?brushTexture(s.brush):null,opacity:s.brush==='wash'?s.opacity*.32:s.opacity,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),Math.max(1,capacity));m.count=0;m.frustumCulled=false;m.renderOrder=2;return m}
-function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){let attr=m.geometry.attributes.position;const required=i+1,capacity=attr.count/inkVertices;if(required>capacity){const old=m.geometry,g=new T.BufferGeometry();const next=new T.BufferAttribute(new Float32Array(nextInkCapacity(capacity,required)*inkVertices*3),3);next.setUsage(T.DynamicDrawUsage);next.array.set(attr.array);g.setAttribute('position',next);m.geometry=g;old.dispose();attr=next}const offset=i*inkVertices*3;attr.array.set(inkPatch(s.points[i-1],p,s.size,Array.isArray(s.breaks)&&s.breaks.includes(i)),offset);if(typeof attr.addUpdateRange==='function')attr.addUpdateRange(offset,inkVertices*3);attr.needsUpdate=true;m.geometry.setDrawRange(0,(i+1)*inkVertices);return}normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
+function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){let attr=m.geometry.attributes.position;const required=i+1,capacity=attr.count/inkVertices;if(required>capacity){const old=m.geometry,g=new T.BufferGeometry();const next=new T.BufferAttribute(new Float32Array(nextInkCapacity(capacity,required)*inkVertices*3),3);next.setUsage(T.DynamicDrawUsage);next.array.set(attr.array);g.setAttribute('position',next);m.geometry=g;old.dispose();attr=next;m.userData.inkRange=null}const offset=i*inkVertices*3;writeInkPatch(attr.array,offset,s.points[i-1],p,s.size,Array.isArray(s.breaks)&&s.breaks.includes(i));m.userData.inkRange=accumulateRange(m.userData.inkRange,offset,inkVertices*3);pendingInk.add(m);m.geometry.setDrawRange(0,(i+1)*inkVertices);return}normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
  const pressure=.55+.9*p[6],w=s.size*.0045*pressure*(s.brush==='leaf'?1.75:1),angle=s.brush==='leaf'?i*2.399963:s.brush==='graphite'?i*1.618:0;
  if(s.brush==='bark'){
   up.copy(yAxis).addScaledVector(normal,-normal.y);if(up.lengthSq()<.001)up.set(0,0,1).addScaledVector(normal,-normal.z);up.normalize();across.crossVectors(up,normal).normalize();basis.makeBasis(across,up,normal);quat.setFromRotationMatrix(basis);
@@ -102,7 +90,7 @@ function sample(x,y,e,force=false,pressure=penPressure(e)){
  if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.00001)return;
  if(missedSurface&&q&&active.continuous)active.breaks.push(active.points.length);missedSurface=false;active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
 }
-function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
+function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();pendingInk.delete(activeMesh);activeMesh.userData.inkRange=null;activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
 function touchFrame(){const [a,b]=touches.values();if(!a||!b)return null;return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
@@ -213,7 +201,7 @@ function pp(e){const r=pc.getBoundingClientRect();return{x:clamp(((e.clientX-r.l
 pc.onpointerdown=e=>{if(profileDrag!==null)return;profileDrag=e.pointerId;profile=[pp(e)];pc.setPointerCapture(e.pointerId);drawProfile()};pc.onpointermove=e=>{if(profileDrag!==e.pointerId||profile.length>=1500)return;const p=pp(e),q=profile.at(-1);if(Math.hypot(p.x-q.x,p.y-q.y)>.003)profile.push(p);drawProfile()};pc.onpointerup=pc.onpointercancel=()=>profileDrag=null;
 $('profile-clear').onclick=()=>{profile=[];drawProfile()};$('revolve').onclick=()=>{const p=profileToLathe(profile);if(!p){tell('Draw a larger curve next to the red axis.');return}changeShape('custom',p)};
 function dl(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
-$('export').onclick=()=>{renderer.render(scene,camera);const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const g=c.getContext('2d');g.fillStyle=paper;g.fillRect(0,0,c.width,c.height);g.drawImage(canvas,0,0);dl(c.toDataURL('image/png'),'surface-sketch.png')};
+$('export').onclick=()=>{flushInk();renderer.render(scene,camera);const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const g=c.getContext('2d');g.fillStyle=paper;g.fillRect(0,0,c.width,c.height);g.drawImage(canvas,0,0);dl(c.toDataURL('image/png'),'surface-sketch.png')};
 $('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));dl(url,'surface-sketch.json');setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('restore').onchange=async e=>{const file=e.target.files[0];if(!file||file.size>16e6)return tell('Choose a valid artwork backup under 16 MB.');try{const d=JSON.parse(await file.text());if(!validArt(d))throw Error('invalid');if(data.strokes.length&&!confirm('Replace current artwork?'))return;data=d;redo=[];history=[];setSurface();fitDistance();cameraUpdate();rebuild();save();update();open('')}catch(e){tell('Invalid artwork backup.')}finally{e.target.value=''}};
 $('new').onclick=()=>changeShape('blank');

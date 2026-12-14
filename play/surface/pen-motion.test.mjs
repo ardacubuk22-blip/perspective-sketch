@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity} from './pen-motion.mjs';
+import assert from 'node:assert/strict';import './ink-geometry.test.mjs';import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity} from './pen-motion.mjs';
 let count=0;
 for(const distance of [0,1,12,80,120,1200]){const a={x:0,y:0,p:.1},b={x:distance,y:0,p:.9},out=samplesBetween(a,b);assert(out.length<=160);assert(Math.abs(out.at(-1).x-b.x)<1e-9);assert(Math.abs(out.at(-1).p-b.p)<1e-9);assert(out.every((v,i)=>i===0||v.p>=out[i-1].p));count+=4}
 const a={x:0,y:0,p:.5};assert(smoothPoint(a,{x:1,y:0,p:.5},.9).x<.5);assert.deepEqual(smoothPoint(a,{x:12,y:4,p:.8},.9,true),{x:12,y:4,p:.8});count+=2;

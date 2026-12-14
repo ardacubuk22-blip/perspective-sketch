@@ -52,6 +52,12 @@ with sync_playwright() as p:
         }""")
         assert coverage==30, f'Ink continuity: {coverage}/30'
         page.screenshot(path=f'/tmp/surface-ink-fast-{w}.png')
+        # Reconstructed strokes must look identical after the save/reload roundtrip.
+        pixel_hash=page.evaluate("document.querySelector('#stage').toDataURL()")
+        page.reload(wait_until='networkidle')
+        page.wait_for_function("document.querySelector('#stage').dataset.shape==='blank'")
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        assert page.evaluate("document.querySelector('#stage').toDataURL()")==pixel_hash
         # A sparse curved gesture must stay connected after resampling.
         import math
         page.mouse.move(w*.37,h*.60);page.mouse.down()
