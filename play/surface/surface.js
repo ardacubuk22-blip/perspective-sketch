@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {profileToLathe,validArt} from './surface-geometry.mjs';
 import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity,sharpTurn} from './pen-motion.mjs';
 import {INK_VERTICES as inkVertices,writeInkPatch,accumulateRange} from './ink-geometry.mjs';
-const pendingInk=new Set();
+const pendingInk=new Set();let fillMode=false;const PX=.01,GRID=600;
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
 let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
@@ -109,10 +109,10 @@ function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){l
  if(s.brush==='leaf'||s.brush==='graphite'){const c=new T.Color('#ffffff');c.multiplyScalar(s.brush==='leaf'?(.72+((i*73)%97)/97*.28):(.66+((i*73)%97)/97*.34));m.setColorAt(i,c)}
  m.count=i+1;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
 }
-function addMesh(s){const m=meshFor(s,s.points.length);for(let i=0;i<s.points.length;i++)put(m,s,i);m.userData.stroke=true;markGroup.add(m)}
-function rebuild(){for(const m of [...markGroup.children]){markGroup.remove(m);dispose(m)}for(const s of data.strokes)addMesh(s);dirty=true}
+function addMesh(s){const m=meshFor(s,s.points.length);m.renderOrder=1;m.material.transparent=true;for(let i=0;i<s.points.length;i++)put(m,s,i);m.userData.stroke=true;markGroup.add(m)}
+function rebuild(){for(const m of [...markGroup.children]){markGroup.remove(m);if(m.material?.map)m.material.map.dispose();dispose(m)}if(!Array.isArray(data.fills))data.fills=[];for(const f of data.fills)addFill(f);for(const s of data.strokes)addMesh(s);dirty=true}
 function update(){canvas.dataset.shape=data.shape;canvas.dataset.plane=drawingAxis;canvas.dataset.depth=String(drawingDepth);$('plane-depth').value=drawingDepth;$('plane-depth-label').textContent=drawingDepth.toFixed(2);$('plane-mode').textContent=data.shape==='blank'?({front:'Front',side:'Side',top:'Top',view:'View'}[drawingAxis]):'Surface';for(const b of document.querySelectorAll('[data-plane]')){b.disabled=data.shape!=='blank';b.setAttribute('aria-pressed',String(drawingAxis===b.dataset.plane&&data.shape==='blank'))}$('plane-depth').disabled=data.shape!=='blank';canvas.dataset.guide=String(grid);$('clay').setAttribute('aria-pressed',String(showClay&&data.shape!=='blank'));$('clay').disabled=data.shape==='blank';$('study').textContent=study?'← My artwork':'Tree study';$('study').setAttribute('aria-pressed',String(study));$('brush-name').textContent=brush==='leaf'?'Leaf':brush==='graphite'?'Pencil':brush==='wash'?'Wash':brush==='bark'?'Bark':'Ink';$('color-swatch').style.background=color;$('size').value=size;$('size-label').textContent=size;$('opacity').value=opacity*100;$('color').value=color;$('pigment-hex').textContent=color.toUpperCase();$('draw-mode').setAttribute('aria-pressed',String(mode==='draw'));$('orbit-mode').setAttribute('aria-pressed',String(mode==='orbit'));$('pan-mode').setAttribute('aria-pressed',String(mode==='pan'));$('smoothness').value=Math.round(smoothness*100);$('eraser').setAttribute('aria-pressed',String(erase));$('guide').setAttribute('aria-pressed',String(grid));$('undo').disabled=!history.length;$('redo').disabled=!redo.length;for(const b of document.querySelectorAll('[data-brush]'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));for(const b of document.querySelectorAll('[data-shape]'))b.setAttribute('aria-pressed',String(b.dataset.shape===data.shape))}
-function modeSet(v){mode=v;erase=false;$('hint').textContent=v==='orbit'?'Drag to rotate freely. Pinch to move closer.':v==='pan'?'Drag to move the artwork in your view.':(data.shape==='blank'?'Draw in space. Tap an axis to switch plane.':'Draw on the guide. Two fingers rotate and zoom.');update()}
+function modeSet(v){mode=v;erase=false;if(v!=='draw')setFill(false);$('hint').textContent=v==='orbit'?'Drag to rotate freely. Pinch to move closer.':v==='pan'?'Drag to move the artwork in your view.':(data.shape==='blank'?'Draw in space. Tap an axis to switch plane.':'Draw on the guide. Two fingers rotate and zoom.');update()}
 function open(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel));if(panel==='shape')drawProfile()}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){const trigger=document.querySelector('[data-open="'+panel+'"]');open('');trigger?.focus()}});
 let missedSurface=false;
@@ -121,9 +121,9 @@ const snapV=new T.Vector3(),snapDir=new T.Vector3();let snapCache=null,snapKey='
 function snapPoints(){const last=data.strokes.at(-1),key=data.strokes.length+':'+(last?last.points.length:0);if(snapCache&&key===snapKey)return snapCache;snapKey=key;const out=[];for(const st of data.strokes){const P=st.points;if(P.length<2)continue;out.push(P[0],P[P.length-1]);let prev=P[0];for(let i=3;i<P.length-3;i++){const a=P[i-3],b=P[i],c=P[i+3];const v1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v2=[c[0]-b[0],c[1]-b[1],c[2]-b[2]];const l1=Math.hypot(...v1),l2=Math.hypot(...v2);if(l1<1e-5||l2<1e-5)continue;if((v1[0]*v2[0]+v1[1]*v2[1]+v1[2]*v2[2])/(l1*l2)<.5&&Math.hypot(b[0]-prev[0],b[1]-prev[1],b[2]-prev[2])>.12){out.push(b);prev=b}}}snapCache=out;return out}
 function nearestSnap(x,y,radius=24,planeTol=null){if(data.shape!=='blank'||!data.strokes.length)return null;const r=canvas.getBoundingClientRect();let best=null,bd=radius;for(const p of snapPoints()){if(planeTol!==null&&Math.abs(drawingNormal.x*p[0]+drawingNormal.y*p[1]+drawingNormal.z*p[2]-drawingDepth)>planeTol)continue;snapV.set(p[0],p[1],p[2]).project(camera);if(snapV.z>1)continue;const d=Math.hypot((snapV.x+1)/2*r.width+r.left-x,(1-snapV.y)/2*r.height+r.top-y);if(d<bd){bd=d;best=p}}return best}
 function showSnap(p){if(!snapMarker){snapMarker=new T.Mesh(new T.RingGeometry(.8,1,32),new T.MeshBasicMaterial({color:'#c06a3c',transparent:true,opacity:.95,depthTest:false,side:T.DoubleSide}));snapMarker.renderOrder=9;scene.add(snapMarker)}if(!p){if(snapMarker.visible){snapMarker.visible=false;dirty=true}return}snapMarker.visible=true;snapMarker.position.set(p[0],p[1],p[2]);snapMarker.quaternion.copy(camera.quaternion);snapMarker.scale.setScalar(.035*camera.position.distanceTo(snapMarker.position)/camera.zoom);dirty=true}
-function hoverSnap(x,y){if(mode!=='draw'||erase||data.shape!=='blank'){showSnap(null);return}showSnap(nearestSnap(x,y,active?20:26,active?.09:null))}
+function hoverSnap(x,y){if(mode!=='draw'||erase||fillMode||data.shape!=='blank'){showSnap(null);return}showSnap(nearestSnap(x,y,active?20:26,active?.09:null))}
 function snapSample(p){const sg=camera.getWorldDirection(snapDir).dot(drawingNormal)>0?-1:1;return [p[0],p[1],p[2],drawingNormal.x*sg,drawingNormal.y*sg,drawingNormal.z*sg]}
-function startStroke(e){filtered=null;missedSurface=false;snapStart=null;if(mode==='draw'&&data.shape==='blank'){const sn=nearestSnap(e.clientX,e.clientY,26);if(sn){snapStart=sn;drawingDepth=clamp(drawingNormal.x*sn[0]+drawingNormal.y*sn[1]+drawingNormal.z*sn[2],-3,3);syncDrawingPlane();update();tell('Connected to existing line')}}if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,active.continuous?128:900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
+function startStroke(e){filtered=null;missedSurface=false;snapStart=null;if(mode==='draw'&&data.shape==='blank'){const sn=nearestSnap(e.clientX,e.clientY,26);if(sn){snapStart=sn;drawingDepth=clamp(drawingNormal.x*sn[0]+drawingNormal.y*sn[1]+drawingNormal.z*sn[2],-3,3);syncDrawingPlane();update();tell('Connected to existing line')}}if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,active.continuous?128:900);activeMesh.renderOrder=1;activeMesh.material.transparent=true;markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
 function sample(x,y,e,force=false,pressure=penPressure(e)){
  if(!active)return;const cap=active.continuous?MAX_INK_POINTS:900;if(active.points.length>=cap){if(!active.limitNotified){active.limitNotified=true;tell('Long stroke limit reached. Lift your pen to continue.')}return}
  filtered=smoothPoint(filtered,{x,y,p:pressure},smoothness,force);
@@ -137,6 +137,7 @@ function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
 function touchFrame(){const [a,b]=touches.values();if(!a||!b)return null;return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
+ if(fillMode&&mode==='draw'&&e.button===0&&!panel&&!(e.pointerType==='touch'&&touches.size)){fillAt(e.clientX,e.clientY);return}
  if(e.pointerType==='touch')hoverSnap(e.clientX,e.clientY);
  if(e.button!==0||penId!==null&&e.pointerType==='touch')return;
  if(panel){open('');return}
@@ -169,7 +170,7 @@ for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>open(b.dat
 for(const b of document.querySelectorAll('[data-shape]'))b.onclick=()=>changeShape(b.dataset.shape);
 for(const b of document.querySelectorAll('[data-brush]'))b.onclick=()=>{brush=b.dataset.brush;size={ink:8,graphite:12,wash:32,leaf:29,bark:24}[brush];opacity=brush==='wash'?.65:1;modeSet('draw');open('')};
 $('draw-mode').onclick=()=>modeSet('draw');$('orbit-mode').onclick=()=>modeSet('orbit');$('pan-mode').onclick=()=>modeSet('pan');$('near').onclick=()=>zoomBy(1.25);$('far').onclick=()=>zoomBy(.8);$('smoothness').oninput=e=>smoothness=+e.target.value/100;$('eraser').onclick=()=>{mode='draw';erase=!erase;update();$('hint').textContent=erase?'Tap an ink stroke to remove the entire stroke.':'Draw on the surface.'};
-$('undo').onclick=()=>{const h=history.pop();if(!h)return;if(h.type==='erase')data.strokes.splice(h.index,0,h.stroke);else data.strokes.splice(h.index,1);redo.push(h);rebuild();save();update()};$('redo').onclick=()=>{const h=redo.pop();if(!h)return;if(h.type==='erase')data.strokes.splice(h.index,1);else data.strokes.splice(h.index,0,h.stroke);history.push(h);rebuild();save();update()};
+$('undo').onclick=()=>{const h=history.pop();if(!h)return;if(h.type==='fill'){data.fills.splice(h.index,1);redo.push(h);rebuild();save();update();return}if(h.type==='erase')data.strokes.splice(h.index,0,h.stroke);else data.strokes.splice(h.index,1);redo.push(h);rebuild();save();update()};$('redo').onclick=()=>{const h=redo.pop();if(!h)return;if(h.type==='fill'){data.fills.splice(h.index,0,h.fill);history.push(h);rebuild();save();update();return}if(h.type==='erase')data.strokes.splice(h.index,1);else data.strokes.splice(h.index,0,h.stroke);history.push(h);rebuild();save();update()};
 for(const b of document.querySelectorAll('[data-plane]'))b.onclick=()=>selectDrawingPlane(b.dataset.plane);
 $('plane-depth').oninput=e=>{if(data.shape!=='blank'||drag)return;drawingDepth=+e.target.value;syncDrawingPlane();update()};
 $('plane-ready').onclick=()=>{open('');modeSet('draw')};
@@ -271,3 +272,48 @@ if(gz){gz.addEventListener('pointerdown',e=>{e.stopPropagation();gzDrag={x:e.cli
  const endG=()=>{if(gzDrag&&!gzDrag.moved&&gzDrag.axis){selectDrawingPlane(gzDrag.axis);tell(({front:'Drawing on the front plane',side:'Drawing on the side plane',top:'Drawing on the ground plane'})[gzDrag.axis])}gzDrag=null};gz.addEventListener('pointerup',endG);gz.addEventListener('pointercancel',()=>gzDrag=null);
  document.getElementById('gizmo-face')?.addEventListener('click',()=>{if(drawingAxis==='front'){yaw=0;pitch=0}else if(drawingAxis==='side'){yaw=Math.PI/2;pitch=0}else if(drawingAxis==='top'){yaw=0;pitch=Math.PI/2-.001}target.set(0,0,0);cameraUpdate()});
  document.getElementById('gizmo-34')?.addEventListener('click',()=>{yaw=-.55;pitch=.32;target.set(0,0,0);cameraUpdate()})}
+
+// Watercolor fill: tap inside a closed shape on the active plane.
+function setFill(v){fillMode=v;const b=$('fill');if(b)b.setAttribute('aria-pressed',String(v));if(v){erase=false;$('eraser')?.setAttribute('aria-pressed','false');$('hint').textContent='Tap inside a closed shape to paint it.'}else if(mode==='draw')$('hint').textContent=data.shape==='blank'?'Draw in space. Tap an axis to switch plane.':'Draw on the guide. Two fingers rotate and zoom.'}
+function planeBasis(n){const N=new T.Vector3(...n).normalize(),U=Math.abs(N.y)>.9?new T.Vector3(1,0,0):new T.Vector3().crossVectors(yAxis,N).normalize(),V=new T.Vector3().crossVectors(N,U);return{N,U,V}}
+function rle(mask){const out=[];let cur=0,run=0;for(let i=0;i<mask.length;i++){const b=mask[i]?1:0;if(b===cur)run++;else{out.push(run);cur=b;run=1}}out.push(run);return out}
+function unrle(r,len){const m=new Uint8Array(len);let i=0,cur=0;for(const n of r){if(cur)m.fill(1,i,i+n);i+=n;cur^=1}return m}
+function fillTexture(f){const {w,h}=f,mask=unrle(f.mask,w*h),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ const m=document.createElement('canvas');m.width=w;m.height=h;const mg=m.getContext('2d'),mi=mg.createImageData(w,h);for(let i=0;i<w*h;i++)mi.data[i*4+3]=mask[i]?255:0;mg.putImageData(mi,0,0);
+ const b=document.createElement('canvas');b.width=w;b.height=h;const bg=b.getContext('2d');bg.filter='blur(5px)';bg.drawImage(m,0,0);const blur=bg.getImageData(0,0,w,h).data;
+ const col=new T.Color(f.color),im=g.createImageData(w,h);let seed=f.seed||91;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ const noise=new Float32Array(Math.ceil(w/8+2)*Math.ceil(h/8+2));for(let i=0;i<noise.length;i++)noise[i]=rnd();const nw=Math.ceil(w/8+2);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!mask[i])continue;const gx=x/8,gy=y/8,x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0;const n=(noise[y0*nw+x0]*(1-fx)+noise[y0*nw+x0+1]*fx)*(1-fy)+(noise[(y0+1)*nw+x0]*(1-fx)+noise[(y0+1)*nw+x0+1]*fx)*fy;
+  const edge=1-blur[i*4+3]/255,grain=rnd()*.08,dark=1-edge*.32-n*.08;
+  im.data[i*4]=Math.round(clamp(col.r*dark,0,1)*255);im.data[i*4+1]=Math.round(clamp(col.g*dark,0,1)*255);im.data[i*4+2]=Math.round(clamp(col.b*dark,0,1)*255);
+  im.data[i*4+3]=Math.round(clamp((.5+n*.3+edge*.5+grain)*f.opacity,0,1)*255)}
+ g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+function addFill(f){const {N,U,V}=planeBasis(f.n),mat=new T.MeshBasicMaterial({map:fillTexture(f),transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:8});const m=new T.Mesh(new T.PlaneGeometry(f.w*PX,f.h*PX),mat);
+ const cu=f.x0*PX-3+f.w*PX/2,cv=3-(f.y0*PX+f.h*PX/2);m.position.copy(N).multiplyScalar(f.d).addScaledVector(U,cu).addScaledVector(V,cv);m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(U,V,N));m.renderOrder=-.5;m.userData.fill=true;markGroup.add(m)}
+function fillAt(x,y){
+ if(data.shape!=='blank'){tell('Fill works in a blank spatial sketch.');return}
+ const N0=drawingNormal.clone(),counts=new Map();for(const st of data.strokes)for(const q of st.points){const k=Math.round((N0.x*q[0]+N0.y*q[1]+N0.z*q[2])*50)/50;counts.set(k,(counts.get(k)||0)+1)}
+ const depths=[drawingDepth,...[...counts.entries()].filter(e=>e[1]>=6).sort((a,b)=>b[1]-a[1]).map(e=>e[0])].filter((v,i,a)=>a.findIndex(w=>Math.abs(w-v)<.02)===i).slice(0,8);
+ const keep=drawingDepth;let msg='';for(const dd of depths){drawingDepth=dd;syncDrawingPlane();const r=fillTry(x,y);if(r===true){update();return}msg=msg||r}drawingDepth=keep;syncDrawingPlane();update();tell(msg||'Draw a closed shape on this plane first.')}
+function fillTry(x,y){
+ if(!Array.isArray(data.fills))data.fills=[];if(data.fills.length>=60)return 'Fill limit reached.';
+ const p=hit(x,y);if(!p)return '';
+ const n=[drawingNormal.x,drawingNormal.y,drawingNormal.z],{N,U,V}=planeBasis(n),d=drawingDepth;
+ const cv=document.createElement('canvas');cv.width=cv.height=GRID;const g=cv.getContext('2d');g.lineCap=g.lineJoin='round';g.strokeStyle='#000';
+ const toPx=q=>{const P=new T.Vector3(q[0],q[1],q[2]);return[(P.dot(U)+3)/PX,(3-P.dot(V))/PX]};let segs=0;
+ for(const st of data.strokes){const breaks=new Set(st.breaks||[]);g.lineWidth=Math.max(4,st.size*.0045*100*1.4);let prev=null;
+  st.points.forEach((q,i)=>{const on=Math.abs(N.x*q[0]+N.y*q[1]+N.z*q[2]-d)<.035;if(!on||breaks.has(i)){prev=on?q:null;return}if(prev){const a=toPx(prev),b=toPx(q);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();segs++}prev=q})}
+ if(!segs)return '';
+ const wall=g.getImageData(0,0,GRID,GRID).data,[sx,sy]=toPx(p).map(Math.floor);if(sx<0||sy<0||sx>=GRID||sy>=GRID)return '';
+ if(wall[(sy*GRID+sx)*4+3]>40)return 'Tap inside the shape, not on the line.';
+ const seen=new Uint8Array(GRID*GRID),stack=[sy*GRID+sx];seen[stack[0]]=1;let x0=GRID,y0=GRID,x1=0,y1=0,open=false;
+ while(stack.length){const i=stack.pop(),px=i%GRID,py=(i/GRID)|0;if(px===0||py===0||px===GRID-1||py===GRID-1){open=true;break}if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;
+  for(const j of [i-1,i+1,i-GRID,i+GRID])if(!seen[j]&&wall[j*4+3]<=40){seen[j]=1;stack.push(j)}}
+ if(open)return 'This shape is not closed. Connect the lines, then tap again.';
+ // grow into the ink so color reaches under the line
+ const pad=3;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(GRID-1,x1+pad);y1=Math.min(GRID-1,y1+pad);const w=x1-x0+1,h=y1-y0+1,mask=new Uint8Array(w*h);
+ for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const gx=xx+x0,gy=yy+y0;let on=0;for(let oy=-pad;oy<=pad&&!on;oy++)for(let ox=-pad;ox<=pad;ox++){const qx=gx+ox,qy=gy+oy;if(qx>=0&&qy>=0&&qx<GRID&&qy<GRID&&seen[qy*GRID+qx]){on=1;break}}mask[yy*w+xx]=on}
+ const f={n,d,x0,y0,w,h,mask:rle(mask),color,opacity:Math.min(opacity,.9),seed:1+Math.floor(Math.random()*1e6)};
+ data.fills.push(f);history.push({type:'fill',fill:f,index:data.fills.length-1});redo=[];addFill(f);dirty=true;save();tell('Painted');return true}
+$('fill')?.addEventListener('click',()=>{if(mode!=='draw')modeSet('draw');setFill(!fillMode)});
+$('eraser')?.addEventListener('click',()=>setFill(false));
