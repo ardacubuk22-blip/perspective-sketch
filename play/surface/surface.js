@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {profileToLathe,validArt} from './surface-geometry.mjs';
+import {samplesBetween,smoothPoint} from './pen-motion.mjs';
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
 let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
@@ -89,18 +90,18 @@ function modeSet(v){mode=v;erase=false;$('hint').textContent=v==='orbit'?'Drag t
 function open(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel));if(panel==='shape')drawProfile()}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){const trigger=document.querySelector('[data-open="'+panel+'"]');open('');trigger?.focus()}});
 let missedSurface=false;
+function penPressure(e){return e.pointerType==='pen'&&e.pressure>0?clamp(e.pressure,0,1):.5}
 function startStroke(e){filtered=null;missedSurface=false;if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
-function sample(x,y,e,force=false){
+function sample(x,y,e,force=false,pressure=penPressure(e)){
  if(!active||active.points.length>=900)return;
- const rawPressure=e.pointerType==='pen'&&e.pressure>0?e.pressure:.5;
- if(!filtered)filtered={x,y,p:rawPressure};else{const delta=Math.hypot(x-filtered.x,y-filtered.y),gain=force?1:clamp(1-smoothness*.86+delta*.035,.18,1);filtered.x+=(x-filtered.x)*gain;filtered.y+=(y-filtered.y)*gain;filtered.p+=(rawPressure-filtered.p)*(force?1:.35+(.65*(1-smoothness)))}
+ filtered=smoothPoint(filtered,{x,y,p:pressure},smoothness,force);
  const p=hit(filtered.x,filtered.y);if(!p){missedSurface=true;return}
  const q=active.points.at(-1),pr=filtered.p,spacing=Math.max(.001,active.size*.0045*(active.brush==='leaf'?.42:active.brush==='wash'?.22:active.brush==='bark'?.18:.105));
  if(q&&!missedSurface&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<spacing&&!force)return;
  if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.00001)return;
  if(missedSurface&&q&&active.continuous)active.breaks.push(active.points.length);missedSurface=false;active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
 }
-function finishStroke(cancel=false){if(!active)return;markGroup.remove(activeMesh);dispose(activeMesh);if(!cancel&&active.points.length){data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];addMesh(active);save()}active=null;activeMesh=null;filtered=null;update();dirty=true}
+function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
 function touchFrame(){const [a,b]=touches.values();if(!a||!b)return null;return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
@@ -108,7 +109,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(panel){open('');return}
  if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);if(touches.size===2){finishStroke(true);drag=null;gesture=touchFrame();return}if(touches.size>2||gesture)return}
  if(drag)return;if(e.pointerType==='pen')penId=e.pointerId;
- canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};if(mode==='draw'){if(erase)eraseAt(e.clientX,e.clientY);else startStroke(e)}
+ canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,p:penPressure(e)};if(mode==='draw'){if(erase)eraseAt(e.clientX,e.clientY);else startStroke(e)}
 });
 canvas.addEventListener('pointermove',e=>{
  if(touches.has(e.pointerId)){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(gesture){const next=touchFrame();if(next){if(mode==='pan'){pan(next.x-gesture.x,next.y-gesture.y)}else{yaw-=(next.x-gesture.x)*.007;pitch=clamp(pitch+(next.y-gesture.y)*.007,-1.55,1.55);}if(gesture.d>8)zoom=clamp(zoom*next.d/gesture.d,ZMIN,ZMAX);gesture=next;cameraUpdate()}return}}
@@ -117,11 +118,11 @@ canvas.addEventListener('pointermove',e=>{
   const dx=item.clientX-drag.x,dy=item.clientY-drag.y;
   if(mode==='orbit'){yaw-=dx*.007;pitch=clamp(pitch+dy*.007,-1.55,1.55);cameraUpdate()}
   else if(mode==='pan'){pan(dx,dy)}
-  else if(active){const n=Math.min(128,Math.max(1,Math.ceil(Math.hypot(dx,dy)/.85)));for(let i=1;i<=n;i++)sample(drag.x+dx*i/n,drag.y+dy*i/n,item)}
-  drag.x=item.clientX;drag.y=item.clientY
+  else if(active){for(const pt of samplesBetween(drag,{x:item.clientX,y:item.clientY,p:penPressure(item)}))sample(pt.x,pt.y,item,false,pt.p)}
+  drag.x=item.clientX;drag.y=item.clientY;drag.p=penPressure(item)
  }
 });
-function endPointer(e,cancel){touches.delete(e.pointerId);if(penId===e.pointerId)penId=null;if(gesture){if(!touches.size)gesture=null;return}if(drag?.id!==e.pointerId)return;if(!cancel&&active&&filtered){const end={x:e.clientX,y:e.clientY},dx=end.x-drag.x,dy=end.y-drag.y,n=Math.min(128,Math.max(1,Math.ceil(Math.hypot(dx,dy)/.85)));for(let i=1;i<=n;i++)sample(drag.x+dx*i/n,drag.y+dy*i/n,e);sample(end.x,end.y,e,true)}finishStroke(cancel);drag=null}
+function endPointer(e,cancel){touches.delete(e.pointerId);if(penId===e.pointerId)penId=null;if(gesture){if(!touches.size)gesture=null;return}if(drag?.id!==e.pointerId)return;if(!cancel&&active&&filtered){const end={x:e.clientX,y:e.clientY,p:e.pointerType==='pen'&&e.pressure===0?drag.p:penPressure(e)};for(const pt of samplesBetween(drag,end))sample(pt.x,pt.y,e,false,pt.p);sample(end.x,end.y,e,true,end.p)}finishStroke(cancel);drag=null}
 canvas.addEventListener('pointerup',e=>endPointer(e,false));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.001))},{passive:false});
 function changeShape(shape,p=null){if(data.strokes.length&&!confirm('Start a new artwork? The current sketch will be kept as a separate local backup.'))return;if(data.strokes.length){try{const key=KEY+'-archive-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(KEY+'-last-archive',key)}catch(e){tell('Not enough storage to keep this artwork. Export JSON before starting again.');return}}data={shape,profile:p,strokes:[]};redo=[];history=[];showClay=false;grid=shape!=='blank';yaw=shape==='blank'?0:.38;pitch=shape==='blank'?0:.14;zoom=1;target.set(0,0,0);setSurface();fitDistance();cameraUpdate();rebuild();save();update();open('');modeSet('draw')}

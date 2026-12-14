@@ -52,6 +52,19 @@ with sync_playwright() as p:
         }""")
         assert coverage==30, f'Ink continuity: {coverage}/30'
         page.screenshot(path=f'/tmp/surface-ink-fast-{w}.png')
+        # A sparse curved gesture must stay connected after resampling.
+        import math
+        page.mouse.move(w*.37,h*.60);page.mouse.down()
+        for i in range(1,19):
+            t=i/18
+            page.mouse.move(w*(.37+.26*t),h*(.60+.026*math.sin(t*math.pi*2)),steps=1)
+        page.mouse.up()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
+        curve=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1]")
+        assert curve['continuous'] and not curve['breaks'] and len(curve['points'])>18
+        page.screenshot(path=f'/tmp/surface-ink-curve-{w}.png')
+        page.locator('#undo').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         assert all(abs(p[2])<1e-5 for p in first['points'])
         before=page.locator('#stage').get_attribute('data-view')
         page.locator('#near').click()
