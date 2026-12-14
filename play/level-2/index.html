@@ -61,6 +61,7 @@ body{background:radial-gradient(ellipse at 100% 46%,#ffe1a8a0 0%,transparent 42%
 #result .btn{text-decoration:none}#result{background:radial-gradient(ellipse at 50% 24%,#20354a77,#101c2be8)}
 @media(max-height:520px){.prompt{width:min(70vw,460px);bottom:5px;padding:8px}.prompt .t2{font-size:11px}.prompt .num{width:28px;height:28px}.actions button{min-height:38px;padding:7px 12px}.steps{top:52px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.overlay.hide,.overlay.hide *,.prompt.hide,.prompt.hide *{pointer-events:none!important}
 </style></head><body>
 <canvas id="gl" aria-hidden="true"></canvas><canvas id="ink" tabindex="0" aria-label="Perspective exercise. Use touch or mouse; arrow keys and Enter also move and select a point."></canvas>
 <div id="hud"><div class="top"><a class="chip" href="../">← Level 1</a><div class="spacer"></div><a class="chip" href="../../">Perspective Sketch</a></div><div id="steps" class="steps" aria-label="Progress"></div><div id="notice" role="status"></div>
