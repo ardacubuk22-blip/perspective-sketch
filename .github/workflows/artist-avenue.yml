@@ -64,8 +64,32 @@ jobs:
                   page.locator('#eye').click()
                   page.wait_for_function("document.querySelector('#stage').dataset.view==='eye'")
                   assert page.locator('.pad').is_visible()
+                  page.locator('#design-open').click()
+                  page.wait_for_function("document.querySelector('#stage').dataset.view==='design'")
+                  page.locator('#design-plot').select_option('1')
+                  page.locator('#design-style').select_option('atelier')
+                  page.locator('#design-floors').select_option('3')
+                  page.locator('#design-width').select_option('12')
+                  page.locator('#design-roof').select_option('gable')
+                  page.locator('#design-color').fill('#9dc4b5')
+                  page.screenshot(path=f'/tmp/avenue-designer-{width}.png')
+                  assert page.evaluate("localStorage.getItem('ps-artist-avenue-design-v1')===null")
+                  page.locator('#design-save').click()
+                  page.wait_for_function("document.querySelector('#stage').dataset.savedPlots==='1'")
+                  assert page.locator('#designer').is_hidden()
+                  saved=page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1'))")
+                  assert saved['plots'][1]=={'style':'atelier','floors':3,'width':12,'roof':'gable','color':'#9dc4b5'}
+                  page.screenshot(path=f'/tmp/avenue-built-{width}.png')
+                  page.reload()
+                  page.wait_for_function("document.querySelector('#stage').dataset.ready==='true' && document.querySelector('#stage').dataset.savedPlots==='1'")
+                  page.locator('#design-open').click()
+                  page.locator('#design-plot').select_option('1')
+                  assert page.locator('#design-floors').input_value()=='3'
+                  page.locator('#design-floors').select_option('4')
+                  page.locator('#design-cancel').click()
+                  assert page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1')).plots[1].floors") == 3
                   assert not errors,errors
-                  print('Rendered, walked, changed camera:',width,height,flush=True)
+                  print('Rendered, walked, changed camera, designed, saved, reloaded and cancelled:',width,height,flush=True)
                   page.close()
               browser.close()
           PY
