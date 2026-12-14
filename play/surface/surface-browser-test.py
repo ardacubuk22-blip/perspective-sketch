@@ -87,6 +87,20 @@ with sync_playwright() as p:
             assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1].points.length")==len(long['points'])
             page.locator('#undo').click()
             page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
+        if w==393:
+            # An intentional right angle should reach the vertex rather than cut it off.
+            page.mouse.move(w*.38,h*.40);page.mouse.down()
+            page.mouse.move(w*.60,h*.40,steps=1)
+            page.mouse.move(w*.60,h*.54,steps=1)
+            page.mouse.up()
+            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
+            corner=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1]")
+            xs=[v[0] for v in corner['points']];ys=[v[1] for v in corner['points']]
+            assert any(abs(v[0]-max(xs))<.0001 and abs(v[1]-max(ys))<.0001 for v in corner['points'])
+            assert not corner['breaks']
+            page.screenshot(path='/tmp/surface-ink-corner-393.png')
+            page.locator('#undo').click()
+            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         assert all(abs(p[2])<1e-5 for p in first['points'])
         before=page.locator('#stage').get_attribute('data-view')
         page.locator('#near').click()

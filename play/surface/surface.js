@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {profileToLathe,validArt} from './surface-geometry.mjs';
-import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity} from './pen-motion.mjs';
+import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity,sharpTurn} from './pen-motion.mjs';
 import {INK_VERTICES as inkVertices,writeInkPatch,accumulateRange} from './ink-geometry.mjs';
 const pendingInk=new Set();
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
@@ -98,7 +98,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(panel){open('');return}
  if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);if(touches.size===2){finishStroke(true);drag=null;gesture=touchFrame();return}if(touches.size>2||gesture)return}
  if(drag)return;if(e.pointerType==='pen')penId=e.pointerId;
- canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,p:penPressure(e)};if(mode==='draw'){if(erase)eraseAt(e.clientX,e.clientY);else startStroke(e)}
+ canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,p:penPressure(e),previous:null};if(mode==='draw'){if(erase)eraseAt(e.clientX,e.clientY);else startStroke(e)}
 });
 canvas.addEventListener('pointermove',e=>{
  if(touches.has(e.pointerId)){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(gesture){const next=touchFrame();if(next){if(mode==='pan'){pan(next.x-gesture.x,next.y-gesture.y)}else{yaw-=(next.x-gesture.x)*.007;pitch=clamp(pitch+(next.y-gesture.y)*.007,-1.55,1.55);}if(gesture.d>8)zoom=clamp(zoom*next.d/gesture.d,ZMIN,ZMAX);gesture=next;cameraUpdate()}return}}
@@ -107,8 +107,13 @@ canvas.addEventListener('pointermove',e=>{
   const dx=item.clientX-drag.x,dy=item.clientY-drag.y;
   if(mode==='orbit'){yaw-=dx*.007;pitch=clamp(pitch+dy*.007,-1.55,1.55);cameraUpdate()}
   else if(mode==='pan'){pan(dx,dy)}
-  else if(active){for(const pt of samplesBetween(drag,{x:item.clientX,y:item.clientY,p:penPressure(item)}))sample(pt.x,pt.y,item,false,pt.p)}
-  drag.x=item.clientX;drag.y=item.clientY;drag.p=penPressure(item)
+  else if(active){
+   const next={x:item.clientX,y:item.clientY,p:penPressure(item)};
+   // Close the incoming segment at an intentional corner before continuing.
+   if(active.continuous&&smoothness>0&&sharpTurn(drag.previous,drag,next)&&filtered&&!missedSurface)sample(drag.x,drag.y,item,true,drag.p);
+   for(const pt of samplesBetween(drag,next))sample(pt.x,pt.y,item,false,pt.p)
+  }
+  if(Math.hypot(dx,dy)>0)drag.previous={x:drag.x,y:drag.y};drag.x=item.clientX;drag.y=item.clientY;drag.p=penPressure(item)
  }
 });
 function endPointer(e,cancel){touches.delete(e.pointerId);if(penId===e.pointerId)penId=null;if(gesture){if(!touches.size)gesture=null;return}if(drag?.id!==e.pointerId)return;if(!cancel&&active&&filtered){const end={x:e.clientX,y:e.clientY,p:e.pointerType==='pen'&&e.pressure===0?drag.p:penPressure(e)};for(const pt of samplesBetween(drag,end))sample(pt.x,pt.y,e,false,pt.p);sample(end.x,end.y,e,true,end.p)}finishStroke(cancel);drag=null}

@@ -13,3 +13,11 @@ export function smoothPoint(previous,next,strength,force=false){
 
 export const MAX_INK_POINTS=3600;
 export function nextInkCapacity(current,required){return Math.min(MAX_INK_POINTS,Math.max(required,Math.max(128,current)*2))}
+
+// Detect a deliberate corner between substantial raw input segments.
+// Short oscillations are left to the normal jitter filter.
+export function sharpTurn(a,b,c){
+ if(!a||!b||!c)return false;
+ const x=b.x-a.x,y=b.y-a.y,u=c.x-b.x,v=c.y-b.y,L=Math.hypot(x,y),R=Math.hypot(u,v);
+ return L>=4&&R>=4&&(x*u+y*v)/(L*R)<.48;
+}
