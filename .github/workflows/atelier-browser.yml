@@ -1,0 +1,31 @@
+name: Atelier browser verification
+on:
+  push:
+    branches: [main]
+    paths: ['play/level-2/**', '.github/workflows/atelier-browser.yml']
+permissions:
+  contents: read
+jobs:
+  atelier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node play/level-2/lesson-geometry.test.mjs
+      - run: python -m pip install playwright
+      - name: Browser interaction checks
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/atelier-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/play/level-2/ >/dev/null && break; sleep 1; done
+          python play/level-2/atelier-browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atelier-browser-preview
+          path: /tmp/atelier-*.png
+          if-no-files-found: warn
