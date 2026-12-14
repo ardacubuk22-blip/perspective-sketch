@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Level 3 · Skyward — Perspective Sketch</title><meta name="theme-color" content="#283b56"><style>
+:root{--ink:#1c2333;--paper:#f4efe3;--accent:#ff8a4c;--gold:#ffc65c;--card:rgba(20,24,44,.72)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d2340;font-family:'Instrument Sans',system-ui,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#paper{transition:opacity .9s ease}
+#ink{pointer-events:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 0;display:flex;align-items:center;gap:10px}
+.chip{pointer-events:auto;display:flex;align-items:center;gap:8px;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:8px 14px;font:600 13px 'Instrument Sans';letter-spacing:.02em;color:#fff;text-decoration:none}
+.chip b{font-family:'Bricolage Grotesque';font-weight:800}
+.spacer{flex:1}
+.iconbtn{pointer-events:auto;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid rgba(255,255,255,.12);color:#fff;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.iconbtn svg{width:18px;height:18px}
+.steps{display:flex;gap:6px;justify-content:center;position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 66px)}
+.steps i{width:22px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);transition:background .4s,width .4s}
+.steps i.on{background:var(--gold);width:34px}.steps i.done{background:rgba(255,198,92,.6)}
+.paperui .steps i{background:rgba(28,35,51,.18)}.paperui .steps i.on{background:var(--accent)}.paperui .steps i.done{background:rgba(255,138,76,.5)}
+.prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 22px);width:min(92vw,460px);background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:16px 18px;display:flex;gap:14px;align-items:center;box-shadow:0 18px 40px rgba(0,0,0,.25);transition:opacity .35s,transform .35s}
+.prompt.hide{opacity:0;transform:translate(-50%,16px)}
+.paperui .prompt{background:rgba(255,253,247,.92);color:var(--ink);border-color:rgba(28,35,51,.1);box-shadow:0 14px 34px rgba(60,45,20,.16)}
+.prompt .num{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font:800 17px 'Bricolage Grotesque';background:linear-gradient(135deg,var(--gold),var(--accent));color:#2a1a0c}
+.prompt .txt{flex:1;min-width:0}
+.prompt .t1{font:700 16px/1.25 'Bricolage Grotesque';margin:0 0 3px}
+.prompt .t2{font:400 13.5px/1.4 'Instrument Sans';opacity:.78;margin:0}
+.btn{pointer-events:auto;flex:none;border:0;border-radius:14px;padding:12px 18px;font:700 15px 'Bricolage Grotesque';cursor:pointer;background:linear-gradient(135deg,var(--gold),var(--accent));color:#2a1a0c;box-shadow:0 8px 20px rgba(255,138,76,.35)}
+.btn:disabled{opacity:.35;box-shadow:none}
+.btn.ghost{background:rgba(255,255,255,.12);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.2)}
+.toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%) scale(.9);opacity:0;background:rgba(255,253,247,.96);color:var(--ink);border-radius:999px;padding:9px 16px;font:700 14px 'Bricolage Grotesque';transition:all .3s;box-shadow:0 10px 24px rgba(0,0,0,.18);white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+/* title + result */
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 30%,rgba(29,35,64,.15),rgba(15,18,36,.78));transition:opacity .6s;z-index:5}
+.overlay.hide{opacity:0;pointer-events:none}
+.panel{width:min(92vw,420px);text-align:center}
+.kicker{font:600 12px 'Instrument Sans';letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+h1{font:800 clamp(34px,9vw,52px)/1.02 'Bricolage Grotesque';margin:0 0 12px;letter-spacing:-.02em;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+.lead{font:400 16px/1.5 'Instrument Sans';opacity:.88;margin:0 auto 26px;max-width:340px}
+.big{font-size:18px;padding:16px 34px;border-radius:18px}
+.meta{margin-top:18px;font:500 12.5px 'Instrument Sans';opacity:.6}
+.stars{display:flex;justify-content:center;gap:10px;margin:6px 0 16px}
+.stars svg{width:54px;height:54px;transform:scale(0);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.stars svg.in{transform:scale(1)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 22px}
+.stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 6px}
+.stat b{display:block;font:800 20px 'Bricolage Grotesque'}.stat span{font:500 11.5px 'Instrument Sans';opacity:.7}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.locked{pointer-events:none;opacity:.55}
+.link{display:inline-block;margin-top:16px;color:#fff;opacity:.7;font:500 13.5px 'Instrument Sans'}
+
+body{background:radial-gradient(ellipse at 100% 46%,#ffe1a8a0 0%,transparent 42%),linear-gradient(170deg,#486d97 0%,#99a8c3 28%,#e2b3b0 48%,#f6cf9d 60%,#c3a68f 100%)}
+#skip-walk{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:4}#skip-walk[hidden]{display:none}.prompt[hidden]{display:none}
+#ink{pointer-events:auto;touch-action:none;outline:none} #ink:focus-visible{outline:2px solid #ffcf75;outline-offset:-4px}
+.prompt{width:min(94vw,500px);flex-wrap:wrap;gap:10px;padding:14px 15px;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.prompt .txt{flex:1 1 190px}.prompt .num{width:36px;height:36px}.prompt .t1{font-size:17px}.prompt .t2{font-size:13px}
+.actions{display:flex;gap:8px;justify-content:flex-end;width:100%}.actions button{min-height:44px;padding:9px 14px}
+.chip,.iconbtn{min-height:44px}.chip{font-family:system-ui,sans-serif}.btn{font-family:system-ui,sans-serif}.top{z-index:1}
+#notice{position:absolute;top:calc(env(safe-area-inset-top) + 96px);left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;text-align:center;background:#162c43e8;color:#fff;border-radius:14px;padding:10px 15px;font:600 13px system-ui;opacity:0;transition:opacity .15s}#notice.show{opacity:1}
+#result .btn{text-decoration:none}#result{background:radial-gradient(ellipse at 50% 24%,#20354a77,#101c2be8)}
+@media(max-height:520px){.prompt{width:min(70vw,460px);bottom:5px;padding:8px}.prompt .t2{font-size:11px}.prompt .num{width:28px;height:28px}.actions button{min-height:38px;padding:7px 12px}.steps{top:52px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.overlay.hide,.overlay.hide *,.prompt.hide,.prompt.hide *{pointer-events:none!important}
+#rating{font:700 36px/1.3 system-ui;color:#ffd17a;letter-spacing:4px}
+#result{align-items:end;padding:16px 16px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(transparent 35%,#101c2b30 55%,#101c2be0 100%)}#result .panel{padding:17px 15px;border-radius:22px;background:#14243bd9;max-width:440px;backdrop-filter:blur(8px)}#result h1{font-size:clamp(25px,7vw,36px)}#result .lead{font-size:14px;margin-bottom:12px}#result .kicker{font-size:10px}
+.revealing #steps,.revealing #notice{visibility:hidden}.actions button[hidden]{display:none}
+
+body{background:radial-gradient(ellipse at 80% 65%,#ffdfb1aa 0%,transparent 50%),linear-gradient(155deg,#334e7a,#879bb9 42%,#f4c6ad 82%,#b48e80)}
+#prompt .t2{max-width:45ch}.prompt{background:#182b40ef}.top{gap:6px}#steps{pointer-events:none}
+#ink{touch-action:none}#result .panel{background:#14243be8}#rating{color:#ffd17a}
+#notice{top:calc(env(safe-area-inset-top) + 80px);pointer-events:none}
+@media(max-height:520px){.prompt{width:min(88vw,540px)}#notice{top:48px}.prompt .t1{font-size:14px}.prompt .t2{font-size:11px}}
+</style></head><body><canvas id="gl" aria-hidden="true"></canvas><canvas id="ink" tabindex="0" aria-label="Find the perspective points, then draw three edges."></canvas>
+<div id="hud"><div class="top"><a class="chip" href="../level-2/">← Level 2</a><div class="spacer"></div><button id="mute" type="button" class="chip" aria-pressed="true">Sound on</button><a class="chip" href="../../" aria-label="Home">⌂</a></div><div id="steps" class="steps" aria-label="Lesson progress"></div><div id="notice" role="status"></div>
+<div class="prompt" id="prompt"><div class="num" id="pnum">1</div><div class="txt" aria-live="polite"><p class="t1" id="pt1">Find the left vanishing point</p><p class="t2" id="pt2">Look up at the tower and follow its horizontal edges.</p></div><div class="actions"><button id="hint" class="btn ghost">Hint</button><button id="assist" class="btn ghost" hidden>Guide me</button></div></div></div>
+<button id="skip-walk" class="btn" hidden>Skip reveal →</button><div id="result" class="overlay hide" inert><div class="panel"><div class="kicker">Three-point perspective · Level 3</div><h1>Your tower, your skyline.</h1><div id="rating" role="img" aria-label="Stars"></div><p class="lead" id="summary"></p><div class="row"><button class="btn" id="again">Play again</button><a class="btn ghost" href="../../studio/">Open Studio</a></div><a class="link" href="../level-2/">← Level 2</a></div></div>
+<noscript><p>JavaScript is required. <a href="../level-2/">Return to Level 2</a></p></noscript><script type="module" src="./game.js?v=skyward-1"></script></body></html>
