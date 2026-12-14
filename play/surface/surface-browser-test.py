@@ -12,6 +12,14 @@ with sync_playwright() as p:
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
         assert len(first['points'])>3
+        before=page.locator('#stage').get_attribute('data-view')
+        page.locator('#near').click()
+        assert page.locator('#view-zoom').inner_text()=='125%'
+        page.locator('#pan-mode').click()
+        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.56,h*.54,steps=8);page.mouse.up()
+        assert page.locator('#stage').get_attribute('data-view').split(',')[3:]!=before.split(',')[3:]
+        page.locator('#fit').click()
+        assert page.locator('#view-zoom').inner_text()=='100%'
         page.locator('#orbit-mode').click()
         page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.68,h*.49,steps=12);page.mouse.up()
         page.locator('#draw-mode').click()
