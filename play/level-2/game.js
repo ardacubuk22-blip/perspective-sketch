@@ -236,7 +236,7 @@ function updateTools(){
 function ui(){
  const s=steps[S.stage];$('phase').textContent=s[0]+' · '+Math.min(S.stage+1,COUNT+1)+' / '+(COUNT+1);$('progress-fill').style.width=(S.stage/COUNT*100)+'%';$('pnum').textContent=String(S.stage+1);
  $('pt1').textContent=s[1];$('pt2').textContent=s[2];$('assist').hidden=isFree();$('hint').hidden=isFree();if(freeMode){$('pt1').textContent='Your sketchbook';$('pt2').textContent='Draw freely, then Resume to continue the lesson.'}$('build-cafe').hidden=S.stage!==COUNT;$('prompt').hidden=false;
- if(!isFree()&&['eraser','fill','marker','soft','watercolor'].includes(tool))tool='pencil';updateTools();draw()
+ if(!isFree()&&['eraser','fill','marker','soft','watercolor','pastel','foliage'].includes(tool))tool='pencil';updateTools();draw()
 }
 function clone(v){return JSON.parse(JSON.stringify(v))}
 function advance(grade,stroke=null,dim=null,assisted=false){
@@ -262,7 +262,7 @@ function commit(points){
  advance(r.grade,{stage:s,data:encode(basePts,t),tool:style,color,opacity,smoothing,weight:s<5?1.6:weight},dim,tool==='ruler'&&t.type!=='loop')
 }
 const pos=e=>({x:e.clientX,y:e.clientY,pressure:e.pointerType==='pen'&&e.pressure>0?e.pressure:.5});
-canvas.addEventListener('pointerdown',e=>{if(!ready||done||drag||e.button!==0||reference)return;if(panel){openPanel('');return}Sound.init();const p=pos(e);if(isFree()&&panMode){panDrag={id:e.pointerId,x:p.x,y:p.y,view:{...view}};canvas.setPointerCapture(e.pointerId);return}if(isFree()&&!layerSettings[activeLayer].visible){tell('Show your active layer first.');return}if(isFree()&&tool==='fill'){fillFace(p);return}if(S.stage===1||S.stage===2){select(p);return}
+canvas.addEventListener('pointerdown',e=>{if(!ready||done||drag||panDrag||e.button!==0||reference)return;if(panel){openPanel('');return}Sound.init();const p=pos(e);if(isFree()&&panMode){panDrag={id:e.pointerId,x:p.x,y:p.y,view:{...view}};canvas.setPointerCapture(e.pointerId);return}if(isFree()&&!layerSettings[activeLayer].visible){tell('Show your active layer first.');return}if(isFree()&&tool==='fill'){fillFace(p);return}if(S.stage===1||S.stage===2){select(p);return}
  drag={id:e.pointerId,pts:[p]};canvas.setPointerCapture(e.pointerId);draw()});
 canvas.addEventListener('pointermove',e=>{if(panDrag?.id===e.pointerId){view.x=panDrag.view.x+e.clientX-panDrag.x;view.y=panDrag.view.y+e.clientY-panDrag.y;draw();return}if(drag?.id!==e.pointerId)return;const p=pos(e),a=drag.pts;if(a.length<600&&(distance(a.at(-1),p)>=1.5||Math.abs(p.pressure-a.at(-1).pressure)>.06))a.push(p);draw()});
 canvas.addEventListener('pointerup',e=>{if(panDrag?.id===e.pointerId){panDrag=null;return}if(drag?.id!==e.pointerId)return;const points=drag.pts;points.push(pos(e));drag=null;commit(points)});
@@ -273,8 +273,8 @@ $('assist').onclick=()=>{if(!ready||done||isFree())return;Sound.init();const s=S
 function openPanel(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel));if(panel==='brush')previewBrush();if(panel==='color')colorUI();if(panel==='layers')renderLayers()}
 for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>openPanel(b.dataset.open);
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>openPanel('');
-for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>{if(!ready||done)return;const p=presets.find(x=>x[0]===b.dataset.tool);if(!p)return;if(['marker','soft','watercolor','eraser','fill'].includes(p[0])&&!isFree()){tell('Open Free sketch to paint without grading.');return}if(p[0]==='fill'&&S.stage<12){tell('Complete the building outline before filling.');return}tool=p[0];weight=p[2];opacity=p[3]/100;updateTools();draw();openPanel('')};
-$('free-mode').onclick=()=>{if(!ready||done||S.stage<5||S.stage===COUNT)return;freeMode=!freeMode;view={scale:1,x:0,y:0};panMode=false;reference=false;showHint=false;drag=null;dirty=true;openPanel('');if(!freeMode&&['marker','soft','watercolor','eraser','fill'].includes(tool)){tool='pencil';weight=3;opacity=1}ui();tell(freeMode?'Free sketch — draw without grading.':'Back to your lesson.')};
+for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>{if(!ready||done)return;const p=presets.find(x=>x[0]===b.dataset.tool);if(!p)return;if(['marker','soft','watercolor','pastel','foliage','eraser','fill'].includes(p[0])&&!isFree()){tell('Open Free sketch to paint without grading.');return}if(p[0]==='fill'&&S.stage<12){tell('Complete the building outline before filling.');return}tool=p[0];weight=p[2];opacity=p[3]/100;updateTools();draw();openPanel('')};
+$('free-mode').onclick=()=>{if(!ready||done||S.stage<5||S.stage===COUNT)return;freeMode=!freeMode;view={scale:1,x:0,y:0};panMode=false;reference=false;showHint=false;drag=null;dirty=true;openPanel('');if(!freeMode&&['marker','soft','watercolor','pastel','foliage','eraser','fill'].includes(tool)){tool='pencil';weight=3;opacity=1}ui();tell(freeMode?'Free sketch — draw without grading.':'Back to your lesson.')};
 $('size-range').oninput=e=>{weight=+e.target.value;updateTools()};$('opacity-range').oninput=e=>{opacity=+e.target.value/100;updateTools()};$('smooth-range').oninput=e=>{smoothing=+e.target.value/100;previewBrush()};
 $('grid-toggle').onchange=e=>{gridOn=e.target.checked;draw()};$('snap-toggle').onchange=e=>{snap=e.target.checked};
 function renderLayers(){
@@ -296,12 +296,12 @@ function wheelPick(e){const b=$('wheel').getBoundingClientRect(),x=(e.clientX-b.
 $('wheel').addEventListener('pointerdown',e=>{$('wheel').setPointerCapture(e.pointerId);wheelPick(e)});$('wheel').addEventListener('pointermove',e=>{if($('wheel').hasPointerCapture(e.pointerId))wheelPick(e)});$('wheel').addEventListener('pointerup',()=>colorUI(true));
 $('value-range').oninput=e=>{hsv.v=+e.target.value/100;colorUI()};$('value-range').onchange=()=>colorUI(true);
 for(const id of ['hex-color','native-color'])$(id).onchange=e=>{const h=hexHsv(e.target.value);if(h){hsv=h;colorUI(true)}else e.target.value=color};
-$('export-sketch').onclick=()=>{if(!ready||S.stage<5||reference)return;const a=document.createElement('a');a.download='corner-atelier-sketch.png';a.href=canvas.toDataURL('image/png');a.click()};
+$('export-sketch').onclick=()=>{if(!ready||S.stage<5||reference)return;const v=view,oldGuides=guides,oldHint=showHint,oldFree=freeMode;view={scale:1,x:0,y:0};guides=false;showHint=false;freeMode=true;draw();const a=document.createElement('a');a.download='corner-atelier-sketch.png';a.href=canvas.toDataURL('image/png');view=v;guides=oldGuides;showHint=oldHint;freeMode=oldFree;draw();a.click()};
 swatches();colorUI();
 $('guides').onclick=()=>{guides=!guides;showHint=false;updateTools();draw()};
 $('reference').onclick=()=>{reference=!reference;drag=null;updateTools();draw();tell(reference?'Reference view. Tap Reference again to draw.':'Back to your sketch.')};
-$('undo').onclick=()=>{if(!ready||done)return;if(isFree()){if(freeUndo.length){freeRedo.push(free.slice());free=freeUndo.pop();dirty=true;storeDraft()}}else if(undo.length){redo.push(clone(S));S=undo.pop();reference=false;drag=null;cursor=null;showHint=false}ui();storeDraft()};
-$('redo').onclick=()=>{if(!ready||done)return;if(isFree()){if(freeRedo.length){freeUndo.push(free.slice());free=freeRedo.pop();dirty=true;storeDraft()}}else if(redo.length){undo.push(clone(S));S=redo.pop();reference=false;drag=null;showHint=false}ui();storeDraft()};
+$('undo').onclick=()=>{if(!ready||done)return;if(isFree()){if(freeUndo.length){freeRedo.push(free.slice());free=freeUndo.pop();dirty=true;storeDraft()}}else if(undo.length){redo.push(clone(S));S=undo.pop();dirty=true;reference=false;drag=null;cursor=null;showHint=false}ui();storeDraft()};
+$('redo').onclick=()=>{if(!ready||done)return;if(isFree()){if(freeRedo.length){freeUndo.push(free.slice());free=freeRedo.pop();dirty=true;storeDraft()}}else if(redo.length){undo.push(clone(S));S=redo.pop();dirty=true;reference=false;drag=null;showHint=false}ui();storeDraft()};
 $('mute').onclick=()=>{const m=Sound.toggle();$('mute').textContent=m?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(!m))};
 function applyBuilding(){hero.scale.set(S.widths[0]/8,1,S.widths[1]/8);hero.updateMatrixWorld(true)}
 function revealResult(){ $('skip-walk').hidden=true;document.body.classList.remove('revealing');$('result').classList.remove('hide');$('result').inert=false; }
