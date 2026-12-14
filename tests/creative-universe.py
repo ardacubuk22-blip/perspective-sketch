@@ -41,6 +41,9 @@ async def main():
        await page.wait_for_url('**/world/')
        await page.locator('#world-missions').wait_for()
        await page.goto(BASE)
+       await page.locator('[data-route=spatial-preview]').click()
+       await page.wait_for_url('**/play/surface/?v=15-spatial')
+       await page.goto(BASE)
        await page.locator('.cu-portal[data-route=studio]').click()
        await page.wait_for_url('**/create/')
        assert await page.locator('.studio').count()==3
