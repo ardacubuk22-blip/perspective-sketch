@@ -136,8 +136,10 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  .bar.top .title{display:none}
  .bar.top>button,.bar.top>a.home,.bar.bottom>button{padding-inline:0;flex:0 0 44px;min-width:44px;max-width:44px}
  .bar.top #open-project-shortcut,.bar.top [data-sheet=file],.bar.top #city-back-shortcut,.bar.top #city-send-shortcut{flex:0 0 auto;max-width:none;padding-inline:6px}
- .bar.top [data-sheet=file] .file-label{display:none}
+ html:not(.city-context) .bar.top [data-sheet=file] .file-label{display:inline}
+ .city-context .bar.top [data-sheet=file] .file-label{display:none}
  .bar.top [data-sheet=file] svg{display:block}
+ @media(max-width:355px){html:not(.city-context) .bar.top [data-sheet=file] svg{display:none}}
  .bar.bottom .sep{display:none}
  /* Gallery is a dedicated focus surface, not restricted by the wrapped drawing bars. */
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
