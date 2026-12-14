@@ -1,0 +1,77 @@
+name: Artist Avenue 3D browser verification
+on:
+  push:
+    branches: [main]
+    paths: ['artist-avenue/**', '.github/workflows/artist-avenue.yml', 'lib/three-r128.min.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('artist-avenue/index.html').read_text()
+          scripts=re.findall(r'<script>(.*?)</script>',html,re.S)
+          assert len(scripts)==1
+          Path('/tmp/avenue.js').write_text(scripts[0])
+          PY
+          node --check /tmp/avenue.js
+      - name: Install browser tooling
+        run: python -m pip install playwright
+      - name: Serve local site
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/avenue-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/artist-avenue/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Test WebGL rendering and continuous controls
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          with sync_playwright() as p:
+              browser=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+              for width,height in [(393,851),(1280,800)]:
+                  page=browser.new_page(viewport={'width':width,'height':height},has_touch=width<500)
+                  errors=[]
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.goto('http://127.0.0.1:8765/artist-avenue/')
+                  stage=page.locator('#stage')
+                  page.wait_for_function("document.querySelector('#stage').dataset.ready==='true'",timeout=60000)
+                  assert page.locator('#error').is_hidden()
+                  assert int(stage.get_attribute('data-draw-calls'))>10
+                  assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
+                  page.screenshot(path=f'/tmp/avenue-eye-{width}.png')
+                  before=float(stage.get_attribute('data-camera-z'))
+                  page.keyboard.down('w');page.wait_for_timeout(900);page.keyboard.up('w')
+                  assert float(stage.get_attribute('data-camera-z'))<before-.15
+                  page.locator('#low').click()
+                  page.wait_for_function("document.querySelector('#stage').dataset.view==='low'")
+                  page.screenshot(path=f'/tmp/avenue-low-{width}.png')
+                  page.locator('#aerial').click()
+                  page.wait_for_function("document.querySelector('#stage').dataset.view==='aerial'")
+                  assert page.locator('.pad').is_hidden()
+                  page.screenshot(path=f'/tmp/avenue-city-{width}.png')
+                  page.locator('#eye').click()
+                  page.wait_for_function("document.querySelector('#stage').dataset.view==='eye'")
+                  assert page.locator('.pad').is_visible()
+                  assert not errors,errors
+                  print('Rendered, walked, changed camera:',width,height,flush=True)
+                  page.close()
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artist-avenue-real-browser
+          path: /tmp/avenue-*.png
+          if-no-files-found: warn
