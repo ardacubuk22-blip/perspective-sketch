@@ -1,0 +1,11 @@
+export function profileToLathe(points){
+ if(!Array.isArray(points)||points.length<4||points.length>1500)return null;
+ const p=points.filter(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)).map(v=>({x:Math.max(0,v.x),y:v.y}));if(p.length<4)return null;
+ const maxR=Math.max(...p.map(v=>v.x)),lo=Math.min(...p.map(v=>v.y)),hi=Math.max(...p.map(v=>v.y)),span=hi-lo;if(maxR<.03||span<.05)return null;
+ const scale=2.4/Math.max(maxR*2,span),closed=Math.hypot(p[0].x-p.at(-1).x,p[0].y-p.at(-1).y)<Math.max(.025,span*.08);
+ let out=p.map(v=>({x:v.x*scale,y:((lo+hi)/2-v.y)*scale}));if(closed)out[out.length-1]={...out[0]};else{if(out[0].y>out.at(-1).y)out.reverse();out.unshift({x:0,y:out[0].y});out.push({x:0,y:out.at(-1).y})}
+ return out
+}
+export function validArt(d){
+ return !!d&&['sphere','box','cone','torus','cylinder','plane','custom'].includes(d.shape)&&Array.isArray(d.strokes)&&d.strokes.length<=220&&d.strokes.every(s=>['ink','graphite','wash','leaf'].includes(s.brush)&&/^#[0-9a-f]{6}$/i.test(s.color)&&Number.isFinite(s.size)&&s.size>=1&&s.size<=100&&Number.isFinite(s.opacity)&&s.opacity>=.1&&s.opacity<=1&&Array.isArray(s.points)&&s.points.length<=900&&s.points.every(p=>Array.isArray(p)&&p.length===7&&p.every(Number.isFinite)&&p.slice(0,3).every(v=>Math.abs(v)<=3)&&Math.abs(Math.hypot(...p.slice(3,6))-1)<.05&&p[6]>=0&&p[6]<=1))&&(d.shape!=='custom'||Array.isArray(d.profile)&&d.profile.length>=4&&d.profile.length<=1502&&d.profile.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1.21&&Math.abs(p.y)<=1.21))
+}
