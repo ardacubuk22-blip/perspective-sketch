@@ -1,15 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
-const $=id=>document.getElementById(id), canvas=$('ink'), g=canvas.getContext('2d');
-const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const S={stage:0,hints:0,assisted:0,errors:0,showHint:false,drag:null,done:false,cursor:null};
-let W=1,H=1,DPR=1,F=1,CY=1,CX=1,corner,left,right,renderer,scene,camera,noticeTimer;
-const eye=2.5, roof=10.2, angle=41*Math.PI/180;
-let walkToken=0, hero, viewDistance=1, widths=[8,8], raw=[null,null], grades=[], discoveries=[];
-const copy=p=>({x:p.x,y:p.y});
-function tell(t){$('notice').textContent=t;$('notice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').classList.remove('show'),2100)}
-function failure(){ $('pt1').textContent='3D is unavailable on this device';$('pt2').textContent='Try another browser or return to Level 1.';$('hint').hidden=true;$('assist').hidden=true; }
-// Corner Atelier: procedural materials, batched architecture and a continuous street.
+import {judgeLine,judgeHorizon,judgeLoop,dimensionFromT,endpointT} from './lesson-geometry.mjs';
+const $=id=>document.getElementById(id),canvas=$('ink'),g=canvas.getContext('2d');
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const eye=2.5,roof=10.2,angle=41*Math.PI/180,COUNT=14;
+let W,H,DPR,F,CY,CX,corner,left,right,renderer,scene,camera,hero,viewDistance,noticeTimer,walkToken=0,ready=false;
+let S,undo=[],redo=[],drag=null,cursor=null,tool='pencil',weight=2,guides=true,reference=false,showHint=false,done=false,free=[],freeUndo=[],freeRedo=[];
+const initial=()=>({stage:0,widths:[8,8],grades:[],assisted:0,hints:0,errors:0,strokes:[]});
+S=initial();
+function tell(t){$('notice').textContent=t;$('notice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').classList.remove('show'),2400)}
+function failure(){ready=false;walkToken++;$('pt1').textContent='3D unavailable';$('pt2').textContent='Try another browser with WebGL or return to Level 1.';$('hint').disabled=true;$('assist').disabled=true;$('skip-walk').hidden=true;}
 const Sound=(()=>{
  let ac,master,muted=false;
  function init(){if(muted)return;try{if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ac=new AC();master=ac.createGain();master.gain.value=.20;master.connect(ac.destination);const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=b;src.loop=true;filter.type='lowpass';filter.frequency.value=280;gain.gain.value=.06;src.connect(filter).connect(gain).connect(master);src.start()}if(ac.state==='suspended')ac.resume().catch(()=>{})}catch(e){}}
@@ -109,92 +108,163 @@ function build(){
  const dummy=new THREE.Object3D();
  for(const a of batches.values()){const mesh=new THREE.InstancedMesh(a.geo,a.material,a.items.length);a.items.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.scale.set(p[3],p[4],p[5]);dummy.rotation.set(p[6],p[7],p[8]);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=a.cast;mesh.receiveShadow=true;mesh.computeBoundingSphere();(a.heroPart?hero:scene).add(mesh)}
 }
+
+const steps=[
+ ['Discover','Find the horizon','Draw a long horizontal line at eye level. Follow the distant streets.'],
+ ['Discover','Find VP 1','Tap where the left roof edges would meet your horizon.'],
+ ['Discover','Find VP 2','Find the right vanishing point on that same horizon.'],
+ ['Construction','Left construction line','Draw from the marked roof corner toward VP 1.'],
+ ['Construction','Right construction line','Draw from the same corner toward VP 2.'],
+ ['Form','Draw the corner','On paper, draw the front vertical edge from roof to ground.'],
+ ['Form','Draw the left roof edge','Draw toward VP 1. Stop near the ring to set the width.'],
+ ['Form','Draw the right roof edge','Draw toward VP 2. Stop near the ring to set the depth.'],
+ ['Form','Draw the left vertical','Connect the left roof corner to the ground.'],
+ ['Form','Draw the right vertical','Connect the right roof corner to the ground.'],
+ ['Form','Close the left wall','Draw the ground edge toward the front corner.'],
+ ['Form','Close the right wall','Complete the other ground edge.'],
+ ['Details','Draw a left window','Trace all four sides of the window in one stroke. The view is enlarged.'],
+ ['Details','Draw a right window','Trace the four sides. Notice how both horizontal edges converge.'],
+ ['Finish','Make it yours','Add your own details in pencil or pen, then select Build my café.']
+];
 function project(x,y,z){const v=new THREE.Vector3(x,y,z).project(camera);return{x:(v.x+1)*W/2,y:(1-v.y)*H/2}}
 function layout(){
- W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1, W<768?1.6:2);canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
- CX=W/2;CY=H*.53;F=Math.min(.35*W,.72*H);
- const d=Math.max(4.6,F*(roof-eye)/(.30*H));viewDistance=d;
- camera.position.set(d*Math.sin(angle),eye,d*Math.cos(angle));camera.lookAt(0,eye,0);camera.aspect=W/H;camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(H/(2*F)));camera.updateProjectionMatrix();
- const e=camera.projectionMatrix.elements;e[9]=2*CY/H-1;camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();camera.updateMatrixWorld(true);
+ W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,W<768?1.6:2);canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
+ const top=H<520?62:100,bottom=Math.max(top+88,$('lesson-controls').getBoundingClientRect().top-12),usable=bottom-top;
+ CX=W/2;F=Math.min(.35*W,.72*H);viewDistance=Math.max(4.6,F*roof/(.82*usable));
+ CY=top+.09*usable+F*(roof-eye)/viewDistance;
+ camera.position.set(viewDistance*Math.sin(angle),eye,viewDistance*Math.cos(angle));camera.lookAt(0,eye,0);camera.aspect=W/H;camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(H/(2*F)));camera.updateProjectionMatrix();
+ camera.projectionMatrix.elements[9]=2*CY/H-1;camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();camera.updateMatrixWorld(true);
  left={x:CX-F/Math.tan(angle),y:CY};right={x:CX+F*Math.tan(angle),y:CY};corner=project(0,roof,0);
- renderer.setPixelRatio(DPR);renderer.setSize(W,H,false);renderer.render(scene,camera);S.drag=null;S.cursor=null;draw();
+ renderer.setPixelRatio(DPR);renderer.setSize(W,H,false);renderer.render(scene,camera);drag=null;cursor=null;draw();
+}
+const vp=i=>i===0?left:right, axis=i=>i===0?Math.sin(angle):Math.cos(angle);
+function roofPoint(i,w=S.widths[i]){const t=endpointT(w,axis(i),viewDistance),v=vp(i);return{x:corner.x+(v.x-corner.x)*t,y:corner.y+(v.y-corner.y)*t}}
+function basePoint(i){return project(i===0?-S.widths[0]:0,0,i===1?-S.widths[1]:0)}
+function foot(){return project(0,0,0)}
+function windowPoly(i){const w=S.widths[i],u=-w*.47,v=-w*.69,y1=4.95,y0=3.55;const p=(x,y)=>i===0?project(x,y,.13):project(.13,y,x);return[p(u,y1),p(v,y1),p(v,y0),p(u,y0)]}
+function zoom(){
+ if(S.stage!==12&&S.stage!==13||reference)return{scale:1,x:0,y:0};
+ const poly=windowPoly(S.stage-12),xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
+ const top=H<520?65:105,bottom=$('lesson-controls').getBoundingClientRect().top-12,area=Math.max(80,bottom-top);
+ const scale=clamp(Math.min(W*.56/Math.max(w,1),area*.58/Math.max(h,1)),1,9);
+ return{scale,x:W/2-(Math.max(...xs)+Math.min(...xs))/2*scale,y:top+area*.5-(Math.max(...ys)+Math.min(...ys))/2*scale}
+}
+function map(p,z=zoom()){return{x:p.x*z.scale+z.x,y:p.y*z.scale+z.y}}
+function unmap(p,z=zoom()){return{x:(p.x-z.x)/z.scale,y:(p.y-z.y)/z.scale}}
+function task(stage=S.stage){
+ if(stage===3||stage===4)return{a:corner,b:vp(stage-3),type:'guide'};
+ if(stage===5)return{a:corner,b:foot(),type:'edge'};
+ if(stage===6||stage===7){const i=stage-6;return{a:corner,b:roofPoint(i,8),v:vp(i),i,type:'width'}}
+ if(stage===8||stage===9){const i=stage-8;return{a:roofPoint(i),b:basePoint(i),type:'edge'}}
+ if(stage===10||stage===11){const i=stage-10;return{a:basePoint(i),b:foot(),type:'edge'}}
+ if(stage===12||stage===13)return{poly:windowPoly(stage-12),type:'loop'};
+ return null
 }
 function line(a,b,color,w=2,dash=[]){g.save();g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.setLineDash(dash);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore()}
-function dot(p,color,label){g.save();g.shadowColor='#102236';g.shadowBlur=6;g.strokeStyle=color;g.lineWidth=2.5;g.beginPath();g.arc(p.x,p.y,10,0,2*Math.PI);g.stroke();g.fillStyle=color;g.beginPath();g.arc(p.x,p.y,3,0,2*Math.PI);g.fill();if(label){g.font='bold 12px system-ui';g.textAlign='center';g.fillText(label,p.x,p.y-17)}g.restore()}
-function current(){return S.stage===0||S.stage===2?left:right}
-function axis(i){return i===0?Math.sin(angle):Math.cos(angle)}
-function roofPoint(i,width=8){const v=i===0?left:right,t=width*axis(i)/(viewDistance+width*axis(i));return{x:corner.x+(v.x-corner.x)*t,y:corner.y+(v.y-corner.y)*t}}
-function normalized(p){return{x:(p.x-corner.x)/W,y:(p.y-corner.y)/H}}
-function denorm(p){return{x:corner.x+p.x*W,y:corner.y+p.y*H}}
-function drawPaper(){g.fillStyle='#f3ead6';g.fillRect(0,0,W,H);g.strokeStyle='#a88e6a25';g.lineWidth=1;for(let x=0;x<W;x+=24){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
+function dot(p,color,label,r=8){g.save();g.strokeStyle=color;g.fillStyle=color;g.lineWidth=2;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.stroke();g.beginPath();g.arc(p.x,p.y,2.5,0,Math.PI*2);g.fill();if(label){g.font='600 12px system-ui';g.textAlign='center';g.fillText(label,p.x,p.y-14)}g.restore()}
+function path(pts,c,w=2){if(!pts||pts.length<2)return;g.save();g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.restore()}
+function closed(poly){return [...poly,poly[0]]}
+function inkColor(paper,kind){return kind==='construction'?(paper?'#a08c71':'#ffe3b0'):kind==='pen'?'#263442':'#4b4944'}
+function encode(points,t){
+ if(t?.type==='loop'){const p=t.poly[0],q=t.poly[2];return{kind:'loop',pts:points.map(v=>({x:(v.x-p.x)/(q.x-p.x||1),y:(v.y-p.y)/(q.y-p.y||1)}))}}
+ if(t?.a&&t?.b){const a=t.a,b=t.type==='width'?t.v:t.b,dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy||1;return{kind:'line',pts:points.map(p=>({t:((p.x-a.x)*dx+(p.y-a.y)*dy)/l2,n:((p.x-a.x)*-dy+(p.y-a.y)*dx)/l2}))}}
+ return{kind:'screen',pts:points.map(p=>({x:p.x/W,y:p.y/H}))}
+}
+function decode(s,t){
+ if(s.kind==='loop'){const p=t.poly[0],q=t.poly[2];return s.pts.map(v=>({x:p.x+v.x*(q.x-p.x),y:p.y+v.y*(q.y-p.y)}))}
+ if(s.kind==='line'){const a=t.a,b=t.type==='width'?t.v:t.b,dx=b.x-a.x,dy=b.y-a.y;return s.pts.map(v=>({x:a.x+v.t*dx-v.n*dy,y:a.y+v.t*dy+v.n*dx}))}
+ return s.pts.map(p=>({x:p.x*W,y:p.y*H}))
+}
+function paperBg(){g.fillStyle='#f4eddd';g.fillRect(0,0,W,H);for(let x=0;x<W;x+=24)line({x,y:0},{x,y:H},'#a88e6a18',1);for(let y=0;y<H;y+=24)line({x:0,y},{x:W,y},'#a88e6a18',1)}
 function draw(){
- if(!g||!corner)return;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
- const paper=S.stage>=2&&!S.done;if(paper)drawPaper();line({x:0,y:CY},{x:W,y:CY},paper?'#777969':'#fff8e5',1.8,[7,7]);
- if(S.stage>=1)dot(left,paper?'#a45b25':'#ffd17a','VP 1');if(S.stage>=2)dot(right,paper?'#247683':'#91e9ef','VP 2');
- if(paper){
- const foot=project(0,0,0);line(corner,foot,'#4b4b49',3);dot(corner,'#3e433d','Corner');
- for(let i=0;i<2;i++){const p=roofPoint(i),v=i===0?left:right,c=i===0?'#a45b25':'#247683';line(corner,v,c+'75',1.4,[5,6]);
- if(raw[i]){const pts=raw[i].map(denorm);for(let j=1;j<pts.length;j++)line(pts[j-1],pts[j],'#403d39',2.8);const end=roofPoint(i,widths[i]),bottom=project(i===0?-widths[i]:0,0,i===1?-widths[i]:0);line(end,bottom,'#77746b',1.5,[4,4]);line(bottom,foot,'#77746b',1.5,[4,4])}
- else if(S.stage===i+2){g.save();g.strokeStyle=c;g.setLineDash([4,4]);g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.stroke();g.restore()}
- }} 
- if(S.showHint&&S.stage<4){line(corner,current(),S.stage%2?'#91e9ef':'#ffd17a',2.4,[6,6]);dot(current(),S.stage%2?'#91e9ef':'#ffd17a',S.stage%2?'VP 2':'VP 1')}
- if(S.cursor&&S.stage<2)dot(S.cursor,'#ffffff','');
- if(S.drag?.pts.length){g.save();g.strokeStyle='#403d39';g.lineWidth=3.5;g.lineCap='round';g.lineJoin='round';g.beginPath();S.drag.pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.restore()}
+ if(!corner)return;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);if(done)return;
+ const stage=S.stage,paper=stage>=5&&!reference,z=zoom(),P=p=>map(p,z),c=paper?['#a25f2d','#267a85']:['#ffd17a','#a1edf2'];
+ if(paper)paperBg();
+ if(stage>0||showHint){line(P({x:-W,y:CY}),P({x:W*2,y:CY}),paper?'#888779':'#fff1db',1.6,[6,6]);if(stage===0)dot({x:CX,y:CY},'#ffd17a','Eye level')}
+ if(stage>=2)dot(P(left),c[0],'VP 1');if(stage>=3)dot(P(right),c[1],'VP 2');
+ if(stage===1||stage===2){if(showHint){const i=stage-1;line(corner,vp(i),c[i],2,[6,5]);line(roofPoint(i),vp(i),c[i],2,[6,5]);dot(vp(i),c[i],'VP '+(i+1))}}
+ if(stage>=3&&(guides||showHint)&&!reference){for(let i=0;i<2;i++){if(stage>=i+4||paper||showHint){line(P(corner),P(vp(i)),c[i]+'99',1.5,[6,5]);if(paper)line(P(foot()),P(vp(i)),c[i]+'70',1.2,[5,6])}}}
+ if(stage>=3&&!reference){
+  for(let j=3;j<Math.min(stage,COUNT);j++){
+   if(j<5&&paper)continue;
+   const s=S.strokes.find(x=>x.stage===j);if(!s)continue;const t=task(j);
+   const pts=decode(s.data,t).map(P);
+   path(pts,j<5?c[j-3]:inkColor(paper,s.tool),j<5?1.7:s.weight);
+  }
+ }
+ if(stage===COUNT&&!reference){for(const s of free)path(s.pts.map(p=>P({x:p.x*W,y:p.y*H})),inkColor(paper,s.tool),s.weight)}
+ const t=task();
+ if(t&&!reference){
+  if(t.type==='loop'){const p=t.poly.map(P);if(guides||showHint)path(closed(p),'#8f9291',1.7);dot(p[0],c[stage-12],'Start',5);for(let i=1;i<4;i++)dot(p[i],c[stage-12],'',4)}
+  else{const a=P(t.a),b=P(t.b);if(guides||showHint)line(a,b,paper?'#a69b8b':'#ffe2a6',showHint?2.3:1.4,[5,6]);dot(a,paper?'#444b4b':'#fff2db','Start',6);dot(b,paper?'#a35e29':'#ffd17a','',10)}
+ }
+ if(cursor)dot(cursor,paper?'#303b42':'#ffffff','',6);
+ if(drag&&drag.pts.length){let p=drag.pts;if(tool==='ruler'&&p.length>1&&t?.type!=='loop')p=[p[0],p.at(-1)];path(p,stage<5?'#f6d281':inkColor(paper,tool),weight)}
 }
-const instructions=[
- ['Find the left vanishing point','Tap where the left roof edge would meet eye level.'],
- ['Find the right vanishing point','The other roof edge leads to a different point on the same horizon.'],
- ['Sketch the left wall','Draw from the corner toward VP 1. Stop near the ring to choose its width.'],
- ['Sketch the right wall','Draw toward VP 2. Your two lines will become the café walls.']
-];
-function ui(){ $('steps').innerHTML=Array.from({length:4},(_,i)=>'<i class="'+(i<S.stage?'done':i===S.stage?'on':'')+'"></i>').join('');
- if(S.stage<4){$('pnum').textContent=S.stage+1;$('pt1').textContent=instructions[S.stage][0];$('pt2').textContent=instructions[S.stage][1];$('assist').hidden=S.stage<2;$('hint').hidden=false}
- draw();
+function updateTools(){
+ const active=S.stage>=3&&!done;$('tools').style.visibility=active?'visible':'hidden';$('tools').inert=!active;
+ for(const b of $('tools').querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
+ $('undo').disabled=S.stage===COUNT?freeUndo.length===0&&undo.length===0:undo.length===0;
+ $('redo').disabled=S.stage===COUNT?freeRedo.length===0&&redo.length===0:redo.length===0;
+ $('guides').setAttribute('aria-pressed',String(guides));$('reference').setAttribute('aria-pressed',String(reference));$('reference').disabled=S.stage<5;
+ $('eraser').disabled=S.stage!==COUNT;$('weight').textContent=weight===1?'Fine':weight===2?'Normal':'Bold';
 }
-function advance(assisted=false){if(S.stage>=4)return;if(assisted)S.assisted++;Sound.ok();S.stage++;S.showHint=false;S.drag=null;S.cursor=null;ui();if(S.stage===4)finish();else tell('Good! Keep going.')}
-function selectPoint(p){if(S.stage>=2)return;const target=current(),tol=clamp(W*.055,22,42);if(distance(p,target)<=tol){discoveries.push(Math.max(0,1-distance(p,target)/(tol*2)));advance()}else{Sound.miss();S.errors++;tell('Follow the roof edge to the dashed horizon.');if(S.errors%2===0){S.showHint=true;draw()}}}
-function assess(pts,a,b){
- const len=distance(a,b);if(len<1||pts.length<2)return null;
- const dx=b.x-a.x,dy=b.y-a.y,ax=axis(S.stage-2),tol=clamp(len*.11,15,32),startTol=clamp(W*.065,22,40);
- if(distance(pts[0],a)>startTol)return null;
- let sum=0,travel=0,last=0,back=0,maxT=0;
- for(let i=0;i<pts.length;i++){const p=pts[i],t=((p.x-a.x)*dx+(p.y-a.y)*dy)/(len*len),dev=Math.abs((p.x-a.x)*dy-(p.y-a.y)*dx)/len;sum+=dev;maxT=Math.max(maxT,t);if(i){travel+=distance(p,pts[i-1]);back+=Math.max(0,last-t)}last=t}
- const lo=5.2*ax/(viewDistance+5.2*ax),hi=9.3*ax/(viewDistance+9.3*ax),end=pts.at(-1),dev=Math.abs((end.x-a.x)*dy-(end.y-a.y)*dx)/len,mean=sum/pts.length;
- if(last<Math.max(.12,lo-.09)||last>hi+.13||dev>tol*1.3||mean>tol*.8||travel>len*Math.max(.25,maxT)*1.85+startTol||back>.20)return null;
- const t=clamp(last,lo,hi);return {width:clamp(viewDistance*t/(ax*(1-t)),5.2,9.3),quality:clamp(1-(mean/tol)*.55-(dev/tol)*.20-back*.3,0,1)}
+function ui(){
+ const s=steps[S.stage];$('phase').textContent=s[0]+' · '+Math.min(S.stage+1,COUNT+1)+' / '+(COUNT+1);$('progress-fill').style.width=(S.stage/COUNT*100)+'%';$('pnum').textContent=String(S.stage+1);
+ $('pt1').textContent=s[1];$('pt2').textContent=s[2];$('assist').hidden=S.stage===COUNT;$('hint').hidden=S.stage===COUNT;$('build-cafe').hidden=S.stage!==COUNT;$('prompt').hidden=false;
+ if(S.stage!==COUNT&&tool==='eraser')tool='pencil';updateTools();draw()
+}
+function clone(v){return JSON.parse(JSON.stringify(v))}
+function advance(grade,stroke=null,dim=null,assisted=false){
+ undo.push(clone(S));redo=[];if(assisted)S.assisted++;S.grades.push(grade);if(dim)S.widths[dim.i]=dim.value;if(stroke)S.strokes.push(stroke);
+ const before=S.stage;S.stage++;showHint=false;reference=false;drag=null;cursor=null;Sound.ok();ui();
+ const messages={0:'Correct — that is your eye level.',1:'VP 1 locked.',2:'Both points share your horizon.',4:'Now build the café on paper.',7:'Your roof edges define the footprint.',11:'The full building form is complete.',13:'Your windows follow the perspective.'};
+ tell(messages[before]||'Nice work — keep going.')
+}
+function miss(t){S.errors++;showHint=S.errors%2===0||showHint;Sound.miss();tell(t);draw()}
+function select(p){const i=S.stage-1,v=vp(i),tol=clamp(W*.06,22,42),d=distance(p,v);if(d<=tol)advance(clamp(1-d/(2*tol),0,1));else miss('Follow the roof edge until it meets the horizon.')}
+function commit(points){
+ const s=S.stage,z=zoom(),basePts=points.map(p=>unmap(p,z)),t=task(),style=tool==='ruler'?'pen':tool;
+ if(s===0){const r=judgeHorizon(points,W,CY,clamp(H*.04,19,31));if(r)advance(r.grade,null,null,tool==='ruler');else miss('Draw a long, level line through the distant streets.');return}
+ if(s===COUNT){const before=clone(free);if(tool==='eraser'){free=free.filter(st=>!st.pts.some(p=>points.some(q=>distance({x:p.x*W,y:p.y*H},q)<18)))}else if(points.length>=2&&free.length<120){free.push({pts:points.map(p=>({x:p.x/W,y:p.y/H})),tool:style,weight})}freeUndo.push(before);freeRedo=[];updateTools();draw();return}
+ if(!t)return;
+ let r,dim=null;
+ if(t.type==='loop'){r=judgeLoop(points,t.poly.map(p=>map(p,z)),clamp(Math.min(W,H)*.035,11,19))}
+ else if(t.type==='width'){const i=t.i,lo=endpointT(5.2,axis(i),viewDistance),hi=endpointT(9.3,axis(i),viewDistance);r=judgeLine(basePts,t.a,t.v,{minT:lo,maxT:hi,tol:clamp(W*.049,16,29),startTol:clamp(W*.07,22,38),variable:true});if(r)dim={i,value:clamp(dimensionFromT(clamp(r.t,lo,hi),axis(i),viewDistance),5.2,9.3)}}
+ else{r=judgeLine(points,map(t.a,z),map(t.b,z),{tol:clamp(W*.043,13,27),startTol:clamp(W*.065,20,36),variable:false})}
+ if(!r){miss(t.type==='loop'?'Trace all four sides and return to the start.':'Start at the marker and follow the line toward its target.');return}
+ advance(r.grade,{stage:s,data:encode(basePts,t),tool:style,weight:s<5?1.6:weight},dim,tool==='ruler'&&t.type!=='loop')
 }
 const pos=e=>({x:e.clientX,y:e.clientY});
-canvas.addEventListener('pointerdown',e=>{if(S.done||e.button!==0||S.drag)return;Sound.init();const p=pos(e);if(S.stage<2){selectPoint(p);return}if(distance(p,corner)>clamp(W*.07,22,38)){tell('Begin at the marked roof corner.');return}S.drag={id:e.pointerId,pts:[p]};canvas.setPointerCapture(e.pointerId);draw()});
-canvas.addEventListener('pointermove',e=>{if(S.drag?.id===e.pointerId){S.drag.pts.push(pos(e));draw()}});
-canvas.addEventListener('pointerup',e=>{if(S.drag?.id!==e.pointerId)return;const pts=S.drag.pts;pts.push(pos(e));S.drag=null;const grade=assess(pts,corner,current());if(grade){const i=S.stage-2;widths[i]=grade.width;grades[i]=grade.quality;raw[i]=pts.map(normalized);advance()}else{Sound.miss();S.errors++;tell('Follow the direction to the ring. No need to touch the vanishing point.');S.showHint=true;draw()}});
-canvas.addEventListener('pointercancel',()=>{S.drag=null;draw()});
-canvas.addEventListener('keydown',e=>{if(S.done||S.stage>=2)return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;e.preventDefault();S.cursor??={x:CX,y:CY};const step=e.shiftKey?20:6;if(e.key==='ArrowLeft')S.cursor.x-=step;if(e.key==='ArrowRight')S.cursor.x+=step;if(e.key==='ArrowUp')S.cursor.y-=step;if(e.key==='ArrowDown')S.cursor.y+=step;S.cursor.x=clamp(S.cursor.x,0,W);S.cursor.y=clamp(S.cursor.y,0,H);if(e.key==='Enter'||e.key===' ')selectPoint(copy(S.cursor));draw()});
-$('hint').onclick=()=>{if(S.stage>=4||S.done)return;Sound.init();S.showHint=true;S.hints++;draw();tell('Follow the highlighted direction.')};
-$('assist').onclick=()=>{if(S.done)return;Sound.init();if(S.stage===2||S.stage===3){const i=S.stage-2;raw[i]=[normalized(corner),normalized(roofPoint(i))];widths[i]=8;grades[i]=0;advance(true)}};
+canvas.addEventListener('pointerdown',e=>{if(!ready||done||drag||e.button!==0||reference)return;Sound.init();const p=pos(e);if(S.stage===1||S.stage===2){select(p);return}
+ drag={id:e.pointerId,pts:[p]};canvas.setPointerCapture(e.pointerId);draw()});
+canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const p=pos(e),a=drag.pts;if(a.length<1000&&distance(a.at(-1),p)>=1.5)a.push(p);draw()});
+canvas.addEventListener('pointerup',e=>{if(drag?.id!==e.pointerId)return;const points=drag.pts;points.push(pos(e));drag=null;commit(points)});
+canvas.addEventListener('pointercancel',()=>{drag=null;draw()});
+canvas.addEventListener('keydown',e=>{if(!ready||done||reference||![1,2].includes(S.stage))return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;e.preventDefault();Sound.init();cursor??={x:CX,y:CY};const n=e.shiftKey?20:5;if(e.key==='ArrowLeft')cursor.x-=n;if(e.key==='ArrowRight')cursor.x+=n;if(e.key==='ArrowUp')cursor.y-=n;if(e.key==='ArrowDown')cursor.y+=n;cursor.x=clamp(cursor.x,0,W);cursor.y=clamp(cursor.y,0,H);if(e.key==='Enter'||e.key===' ')select(cursor);draw()});
+$('hint').onclick=()=>{if(!ready||done)return;Sound.init();S.hints++;showHint=true;draw();tell(S.stage===0?'Eye level is marked in gold.':'Follow the highlighted geometry.')};
+$('assist').onclick=()=>{if(!ready||done||S.stage===COUNT)return;Sound.init();const s=S.stage,t=task();if(s<3){advance(0,null,null,true);return}const pts=t.type==='loop'?closed(t.poly):[t.a,t.b];advance(0,{stage:s,data:encode(pts,t),tool:'pencil',weight:2},t.type==='width'?{i:t.i,value:8}:null,true)};
+for(const b of $('tools').querySelectorAll('[data-tool]'))b.onclick=()=>{if(!ready||done||b.disabled)return;tool=b.dataset.tool;updateTools();draw()};
+$('weight').onclick=()=>{weight=weight===1?2:weight===2?3.5:1;updateTools()};
+$('guides').onclick=()=>{guides=!guides;showHint=false;updateTools();draw()};
+$('reference').onclick=()=>{reference=!reference;drag=null;updateTools();draw();tell(reference?'Reference view. Tap Reference again to draw.':'Back to your sketch.')};
+$('undo').onclick=()=>{if(!ready||done)return;if(S.stage===COUNT&&freeUndo.length){freeRedo.push(clone(free));free=freeUndo.pop()}else if(undo.length){redo.push(clone(S));S=undo.pop();reference=false;drag=null;cursor=null;showHint=false}ui()};
+$('redo').onclick=()=>{if(!ready||done)return;if(S.stage===COUNT&&freeRedo.length){freeUndo.push(clone(free));free=freeRedo.pop()}else if(redo.length){undo.push(clone(S));S=redo.pop();reference=false;drag=null;showHint=false}ui()};
 $('mute').onclick=()=>{const m=Sound.toggle();$('mute').textContent=m?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(!m))};
-function applyBuilding(){hero.scale.set(widths[0]/8,1,widths[1]/8);hero.updateMatrixWorld(true)}
+function applyBuilding(){hero.scale.set(S.widths[0]/8,1,S.widths[1]/8);hero.updateMatrixWorld(true)}
 function revealResult(){ $('skip-walk').hidden=true;document.body.classList.remove('revealing');$('result').classList.remove('hide');$('result').inert=false; }
 function finish(){
- S.done=true;$('prompt').hidden=true;const score=(discoveries.reduce((a,b)=>a+b,0)+grades.reduce((a,b)=>a+b,0))/4;
- const stars=S.assisted?1:score>=.86&&S.hints===0&&S.errors<=1?3:score>=.57?2:1;
- $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');
- $('summary').textContent=(S.assisted?'Guided creation. ':'Built from your own sketch. ')+'Wall widths: '+widths[0].toFixed(1)+' m × '+widths[1].toFixed(1)+' m.';
- try{const old=JSON.parse(localStorage.getItem('ps-play-l2')||'null');localStorage.setItem('ps-play-l2',JSON.stringify({completed:true,assisted:S.assisted,hints:S.hints,errors:S.errors,stars,bestStars:Math.max(stars,old?.bestStars||old?.stars||0),widths:widths.slice(),at:Date.now()}))}catch(e){$('summary').textContent+=' Progress could not be saved.'}
- playStreet();
-}
-function playStreet(){
- const token=++walkToken,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- applyBuilding();renderer.render(scene,camera);Sound.reveal();
- if(reduced){g.clearRect(0,0,W,H);revealResult();return}
- S.done=false;draw();S.done=true;canvas.style.transition='opacity 1.3s ease';canvas.style.opacity='0';
+ if(!ready||done||S.stage!==COUNT)return;reference=false;showHint=false;draw();done=true;$('prompt').hidden=true;$('tools').inert=true;$('tools').style.visibility='hidden';$('phasebar').hidden=true;applyBuilding();renderer.render(scene,camera);Sound.init();Sound.reveal();
+ const score=S.grades.reduce((a,b)=>a+b,0)/COUNT,stars=S.assisted?1:score>=.85&&S.hints===0?3:score>=.58?2:1;
+ $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');$('summary').textContent=(S.assisted?'Guided creation. ':'Your sketch became a café. ')+S.widths[0].toFixed(1)+' × '+S.widths[1].toFixed(1)+' m · '+Math.round(score*100)+'% drawing accuracy.';
+ try{const prev=JSON.parse(localStorage.getItem('ps-play-l2')||'null');localStorage.setItem('ps-play-l2',JSON.stringify({version:4,completed:true,assisted:S.assisted,hints:S.hints,errors:S.errors,stars,bestStars:Math.max(stars,prev?.bestStars||prev?.stars||0),widths:S.widths,strokes:S.strokes,details:free,at:Date.now()}))}catch(e){$('summary').textContent+=' Progress could not be saved.'}
+ const token=++walkToken;canvas.style.transition='opacity 1.3s ease';canvas.style.opacity='0';if(matchMedia('(prefers-reduced-motion: reduce)').matches){revealResult();return}
  document.body.classList.add('revealing');$('skip-walk').hidden=false;
- const from=camera.position.clone(),d=Math.max(11,viewDistance),t0=performance.now(),target=new THREE.Vector3(-widths[0]*.18,4,-widths[1]*.18);
- function tick(t){if(token!==walkToken)return;const k=Math.min(1,(t-t0)/6500),p=clamp((k-.19)/.81,0,1),a=p*p*(3-2*p),theta=angle+(Math.PI/180*18)*Math.sin(a*Math.PI/2);
- camera.position.set(from.x*(1-a)+Math.sin(theta)*d*a,eye+1.0*a,from.z*(1-a)+Math.cos(theta)*d*a);
- camera.lookAt(target.clone().multiplyScalar(a).add(new THREE.Vector3(0,eye*(1-a),0)));camera.updateMatrixWorld(true);renderer.render(scene,camera);
- if(k<1)requestAnimationFrame(tick);else revealResult()}
+ const from=camera.position.clone(),d=Math.max(11,viewDistance),t0=performance.now(),target=new THREE.Vector3(-S.widths[0]*.18,4,-S.widths[1]*.18);
+ function tick(t){if(token!==walkToken)return;const k=clamp((t-t0)/6500,0,1),p=clamp((k-.19)/.81,0,1),a=p*p*(3-2*p),theta=angle+(Math.PI/180*18)*Math.sin(a*Math.PI/2);
+ camera.position.set(from.x*(1-a)+Math.sin(theta)*d*a,eye+1*a,from.z*(1-a)+Math.cos(theta)*d*a);camera.lookAt(target.clone().multiplyScalar(a).add(new THREE.Vector3(0,eye*(1-a),0)));camera.updateMatrixWorld(true);renderer.render(scene,camera);if(k<1)requestAnimationFrame(tick);else revealResult()}
  requestAnimationFrame(tick)
 }
-$('skip-walk').onclick=()=>{walkToken++;canvas.style.opacity='0';revealResult()};
-$('again').onclick=()=>{walkToken++;Object.assign(S,{stage:0,hints:0,assisted:0,errors:0,showHint:false,drag:null,done:false,cursor:null});raw=[null,null];widths=[8,8];grades=[];discoveries=[];applyBuilding();canvas.style.transition='none';canvas.style.opacity='1';$('prompt').hidden=false;$('result').classList.add('hide');$('result').inert=true;document.body.classList.remove('revealing');layout();ui()};
-try{build();layout();ui();addEventListener('resize',()=>{if(S.done){walkToken++;revealResult()}layout();if(S.done)g.clearRect(0,0,W,H)});$('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();walkToken++;S.done=true;$('skip-walk').hidden=true;failure()})}catch(e){console.error(e);failure();S.done=true}
+$('build-cafe').onclick=finish;$('skip-walk').onclick=()=>{walkToken++;canvas.style.opacity='0';revealResult()};
+$('again').onclick=()=>{if(!ready)return;walkToken++;S=initial();undo=[];redo=[];free=[];freeUndo=[];freeRedo=[];done=false;reference=false;showHint=false;guides=true;tool='pencil';drag=null;cursor=null;applyBuilding();canvas.style.transition='none';canvas.style.opacity='1';$('result').classList.add('hide');$('result').inert=true;$('phasebar').hidden=false;document.body.classList.remove('revealing');ui();layout()};
+try{build();ready=true;ui();layout();addEventListener('resize',()=>{if(done){walkToken++;revealResult();return}layout()});$('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();failure()})}catch(e){console.error(e);failure()}
