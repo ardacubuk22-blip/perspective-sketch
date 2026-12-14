@@ -2,7 +2,7 @@ name: Artist Avenue 3D browser verification
 on:
   push:
     branches: [main]
-    paths: ['artist-avenue/**', '.github/workflows/artist-avenue.yml', 'lib/three-r128.min.js']
+    paths: ['artist-avenue/**', 'studio/**', '.github/workflows/artist-avenue.yml', 'lib/three-r128.min.js']
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
                   page=browser.new_page(viewport={'width':width,'height':height},has_touch=width<500)
                   errors=[]
                   page.on('pageerror',lambda e:errors.append(str(e)))
-                  page.goto('http://127.0.0.1:8765/artist-avenue/')
+                  page.goto('http://127.0.0.1:8765/artist-avenue/?quick=1')
                   stage=page.locator('#stage')
                   page.wait_for_function("document.querySelector('#stage').dataset.ready==='true'",timeout=60000)
                   assert page.locator('#error').is_hidden()
@@ -124,8 +124,42 @@ jobs:
                   assert page.locator('#design-save').is_enabled()
                   page.locator('#design-cancel').click()
                   assert page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1')).plots[0].sketch.depth")==4
+                  # Primary experience: use the real full Studio, not the small sketch pad.
+                  page.goto('http://127.0.0.1:8765/artist-avenue/')
+                  page.wait_for_function("document.querySelector('#stage').dataset.ready==='true'")
+                  page.locator('#design-open').click()
+                  page.locator('#design-plot').select_option('2')
+                  assert page.locator('#sketch-canvas').is_hidden()
+                  assert page.locator('#studio-launch').is_visible()
+                  page.locator('#studio-launch').click()
+                  page.wait_for_url('**/studio/?*')
+                  page.locator('#city-send-shortcut').wait_for(state='visible',timeout=30000)
+                  page.locator('#view').wait_for(state='visible')
+                  assert page.locator('#view').bounding_box()['height']>300
+                  box=page.locator('#view').bounding_box()
+                  for i,(x,y) in enumerate([(.25,.7),(.25,.4),(.5,.24),(.75,.4),(.75,.7),(.25,.7)]):
+                      page.mouse.move(box['x']+box['width']*x,box['y']+box['height']*y,steps=5 if i else 1)
+                      if i==0: page.mouse.down()
+                  page.mouse.up()
+                  page.screenshot(path=f'/tmp/avenue-full-studio-{width}.png')
+                  page.locator('#city-send-shortcut').click()
+                  page.wait_for_url('**/artist-avenue/**',timeout=30000)
+                  page.wait_for_function("document.querySelector('#stage').dataset.savedStudio==='1' && document.querySelector('#stage').dataset.studioRendered==='1'",timeout=30000)
+                  result=page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1'))")
+                  assert result['plots'][0]['sketch']['depth']==4 and result['plots'][1]['style']=='atelier'
+                  assert result['plots'][2]['studio']['image'].startswith('data:image/png;base64,')
+                  project=result['plots'][2]['studio']['project']
+                  page.screenshot(path=f'/tmp/avenue-studio-artwork-{width}.png')
+                  page.reload()
+                  page.wait_for_function("document.querySelector('#stage').dataset.studioRendered==='1'")
+                  page.locator('#design-open').click()
+                  page.locator('#design-plot').select_option('2')
+                  page.locator('#studio-launch').click()
+                  page.wait_for_url('**/studio/?*')
+                  page.locator('#city-send-shortcut').wait_for(state='visible')
+                  assert 'cityProject='+project in page.url and 'update=1' in page.url
                   assert not errors,errors
-                  print('Walking, template and free sketch extrusion, saving, reloading and undo:',width,height,flush=True)
+                  print('Walking, legacy designs, full Studio transfer, reload and reopen:',width,height,flush=True)
                   page.close()
               browser.close()
           PY
