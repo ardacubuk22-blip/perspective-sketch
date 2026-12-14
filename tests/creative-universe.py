@@ -42,6 +42,13 @@ async def main():
        await page.locator('#world-missions').wait_for()
        await page.goto(BASE)
        await page.locator('.cu-portal[data-route=studio]').click()
+       await page.wait_for_url('**/create/')
+       assert await page.locator('.studio').count()==3
+       assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+       await page.locator('#studio-architecture .primary').click()
+       await page.wait_for_function("document.body.dataset.screen==='psprojects'")
+       await page.goto(BASE+'create/')
+       await page.locator('#studio-2d .primary').click()
        await page.wait_for_url('**/studio/')
      assert not errors, errors
      await ctx.close()
