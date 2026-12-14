@@ -147,6 +147,30 @@ with sync_playwright() as p:
         page.locator('#study').click()
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape")=='tree'
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==0
+        # Existing marks stay in world coordinates when the working plane changes.
+        page.locator('[data-open=shape]').click()
+        page.locator('[data-shape=blank]').click()
+        page.wait_for_function("document.querySelector('#stage').dataset.shape==='blank'")
+        page.mouse.move(w*.46,h*.46);page.mouse.down();page.mouse.move(w*.54,h*.51,steps=12);page.mouse.up()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length===1")
+        front=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
+        assert all(abs(v[2])<1e-6 for v in front['points'])
+        page.locator('[data-open=shape]').click()
+        page.locator('[data-plane=side]').click()
+        page.locator('[data-open=shape]').click()
+        page.locator('#plane-depth').fill('0.5')
+        page.locator('#plane-ready').click()
+        page.mouse.move(w*.46,h*.46);page.mouse.down();page.mouse.move(w*.54,h*.51,steps=12);page.mouse.up()
+        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length===2")
+        spatial=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes")
+        assert spatial[0]==front
+        assert all(abs(v[0]-.5)<1e-5 for v in spatial[1]['points'])
+        assert max(v[2] for v in spatial[1]['points'])-min(v[2] for v in spatial[1]['points'])>.05
+        page.locator('#orbit-mode').click()
+        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.67,h*.46,steps=8);page.mouse.up()
+        page.screenshot(path=f'/tmp/surface-spatial-{w}.png')
+        page.reload(wait_until='networkidle')
+        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes")==spatial
         assert not errors,errors
         page.close()
     browser.close()
