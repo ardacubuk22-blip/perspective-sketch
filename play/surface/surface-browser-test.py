@@ -19,11 +19,16 @@ with sync_playwright() as p:
             assert box['width']>=43 and box['height']>=43
         page.locator('[data-open=brush]').click()
         assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='true'
+        assert page.locator('.brush-art svg').count()==5
         page.screenshot(path=f'/tmp/surface-ui-brush-{w}.png')
         page.keyboard.press('Escape')
         assert page.locator('[data-panel=brush]').is_hidden()
         assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='false'
         page.screenshot(path=f'/tmp/surface-ui-{w}.png')
+        page.locator('[data-open=color]').click()
+        assert page.locator('#pigment-hex').inner_text().startswith('#')
+        page.screenshot(path=f'/tmp/surface-ui-color-{w}.png')
+        page.keyboard.press('Escape')
         page.mouse.move(w*.45,h*.48);page.mouse.down();page.mouse.move(w*.55,h*.52,steps=18);page.mouse.up()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
