@@ -55,8 +55,24 @@ function markGeo(kind){
  return new T.CircleGeometry(.5,kind==='ink'?20:14)
 }
 function brushTexture(kind){if(textures.has(kind))return textures.get(kind);const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),im=g.createImageData(64,64);let seed=217;for(let y=0;y<64;y++)for(let x=0;x<64;x++){seed=seed*16807%2147483647;const n=seed/2147483647,d=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5),a=kind==='graphite'?Math.max(0,1-d)*(.12+.88*n):Math.max(0,1-d*d)*(.8+.2*n);const i=(y*64+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=255;im.data[i+3]=Math.round(a*255)}g.putImageData(im,0,0);const t=new T.CanvasTexture(c);textures.set(kind,t);return t}
-function meshFor(s,capacity){const m=new T.InstancedMesh(markGeo(s.brush),new T.MeshBasicMaterial({color:s.color,vertexColors:s.brush==='leaf',transparent:s.opacity<.99||['wash','graphite'].includes(s.brush),map:['wash','graphite'].includes(s.brush)?brushTexture(s.brush):null,opacity:s.brush==='wash'?s.opacity*.32:s.opacity,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),Math.max(1,capacity));m.count=0;m.frustumCulled=false;m.renderOrder=2;return m}
-function put(m,s,i){const p=s.points[i];if(!p)return;normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
+// Connected ink patches preserve the artist's 3D surface coordinates.
+const inkVertices=42;
+function inkPatch(prev,p,size,broken=false){
+ const n=new T.Vector3(...p.slice(3,6)).normalize(),c=new T.Vector3(...p.slice(0,3)).addScaledVector(n,.009),radius=size*.0045*(.55+.9*p[6])*.5;
+ const u=new T.Vector3().crossVectors(Math.abs(n.y)<.9?yAxis:zAxis,n).normalize(),v=new T.Vector3().crossVectors(n,u),out=[];
+ const emit=(...vs)=>{for(const q of vs)out.push(q.x,q.y,q.z)};
+ const ring=i=>c.clone().addScaledVector(u,radius*Math.cos(i*Math.PI/6)).addScaledVector(v,radius*Math.sin(i*Math.PI/6));
+ for(let i=0;i<12;i++)emit(c,ring(i),ring(i+1));
+ let joined=false;
+ if(prev&&!broken){const pn=new T.Vector3(...prev.slice(3,6)).normalize(),pc=new T.Vector3(...prev.slice(0,3)).addScaledVector(pn,.009),d=c.clone().sub(pc),len=d.length();
+ if(len>1e-7&&len<=Math.max(.16,radius*5)&&pn.dot(n)>.5){
+ const a=new T.Vector3().crossVectors(pn,d).normalize(),b=new T.Vector3().crossVectors(n,d).normalize(),r0=size*.0045*(.55+.9*prev[6])*.5;
+ if(a.lengthSq()>.5&&b.lengthSq()>.5){const l=pc.clone().addScaledVector(a,r0),r=pc.clone().addScaledVector(a,-r0),j=c.clone().addScaledVector(b,radius),k=c.clone().addScaledVector(b,-radius);emit(l,r,j,r,k,j);joined=true}
+ }}
+ if(!joined)emit(c,c,c,c,c,c);return out
+}
+function meshFor(s,capacity){if(s.brush==='ink'&&s.continuous===true){const geo=new T.BufferGeometry(),attr=new T.BufferAttribute(new Float32Array(Math.max(1,capacity)*inkVertices*3),3);attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr);geo.setDrawRange(0,0);const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:s.color,side:T.DoubleSide,transparent:s.opacity<.99,opacity:s.opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));m.frustumCulled=false;m.renderOrder=2;m.userData.continuous=true;return m}const m=new T.InstancedMesh(markGeo(s.brush),new T.MeshBasicMaterial({color:s.color,vertexColors:s.brush==='leaf',transparent:s.opacity<.99||['wash','graphite'].includes(s.brush),map:['wash','graphite'].includes(s.brush)?brushTexture(s.brush):null,opacity:s.brush==='wash'?s.opacity*.32:s.opacity,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),Math.max(1,capacity));m.count=0;m.frustumCulled=false;m.renderOrder=2;return m}
+function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){const attr=m.geometry.attributes.position;attr.array.set(inkPatch(s.points[i-1],p,s.size,Array.isArray(s.breaks)&&s.breaks.includes(i)),i*inkVertices*3);attr.needsUpdate=true;m.geometry.setDrawRange(0,(i+1)*inkVertices);return}normal.set(p[3],p[4],p[5]).normalize();pos.set(p[0],p[1],p[2]).addScaledVector(normal,.006+Math.min(.008,i*.000004));quat.setFromUnitVectors(zAxis,normal);
  const pressure=.55+.9*p[6],w=s.size*.0045*pressure*(s.brush==='leaf'?1.75:1),angle=s.brush==='leaf'?i*2.399963:s.brush==='graphite'?i*1.618:0;
  if(s.brush==='bark'){
   up.copy(yAxis).addScaledVector(normal,-normal.y);if(up.lengthSq()<.001)up.set(0,0,1).addScaledVector(normal,-normal.z);up.normalize();across.crossVectors(up,normal).normalize();basis.makeBasis(across,up,normal);quat.setFromRotationMatrix(basis);
@@ -72,16 +88,17 @@ function update(){canvas.dataset.shape=data.shape;canvas.dataset.guide=String(gr
 function modeSet(v){mode=v;erase=false;$('hint').textContent=v==='orbit'?'Drag to rotate freely. Pinch to move closer.':v==='pan'?'Drag to move the artwork in your view.':(data.shape==='blank'?'Draw freely. Add a guide from Shape when you need one.':'Draw on the guide. Two fingers rotate and zoom.');update()}
 function open(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel));if(panel==='shape')drawProfile()}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){const trigger=document.querySelector('[data-open="'+panel+'"]');open('');trigger?.focus()}});
-function startStroke(e){filtered=null;if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[]};activeMesh=meshFor(active,900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
+let missedSurface=false;
+function startStroke(e){filtered=null;missedSurface=false;if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,900);markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
 function sample(x,y,e,force=false){
  if(!active||active.points.length>=900)return;
  const rawPressure=e.pointerType==='pen'&&e.pressure>0?e.pressure:.5;
  if(!filtered)filtered={x,y,p:rawPressure};else{const delta=Math.hypot(x-filtered.x,y-filtered.y),gain=force?1:clamp(1-smoothness*.86+delta*.035,.18,1);filtered.x+=(x-filtered.x)*gain;filtered.y+=(y-filtered.y)*gain;filtered.p+=(rawPressure-filtered.p)*(force?1:.35+(.65*(1-smoothness)))}
- const p=hit(filtered.x,filtered.y);if(!p)return;
+ const p=hit(filtered.x,filtered.y);if(!p){missedSurface=true;return}
  const q=active.points.at(-1),pr=filtered.p,spacing=Math.max(.001,active.size*.0045*(active.brush==='leaf'?.42:active.brush==='wash'?.22:active.brush==='bark'?.18:.105));
- if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<spacing&&!force)return;
+ if(q&&!missedSurface&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<spacing&&!force)return;
  if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.00001)return;
- active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
+ if(missedSurface&&q&&active.continuous)active.breaks.push(active.points.length);missedSurface=false;active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
 }
 function finishStroke(cancel=false){if(!active)return;markGroup.remove(activeMesh);dispose(activeMesh);if(!cancel&&active.points.length){data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];addMesh(active);save()}active=null;activeMesh=null;filtered=null;update();dirty=true}
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
@@ -100,11 +117,11 @@ canvas.addEventListener('pointermove',e=>{
   const dx=item.clientX-drag.x,dy=item.clientY-drag.y;
   if(mode==='orbit'){yaw-=dx*.007;pitch=clamp(pitch+dy*.007,-1.55,1.55);cameraUpdate()}
   else if(mode==='pan'){pan(dx,dy)}
-  else if(active){const n=Math.min(48,Math.max(1,Math.ceil(Math.hypot(dx,dy)/.9)));for(let i=1;i<=n;i++)sample(drag.x+dx*i/n,drag.y+dy*i/n,item)}
+  else if(active){const n=Math.min(128,Math.max(1,Math.ceil(Math.hypot(dx,dy)/.85)));for(let i=1;i<=n;i++)sample(drag.x+dx*i/n,drag.y+dy*i/n,item)}
   drag.x=item.clientX;drag.y=item.clientY
  }
 });
-function endPointer(e,cancel){touches.delete(e.pointerId);if(penId===e.pointerId)penId=null;if(gesture){if(!touches.size)gesture=null;return}if(drag?.id!==e.pointerId)return;if(!cancel&&active&&filtered){const end={x:e.clientX,y:e.clientY};for(let i=0;i<3;i++)sample(end.x,end.y,e,i===2)}finishStroke(cancel);drag=null}
+function endPointer(e,cancel){touches.delete(e.pointerId);if(penId===e.pointerId)penId=null;if(gesture){if(!touches.size)gesture=null;return}if(drag?.id!==e.pointerId)return;if(!cancel&&active&&filtered){const end={x:e.clientX,y:e.clientY},dx=end.x-drag.x,dy=end.y-drag.y,n=Math.min(128,Math.max(1,Math.ceil(Math.hypot(dx,dy)/.85)));for(let i=1;i<=n;i++)sample(drag.x+dx*i/n,drag.y+dy*i/n,e);sample(end.x,end.y,e,true)}finishStroke(cancel);drag=null}
 canvas.addEventListener('pointerup',e=>endPointer(e,false));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.001))},{passive:false});
 function changeShape(shape,p=null){if(data.strokes.length&&!confirm('Start a new artwork? The current sketch will be kept as a separate local backup.'))return;if(data.strokes.length){try{const key=KEY+'-archive-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(KEY+'-last-archive',key)}catch(e){tell('Not enough storage to keep this artwork. Export JSON before starting again.');return}}data={shape,profile:p,strokes:[]};redo=[];history=[];showClay=false;grid=shape!=='blank';yaw=shape==='blank'?0:.38;pitch=shape==='blank'?0:.14;zoom=1;target.set(0,0,0);setSurface();fitDistance();cameraUpdate();rebuild();save();update();open('');modeSet('draw')}
