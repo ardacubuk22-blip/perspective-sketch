@@ -218,7 +218,7 @@ function updateTools(){
  $('undo').disabled=S.stage===COUNT?freeUndo.length===0&&undo.length===0:undo.length===0;
  $('redo').disabled=S.stage===COUNT?freeRedo.length===0&&redo.length===0:redo.length===0;
  $('guides').setAttribute('aria-pressed',String(guides));$('reference').setAttribute('aria-pressed',String(reference));$('reference').disabled=S.stage<5;
- $('eraser').disabled=!isFree();$('fill').disabled=!isFree()||S.stage<12;$('free-mode').disabled=S.stage<5||S.stage===COUNT;$('free-mode').textContent=freeMode?'Resume':'Free sketch';$('brush-label').textContent=presets.find(p=>p[0]===tool)?.[1]||'Brush';$('color-dot').style.background=color;$('size-range').value=weight;$('size-value').textContent=weight+' px';$('opacity-range').value=Math.round(opacity*100);$('opacity-value').textContent=Math.round(opacity*100)+'%';$('smooth-range').value=Math.round(smoothing*100);$('grid-toggle').checked=gridOn;$('snap-toggle').checked=snap;$('undo').disabled=isFree()?freeUndo.length===0:undo.length===0;$('redo').disabled=isFree()?freeRedo.length===0:redo.length===0;
+ $('eraser').disabled=!isFree();$('fill').disabled=!isFree()||S.stage<12;$('free-mode').disabled=S.stage<5||S.stage===COUNT;$('free-mode').textContent=freeMode?'Resume':'Free sketch';$('brush-label').textContent=presets.find(p=>p[0]===tool)?.[1]||'Brush';$('color-dot').style.background=color;$('size-range').value=weight;$('size-value').textContent=weight+' px';$('opacity-range').value=Math.round(opacity*100);$('opacity-value').textContent=Math.round(opacity*100)+'%';$('smooth-range').value=Math.round(smoothing*100);$('grid-toggle').checked=gridOn;$('snap-toggle').checked=snap;$('undo').disabled=isFree()?freeUndo.length===0:undo.length===0;$('redo').disabled=isFree()?freeRedo.length===0:redo.length===0;if(panel==='brush')previewBrush();
 }
 function ui(){
  const s=steps[S.stage];$('phase').textContent=s[0]+' · '+Math.min(S.stage+1,COUNT+1)+' / '+(COUNT+1);$('progress-fill').style.width=(S.stage/COUNT*100)+'%';$('pnum').textContent=String(S.stage+1);
@@ -257,13 +257,18 @@ canvas.addEventListener('pointercancel',()=>{drag=null;draw()});
 canvas.addEventListener('keydown',e=>{if(!ready||done||reference||![1,2].includes(S.stage))return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;e.preventDefault();Sound.init();cursor??={x:CX,y:CY};const n=e.shiftKey?20:5;if(e.key==='ArrowLeft')cursor.x-=n;if(e.key==='ArrowRight')cursor.x+=n;if(e.key==='ArrowUp')cursor.y-=n;if(e.key==='ArrowDown')cursor.y+=n;cursor.x=clamp(cursor.x,0,W);cursor.y=clamp(cursor.y,0,H);if(e.key==='Enter'||e.key===' ')select(cursor);draw()});
 $('hint').onclick=()=>{if(!ready||done||freeMode)return;Sound.init();S.hints++;showHint=true;draw();tell(S.stage===0?'Eye level is marked in gold.':'Follow the highlighted geometry.')};
 $('assist').onclick=()=>{if(!ready||done||isFree())return;Sound.init();const s=S.stage,t=task();if(s<3){advance(0,null,null,true);return}const pts=t.type==='loop'?closed(t.poly):[t.a,t.b];advance(0,{stage:s,data:encode(pts,t),tool:'pencil',weight:2},t.type==='width'?{i:t.i,value:8}:null,true)};
-function openPanel(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel))}
+function openPanel(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel));if(panel==='brush')previewBrush();if(panel==='color')colorUI()}
 for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>openPanel(b.dataset.open);
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>openPanel('');
 for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>{if(!ready||done)return;const p=presets.find(x=>x[0]===b.dataset.tool);if(!p)return;if(['marker','soft','watercolor','eraser','fill'].includes(p[0])&&!isFree()){tell('Open Free sketch to paint without grading.');return}if(p[0]==='fill'&&S.stage<12){tell('Complete the building outline before filling.');return}tool=p[0];weight=p[2];opacity=p[3]/100;updateTools();draw();openPanel('')};
 $('free-mode').onclick=()=>{if(!ready||done||S.stage<5||S.stage===COUNT)return;freeMode=!freeMode;reference=false;showHint=false;drag=null;dirty=true;openPanel('');if(!freeMode&&['marker','soft','watercolor','eraser','fill'].includes(tool)){tool='pencil';weight=3;opacity=1}ui();tell(freeMode?'Free sketch — draw without grading.':'Back to your lesson.')};
-$('size-range').oninput=e=>{weight=+e.target.value;updateTools()};$('opacity-range').oninput=e=>{opacity=+e.target.value/100;updateTools()};$('smooth-range').oninput=e=>smoothing=+e.target.value/100;
+$('size-range').oninput=e=>{weight=+e.target.value;updateTools()};$('opacity-range').oninput=e=>{opacity=+e.target.value/100;updateTools()};$('smooth-range').oninput=e=>{smoothing=+e.target.value/100;previewBrush()};
 $('grid-toggle').onchange=e=>{gridOn=e.target.checked;draw()};$('snap-toggle').onchange=e=>{snap=e.target.checked};
+function previewBrush(){
+ if(panel!=='brush')return;const c=$('brush-preview'),x=c.getContext('2d'),w=c.width,h=c.height;x.fillStyle='#f8f6ef';x.fillRect(0,0,w,h);
+ const pts=Array.from({length:45},(_,i)=>({x:18+(w-36)*i/44,y:h/2+Math.sin(i/44*Math.PI*2)*h*.20,pressure:.15+.8*Math.sin(i/44*Math.PI)}));
+ if(tool==='eraser'||tool==='fill'){x.fillStyle=color;x.fillRect(w*.22,h*.26,w*.56,h*.48)}else ink(x,pts,styling(),1)
+}
 function colorUI(remember=false){color=hsvHex(hsv.h,hsv.s,hsv.v);$('hex-color').value=color;$('native-color').value=color;$('value-range').value=Math.round(hsv.v*100);const a=(hsv.h-90)*Math.PI/180;$('wheel-marker').style.left=(50+47*hsv.s*Math.cos(a))+'%';$('wheel-marker').style.top=(50+47*hsv.s*Math.sin(a))+'%';$('wheel').style.setProperty('--shade',(1-hsv.v).toFixed(2));if(remember){recent=[color,...recent.filter(c=>c!==color)].slice(0,8);swatches()}updateTools()}
 function swatches(){$('recent-colors').replaceChildren(...recent.map(v=>{const b=document.createElement('button');b.type='button';b.className='swatch';b.style.background=v;b.setAttribute('aria-label',v);b.onclick=()=>{hsv=hexHsv(v);colorUI(true)};return b}))}
 function wheelPick(e){const b=$('wheel').getBoundingClientRect(),x=(e.clientX-b.left-b.width/2)/(b.width/2),y=(e.clientY-b.top-b.height/2)/(b.height/2);hsv.h=(Math.atan2(y,x)*180/Math.PI+90+360)%360;hsv.s=clamp(Math.hypot(x,y),0,1);colorUI()}
@@ -271,7 +276,7 @@ $('wheel').addEventListener('pointerdown',e=>{$('wheel').setPointerCapture(e.poi
 $('value-range').oninput=e=>{hsv.v=+e.target.value/100;colorUI()};$('value-range').onchange=()=>colorUI(true);
 for(const id of ['hex-color','native-color'])$(id).onchange=e=>{const h=hexHsv(e.target.value);if(h){hsv=h;colorUI(true)}else e.target.value=color};
 $('export-sketch').onclick=()=>{if(!ready||S.stage<5||reference)return;const a=document.createElement('a');a.download='corner-atelier-sketch.png';a.href=canvas.toDataURL('image/png');a.click()};
-swatches();
+swatches();colorUI();
 $('guides').onclick=()=>{guides=!guides;showHint=false;updateTools();draw()};
 $('reference').onclick=()=>{reference=!reference;drag=null;updateTools();draw();tell(reference?'Reference view. Tap Reference again to draw.':'Back to your sketch.')};
 $('undo').onclick=()=>{if(!ready||done)return;if(isFree()){if(freeUndo.length){freeRedo.push(free.slice());free=freeUndo.pop();dirty=true}}else if(undo.length){redo.push(clone(S));S=undo.pop();reference=false;drag=null;cursor=null;showHint=false}ui()};
