@@ -4,7 +4,7 @@ import {samplesBetween,smoothPoint,MAX_INK_POINTS,nextInkCapacity,sharpTurn} fro
 import {INK_VERTICES as inkVertices,writeInkPatch,accumulateRange} from './ink-geometry.mjs';
 const pendingInk=new Set();let fillMode=false;const PX=.01,GRID=600;
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
-let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#343b35',size=8,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
+let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#2e2d2b',size=3,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#f5f0e7',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
 let renderer,scene,camera,surface,wire,hemi,sun,markGroup,activeMesh,yaw=0,pitch=0,distance=4.8,aspect=1,zoom=1,showClay=false;const textures=new Map();const yAxis=new T.Vector3(0,1,0),up=new T.Vector3(),across=new T.Vector3(),basis=new T.Matrix4();let savedView=null;const target=new T.Vector3(),cameraRight=new T.Vector3(),cameraUp=new T.Vector3();let smoothness=.65,filtered=null;const ZMIN=.45,ZMAX=5;
 const ray=new T.Raycaster(),ndc=new T.Vector2(),zAxis=new T.Vector3(0,0,1),matrix=new T.Matrix4(),quat=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3(),normal=new T.Vector3();
@@ -134,7 +134,7 @@ function sample(x,y,e,force=false,pressure=penPressure(e)){
  if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.00001)return;
  if(missedSurface&&q&&active.continuous)active.breaks.push(active.points.length);missedSurface=false;active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
 }
-function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();pendingInk.delete(activeMesh);activeMesh.userData.inkRange=null;activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);try{if(foldMode){const st=active;setTimeout(()=>makeFold(st),0)}else readStroke(active)}catch(err){console.warn(err)}history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
+function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();pendingInk.delete(activeMesh);activeMesh.userData.inkRange=null;activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);try{if(foldMode){const st=active;setTimeout(()=>makeFold(st),0)}}catch(err){console.warn(err)}history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
 function touchFrame(){const [a,b]=touches.values();if(!a||!b)return null;return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
@@ -374,7 +374,7 @@ function setFoldMode(v){foldMode=v;$('fold')?.setAttribute('aria-pressed',String
 function hideFoldChip(){const c=$('fold-chip');if(c)c.hidden=true;foldBase=null}
 function applyFoldAngle(deg){if(!foldBase)return;const {n0,d,A}=foldBase,t=deg*Math.PI/180,side=new T.Vector3().crossVectors(d,n0);
  drawingNormal.copy(n0).multiplyScalar(Math.cos(t)).addScaledVector(side,Math.sin(t)).normalize();drawingDepth=clamp(drawingNormal.dot(A),-3,3);drawingAxis='fold';foldBase.deg=deg;syncDrawingPlane();
- const look=camera.position.clone().sub(target).normalize();if(Math.abs(look.dot(drawingNormal))<.4){const n=drawingNormal.clone().multiplyScalar(look.dot(drawingNormal)>=0?1:-1),dir=n.multiplyScalar(.75).addScaledVector(look,.45).normalize();yaw=Math.atan2(dir.x,dir.z);pitch=clamp(Math.asin(dir.y),-1.4,1.4);cameraUpdate()}
+ if(false){const n=drawingNormal.clone().multiplyScalar(look.dot(drawingNormal)>=0?1:-1),dir=n.multiplyScalar(.75).addScaledVector(look,.45).normalize();yaw=Math.atan2(dir.x,dir.z);pitch=clamp(Math.asin(dir.y),-1.4,1.4);cameraUpdate()}
  gizmoUpdate();update();$('fold-angle').textContent=Math.round(Math.abs(deg))+'°'}
 function makeFold(st){
  const i=data.strokes.lastIndexOf(st);if(i>=0)data.strokes.splice(i,1);const hi=history.findIndex(h=>h.stroke===st);if(hi>=0)history.splice(hi,1);
@@ -385,6 +385,6 @@ function makeFold(st){
  const side=new T.Vector3().crossVectors(foldBase.d,foldBase.n0);if(side.dot(camera.position.clone().sub(A))>0)foldBase.d.negate();
  applyFoldAngle(90);$('fold-chip').hidden=false;save();tell('Page folded. Draw on the new face.')}
 $('fold')?.addEventListener('click',()=>{if(data.shape!=='blank'){tell('Fold works in a blank spatial sketch.');return}if(mode!=='draw')modeSet('draw');setFoldMode(!foldMode)});
-$('fold-less')?.addEventListener('click',()=>applyFoldAngle((foldBase?.deg||90)-15));
-$('fold-more')?.addEventListener('click',()=>applyFoldAngle((foldBase?.deg||90)+15));
+$('fold-less')?.addEventListener('click',()=>applyFoldAngle(Math.max(-165,(foldBase?.deg??90)-15)));
+$('fold-more')?.addEventListener('click',()=>applyFoldAngle(Math.min(165,(foldBase?.deg??90)+15)));
 $('fold-done')?.addEventListener('click',hideFoldChip);
