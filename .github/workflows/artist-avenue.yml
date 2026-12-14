@@ -67,6 +67,7 @@ jobs:
                   page.locator('#design-open').click()
                   page.wait_for_function("document.querySelector('#stage').dataset.view==='design'")
                   page.locator('#design-plot').select_option('1')
+                  page.locator('#mode-template').click()
                   page.locator('#design-style').select_option('atelier')
                   page.locator('#design-floors').select_option('3')
                   page.locator('#design-width').select_option('12')
@@ -88,8 +89,43 @@ jobs:
                   page.locator('#design-floors').select_option('4')
                   page.locator('#design-cancel').click()
                   assert page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1')).plots[1].floors") == 3
+                  page.locator('#design-open').click()
+                  page.locator('#design-plot').select_option('0')
+                  page.locator('#mode-sketch').click()
+                  assert page.locator('#design-save').is_disabled()
+                  canvas=page.locator('#sketch-canvas')
+                  canvas.scroll_into_view_if_needed()
+                  box=canvas.bounding_box()
+                  # Draw an asymmetric stepped roof by hand, from ground to ground.
+                  points=[(.18,.90),(.18,.40),(.40,.40),(.40,.20),(.62,.20),(.80,.46),(.80,.90)]
+                  for i,(x,y) in enumerate(points):
+                      page.mouse.move(box['x']+box['width']*x,box['y']+box['height']*y,steps=5 if i else 1)
+                      if i==0: page.mouse.down()
+                  page.mouse.up()
+                  page.wait_for_function("Number(document.querySelector('#stage').dataset.sketchVertices)>=6")
+                  page.locator('#sketch-depth').select_option('4')
+                  page.locator('#sketch-preview').click()
+                  page.screenshot(path=f'/tmp/avenue-free-sketch-{width}.png')
+                  page.locator('#design-save').click()
+                  page.wait_for_function("document.querySelector('#stage').dataset.savedSketches==='1'")
+                  stored=page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1'))")
+                  assert stored['plots'][0]['sketch']['depth']==4
+                  assert len(stored['plots'][0]['sketch']['points'])>=6
+                  assert stored['plots'][1]['style']=='atelier'
+                  page.screenshot(path=f'/tmp/avenue-custom-building-{width}.png')
+                  page.reload()
+                  page.wait_for_function("document.querySelector('#stage').dataset.ready==='true' && document.querySelector('#stage').dataset.savedSketches==='1'")
+                  page.locator('#design-open').click()
+                  assert page.locator('#mode-sketch').get_attribute('aria-pressed')=='true'
+                  assert page.locator('#sketch-depth').input_value()=='4'
+                  page.locator('#sketch-clear').click()
+                  assert page.locator('#design-save').is_disabled()
+                  page.locator('#sketch-undo').click()
+                  assert page.locator('#design-save').is_enabled()
+                  page.locator('#design-cancel').click()
+                  assert page.evaluate("JSON.parse(localStorage.getItem('ps-artist-avenue-design-v1')).plots[0].sketch.depth")==4
                   assert not errors,errors
-                  print('Rendered, walked, changed camera, designed, saved, reloaded and cancelled:',width,height,flush=True)
+                  print('Walking, template and free sketch extrusion, saving, reloading and undo:',width,height,flush=True)
                   page.close()
               browser.close()
           PY
