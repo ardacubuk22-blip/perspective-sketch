@@ -31,10 +31,27 @@ with sync_playwright() as p:
         assert page.locator('#pigment-hex').inner_text().startswith('#')
         page.screenshot(path=f'/tmp/surface-ui-color-{w}.png')
         page.keyboard.press('Escape')
-        page.mouse.move(w*.45,h*.48);page.mouse.down();page.mouse.move(w*.55,h*.52,steps=18);page.mouse.up()
+        page.mouse.move(w*.45,h*.48);page.mouse.down();page.mouse.move(w*.55,h*.52,steps=1);page.mouse.up()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
         assert len(first['points'])>3
+        assert first['continuous'] is True and first['breaks']==[]
+        assert max(((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2)**.5 for a,b in zip(first['points'],first['points'][1:]))<.16
+        # Check actual rendered pixels along the fast stroke, not just saved coordinates.
+        coverage=page.evaluate("""() => {
+          const src=document.querySelector('#stage'), c=document.createElement('canvas');
+          c.width=src.width;c.height=src.height;const g=c.getContext('2d');g.drawImage(src,0,0);
+          const d=g.getImageData(0,0,c.width,c.height).data;
+          let covered=0;
+          for(let i=1;i<=30;i++){
+            const t=i/31,x=Math.round(c.width*(.45+.10*t)),y=Math.round(c.height*(.48+.04*t));
+            let hit=false;
+            for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const k=((y+dy)*c.width+x+dx)*4;if(d[k+3]>100&&d[k]<140&&d[k+1]<140&&d[k+2]<140)hit=true}
+            if(hit)covered++;
+          }return covered
+        }""")
+        assert coverage==30, f'Ink continuity: {coverage}/30'
+        page.screenshot(path=f'/tmp/surface-ink-fast-{w}.png')
         assert all(abs(p[2])<1e-5 for p in first['points'])
         before=page.locator('#stage').get_attribute('data-view')
         page.locator('#near').click()
