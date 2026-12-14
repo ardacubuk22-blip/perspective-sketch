@@ -8,6 +8,22 @@ with sync_playwright() as p:
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto('http://127.0.0.1:8765/play/surface/',wait_until='networkidle')
         page.wait_for_function("document.querySelector('#stage').width >= innerWidth")
+        # Layout gate: controls stay in the outer margins, never over the canvas center.
+        for selector in ['.top','.view-control','.rail','.dock']:
+            box=page.locator(selector).bounding_box()
+            assert box['x']>=-1 and box['y']>=-1
+            assert box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1
+            assert not (box['x']<w/2<box['x']+box['width'] and box['y']<h/2<box['y']+box['height'])
+        for tool in page.locator('.rail button,.dock button').all():
+            box=tool.bounding_box()
+            assert box['width']>=43 and box['height']>=43
+        page.locator('[data-open=brush]').click()
+        assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='true'
+        page.screenshot(path=f'/tmp/surface-ui-brush-{w}.png')
+        page.keyboard.press('Escape')
+        assert page.locator('[data-panel=brush]').is_hidden()
+        assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='false'
+        page.screenshot(path=f'/tmp/surface-ui-{w}.png')
         page.mouse.move(w*.45,h*.48);page.mouse.down();page.mouse.move(w*.55,h*.52,steps=18);page.mouse.up()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
