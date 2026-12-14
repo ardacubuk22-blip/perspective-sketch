@@ -54,7 +54,7 @@ function frame(){if(dirty){flushInk();renderer.render(scene,camera);dirty=false}
 const paperPlane=new T.Plane(new T.Vector3(0,0,1),0),paperHit=new T.Vector3();
 let drawingAxis='front',drawingDepth=0;
 const drawingNormal=new T.Vector3(0,0,1);
-const AXIS_COL={front:'#3f9a5b',side:'#c8483c',top:'#3b6fc4',view:'#8a6d4f'};let planeFill=null,planeEdge=null,ground=null;
+const AXIS_COL={front:'#3f9a5b',side:'#c8483c',top:'#3b6fc4',view:'#8a6d4f',fold:'#c0703a'};let planeFill=null,planeEdge=null,ground=null;
 function planeVisuals(){
  if(!planeFill){planeFill=new T.Mesh(new T.PlaneGeometry(6,6),new T.MeshBasicMaterial({color:'#3f9a5b',transparent:true,opacity:.05,depthWrite:false,side:T.DoubleSide}));planeFill.renderOrder=-1;
   const e=new T.BufferGeometry().setFromPoints([[-3,-3],[3,-3],[3,3],[-3,3],[-3,-3]].map(([x,y])=>new T.Vector3(x,y,0)));planeEdge=new T.Line(e,new T.LineBasicMaterial({color:'#3f9a5b',transparent:true,opacity:.55,depthWrite:false}));
@@ -68,7 +68,7 @@ function syncDrawingPlane(){
  if(data.shape==='blank'&&wire){wire.quaternion.setFromUnitVectors(zAxis,drawingNormal);wire.position.copy(drawingNormal).multiplyScalar(drawingDepth);wire.visible=grid;dirty=true}
 }
 function resetDrawingPlane(){drawingAxis='front';drawingDepth=0;drawingNormal.set(0,0,1);syncDrawingPlane()}
-function selectDrawingPlane(axis){
+function selectDrawingPlane(axis){hideFoldChip();setFoldMode(false);
  if(data.shape!=='blank'){tell('Open a blank spatial sketch first.');return}
  if(drag||active)return;
  drawingAxis=axis;
@@ -110,7 +110,7 @@ function put(m,s,i){const p=s.points[i];if(!p)return;if(m.userData.continuous){l
  m.count=i+1;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
 }
 function addMesh(s){const m=meshFor(s,s.points.length);m.renderOrder=1;m.material.transparent=true;for(let i=0;i<s.points.length;i++)put(m,s,i);m.userData.stroke=true;markGroup.add(m)}
-function rebuild(){for(const m of [...markGroup.children]){markGroup.remove(m);if(m.material?.map)m.material.map.dispose();dispose(m)}if(!Array.isArray(data.fills))data.fills=[];for(const f of data.fills)addFill(f);for(const s of data.strokes)addMesh(s);dirty=true}
+function rebuild(){for(const m of [...markGroup.children]){markGroup.remove(m);if(m.material?.map)m.material.map.dispose();dispose(m)}if(!Array.isArray(data.fills))data.fills=[];for(const f of data.fills)addFill(f);if(!Array.isArray(data.folds))data.folds=[];for(const f of data.folds)addFoldLine(f);for(const s of data.strokes)addMesh(s);dirty=true}
 function update(){canvas.dataset.shape=data.shape;canvas.dataset.plane=drawingAxis;canvas.dataset.depth=String(drawingDepth);$('plane-depth').value=drawingDepth;$('plane-depth-label').textContent=drawingDepth.toFixed(2);$('plane-mode').textContent=data.shape==='blank'?({front:'Front',side:'Side',top:'Top',view:'View'}[drawingAxis]):'Surface';for(const b of document.querySelectorAll('[data-plane]')){b.disabled=data.shape!=='blank';b.setAttribute('aria-pressed',String(drawingAxis===b.dataset.plane&&data.shape==='blank'))}$('plane-depth').disabled=data.shape!=='blank';canvas.dataset.guide=String(grid);$('clay').setAttribute('aria-pressed',String(showClay&&data.shape!=='blank'));$('clay').disabled=data.shape==='blank';$('study').textContent=study?'← My artwork':'Tree study';$('study').setAttribute('aria-pressed',String(study));$('brush-name').textContent=brush==='leaf'?'Leaf':brush==='graphite'?'Pencil':brush==='wash'?'Wash':brush==='bark'?'Bark':'Ink';$('color-swatch').style.background=color;$('size').value=size;$('size-label').textContent=size;$('opacity').value=opacity*100;$('color').value=color;$('pigment-hex').textContent=color.toUpperCase();$('draw-mode').setAttribute('aria-pressed',String(mode==='draw'));$('orbit-mode').setAttribute('aria-pressed',String(mode==='orbit'));$('pan-mode').setAttribute('aria-pressed',String(mode==='pan'));$('smoothness').value=Math.round(smoothness*100);$('eraser').setAttribute('aria-pressed',String(erase));$('guide').setAttribute('aria-pressed',String(grid));$('undo').disabled=!history.length;$('redo').disabled=!redo.length;for(const b of document.querySelectorAll('[data-brush]'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));for(const b of document.querySelectorAll('[data-shape]'))b.setAttribute('aria-pressed',String(b.dataset.shape===data.shape))}
 function modeSet(v){mode=v;erase=false;if(v!=='draw')setFill(false);$('hint').textContent=v==='orbit'?'Drag to rotate freely. Pinch to move closer.':v==='pan'?'Drag to move the artwork in your view.':(data.shape==='blank'?'Draw in space. Tap an axis to switch plane.':'Draw on the guide. Two fingers rotate and zoom.');update()}
 function open(name){panel=panel===name?'':name;for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==panel;for(const b of document.querySelectorAll('[data-open]'))b.setAttribute('aria-expanded',String(b.dataset.open===panel));if(panel==='shape')drawProfile()}
@@ -119,21 +119,22 @@ let missedSurface=false;
 function penPressure(e){return e.pointerType==='pen'&&e.pressure>0?clamp(e.pressure,0,1):.5}
 const snapV=new T.Vector3(),snapDir=new T.Vector3();let snapCache=null,snapKey='',snapStart=null,snapEnd=null,snapMarker=null;
 function snapPoints(){const last=data.strokes.at(-1),key=data.strokes.length+':'+(last?last.points.length:0);if(snapCache&&key===snapKey)return snapCache;snapKey=key;const out=[];for(const st of data.strokes){const P=st.points;if(P.length<2)continue;out.push(P[0],P[P.length-1]);let prev=P[0];for(let i=3;i<P.length-3;i++){const a=P[i-3],b=P[i],c=P[i+3];const v1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v2=[c[0]-b[0],c[1]-b[1],c[2]-b[2]];const l1=Math.hypot(...v1),l2=Math.hypot(...v2);if(l1<1e-5||l2<1e-5)continue;if((v1[0]*v2[0]+v1[1]*v2[1]+v1[2]*v2[2])/(l1*l2)<.5&&Math.hypot(b[0]-prev[0],b[1]-prev[1],b[2]-prev[2])>.12){out.push(b);prev=b}}}snapCache=out;return out}
-function nearestSnap(x,y,radius=24,planeTol=null){if(data.shape!=='blank'||!data.strokes.length)return null;const r=canvas.getBoundingClientRect();let best=null,bd=radius;for(const p of snapPoints()){if(planeTol!==null&&Math.abs(drawingNormal.x*p[0]+drawingNormal.y*p[1]+drawingNormal.z*p[2]-drawingDepth)>planeTol)continue;snapV.set(p[0],p[1],p[2]).project(camera);if(snapV.z>1)continue;const d=Math.hypot((snapV.x+1)/2*r.width+r.left-x,(1-snapV.y)/2*r.height+r.top-y);if(d<bd){bd=d;best=p}}return best}
+function nearestSnap(x,y,radius=24,planeTol=null){if(data.shape!=='blank'||!data.strokes.length)return null;const r=canvas.getBoundingClientRect();let best=null,bd=radius;for(const p of [...snapPoints(),...guideSnaps,...foldSnaps()]){if(planeTol!==null&&Math.abs(drawingNormal.x*p[0]+drawingNormal.y*p[1]+drawingNormal.z*p[2]-drawingDepth)>planeTol)continue;snapV.set(p[0],p[1],p[2]).project(camera);if(snapV.z>1)continue;const d=Math.hypot((snapV.x+1)/2*r.width+r.left-x,(1-snapV.y)/2*r.height+r.top-y);if(d<bd){bd=d;best=p}}if(best&&!best.dirs){const g=guideSnaps.find(q=>Math.hypot(q[0]-best[0],q[1]-best[1],q[2]-best[2])<.04);if(g)best=g}return best}
 function showSnap(p){if(!snapMarker){snapMarker=new T.Mesh(new T.RingGeometry(.8,1,32),new T.MeshBasicMaterial({color:'#c06a3c',transparent:true,opacity:.95,depthTest:false,side:T.DoubleSide}));snapMarker.renderOrder=9;scene.add(snapMarker)}if(!p){if(snapMarker.visible){snapMarker.visible=false;dirty=true}return}snapMarker.visible=true;snapMarker.position.set(p[0],p[1],p[2]);snapMarker.quaternion.copy(camera.quaternion);snapMarker.scale.setScalar(.035*camera.position.distanceTo(snapMarker.position)/camera.zoom);dirty=true}
 function hoverSnap(x,y){if(mode!=='draw'||erase||fillMode||data.shape!=='blank'){showSnap(null);return}showSnap(nearestSnap(x,y,active?20:26,active?.09:null))}
 function snapSample(p){const sg=camera.getWorldDirection(snapDir).dot(drawingNormal)>0?-1:1;return [p[0],p[1],p[2],drawingNormal.x*sg,drawingNormal.y*sg,drawingNormal.z*sg]}
-function startStroke(e){filtered=null;missedSurface=false;snapStart=null;if(mode==='draw'&&data.shape==='blank'){const sn=nearestSnap(e.clientX,e.clientY,26);if(sn){snapStart=sn;drawingDepth=clamp(drawingNormal.x*sn[0]+drawingNormal.y*sn[1]+drawingNormal.z*sn[2],-3,3);syncDrawingPlane();update();tell('Connected to existing line')}}if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,active.continuous?128:900);activeMesh.renderOrder=1;activeMesh.material.transparent=true;markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
+function startStroke(e){filtered=null;missedSurface=false;snapStart=null;if(mode==='draw'&&data.shape==='blank'){let sn=nearestSnap(e.clientX,e.clientY,16);if(sn&&!sn.dirs&&!foldSnaps().includes(sn)&&Math.abs(drawingNormal.x*sn[0]+drawingNormal.y*sn[1]+drawingNormal.z*sn[2]-drawingDepth)>.05)sn=null;if(sn&&sn.dirs){snapStart=sn}else if(sn){snapStart=sn;drawingDepth=clamp(drawingNormal.x*sn[0]+drawingNormal.y*sn[1]+drawingNormal.z*sn[2],-3,3);syncDrawingPlane();update();tell('Connected to existing line')}}if(data.strokes.length>=220){tell('Artwork limit reached. Export a backup or undo.');return}active={sx0:e.clientX,sy0:e.clientY,pendingDirs:snapStart&&snapStart.dirs?snapStart.dirs:null,brush,color,size,opacity,points:[],...(brush==='ink'?{continuous:true,breaks:[]}: {})};activeMesh=meshFor(active,active.continuous?128:900);activeMesh.renderOrder=1;activeMesh.material.transparent=true;markGroup.add(activeMesh);sample(e.clientX,e.clientY,e)}
 function sample(x,y,e,force=false,pressure=penPressure(e)){
  if(!active)return;const cap=active.continuous?MAX_INK_POINTS:900;if(active.points.length>=cap){if(!active.limitNotified){active.limitNotified=true;tell('Long stroke limit reached. Lift your pen to continue.')}return}
  filtered=smoothPoint(filtered,{x,y,p:pressure},smoothness,force);
+ if(active.pendingDirs&&Math.hypot(x-active.sx0,y-active.sy0)>14)resolveGuidePlane(x,y);
  let p=hit(filtered.x,filtered.y);if(snapStart&&!active.points.length){p=snapSample(snapStart)}else if(snapEnd&&force){p=snapSample(snapEnd)}if(!p){missedSurface=true;return}
  const q=active.points.at(-1),pr=filtered.p,spacing=Math.max(.001,active.size*.0045*(active.brush==='leaf'?.42:active.brush==='wash'?.22:active.brush==='bark'?.18:.105));
  if(q&&!missedSurface&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<spacing&&!force)return;
  if(q&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.00001)return;
  if(missedSurface&&q&&active.continuous)active.breaks.push(active.points.length);missedSurface=false;active.points.push([...p,pr]);put(activeMesh,active,active.points.length-1);dirty=true
 }
-function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();pendingInk.delete(activeMesh);activeMesh.userData.inkRange=null;activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
+function finishStroke(cancel=false){if(!active)return;if(!cancel&&active.points.length){if(activeMesh.userData.continuous){const old=activeMesh.geometry,used=active.points.length*inkVertices,newGeo=new T.BufferGeometry();newGeo.setAttribute('position',new T.BufferAttribute(old.attributes.position.array.slice(0,used*3),3));newGeo.setDrawRange(0,used);activeMesh.geometry=newGeo;old.dispose();pendingInk.delete(activeMesh);activeMesh.userData.inkRange=null;activeMesh.userData.stroke=true}else{markGroup.remove(activeMesh);dispose(activeMesh);addMesh(active)}delete active.limitNotified;data.strokes.push(active);try{if(foldMode){const st=active;setTimeout(()=>makeFold(st),0)}else readStroke(active)}catch(err){console.warn(err)}history.push({type:'add',stroke:active,index:data.strokes.length-1});redo=[];save()}else{markGroup.remove(activeMesh);dispose(activeMesh)}active=null;activeMesh=null;filtered=null;update();dirty=true}
 function eraseAt(x,y){const p=hit(x,y);if(!p)return;let found=-1,best=.15;for(let i=data.strokes.length-1;i>=0;i--)for(const q of data.strokes[i].points){const d=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(d<best){best=d;found=i}}if(found>=0){const removed=data.strokes.splice(found,1)[0];redo=[];history.push({type:'erase',stroke:removed,index:found});rebuild();save();update();tell('Stroke removed')}}
 function touchFrame(){const [a,b]=touches.values();if(!a||!b)return null;return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
@@ -170,7 +171,7 @@ for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>open(b.dat
 for(const b of document.querySelectorAll('[data-shape]'))b.onclick=()=>changeShape(b.dataset.shape);
 for(const b of document.querySelectorAll('[data-brush]'))b.onclick=()=>{brush=b.dataset.brush;size={ink:8,graphite:12,wash:32,leaf:29,bark:24}[brush];opacity=brush==='wash'?.65:1;modeSet('draw');open('')};
 $('draw-mode').onclick=()=>modeSet('draw');$('orbit-mode').onclick=()=>modeSet('orbit');$('pan-mode').onclick=()=>modeSet('pan');$('near').onclick=()=>zoomBy(1.25);$('far').onclick=()=>zoomBy(.8);$('smoothness').oninput=e=>smoothness=+e.target.value/100;$('eraser').onclick=()=>{mode='draw';erase=!erase;update();$('hint').textContent=erase?'Tap an ink stroke to remove the entire stroke.':'Draw on the surface.'};
-$('undo').onclick=()=>{const h=history.pop();if(!h)return;if(h.type==='fill'){data.fills.splice(h.index,1);redo.push(h);rebuild();save();update();return}if(h.type==='erase')data.strokes.splice(h.index,0,h.stroke);else data.strokes.splice(h.index,1);redo.push(h);rebuild();save();update()};$('redo').onclick=()=>{const h=redo.pop();if(!h)return;if(h.type==='fill'){data.fills.splice(h.index,0,h.fill);history.push(h);rebuild();save();update();return}if(h.type==='erase')data.strokes.splice(h.index,1);else data.strokes.splice(h.index,0,h.stroke);history.push(h);rebuild();save();update()};
+$('undo').onclick=()=>{clearGuides();if(history.at(-1)?.type==='fold'){const h=history.pop();data.folds.pop();drawingNormal.copy(h.prevN);drawingDepth=h.prevD;drawingAxis=h.prevA;syncDrawingPlane();gizmoUpdate();rebuild();save();update();hideFoldChip();return}const h=history.pop();if(!h)return;if(h.type==='fill'){data.fills.splice(h.index,1);redo.push(h);rebuild();save();update();return}if(h.type==='erase')data.strokes.splice(h.index,0,h.stroke);else data.strokes.splice(h.index,1);redo.push(h);rebuild();save();update()};$('redo').onclick=()=>{const h=redo.pop();if(!h)return;if(h.type==='fill'){data.fills.splice(h.index,0,h.fill);history.push(h);rebuild();save();update();return}if(h.type==='erase')data.strokes.splice(h.index,1);else data.strokes.splice(h.index,0,h.stroke);history.push(h);rebuild();save();update()};
 for(const b of document.querySelectorAll('[data-plane]'))b.onclick=()=>selectDrawingPlane(b.dataset.plane);
 $('plane-depth').oninput=e=>{if(data.shape!=='blank'||drag)return;drawingDepth=+e.target.value;syncDrawingPlane();update()};
 $('plane-ready').onclick=()=>{open('');modeSet('draw')};
@@ -266,7 +267,7 @@ try{init()}catch(e){console.error(e);tell('3D drawing requires a browser with We
 const gz=document.getElementById('gizmo'),gzSvg=gz?.querySelector('svg');let gzDrag=null;
 function gizmoUpdate(){if(!gz||!camera)return;gz.hidden=data.shape!=='blank';const q=camera.quaternion.clone().invert(),R=34;const items=[['side',new T.Vector3(1,0,0),'RGT'],['top',new T.Vector3(0,1,0),'TOP'],['front',new T.Vector3(0,0,1),'FRT']].map(([k,v,l])=>{v.applyQuaternion(q);return{k,l,x:44+v.x*R,y:44-v.y*R,z:v.z}}).sort((a,b)=>a.z-b.z);
  let h='<circle cx="44" cy="44" r="41" class="gz-ring"/>';for(const it of items){const on=it.k===drawingAxis;h+=`<line x1="44" y1="44" x2="${it.x.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${AXIS_COL[it.k]}" stroke-width="2" opacity="${it.z<0?.35:.9}"/><g class="gz-dot" data-axis="${it.k}" opacity="${it.z<0?.55:1}"><circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="${on?12:10}" fill="${AXIS_COL[it.k]}" stroke="${on?'#2b2420':'#fff'}" stroke-width="${on?2.5:1.5}"/><text x="${it.x.toFixed(1)}" y="${(it.y+2.6).toFixed(1)}">${it.l}</text></g>`}
- gzSvg.innerHTML=h;const lab=document.getElementById('gizmo-plane');if(lab)lab.textContent=({front:'Front plane',side:'Side plane',top:'Ground plane',view:'View plane'})[drawingAxis];dirty=true}
+ gzSvg.innerHTML=h;const lab=document.getElementById('gizmo-plane');if(lab)lab.textContent=({front:'Front plane',side:'Side plane',top:'Ground plane',view:'View plane',fold:'Fold plane'})[drawingAxis];dirty=true}
 if(gz){gz.addEventListener('pointerdown',e=>{e.stopPropagation();gzDrag={x:e.clientX,y:e.clientY,moved:false,axis:e.target.closest('[data-axis]')?.dataset.axis};gz.setPointerCapture(e.pointerId)});
  gz.addEventListener('pointermove',e=>{if(!gzDrag)return;const dx=e.clientX-gzDrag.x,dy=e.clientY-gzDrag.y;if(!gzDrag.moved&&Math.hypot(dx,dy)<5)return;gzDrag.moved=true;yaw-=dx*.012;pitch=clamp(pitch+dy*.012,-1.55,1.55);gzDrag.x=e.clientX;gzDrag.y=e.clientY;cameraUpdate()});
  const endG=()=>{if(gzDrag&&!gzDrag.moved&&gzDrag.axis){selectDrawingPlane(gzDrag.axis);tell(({front:'Drawing on the front plane',side:'Drawing on the side plane',top:'Drawing on the ground plane'})[gzDrag.axis])}gzDrag=null};gz.addEventListener('pointerup',endG);gz.addEventListener('pointercancel',()=>gzDrag=null);
@@ -317,3 +318,73 @@ function fillTry(x,y){
  data.fills.push(f);history.push({type:'fill',fill:f,index:data.fills.length-1});redo=[];addFill(f);dirty=true;save();tell('Painted');return true}
 $('fill')?.addEventListener('click',()=>{if(mode!=='draw')modeSet('draw');setFill(!fillMode)});
 $('eraser')?.addEventListener('click',()=>setFill(false));
+
+// Artist-led guides: the app never draws the shape. It reads the artist's stroke and offers dashed continuations to trace by hand.
+let guideGroup=null,guideSnaps=[],guideSegs=[];const GUIDE_COL='#c0603a';
+function clearGuides(){if(guideGroup){for(const m of [...guideGroup.children]){guideGroup.remove(m);dispose(m)}}guideSnaps=[];guideSegs=[];snapCache=null;dirty=true}
+function V3(p){return new T.Vector3(p[0],p[1],p[2])}
+function addGuideLine(a,b){if(!guideGroup){guideGroup=new T.Group();scene.add(guideGroup)}const g=new T.BufferGeometry().setFromPoints([a,b]);const l=new T.Line(g,new T.LineDashedMaterial({color:GUIDE_COL,dashSize:.06,gapSize:.045,transparent:true,opacity:.85,depthWrite:false}));l.computeLineDistances();l.renderOrder=3;guideGroup.add(l);const dir=b.clone().sub(a).normalize();guideSegs.push({a:a.clone(),b:b.clone(),dir});for(const p of [a,b]){let q=guideSnaps.find(s=>Math.hypot(s[0]-p.x,s[1]-p.y,s[2]-p.z)<.02);if(!q){q=[p.x,p.y,p.z];q.dirs=[];guideSnaps.push(q)}q.dirs.push(p===a?dir.clone():dir.clone().negate())}dirty=true}
+function addGuideCircle(c,u,v,r){if(!guideGroup){guideGroup=new T.Group();scene.add(guideGroup)}const pts=[];for(let i=0;i<=96;i++){const t=i/96*Math.PI*2;pts.push(c.clone().addScaledVector(u,Math.cos(t)*r).addScaledVector(v,Math.sin(t)*r))}const l=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineDashedMaterial({color:GUIDE_COL,dashSize:.06,gapSize:.045,transparent:true,opacity:.85,depthWrite:false}));l.computeLineDistances();l.renderOrder=3;guideGroup.add(l);dirty=true}
+function dp(P,a,b,eps,out){let best=-1,bd=eps;const A=V3(P[a]),B=V3(P[b]),AB=B.clone().sub(A),L=AB.lengthSq();for(let i=a+1;i<b;i++){const X=V3(P[i]);let t=L?X.clone().sub(A).dot(AB)/L:0;t=clamp(t,0,1);const d=X.distanceTo(A.clone().addScaledVector(AB,t));if(d>bd){bd=d;best=i}}if(best<0)return;dp(P,a,best,eps,out);out.push(best);dp(P,best,b,eps,out)}
+function corners(P,closed){const n=P.length;if(n<6)return null;let size=0;for(let i=1;i<n;i++)size+=V3(P[i]).distanceTo(V3(P[i-1]));const eps=Math.max(.035,size*.035);
+ if(!closed){const out=[0];dp(P,0,n-1,eps,out);out.push(n-1);return{idx:out,size}}
+ let far=0,fd=0;for(let i=1;i<n;i++){const d=V3(P[i]).distanceTo(V3(P[0]));if(d>fd){fd=d;far=i}}const out=[0];dp(P,0,far,eps,out);out.push(far);dp(P,far,n-1,eps,out);return{idx:out,size}}
+function towardCamera(n,p){return camera.position.clone().sub(p).dot(n)>0?1:-1}
+function onGuide(p){for(const g of guideSegs){const ab=g.b.clone().sub(g.a),t=clamp(p.clone().sub(g.a).dot(ab)/ab.lengthSq(),0,1);if(p.distanceTo(g.a.clone().addScaledVector(ab,t))<.06)return true}return false}
+function readStroke(st){
+ if(data.shape!=='blank'||st.points.length<6)return;const P=st.points,n=P.length,A=V3(P[0]),Z=V3(P[n-1]);
+ const N=new T.Vector3(P[0][3],P[0][4],P[0][5]).normalize();
+ // tracing an existing guide keeps the guides
+ if(guideSegs.length&&onGuide(A)&&onGuide(Z)&&onGuide(V3(P[n>>1])))return;
+ let len=0;for(let i=1;i<n;i++)len+=V3(P[i]).distanceTo(V3(P[i-1]));if(len<.2)return;
+ const closed=A.distanceTo(Z)<Math.max(.12,len*.12);
+ if(closed){
+  // circle?
+  const c=new T.Vector3();for(const q of P)c.add(V3(q));c.divideScalar(n);const rs=P.map(q=>V3(q).distanceTo(c)),r=rs.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(rs.reduce((a,b)=>a+(b-r)**2,0)/n);
+  const C=corners(P,true);const verts=C?[...new Set(C.idx)].filter((v,i,a)=>!(i===a.length-1&&V3(P[v]).distanceTo(V3(P[a[0]]))<.12)):[];
+  if(sd/r<.08&&verts.length>6&&r>.25){clearGuides();const {U,V}=planeBasis([N.x,N.y,N.z]);addGuideCircle(c,U,V,r);addGuideCircle(c,U,N,r);addGuideCircle(c,V,N,r);
+   const s1=[c.x+N.x*r,c.y+N.y*r,c.z+N.z*r];s1.dirs=[];const s2=[c.x-N.x*r,c.y-N.y*r,c.z-N.z*r];s2.dirs=[];guideSnaps.push(s1,s2);tell('Sphere guide · trace the dashed circles');return}
+  if(verts.length===4){const Q=verts.map(i=>V3(P[i]));let side=0;for(let i=0;i<4;i++)side+=Q[i].distanceTo(Q[(i+1)%4]);if(side/4<.6)return;clearGuides();const D=N.clone().multiplyScalar(-towardCamera(N,Q[0])*side/4*.8);
+   const B=Q.map(q=>q.clone().add(D));for(let i=0;i<4;i++){addGuideLine(Q[i],B[i]);addGuideLine(B[i],B[(i+1)%4])}tell('Box guide · trace the depth edges');return}
+  return}
+ const C=corners(P,false);if(!C)return;const idx=C.idx,Q=idx.map(i=>V3(P[i]));
+ const depthLines=(pts,l)=>{const D=N.clone().multiplyScalar(-towardCamera(N,pts[0])*l);for(const q of pts)addGuideLine(q,q.clone().add(D))};
+ if(Q.length===3){clearGuides();const p4=Q[0].clone().add(Q[2]).sub(Q[1]);addGuideLine(Q[2],p4);addGuideLine(Q[0],p4);depthLines([Q[0],Q[1],Q[2],p4],(Q[0].distanceTo(Q[1])+Q[1].distanceTo(Q[2]))/2*.7);tell('Trace the dashed side to close it');return}
+ if(Q.length!==2)return;
+ // straight line: an L with the previous straight line closes a face
+ const prev=data.strokes.at(-2);if(prev&&prev.points.length>=6){const pc=corners(prev.points,false);if(pc&&pc.idx.length===2){const a=V3(prev.points[0]),b=V3(prev.points.at(-1));for(const [s,o] of [[a,b],[b,a]])for(const [t,u] of [[A,Z],[Z,A]])if(s.distanceTo(t)<.06){const d1=o.clone().sub(s).normalize(),d2=u.clone().sub(t).normalize();if(Math.abs(d1.dot(d2))<.9){clearGuides();const p4=o.clone().add(u).sub(s);addGuideLine(o,p4);addGuideLine(u,p4);depthLines([s,o,u,p4],(s.distanceTo(o)+t.distanceTo(u))/2*.7);tell('Trace the dashed lines to finish the face');return}}}}
+ clearGuides();const dir=Z.clone().sub(A).normalize(),l=A.distanceTo(Z),{U,V}=planeBasis([N.x,N.y,N.z]);const perp=Math.abs(dir.dot(U))>Math.abs(dir.dot(V))?V:U;
+ addGuideLine(Z,Z.clone().addScaledVector(dir,l*.45));addGuideLine(A,A.clone().addScaledVector(dir,-l*.45));
+ for(const q of [A,Z]){addGuideLine(q,q.clone().addScaledVector(perp,l*.8))}depthLines([A,Z],l*.7)
+}
+function resolveGuidePlane(x,y){
+ const dirs=active.pendingDirs;active.pendingDirs=null;if(!snapStart)return;const r=canvas.getBoundingClientRect(),P=V3(snapStart);
+ const sp=v=>{const q=v.clone().project(camera);return[(q.x+1)/2*r.width+r.left,(1-q.y)/2*r.height+r.top]};const s0=sp(P),mv=[x-active.sx0,y-active.sy0],ml=Math.hypot(...mv);
+ let best=null,bs=.55;for(const d of dirs){const s1=sp(P.clone().addScaledVector(d,.3)),v=[s1[0]-s0[0],s1[1]-s0[1]],vl=Math.hypot(...v);if(vl<1)continue;const c=(v[0]*mv[0]+v[1]*mv[1])/(vl*ml);if(c>bs){bs=c;best=d}}
+ if(!best)return;const view=camera.getWorldDirection(new T.Vector3());let pick=null,ps=-1;if(Math.abs(drawingNormal.dot(best))<.15&&drawingAxis!=='view'){drawingDepth=clamp(drawingNormal.dot(P),-3,3);syncDrawingPlane();update();return}
+ for(const [k,nv] of [['front',new T.Vector3(0,0,1)],['side',new T.Vector3(1,0,0)],['top',new T.Vector3(0,1,0)]]){if(Math.abs(nv.dot(best))>.15)continue;const f=Math.abs(nv.dot(view));if(f>ps){ps=f;pick=[k,nv]}}
+ if(!pick)return;drawingAxis=pick[0];drawingNormal.copy(pick[1]);drawingDepth=clamp(pick[1].dot(P),-3,3);syncDrawingPlane();gizmoUpdate();update();
+ const keep=active.points[0];markGroup.remove(activeMesh);dispose(activeMesh);activeMesh=meshFor(active,active.continuous?128:900);activeMesh.renderOrder=1;activeMesh.material.transparent=true;markGroup.add(activeMesh);active.points=[[...snapSample(snapStart),keep?keep[6]:.5]];if(active.breaks)active.breaks=[];put(activeMesh,active,0)}
+
+// Fold: the artist draws a hinge line; the drawing plane turns around that line.
+let foldMode=false,foldBase=null;
+function foldSnaps(){return (data.folds||[]).flatMap(f=>[f.a,f.b])}
+function addFoldLine(f){const l=new T.Line(new T.BufferGeometry().setFromPoints([V3(f.a),V3(f.b)]),new T.LineDashedMaterial({color:'#c0603a',dashSize:.07,gapSize:.05,transparent:true,opacity:.95,depthWrite:false}));l.computeLineDistances();l.renderOrder=3;l.userData.fold=true;markGroup.add(l)}
+function setFoldMode(v){foldMode=v;$('fold')?.setAttribute('aria-pressed',String(v));if(v){setFill(false);$('hint').textContent='Draw a hinge line. The page folds around it.'}else if(mode==='draw')$('hint').textContent=data.shape==='blank'?'Draw in space. Tap an axis to switch plane.':'Draw on the guide. Two fingers rotate and zoom.'}
+function hideFoldChip(){const c=$('fold-chip');if(c)c.hidden=true;foldBase=null}
+function applyFoldAngle(deg){if(!foldBase)return;const {n0,d,A}=foldBase,t=deg*Math.PI/180,side=new T.Vector3().crossVectors(d,n0);
+ drawingNormal.copy(n0).multiplyScalar(Math.cos(t)).addScaledVector(side,Math.sin(t)).normalize();drawingDepth=clamp(drawingNormal.dot(A),-3,3);drawingAxis='fold';foldBase.deg=deg;syncDrawingPlane();
+ const look=camera.position.clone().sub(target).normalize();if(Math.abs(look.dot(drawingNormal))<.4){const n=drawingNormal.clone().multiplyScalar(look.dot(drawingNormal)>=0?1:-1),dir=n.multiplyScalar(.75).addScaledVector(look,.45).normalize();yaw=Math.atan2(dir.x,dir.z);pitch=clamp(Math.asin(dir.y),-1.4,1.4);cameraUpdate()}
+ gizmoUpdate();update();$('fold-angle').textContent=Math.round(Math.abs(deg))+'°'}
+function makeFold(st){
+ const i=data.strokes.lastIndexOf(st);if(i>=0)data.strokes.splice(i,1);const hi=history.findIndex(h=>h.stroke===st);if(hi>=0)history.splice(hi,1);
+ setFoldMode(false);clearGuides();const A=V3(st.points[0]),Z=V3(st.points.at(-1));if(A.distanceTo(Z)<.15){rebuild();save();tell('Hinge too short. Draw a longer line.');return}
+ const f={a:[A.x,A.y,A.z],b:[Z.x,Z.y,Z.z]};data.folds.push(f);
+ history.push({type:'fold',prevN:drawingNormal.clone(),prevD:drawingDepth,prevA:drawingAxis});redo=[];rebuild();
+ foldBase={n0:drawingNormal.clone(),d:Z.clone().sub(A).normalize(),A,deg:90};
+ const side=new T.Vector3().crossVectors(foldBase.d,foldBase.n0);if(side.dot(camera.position.clone().sub(A))>0)foldBase.d.negate();
+ applyFoldAngle(90);$('fold-chip').hidden=false;save();tell('Page folded. Draw on the new face.')}
+$('fold')?.addEventListener('click',()=>{if(data.shape!=='blank'){tell('Fold works in a blank spatial sketch.');return}if(mode!=='draw')modeSet('draw');setFoldMode(!foldMode)});
+$('fold-less')?.addEventListener('click',()=>applyFoldAngle((foldBase?.deg||90)-15));
+$('fold-more')?.addEventListener('click',()=>applyFoldAngle((foldBase?.deg||90)+15));
+$('fold-done')?.addEventListener('click',hideFoldChip);
