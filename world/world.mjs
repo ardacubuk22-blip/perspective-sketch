@@ -2,10 +2,11 @@ import {readModels} from './perspective-city/model-placement.mjs';
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
 import {cameraBox,wireCamera} from './city-camera.mjs';
 import {streetView} from './street-view.mjs?v=street-learning-1';
+import {lessonInk,lessonPlot,LESSON_CITY_NAMES} from './lesson-city.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
 import {openCityStorage} from './city-storage.mjs?v=city-object-1';
 import {DESIGN_TOOLS,toolPoints,eraseStroke,newHistory,editHistory,stepHistory} from './workshop-tools.mjs';
-import {STUDIES,guide} from './workshop.mjs?v=street-learning-1';
+import {STUDIES,guide} from './workshop.mjs?v=lesson-city-2';
 import {WELCOME,wireWelcome,delaraAvatar} from './welcome.mjs';
 import {bindPlotDrag} from './placement.mjs';
 import {TRANSFER,transfer,validProject,studioAvailable} from './studio-bridge.mjs?v=city-object-1';
@@ -63,7 +64,7 @@ function renderMap(){
         const done=completed(s,q.id);
         return '<div class="mission '+(done?'done':id===q.id?'active':'')+'"><i>'+(done?'✓':i+1)+'</i><div><b>'+q.name+'</b>'+
         (done?'':'<small>'+(q.id===id?q.skill:'Locked')+'</small>')+'</div>'+
-        (done&&(q.id==='road'||q.id==='house')?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button>':'')+'</div>';
+        (done&&(q.id==='road'||q.id==='house')?'<button class="practice" data-practice="'+q.id+'" aria-label="Practice '+q.name+' again">Practice</button><button class="practice" data-lesson-city="'+q.id+'" '+(lessonPlot(growth,district)===null?'disabled':'')+' aria-label="Place '+q.name+' drawing in city">Build →</button>':'')+'</div>';
       }).join('')+'</div></section>'+
     '<button class="cta map-build" id="expand">Build your city →</button>'+
     '<dialog class="welcome-story" id="welcome-dialog" aria-labelledby="welcome-title"><div class="welcome-character">'+delaraAvatar()+'<p class="kicker">DELARA · WORLD GUIDE</p></div>'+
@@ -86,6 +87,7 @@ function renderMap(){
   };
   $('play').onclick=()=>{reward='';if(id==='car'){location.href='../car-mission/?world=1';return;}if(id==='road'||id==='house')renderTrace(id);else if(id==='atelier')renderArt();else renderGallery();};
   for(const b of app.querySelectorAll('[data-practice]'))b.onclick=()=>{practice=beginPractice(s,b.dataset.practice);if(practice){reward='';renderTrace(practice.id);}};
+  for(const b of app.querySelectorAll('[data-lesson-city]'))b.onclick=()=>openLessonCity(b.dataset.lessonCity);
 }
 const portrait=window.matchMedia('(max-width: 740px) and (orientation: portrait)');
 function fitBoard(){const b=$('board');if(!b)return;const box=(screen==='builder'||screen==='interior')?'0 0 640 640':portrait.matches?(screen==='house'?'90 -65 440 550':screen==='road'?'65 -85 510 640':'0 0 640 380'):'0 0 640 380';b.setAttribute('viewBox',box);b.style.aspectRatio=box.split(' ').slice(2).join(' / ');}
@@ -104,6 +106,13 @@ function saveGrowth(n){
  return false;
 }
 function selectPlot(id,initialStudy='blank'){if(!allowedPlot(id))return;if(moving!==null){const n=B.move(growth,moving,id);if(n===growth)return;if(saveGrowth(n)){moving=null;buildNotice='Artwork moved to its new plot.';}renderExpansion();return;}editing=id;study=initialStudy;designTool='free';buildHistory=newHistory();insideHistory=newHistory();draftImage=growth.plots[id]?.image||null;draftProject=growth.plots[id]?.project||null;draft=growth.plots[id]?.ink?.map(a=>({...a,points:a.points.map(p=>[...p])}))||[];draftName=growth.plots[id]?.name||'';renderBuilder();}
+function openLessonCity(id){
+ const ink=lessonInk(s,id),plot=lessonPlot(growth,district);
+ if(!ink||plot===null){reward='No completed drawing or available plot.';renderMap();return;}
+ moving=null;streetBuild=false;district=Math.floor(plot/6);
+ selectPlot(plot);draft=ink;draftName=LESSON_CITY_NAMES[id];renderBuilder();
+ $('build-feedback').textContent='Your original lesson lines are here. Edit them or choose a plot.';
+}
 function allowedPlot(id){return Number.isInteger(id)&&id>=district*6&&id<district*6+6&&B.unlocked(growth,district);}
 let streetStop=0,streetFrog=false,streetPortrait=null,streetGuide=false,streetBuild=false;
 function paintStreet(force=false){

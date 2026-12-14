@@ -60,6 +60,26 @@ async def main():
     assert saved['plots']['1']['name']=='My street sketch'
     assert len(saved['plots']['1']['ink'])==1
     await page.screenshot(path=f'/tmp/street-loop-{engine.name}-{width}.png')
+    chapter=await page.evaluate("""async()=>{const E=await import('/world/engine.mjs');let s=E.fresh();for(const id of ['road','house'])for(const p of E.TARGETS[id])s=E.trace(s,id,p);const raw=JSON.stringify(s);localStorage.setItem(E.KEY,raw);return raw}""")
+    await page.reload()
+    await page.locator('#world-missions').click()
+    assert await page.locator('[data-lesson-city]').count()==2
+    await page.locator('[data-lesson-city="house"]').click()
+    assert await page.locator('#build-name').input_value()=='My first house'
+    assert await page.locator('#build-place').is_enabled()
+    for mode in ['city-two','city-three']:
+     await page.locator('#study-mode').select_option(mode)
+     assert await page.locator('[data-study-guide="'+mode+'"]').count()==1
+    await page.locator('#build-place').click()
+    await page.locator('[data-place-on="2"]').click()
+    await page.locator('#city-street').wait_for()
+    result=await page.evaluate("""async()=>{const B=await import('/world/builder.mjs');const L=await import('/world/lesson-city.mjs');const E=await import('/world/engine.mjs');const c=JSON.parse(localStorage.getItem(B.KEY)),s=JSON.parse(localStorage.getItem(E.KEY));return {names:Object.values(c.plots).map(p=>p.name),same:JSON.stringify(c.plots[2].ink)===JSON.stringify(L.lessonInk(s,'house')),locked:L.lessonInk(E.fresh(),'house')===null}}""")
+    assert result['same'] and result['locked']
+    assert result['names']==['My studio','My street sketch','My first house']
+    assert chapter==await page.evaluate("localStorage.getItem('ps-world-chapter-v1')")
+    await page.locator('#city-street').click()
+    assert 'My first house' in await page.locator('.street-art').text_content()
+    await page.screenshot(path=f'/tmp/street-lesson-{engine.name}-{width}.png')
     await ctx.close()
     print('Street view PASS',engine.name,width)
    await b.close()
