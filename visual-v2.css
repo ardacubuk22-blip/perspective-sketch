@@ -47,6 +47,7 @@ body.v2:not(.kid) #tabs button[aria-current=page],body.v2:not(.kid) #tabs button
 body.v2[data-screen=foundation]{background:var(--v2-night)}
 body.v2[data-screen=foundation] #app{background:var(--v2-night);color:var(--v2-ink)}
 body.v2[data-screen=foundation] .fd-world{background:transparent;color:var(--v2-ink)}
+body.v2[data-screen=foundation] .fd-feedback{color:var(--v2-ink);font-size:13px}
 body.v2[data-screen=foundation] .fd-top{color:var(--v2-muted)}
 body.v2[data-screen=foundation] .fd-top b{color:var(--v2-muted)}
 body.v2[data-screen=foundation] .fd-top span{color:var(--v2-ink)}

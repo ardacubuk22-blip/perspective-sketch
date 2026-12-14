@@ -1,0 +1,21 @@
+name: Foundation feedback
+on:
+  pull_request:
+    paths: ['index.html', 'tests/foundation-feedback.py', '.github/workflows/foundation-feedback.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8777 --bind 127.0.0.1 >/tmp/foundation-http.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8777/ >/dev/null && break; sleep 1; done
+          python tests/foundation-feedback.py
