@@ -224,9 +224,11 @@ function advance(grade,stroke=null,dim=null,assisted=false){
 function miss(t){S.errors++;showHint=S.errors%2===0||showHint;Sound.miss();tell(t);draw()}
 function select(p){const i=S.stage-1,v=vp(i),tol=clamp(W*.06,22,42),d=distance(p,v);if(d<=tol)advance(clamp(1-d/(2*tol),0,1));else miss('Follow the roof edge until it meets the horizon.')}
 function commit(points){
- const s=S.stage,z=zoom(),basePts=points.map(p=>unmap(p,z)),t=task(),style=tool==='ruler'?'pen':tool;
+ const s=S.stage,z=zoom(),t=task(),style=tool==='ruler'?'pen':tool;
+ if(tool==='ruler'&&points.length>=2&&t?.type!=='loop')points=[points[0],points.at(-1)];
+ const basePts=points.map(p=>unmap(p,z));
  if(s===0){const r=judgeHorizon(points,W,CY,clamp(H*.04,19,31));if(r)advance(r.grade,null,null,tool==='ruler');else miss('Draw a long, level line through the distant streets.');return}
- if(s===COUNT){const before=clone(free);if(tool==='eraser'){free=free.filter(st=>!st.pts.some(p=>points.some(q=>distance({x:p.x*W,y:p.y*H},q)<18)))}else if(points.length>=2&&free.length<120){free.push({pts:points.map(p=>({x:p.x/W,y:p.y/H})),tool:style,weight})}freeUndo.push(before);freeRedo=[];updateTools();draw();return}
+ if(s===COUNT){const before=clone(free);if(tool==='eraser'){free=free.filter(st=>!st.pts.some(p=>points.some(q=>distance({x:p.x*W,y:p.y*H},q)<18)))}else if(points.length>=2&&free.length<120){free.push({pts:points.map(p=>({x:p.x/W,y:p.y/H})),tool:style,weight})}freeUndo.push(before);if(freeUndo.length>18)freeUndo.shift();freeRedo=[];updateTools();draw();return}
  if(!t)return;
  let r,dim=null;
  if(t.type==='loop'){r=judgeLoop(points,t.poly.map(p=>map(p,z)),clamp(Math.min(W,H)*.035,11,19))}
@@ -238,7 +240,7 @@ function commit(points){
 const pos=e=>({x:e.clientX,y:e.clientY});
 canvas.addEventListener('pointerdown',e=>{if(!ready||done||drag||e.button!==0||reference)return;Sound.init();const p=pos(e);if(S.stage===1||S.stage===2){select(p);return}
  drag={id:e.pointerId,pts:[p]};canvas.setPointerCapture(e.pointerId);draw()});
-canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const p=pos(e),a=drag.pts;if(a.length<1000&&distance(a.at(-1),p)>=1.5)a.push(p);draw()});
+canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const p=pos(e),a=drag.pts;if(a.length<400&&distance(a.at(-1),p)>=1.5)a.push(p);draw()});
 canvas.addEventListener('pointerup',e=>{if(drag?.id!==e.pointerId)return;const points=drag.pts;points.push(pos(e));drag=null;commit(points)});
 canvas.addEventListener('pointercancel',()=>{drag=null;draw()});
 canvas.addEventListener('keydown',e=>{if(!ready||done||reference||![1,2].includes(S.stage))return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;e.preventDefault();Sound.init();cursor??={x:CX,y:CY};const n=e.shiftKey?20:5;if(e.key==='ArrowLeft')cursor.x-=n;if(e.key==='ArrowRight')cursor.x+=n;if(e.key==='ArrowUp')cursor.y-=n;if(e.key==='ArrowDown')cursor.y+=n;cursor.x=clamp(cursor.x,0,W);cursor.y=clamp(cursor.y,0,H);if(e.key==='Enter'||e.key===' ')select(cursor);draw()});
@@ -256,7 +258,7 @@ function revealResult(){ $('skip-walk').hidden=true;document.body.classList.remo
 function finish(){
  if(!ready||done||S.stage!==COUNT)return;reference=false;showHint=false;draw();done=true;$('prompt').hidden=true;$('tools').inert=true;$('tools').style.visibility='hidden';$('phasebar').hidden=true;applyBuilding();renderer.render(scene,camera);Sound.init();Sound.reveal();
  const score=S.grades.reduce((a,b)=>a+b,0)/COUNT,stars=S.assisted?1:score>=.85&&S.hints===0?3:score>=.58?2:1;
- $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');$('summary').textContent=(S.assisted?'Guided creation. ':'Your sketch became a café. ')+S.widths[0].toFixed(1)+' × '+S.widths[1].toFixed(1)+' m · '+Math.round(score*100)+'% drawing accuracy.';
+ $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');$('summary').textContent=(S.assisted?'Guided creation. ':'Your sketch became a café. ')+S.widths[0].toFixed(1)+' × '+S.widths[1].toFixed(1)+' m · '+Math.round(score*100)+'% lesson accuracy.';
  try{const prev=JSON.parse(localStorage.getItem('ps-play-l2')||'null');localStorage.setItem('ps-play-l2',JSON.stringify({version:4,completed:true,assisted:S.assisted,hints:S.hints,errors:S.errors,stars,bestStars:Math.max(stars,prev?.bestStars||prev?.stars||0),widths:S.widths,strokes:S.strokes,details:free,at:Date.now()}))}catch(e){$('summary').textContent+=' Progress could not be saved.'}
  const token=++walkToken;canvas.style.transition='opacity 1.3s ease';canvas.style.opacity='0';if(matchMedia('(prefers-reduced-motion: reduce)').matches){revealResult();return}
  document.body.classList.add('revealing');$('skip-walk').hidden=false;
