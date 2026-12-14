@@ -134,9 +134,9 @@ function renderExpansion(remembered=null,focusDistrict=false){
  app.innerHTML='<div class="world-stage metro-stage">'+cityPlan(growth,null,models)+'</div>'+
   '<div class="map-progress label" aria-label="District creations"><b>'+B.built(growth,district)+' / 6</b></div>'+
   (buildNotice?'<p class="map-toast notice" role="status">'+safe(buildNotice)+'</p>':'')+
-  '<nav class="map-rail" aria-label="City map tools"><button type="button" id="back-city">World</button>'+
+  '<nav class="map-rail" aria-label="City map tools"><button type="button" id="back-city">Chapter 01</button>'+
   '<button type="button" id="city-zoom-in" aria-label="Zoom in">+</button><button type="button" id="city-zoom-out" aria-label="Zoom out">−</button>'+
-  '<button type="button" id="city-fit">Overview</button><button type="button" id="city-street">Street view</button>'+
+  '<button type="button" id="city-fit">Overview</button><button type="button" id="city-street">Walk the city</button>'+
   '<details id="city-plot-menu"><summary>Plots</summary><div class="city-menu-actions">'+
   Array.from({length:6},(_,i)=>'<button data-plot-choice="'+(district*6+i)+'">Plot '+(i+1)+'</button>').join('')+'</div></details></nav>'+
   '<div class="city-district-tools" role="group" aria-label="Districts">'+B.DISTRICTS.map((name,i)=>'<button data-district="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===district)+'" '+(B.unlocked(growth,i)?'':'disabled')+'>District '+(i+1)+'</button>').join('')+
@@ -178,7 +178,7 @@ function renderExpansion(remembered=null,focusDistrict=false){
  $('back-city').onclick=renderMap;app.onkeydown=e=>{if(e.key==='Escape'&&selectedCityPlot!==null){if(!$('city-pose').hidden)$('pose-cancel').click();else $('city-fit').click();}};
  if(Number.isInteger(remembered)&&allowedPlot(remembered))choose(remembered);
  else if(focusDistrict){const [x,y]=cityDistrict(district);Object.assign(camera,{x,y,zoom:2.6});fitCityScene();}
- else fitCityScene();
+ else {if(matchMedia('(max-width:740px) and (orientation:portrait)').matches){const [x,y]=cityDistrict(district);Object.assign(camera,{x,y,zoom:1.7});}fitCityScene();}
 }
 function openBuildingImport(id){
  if(!allowedPlot(id)||growth.plots[id]||!canOpenStudio())return;
@@ -373,3 +373,6 @@ const returnPlot=new URLSearchParams(location.search).get('studioPlot');if(retur
 
 
 const studyPlot=new URLSearchParams(location.search).get('studyPlot');if(returnPlot===null&&studyPlot!==null&&/^([0-9]|1[0-7])$/.test(studyPlot)){const id=Number(studyPlot),d=Math.floor(id/6);if(B.unlocked(growth,d)){district=d;renderExpansion(id);}}
+
+// The full city is an explicit entry point; chapter lessons remain available.
+if(returnPlot===null&&studyPlot===null&&new URLSearchParams(location.search).get('view')==='city')renderExpansion();
