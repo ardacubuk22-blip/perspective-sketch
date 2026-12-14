@@ -19,8 +19,13 @@ async def main():
      assert await pg.locator('#ps-shared-street').count()==0
     else:
      await pg.locator('#ps-enter-world').wait_for()
+     assert await pg.locator('#ps-shared-street').count()==0
+     await pg.goto('http://127.0.0.1:8765/?legacy-home=1&pilot=1')
+     await pg.locator('#ps-shared-street').wait_for()
      assert await pg.locator('#ps-shared-street').get_attribute('href')=='shared-street/'
-     assert await pg.locator('#ps-shared-street').is_visible()
+     await pg.goto('http://127.0.0.1:8765/?legacy-home=1')
+     await pg.locator('#ps-enter-world').wait_for()
+     assert await pg.locator('#ps-shared-street').count()==0
      await pg.screenshot(path=f'/tmp/world-entry-v18-{engine}-{mode}.png')
      assert await pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
      before=await pg.evaluate("JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode||null")
