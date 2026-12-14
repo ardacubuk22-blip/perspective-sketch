@@ -32,13 +32,24 @@
 #studio-launch{display:block;width:100%;min-height:48px;background:#f4d6a0;color:#172b32;margin-top:12px;font-size:15px}
 #studio-panel p{font-size:13px;line-height:1.45;color:#d5e2df;margin:10px 0}
 #designer.studio-only{max-height:42dvh}#designer.studio-only .design-tabs,#designer.studio-only .sheet-actions{display:none}
+
+#plot-markers{position:absolute;inset:0;pointer-events:none;z-index:2}
+#plot-markers[hidden],#pick-bar[hidden]{display:none}
+.plot-marker{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:46px;height:46px;min-height:46px;border:2px solid #fff3d5;border-radius:50%;background:#1f4141ed;color:#ffe0a8;font-size:23px;box-shadow:0 2px 12px #112c3866;pointer-events:auto}
+.plot-marker[hidden]{display:none}
+#pick-bar{position:absolute;z-index:3;bottom:max(14px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;align-items:center;gap:8px;background:#172c37ed;border:1px solid #ffffff30;border-radius:16px;padding:9px 12px}
+#pick-bar span{flex:1;font-size:13px;line-height:1.3}#pick-bar button{padding:8px 11px;font-size:12px;flex:none}
+#designer.studio-only:not(.list-choice) #plot-field{display:none}
+#design-heading{overflow-wrap:anywhere}
 </style></head>
 <body><div id="stage" aria-label="Interactive three-dimensional artist avenue"></div>
 <header class="top"><a class="back" href="../" aria-label="Back to Perspective">‹</a><div class="title"><small>PERSPECTIVE WORLD</small><strong>Artist Avenue</strong></div><nav class="modes" aria-label="Camera view"><button id="eye" aria-pressed="true">Eye</button><button id="low" aria-pressed="false">Low</button><button id="aerial" aria-pressed="false">City</button></nav></header>
 <div id="reticle"></div>
+<div id="plot-markers" hidden aria-label="Editable locations in the city"></div>
+<div id="pick-bar" hidden><span>Tap a highlighted building or empty plot.</span><button id="pick-list">List</button><button id="pick-cancel" aria-label="Cancel selection">×</button></div>
 <div class="bottom"><div class="pad" aria-label="Movement"><button class="forward" data-move="forward" aria-label="Move forward">↑</button><button class="left" data-move="left" aria-label="Move left">←</button><button class="backward" data-move="backward" aria-label="Move backward">↓</button><button class="right" data-move="right" aria-label="Move right">→</button></div><div class="actions"><button id="design-open">＋ Design</button><div class="hint"><b id="mode-label">Street level</b><span id="hint-text">Hold arrows to walk. Drag the scene to look around.</span></div></div></div>
 <section id="designer" hidden aria-label="Building design tools"><div class="sheet-head"><div><small>YOUR ARTIST DISTRICT</small><h2 id="design-heading">Choose a plot</h2></div><button id="design-close" aria-label="Close designer">×</button></div><div class="design-tabs" role="group" aria-label="Design method"><button id="mode-studio" aria-pressed="true">Full Studio</button><button id="mode-sketch" aria-pressed="false">Free sketch</button><button id="mode-template" aria-pressed="false">Templates</button></div>
-<label>Plot<select id="design-plot"><option value="0">Plot 1 · East</option><option value="1">Plot 2 · East</option><option value="2">Plot 3 · West</option></select></label>
+<label id="plot-field">Plot<select id="design-plot"><option value="0">Plot 1 · East</option><option value="1">Plot 2 · East</option><option value="2">Plot 3 · West</option></select></label>
 <div id="studio-panel"><p id="studio-copy">Use the full Creative Studio: layers, perspective guides, pencils, brushes and colours. Send your finished artwork back to this plot.</p><button id="studio-launch">Open Creative Studio →</button></div>
 <div id="sketch-panel" hidden><div class="sketch-toolbar"><small>Draw the front silhouette from one end of the ground line to the other.</small><button id="sketch-undo">Undo</button><button id="sketch-clear">Clear</button></div><canvas id="sketch-canvas" width="640" height="360" aria-label="Freehand building silhouette drawing canvas"></canvas><div class="sketch-options"><label>Depth<select id="sketch-depth"><option value="4">4 m</option><option value="6">6 m</option><option value="7.4">7.4 m</option></select></label><label>Wall color<input type="color" id="sketch-color" value="#d5b69c"></label><label>Preview<button id="sketch-preview">Make 3D</button></label></div></div>
 <div class="fields" id="template-panel" hidden><label>Style<select id="design-style"><option value="modern">Modern</option><option value="atelier">Atelier</option><option value="classic">Classic</option></select></label>
@@ -140,12 +151,21 @@ function building(side,z,i){
  box(center,h+.65,z,1.8,.55,2.1,stone);
 }
 const designLots=[{side:1,z:27},{side:1,z:9},{side:-1,z:9}];
+const lotTargets=[],lotHighlights=[],lotMarkers=[],raycaster=new T.Raycaster(),pickNDC=new T.Vector2(),projected=new T.Vector3();
+const pickMaterial=new T.MeshBasicMaterial({visible:false,side:T.DoubleSide});
+const highlightMaterial=new T.MeshBasicMaterial({color:0xf9cc78,transparent:true,opacity:.30,side:T.DoubleSide,depthWrite:false});
+const plotGeometry=new T.PlaneGeometry(7.8,13.2);
+designLots.forEach((p,i)=>{
+ const target=new T.Mesh(plotGeometry,pickMaterial);target.rotation.x=-Math.PI/2;target.position.set(p.side*14,.19,p.z);target.userData.plot=i;scene.add(target);lotTargets.push(target);
+ const glow=new T.Mesh(plotGeometry,highlightMaterial);glow.rotation.x=-Math.PI/2;glow.position.set(p.side*14,.21,p.z);glow.visible=false;scene.add(glow);lotHighlights.push(glow);
+ const marker=document.createElement('button');marker.type='button';marker.className='plot-marker';marker.dataset.plot=String(i);marker.textContent='+';marker.setAttribute('aria-label','Select plot '+(i+1));el('plot-markers').appendChild(marker);lotMarkers.push(marker);
+});
 for(const side of [-1,1]){for(let i=0;i<6;i++){const z=-45+i*18;if(!designLots.some(p=>p.side===side&&p.z===z))building(side,z,i);else{box(side*14,.07,z,8,.14,14,stone);for(const dz of [-6.6,6.6])box(side*14,.155,z+dz,8,.025,.12,curb);box(side*17.9,.155,z,.12,.025,13.2,curb);box(side*10.1,.155,z,.12,.025,13.2,curb);}tree(side*8.05,z+7,.85+rand()*.26);lamp(side*5.7,z-6);if(i%2===0)bench(side*8.35,z+3);}}
 for(const side of [-1,1])for(let i=0;i<7;i++){const x=side*(26+rand()*14),z=-60+i*19,h=8+rand()*13;box(x,h/2,z,9,h,11,mat(0xaebfc1));}
 for(const batch of batches.values()){
  const mesh=new T.InstancedMesh(batch.geo,batch.material,batch.matrices.length);batch.matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=batch.shadow;mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);
 }
-let mode='eye',yaw=.13,pitch=-.045,px=2.5,pz=37,overviewYaw=.60,running=true,dirty=true,last=0,drag=null;
+let mode='eye',yaw=.13,pitch=-.045,px=2.5,pz=37,overviewYaw=.60,running=true,dirty=true,last=0,drag=null,picking=false,pickPriorMode='eye';
 const DESIGN_KEY='ps-artist-avenue-design-v1',AVENUE_TRANSFER='ps-city-studio-transfer-v1-avenue';
 const quickTools=new URLSearchParams(location.search).get('quick')==='1';
 function validStudio(v){return v&&typeof v.project==='string'&&/^p-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v.project)&&typeof v.image==='string'&&v.image.length<=100000&&/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(v.image)?{project:v.project,image:v.image}:null}
@@ -247,7 +267,7 @@ function normalizeStroke(raw){
 }
 function sketchDraft(){const sketch=validSketch({points:sketchPoints,depth:Number(el('sketch-depth').value)});return sketch?{...designDefaults(),color:el('sketch-color').value,sketch}:null}
 function refreshSketch(){paintSketch();const d=sketchDraft();el('design-save').disabled=!d;el('sketch-preview').disabled=!d;if(d){draftDesign=d;drawDesign(designIndex,d,true);stage.dataset.sketchVertices=String(d.sketch.points.length);el('design-status').textContent='Your sketch is now a 3D volume. Choose depth, rotate or place it.'}else{drawDesign(designIndex,null);stage.dataset.sketchVertices='0';el('design-status').textContent='Draw a closed outline or start and finish at the ground line.'}}
-function setMethod(method){designMethod=method;el('mode-studio').setAttribute('aria-pressed',String(method==='studio'));el('studio-panel').hidden=method!=='studio';el('designer').classList.toggle('studio-only',!quickTools);el('design-save').parentElement.hidden=method==='studio';el('design-heading').textContent=method==='studio'?'Choose a plot':'Sketch your building';el('mode-sketch').setAttribute('aria-pressed',String(method==='sketch'));el('mode-template').setAttribute('aria-pressed',String(method==='template'));el('sketch-panel').hidden=method!=='sketch';el('template-panel').hidden=method!=='template';if(method==='studio'){el('design-save').disabled=true;drawDesign(designIndex,savedDesigns[designIndex]);const current=savedDesigns[designIndex];el('studio-launch').textContent=current?.studio?'Edit in Creative Studio →':current?'Replace plot with Studio artwork →':'Open Creative Studio →';el('studio-copy').textContent=current?.studio?'Reopen your original drawing with all its layers. Send changes back to the same plot.':'Use the full Creative Studio, with perspective guides, layers, pencils and brushes. Your artwork will appear as a facade in this city.';el('design-status').textContent=studioAllowed()?'':'Creative Studio is unavailable for this learning mode.';el('studio-launch').disabled=!studioAllowed()||!storageReadable;}else if(method==='sketch')refreshSketch();else{el('design-save').disabled=false;const d=readTemplate();if(d){draftDesign=d;drawDesign(designIndex,d,true)}el('design-status').textContent='Adjust a prepared building form.'}}
+function setMethod(method){designMethod=method;el('mode-studio').setAttribute('aria-pressed',String(method==='studio'));el('studio-panel').hidden=method!=='studio';el('designer').classList.toggle('studio-only',!quickTools);el('design-save').parentElement.hidden=method==='studio';el('design-heading').textContent=method==='studio'?(savedDesigns[designIndex]?'Edit building':'Build here')+' · Plot '+(designIndex+1):'Sketch your building';el('mode-sketch').setAttribute('aria-pressed',String(method==='sketch'));el('mode-template').setAttribute('aria-pressed',String(method==='template'));el('sketch-panel').hidden=method!=='sketch';el('template-panel').hidden=method!=='template';if(method==='studio'){el('design-save').disabled=true;drawDesign(designIndex,savedDesigns[designIndex]);const current=savedDesigns[designIndex];el('studio-launch').textContent=current?.studio?'Edit in Creative Studio →':current?'Replace plot with Studio artwork →':'Open Creative Studio →';el('studio-copy').textContent=current?.studio?'Reopen your original drawing with all its layers. Send changes back to the same plot.':'Use the full Creative Studio, with perspective guides, layers, pencils and brushes. Your artwork will appear as a facade in this city.';el('design-status').textContent=studioAllowed()?'':'Creative Studio is unavailable for this learning mode.';el('studio-launch').disabled=!studioAllowed()||!storageReadable;}else if(method==='sketch')refreshSketch();else{el('design-save').disabled=false;const d=readTemplate();if(d){draftDesign=d;drawDesign(designIndex,d,true)}el('design-status').textContent='Adjust a prepared building form.'}}
 sketchCanvas.addEventListener('pointerdown',e=>{if(stroke||e.button!==0)return;e.preventDefault();sketchCanvas.setPointerCapture(e.pointerId);stroke={id:e.pointerId,points:[sketchPoint(e)]};paintSketch()});
 sketchCanvas.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId)return;const q=sketchPoint(e),p=stroke.points.at(-1);if(stroke.points.length<512&&Math.hypot(q[0]-p[0],q[1]-p[1])>.004)stroke.points.push(q);paintSketch()});
 sketchCanvas.addEventListener('pointerup',e=>{if(stroke?.id!==e.pointerId)return;stroke.points.push(sketchPoint(e));const p=normalizeStroke(stroke.points);stroke=null;if(!p){paintSketch();el('design-status').textContent='Outline must enclose a shape without crossing itself. Try again.';return}sketchHistory.push(sketchPoints.map(q=>q.slice()));if(sketchHistory.length>16)sketchHistory.shift();sketchPoints=p;refreshSketch()});
@@ -260,21 +280,58 @@ function syncFields(){for(const k of ['style','floors','width','roof','color'])e
 function readTemplate(){return validDesign({style:el('design-style').value,floors:Number(el('design-floors').value),width:Number(el('design-width').value),roof:el('design-roof').value,color:el('design-color').value})}
 function readFields(){return designMethod==='sketch'?sketchDraft():readTemplate()}
 function selectDesign(i){if(!Number.isInteger(i)||i<0||i>2)return;drawDesign(designIndex,savedDesigns[designIndex]);designIndex=i;draftDesign=savedDesigns[i]?{...savedDesigns[i]}:designDefaults();syncFields();sketchPoints=draftDesign.sketch?.points.map(q=>q.slice())||[];sketchHistory=[];stroke=null;el('sketch-depth').value=String(draftDesign.sketch?.depth||6);el('sketch-color').value=draftDesign.color;setMethod(quickTools&&!draftDesign.studio?(savedDesigns[i]&&!draftDesign.sketch?'template':'sketch'):'studio');pose()}
-function openDesign(){if(editingDesign)return;priorMode=mode;editingDesign=true;held.clear();el('designer').hidden=false;document.querySelector('.bottom').hidden=true;document.querySelector('.modes').hidden=true;el('reticle').hidden=true;designOrbit=.38;selectDesign(designIndex);el(quickTools?'mode-sketch':'studio-launch').focus({preventScroll:true})}
+function openDesign(i=designIndex,showList=false){
+ if(editingDesign)return;priorMode=picking?pickPriorMode:mode;finishPicking();editingDesign=true;held.clear();el('designer').classList.toggle('list-choice',showList);el('designer').hidden=false;document.querySelector('.bottom').hidden=true;document.querySelector('.modes').hidden=true;el('reticle').hidden=true;designOrbit=.38;selectDesign(i);el(quickTools?'mode-sketch':'studio-launch').focus({preventScroll:true});
+}
+function startPicking(){
+ if(picking||editingDesign)return;
+ if(quickTools){openDesign(designIndex,true);return}
+ if(!studioAllowed()){el('hint-text').textContent='Design is unavailable for this learning mode.';return}
+ pickPriorMode=mode;picking=true;held.clear();el('plot-markers').hidden=false;el('pick-bar').hidden=false;document.querySelector('.bottom').hidden=true;document.querySelector('.modes').hidden=true;el('reticle').hidden=true;
+ lotHighlights.forEach(m=>m.visible=true);pose();lotMarkers[0].focus({preventScroll:true});
+}
+function finishPicking(){
+ if(!picking)return;picking=false;el('plot-markers').hidden=true;el('pick-bar').hidden=true;lotHighlights.forEach(m=>m.visible=false);dirty=true;
+}
+function cancelPicking(){if(!picking)return;finishPicking();document.querySelector('.bottom').hidden=false;document.querySelector('.modes').hidden=false;change(pickPriorMode);el('design-open').focus({preventScroll:true})}
+function updatePlotMarkers(){
+ if(!picking)return;const w=stage.clientWidth,h=stage.clientHeight;
+ designLots.forEach((p,i)=>{
+  const saved=savedDesigns[i],height=saved?.studio?10.8:saved?.sketch?Math.max(...saved.sketch.points.map(q=>q[1]))*12.0:saved?saved.floors*3+(saved.roof==='gable'?1.9:.4):0;
+  projected.set(p.side*14,height+.8,p.z).project(camera);const x=(projected.x*.5+.5)*w,y=(-projected.y*.5+.5)*h,marker=lotMarkers[i];
+  marker.hidden=projected.z<-1||projected.z>1||x<24||x>w-24||y<72||y>h-84;marker.style.left=x+'px';marker.style.top=y+'px';marker.textContent=saved?'✎':'+';marker.setAttribute('aria-label',(saved?'Edit building on plot ':'Build on plot ')+(i+1));
+  projected.set(p.side*14,height?Math.min(height*.5,3):.19,p.z).project(camera);marker.dataset.sceneX=String((projected.x*.5+.5)*w);marker.dataset.sceneY=String((-projected.y*.5+.5)*h);
+ });
+}
+function tapPlot(x,y){
+ if(editingDesign||!studioAllowed())return;
+ const rect=stage.getBoundingClientRect();pickNDC.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2);raycaster.setFromCamera(pickNDC,camera);
+ const targets=[...lotTargets],owner=new Map(lotTargets.map((o,i)=>[o,i]));
+ designGroups.forEach((group,i)=>{if(group)group.traverse(o=>{if(o.isMesh){targets.push(o);owner.set(o,i)}})});
+ scene.updateMatrixWorld(true);const hits=raycaster.intersectObjects(targets,false);
+ if(!hits.length)return;const hit=hits[0],i=owner.get(hit.object);
+ // Do not select a plot behind another building. Compare against static solid mesh bounds.
+ const staticMeshes=scene.children.filter(o=>o.isInstancedMesh);
+ const occluders=raycaster.intersectObjects(staticMeshes,false);if(occluders.length&&occluders[0].distance<hit.distance-.12)return;
+ if(Number.isInteger(i))openDesign(i,false);
+}
+lotMarkers.forEach((b,i)=>b.onclick=()=>openDesign(i,false));
+el('pick-list').onclick=()=>openDesign(designIndex,true);el('pick-cancel').onclick=cancelPicking;
 function closeDesign(){drawDesign(designIndex,savedDesigns[designIndex]);editingDesign=false;el('designer').hidden=true;document.querySelector('.bottom').hidden=false;document.querySelector('.modes').hidden=false;change(priorMode);el('design-open').focus({preventScroll:true})}
 const held=new Set(),keys={w:'forward',arrowup:'forward',s:'backward',arrowdown:'backward',a:'left',arrowleft:'left',d:'right',arrowright:'right'};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function pose(){
- if(editingDesign){const p=designLots[designIndex],x=p.side*13.5;camera.position.set(x-p.side*Math.cos(designOrbit)*20,9,p.z+Math.sin(designOrbit)*20);camera.lookAt(x,compact?1.8:4,p.z);}
+ if(picking){camera.position.set(0,compact?66:48,35);camera.lookAt(0,0,17);}
+ else if(editingDesign){const p=designLots[designIndex],x=p.side*13.5;camera.position.set(x-p.side*Math.cos(designOrbit)*20,9,p.z+Math.sin(designOrbit)*20);camera.lookAt(x,compact?1.8:4,p.z);}
  else if(mode==='aerial'){camera.position.set(Math.sin(overviewYaw)*49,39,Math.cos(overviewYaw)*49);camera.lookAt(0,1,0);}
  else{camera.position.set(px,mode==='low'?.43:1.67,pz);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);}
- camera.updateMatrixWorld();dirty=true;
+ camera.updateMatrixWorld();updatePlotMarkers();dirty=true;
 }
 function change(m){mode=m;held.clear();for(const id of ['eye','low','aerial'])el(id).setAttribute('aria-pressed',String(id===m));document.querySelector('.pad').hidden=m==='aerial';el('reticle').hidden=m==='aerial';el('mode-label').textContent=m==='aerial'?'City overview':m==='low'?'Low viewpoint':'Street level';el('hint-text').textContent=m==='aerial'?'Drag to orbit. Tap Eye to return.':'Hold arrows to walk. Drag the scene to look around.';if(m!=='aerial')pitch=m==='low'?.13:-.045;pose();}
 for(const id of ['eye','low','aerial'])el(id).onclick=()=>change(id);
 savedDesigns.forEach((d,i)=>drawDesign(i,d));
 el('studio-launch').onclick=()=>{if(!editingDesign||!studioAllowed()||!storageReadable)return;const existing=savedDesigns[designIndex],q=new URLSearchParams({cityPlot:String(designIndex),avenue:'1'});if(existing?.studio){q.set('cityProject',existing.studio.project);q.set('update','1')}else if(existing&&!confirm('Replace this plot with your new Studio artwork?'))return;try{sessionStorage.removeItem(AVENUE_TRANSFER)}catch(_){el('design-status').textContent='Storage is unavailable. Nothing was changed.';return}location.href='../studio/?'+q.toString()};
-el('design-open').onclick=openDesign;el('design-close').onclick=closeDesign;el('design-cancel').onclick=closeDesign;
+el('design-open').onclick=startPicking;el('design-close').onclick=closeDesign;el('design-cancel').onclick=closeDesign;
 el('design-plot').onchange=e=>selectDesign(Number(e.target.value));
 for(const k of ['style','floors','width','roof','color'])el('design-'+k).addEventListener('change',()=>{const d=readFields();if(d&&designMethod==='template'){draftDesign=d;drawDesign(designIndex,d,true)}});
 el('design-save').onclick=()=>{const d=readFields();if(!d)return;const next=savedDesigns.slice();next[designIndex]=d;if(!storageReadable){el('design-status').textContent='Saved data could not be read. Nothing was overwritten.';return}try{localStorage.setItem(DESIGN_KEY,JSON.stringify({version:1,plots:next}));savedDesigns=next;drawDesign(designIndex,d);stage.dataset.savedPlots=String(next.filter(Boolean).length);stage.dataset.savedSketches=String(next.filter(p=>p?.sketch).length);stage.dataset.lastSaved=String(designIndex);const p=designLots[designIndex];px=0;pz=p.z+3;yaw=-p.side*Math.PI/2;priorMode='eye';closeDesign();el('hint-text').textContent='Your building is saved. Walk around it or design another plot.'}catch(_){el('design-status').textContent='Could not save. Your existing designs are unchanged.'}};
@@ -290,28 +347,28 @@ if(returnPlot!==null&&/^[0-2]$/.test(returnPlot)){
  }else if(incoming){el('hint-text').textContent='Plot changed or transfer unavailable. Your original remains saved in Studio.'}
  else{designIndex=i;history.replaceState(null,'',location.pathname+(quickTools?'?quick=1':''));}
 }
-window.addEventListener('keydown',e=>{if(editingDesign&&e.key==='Escape')closeDesign()});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(editingDesign)closeDesign();else if(picking)cancelPicking()}});
 for(const b of document.querySelectorAll('[data-move]')){
  const d=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.add(d)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>held.delete(d));
 }
-window.addEventListener('keydown',e=>{const k=keys[e.key.toLowerCase()];if(k&&!editingDesign&&mode!=='aerial'){e.preventDefault();held.add(k)}});
+window.addEventListener('keydown',e=>{const k=keys[e.key.toLowerCase()];if(k&&!picking&&!editingDesign&&mode!=='aerial'){e.preventDefault();held.add(k)}});
 window.addEventListener('keyup',e=>held.delete(keys[e.key.toLowerCase()]));
 window.addEventListener('blur',()=>held.clear());document.addEventListener('visibilitychange',()=>{held.clear();drag=null;last=0;});
-stage.addEventListener('pointerdown',e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);});
-stage.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(editingDesign)designOrbit=clamp(designOrbit-dx*.007,-1.1,1.1);else if(mode==='aerial')overviewYaw-=dx*.007;else{yaw-=dx*.0045;pitch=clamp(pitch-dy*.004,-.68,.65);}pose();});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null;});
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w<h?69:59;camera.updateProjectionMatrix();renderer.setSize(w,h,false);dirty=true;}
+stage.addEventListener('pointerdown',e=>{if(drag||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};stage.setPointerCapture(e.pointerId);});
+stage.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>9)drag.moved=true;if(picking||!drag.moved)return;if(editingDesign)designOrbit=clamp(designOrbit-dx*.007,-1.1,1.1);else if(mode==='aerial')overviewYaw-=dx*.007;else{yaw-=dx*.0045;pitch=clamp(pitch-dy*.004,-.68,.65);}pose();});
+stage.addEventListener('pointerup',e=>{if(drag?.id!==e.pointerId)return;const tap=!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<=9;drag=null;if(tap&&!editingDesign)tapPlot(e.clientX,e.clientY)});for(const event of ['pointercancel','lostpointercapture'])stage.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null;});
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w<h?69:59;camera.updateProjectionMatrix();renderer.setSize(w,h,false);updatePlotMarkers();dirty=true;}
 window.addEventListener('resize',resize);resize();pose();
 function frame(now){
  if(!running)return;requestAnimationFrame(frame);if(document.hidden)return;
  const dt=last?Math.min((now-last)/1000,.07):0;
  if(now-last<31)return;last=now;
- if(!editingDesign&&mode!=='aerial'&&held.size){
+ if(!picking&&!editingDesign&&mode!=='aerial'&&held.size){
   let f=Number(held.has('forward'))-Number(held.has('backward')),s=Number(held.has('right'))-Number(held.has('left')),n=Math.hypot(f,s)||1;
   px=clamp(px+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*dt*3.7/n,-8.6,8.6);
   pz=clamp(pz+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*dt*3.7/n,-55,55);pose();
  }
- if(dirty){renderer.render(scene,camera);dirty=false;stage.dataset.ready='true';stage.dataset.view=editingDesign?'design':mode;stage.dataset.cameraX=px.toFixed(3);stage.dataset.cameraZ=pz.toFixed(3);stage.dataset.drawCalls=String(renderer.info.render.calls);}
+ if(dirty){renderer.render(scene,camera);dirty=false;stage.dataset.ready='true';stage.dataset.view=picking?'pick':editingDesign?'design':mode;stage.dataset.selectedPlot=editingDesign?String(designIndex):'';stage.dataset.cameraX=px.toFixed(3);stage.dataset.cameraZ=pz.toFixed(3);stage.dataset.drawCalls=String(renderer.info.render.calls);}
 }
 requestAnimationFrame(frame);
 })();
