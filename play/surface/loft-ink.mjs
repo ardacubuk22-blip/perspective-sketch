@@ -1,0 +1,8 @@
+// Triangle-relative ink anchors; stable face order is required.
+function triangle(mesh,face){if(!Number.isInteger(face)||face<0||face*3+2>=mesh.indices.length)return null;return mesh.indices.slice(face*3,face*3+3).map(i=>Array.from(mesh.positions.slice(i*3,i*3+3)))}
+function sub(a,b){return a.map((x,i)=>x-b[i])}
+function dot(a,b){return a.reduce((s,x,i)=>s+x*b[i],0)}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+export function validAnchor(a){return Array.isArray(a)&&a.length===5&&Number.isInteger(a[0])&&a[0]>=0&&a[0]<256&&a.slice(1,4).every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&Math.abs(a[1]+a[2]+a[3]-1)<1e-5&&(a[4]===1||a[4]===-1)}
+export function makeAnchor(mesh,face,point,normal){const tri=triangle(mesh,face);if(!tri)return null;const [a,b,c]=tri,u=sub(b,a),v=sub(c,a),q=sub(point,a),uu=dot(u,u),uv=dot(u,v),vv=dot(v,v),den=uu*vv-uv*uv;if(den<1e-18)return null;const w1=(vv*dot(q,u)-uv*dot(q,v))/den,w2=(uu*dot(q,v)-uv*dot(q,u))/den;const weights=[1-w1-w2,w1,w2];if(weights.some(w=>!Number.isFinite(w)||w<-.001||w>1.001))return null;const clamped=weights.map(w=>Math.max(0,Math.min(1,w))),sum=clamped.reduce((a,b)=>a+b,0);return [face,...clamped.map(w=>w/sum),dot(cross(u,v),normal)<0?-1:1]}
+export function resolveAnchor(mesh,a,pressure){if(!validAnchor(a)||!Number.isFinite(pressure)||pressure<0||pressure>1)return null;const tri=triangle(mesh,a[0]);if(!tri)return null;const [p,q,r]=tri,n=cross(sub(q,p),sub(r,p)),len=Math.hypot(...n);if(len<1e-9)return null;const xyz=p.map((v,i)=>Math.max(-3,Math.min(3,v*a[1]+q[i]*a[2]+r[i]*a[3])));return [...xyz,...n.map(v=>v/len*a[4]),pressure]}
