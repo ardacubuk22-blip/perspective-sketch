@@ -31,11 +31,11 @@ export function runLesson(cfg){
 <div id="steps" class="steps" aria-hidden="true"></div><div id="notice" role="status" aria-live="polite"></div>
 <div class="prompt" id="prompt" hidden><div class="num" id="pnum">1</div><div class="txt" aria-live="polite"><p class="t1" id="pt1"></p><p class="t2" id="pt2"></p><div class="kind" id="kind"></div></div>
 <div class="actions"><button id="hint" class="btn ghost" type="button">Hint</button><button id="assist" class="btn ghost" type="button" hidden>Show me</button><button id="cont" class="btn" type="button" hidden>Continue</button></div></div></div>
-<div id="start" class="overlay"><div class="panel"><div class="kicker">${cfg.kicker}</div><h1>${cfg.title}</h1><p class="lead">${cfg.lead}</p><div class="learn">${(cfg.learn||[]).map(x=>`<span>${x}</span>`).join('')}</div><button id="go" class="btn big" type="button">Start</button></div></div>
+<div id="start" class="overlay"><div class="panel"><div class="kicker">${cfg.kicker}</div><h1>${cfg.title}</h1><p class="lead">${cfg.lead}</p><div class="learn">${(cfg.learn||[]).map(x=>`<span>${x}</span>`).join('')}</div><button id="go" class="btn big" type="button">Start</button>${cfg.worksheet?`<div><a class="link" href="${cfg.worksheet}" download>⬇ Printable worksheet (PDF)</a></div>`:''}</div></div>
 <button id="skip" class="btn" type="button" hidden>Skip →</button>
 <div id="result" class="overlay hide" inert><div class="panel"><div class="kicker">${cfg.kicker}</div><h1>${cfg.resultTitle}</h1><div id="rating" role="img" aria-label="Stars"></div>
 <div class="stats"><div class="stat"><b id="sAcc">–</b><span>Accuracy</span></div><div class="stat"><b id="sHint">0</b><span>Hints</span></div><div class="stat"><b id="sSteps">${cfg.steps.length}</b><span>Steps</span></div></div>
-<p class="lead" id="summary">${cfg.resultText||''}</p><div class="row"><button id="again" class="btn ghost" type="button">Play again</button>${cfg.next?`<a class="btn" href="${cfg.next.href}">${cfg.next.label} →</a>`:`<span class="btn ghost" aria-disabled="true">More levels soon</span>`}</div><a class="btn ghost" style="margin-top:10px" href="../../studio/?practice=${cfg.practice||''}">✎ Practice in the Studio</a></div></div>`);
+<p class="lead" id="summary">${cfg.resultText||''}</p><div class="row"><button id="again" class="btn ghost" type="button">Play again</button>${cfg.next?`<a class="btn" href="${cfg.next.href}">${cfg.next.label} →</a>`:`<span class="btn ghost" aria-disabled="true">More levels soon</span>`}</div><a class="btn ghost" style="margin-top:10px" href="../../studio/?practice=${cfg.practice||''}">✎ Practice in the Studio</a>${cfg.worksheet?`<div><a class="link" href="${cfg.worksheet}" download>⬇ Printable worksheet (PDF)</a></div>`:''}</div></div>`);
 
  const canvas=$('ink'),g=canvas.getContext('2d'),steps=cfg.steps;
  const st={i:0,misses:0,hints:0,assisted:0,grades:[],drag:null,showHint:false,hinted:false,paper:0,done:false,stepT:0,started:false};
@@ -59,7 +59,7 @@ export function runLesson(cfg){
  let offY=0;
  function fitFov(){
   setCam();camera.aspect=W/H;camera.clearViewOffset();const inv=camera.matrixWorldInverse,hy=cfg.horizonY||.5;
-  const pr=$('prompt'),bottom=Math.max(170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=118;
+  const pr=$('prompt'),PRINT=window.__PRINT,bottom=PRINT?46:Math.max(170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=PRINT?46:118;
   let f=(H/2)/(cfg.minTan||.32);const lim=(tx,ty)=>{if(Math.abs(tx)>1e-4)f=Math.min(f,(W/2*.9)/Math.abs(tx));if(ty>1e-4)f=Math.min(f,(hy*H-topM)/ty);if(ty<-1e-4)f=Math.min(f,(H*(1-hy)-bottom)/-ty)};
   for(const p of cfg.fit||[]){const v=new THREE.Vector3(...p).applyMatrix4(inv);if(v.z<-.01)lim(v.x/-v.z,v.y/-v.z)}
   for(const s of steps)if(s.type==='vp'){const v=new THREE.Vector3(...s.dir).transformDirection(inv);if(v.z<0)lim(v.x/-v.z,v.y/-v.z)}
@@ -198,6 +198,26 @@ export function runLesson(cfg){
   $('skip').onclick=show;
  }
 
+ // ---------- print mode (worksheets) ----------
+ function printPage(o){
+  g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.strokeStyle='#dbe6f3';g.lineWidth=1;for(let x=0;x<W;x+=20){g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,H);g.stroke()}for(let y=0;y<H;y+=20){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke()}
+  st.paper=1;const vpS=steps.filter(s=>s.type==='vp'),firstGiven=steps.findIndex(s=>s.type==='given');
+  const P=(a,b,c,w,d=[])=>{g.save();g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore()};
+  const col=(kind,cur)=>cur?['#f26a1b',3.2,[]]:o.mode==='trace'?['#8a8f99',1.6,[7,6]]:kind==='vp'?['#7fa6d6',1.4,[]]:kind==='slanted'?['#7fa6d6',1.5,[6,5]]:['#20232a',2.2,[]];
+  if(vpS.length){const v=S({vp:vpS[0].dir});P({x:0,y:v.y},{x:W,y:v.y},'#3d7be0',1.6,o.mode==='trace'?[3,4]:[])}
+  const upto=o.mode==='turn'?firstGiven+1:o.mode==='trace'?steps.length:o.upto+1;
+  for(let k=0;k<upto;k++){const s=steps[k],cur=o.mode==='step'&&k===o.upto;
+   const L=(a,b,kind)=>{const [c,w,d]=col(kind,cur);P(S(a),S(b),c,w,d)};
+   if(s.type==='given')for(const l of s.lines)L(l.a,l.b,l.kind);
+   else if(s.type==='line')L(s.a,s.b,s.kind);
+   else if(s.type==='curve'){const [c,w,d]=col('ink',cur);g.save();g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d);g.beginPath();curvePts(s).forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.restore()}
+   else if(s.type==='tap')cross(S(s.at),cur?'#f26a1b':'#d0662f');
+   if(s.dots)for(const d of s.dots)cross(S(d),'#2f6fd0');
+   if(s.measure&&o.mode==='step'&&(k===o.upto||k===o.upto-1))for(const m of s.measure)bracket(S(m.a),S(m.b),m.label)}
+  for(const s of vpS){const v=S({vp:s.dir});g.save();g.fillStyle='#e0362c';g.beginPath();g.arc(v.x,v.y,5,0,7);g.fill();g.font='700 13px system-ui';g.textAlign='center';g.fillText(s.label||'VP',v.x,v.y-10);g.restore()}
+  return canvas.toDataURL('image/png')}
+ if(window.__PRINT){document.getElementById('hud').style.display='none';$('start').style.display='none';W=innerWidth;H=innerHeight;DPR=2;canvas.width=W*2;canvas.height=H*2;fitFov();
+  window.__printPage=printPage;window.__printBox=()=>{const P=[];for(const s of steps){for(const k of['a','b','at'])if(s[k])P.push(S(s[k]));if(s.type==='vp')P.push(S({vp:s.dir}));if(s.lines)for(const l of s.lines)P.push(S(l.a),S(l.b));if(s.type==='curve')P.push(...curvePts(s))}const xs=P.map(p=>p.x),ys=P.map(p=>p.y);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),W,H}};window.__printInfo=()=>({title:cfg.title,kicker:cfg.kicker,lead:cfg.lead,learn:cfg.learn,practice:cfg.practice,steps:steps.map(s=>({type:s.type,title:s.title,text:s.text,kind:s.type==='given'?[...new Set(s.lines.map(l=>l.kind))].filter(Boolean):s.kind?[s.kind]:[]}))});return}
  addEventListener('resize',layout);layout();requestAnimationFrame(loop);
  window.__lesson={st,steps,S,cfg,W:()=>W,H:()=>H};
 }
