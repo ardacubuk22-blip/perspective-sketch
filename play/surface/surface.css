@@ -42,3 +42,12 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 .toast{position:fixed;top:calc(var(--st) + 70px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 15px;border-radius:12px;font-size:13px;z-index:6;pointer-events:none}
 [hidden]{display:none!important}
 @media (max-height:520px){.rail{transform:translateY(-50%) scale(.82);transform-origin:left center}}
+
+.ref{position:fixed;top:calc(var(--st) + 66px);right:10px;width:150px;background:var(--ui);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:5px;z-index:3;touch-action:none}
+.ref img{display:block;width:100%;border-radius:10px;cursor:grab;touch-action:none}
+.ref-size{position:absolute;left:-7px;top:-7px;width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--ui);cursor:nwse-resize;touch-action:none}
+.ref-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px}
+.ref-bar button{height:30px;min-width:30px;border-radius:15px;background:#efe7db;font-size:13px;padding:0 9px}
+.ref-bar #ref-trace{flex:1}.ref-bar #ref-trace.on{background:var(--accent);color:#fff}
+.ref-bar input{order:9;flex:1 0 100%;margin:4px 2px 2px;accent-color:var(--accent)}
+#ref-btn.on{background:#efe7db}

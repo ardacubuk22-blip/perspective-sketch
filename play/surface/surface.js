@@ -117,8 +117,14 @@ function buildPlane(pl) {
   const o = { group, paper, border, strokes, hinge: null };
   objs.set(pl.id, o);
   pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) strokes.add(m); });
+  if (pl.ref && refTex) addPhoto(pl, o);
   sizePaper(pl);
   return o;
+}
+function addPhoto(pl, o) {
+  const r = pl.ref, g = new THREE.PlaneGeometry(r.w, r.h); g.translate(r.u + r.w / 2, r.v + r.h / 2, 0.001);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: refTex, transparent: true, opacity: r.o / 100, side: THREE.DoubleSide, depthWrite: false }));
+  m.renderOrder = 0.5; m.userData.photo = true; o.group.add(m); o.photo = m;
 }
 function sizePaper(pl) {
   const o = objs.get(pl.id); if (!o) return; const [u0, u1, v0, v1] = pl.ext;
@@ -484,6 +490,7 @@ function updateUI() {
   const pl = activePlane(); $('layer-name').textContent = planeLabel(pl);
   $('swatch').style.background = doc.color;
   if (pl.kind !== 'fold') showFoldbar(false);
+  if (typeof syncRefBar === 'function' && $('ref') && !$('ref').hidden) syncRefBar();
 }
 function showFoldbar(on) {
   const pl = activePlane(); $('foldbar').hidden = !(on && pl.kind === 'fold');
@@ -539,7 +546,10 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); doc = newDoc(); rebuildAll(); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
-  const keep = doc.active; doc.active = -1; styleActive(); renderer.render(scene, camera);
+  const keep = doc.active; doc.active = -1; styleActive();
+  for (const o of objs.values()) if (o.photo) o.photo.visible = false;
+  renderer.render(scene, camera);
+  for (const o of objs.values()) if (o.photo) o.photo.visible = true;
   const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click();
   doc.active = keep; styleActive();
 }
@@ -552,10 +562,84 @@ addEventListener('keydown', (e) => {
   const k = { p: 'pen', b: 'pen', f: 'fill', e: 'erase', l: 'fold', c: 'card' }[e.key]; if (k && !e.metaKey && !e.ctrlKey) setTool(k);
 });
 
+
+// ---------- reference photo ----------
+const REF_KEY = STORE + '-ref';
+let refTex = null, refData = null;
+function setRefImage(url, persist) {
+  refData = url; $('ref-img').src = url;
+  const img = new Image();
+  img.onload = () => {
+    refTex?.dispose(); refTex = new THREE.Texture(img); refTex.colorSpace = THREE.SRGBColorSpace; refTex.needsUpdate = true;
+    refTex.userData = { aspect: img.width / img.height };
+    rebuildAll();
+  };
+  img.src = url;
+  if (persist) { try { localStorage.setItem(REF_KEY, url); } catch (e) { toast('Photo is too big to keep after reload'); } }
+}
+function showRef(on) {
+  $('ref').hidden = !on; $('ref-btn').classList.toggle('on', on);
+  doc.refUI = { ...(doc.refUI || {}), open: on }; save(); syncRefBar();
+}
+function syncRefBar() {
+  const pl = activePlane(), t = !!pl.ref;
+  $('ref-trace').textContent = t ? 'Untrace' : 'Trace'; $('ref-trace').classList.toggle('on', t);
+  $('ref-opacity').hidden = !t; $('ref').classList.toggle('traced', t); if (t) $('ref-opacity').value = pl.ref.o;
+}
+function placeRefUI() {
+  const u = doc.refUI || {}, el = $('ref');
+  if (u.w) el.style.width = u.w + 'px';
+  if (u.x != null) { el.style.left = Math.min(Math.max(u.x, 0), innerWidth - 80) + 'px'; el.style.top = Math.min(Math.max(u.y, 0), innerHeight - 80) + 'px'; el.style.right = 'auto'; }
+}
+$('ref-btn').onclick = () => { closePops(); if (!refData) $('ref-file').click(); else showRef($('ref').hidden); };
+$('ref-swap').onclick = () => $('ref-file').click();
+$('ref-close').onclick = () => showRef(false);
+$('ref-file').onchange = (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    setRefImage(c.toDataURL('image/jpeg', 0.85), true); showRef(true);
+  };
+  img.onerror = () => toast('That file could not be opened as a photo');
+  img.src = url;
+};
+$('ref-trace').onclick = () => {
+  const pl = activePlane(); if (!refTex) return; snapshot();
+  if (pl.ref) delete pl.ref;
+  else {
+    const [u0, u1, v0, v1] = pl.ext, a = refTex.userData.aspect, W = (u1 - u0) * 0.9, H = (v1 - v0) * 0.9;
+    let w = W, h = W / a; if (h > H) { h = H; w = H * a; }
+    pl.ref = { u: (u0 + u1) / 2 - w / 2, v: (v0 + v1) / 2 - h / 2, w, h, o: 45 };
+  }
+  rebuildAll(); syncRefBar(); save();
+};
+$('ref-opacity').oninput = (e) => {
+  const pl = activePlane(); if (!pl.ref) return; pl.ref.o = +e.target.value;
+  const o = objs.get(pl.id); if (o?.photo) { o.photo.material.opacity = pl.ref.o / 100; dirty = true; } save();
+};
+// drag the window by the photo, resize by the dot
+{
+  let drag = null;
+  const start = (mode) => (e) => { e.preventDefault(); e.stopPropagation(); const r = $('ref').getBoundingClientRect(); drag = { mode, x: e.clientX, y: e.clientY, r }; e.target.setPointerCapture(e.pointerId); };
+  $('ref-img').addEventListener('pointerdown', start('move')); $('ref-size').addEventListener('pointerdown', start('size'));
+  const move = (e) => {
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, u = doc.refUI || (doc.refUI = {});
+    if (drag.mode === 'move') { u.x = drag.r.left + dx; u.y = drag.r.top + dy; }
+    else { u.w = Math.min(Math.max(drag.r.width - dx, 90), innerWidth * 0.85); u.x = drag.r.right - u.w; u.y = drag.r.top + (drag.r.width - u.w) * 0.6; }
+    placeRefUI();
+  };
+  const end = () => { if (drag) { drag = null; save(); } };
+  for (const id of ['ref-img', 'ref-size']) { $(id).addEventListener('pointermove', move); $(id).addEventListener('pointerup', end); $(id).addEventListener('pointercancel', end); }
+}
+
 // ---------- start ----------
 doc = load();
 resize(); addEventListener('resize', () => { resize(); });
 rebuildAll(); updateUI(); updateUndo(); setTool('pen');
+try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
 { // start looking straight at the active page, like a sheet of paper
   const pl = activePlane(); camera.aspect = innerWidth / innerHeight;
   const b = fullBasis(pl), [u0, u1, v0, v1] = pl.ext;

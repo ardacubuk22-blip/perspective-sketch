@@ -37,6 +37,26 @@ def run(width, height, tag):
         n0 = len(pg.evaluate('__surface.doc.planes[0].strokes')); shot('1-facade'); assert n0 == 8, ('facade strokes', n0)
         shot('1-facade')
 
+        # 1b. reference photo: open, trace on the page, move the window
+        photo = '/tmp/surface-ref-test.png'
+        if not os.path.exists(photo):
+            from PIL import Image, ImageDraw
+            im = Image.new('RGB', (900, 1200), (214, 200, 180)); d2 = ImageDraw.Draw(im)
+            d2.polygon([(120, 150), (620, 260), (620, 1050), (120, 1130)], fill=(190, 120, 90))
+            d2.polygon([(620, 260), (820, 330), (820, 980), (620, 1050)], fill=(150, 90, 70))
+            for r in range(5):
+                for c in range(3): d2.rectangle([170 + c * 150, 300 + r * 160, 250 + c * 150, 400 + r * 150], fill=(60, 70, 90))
+            im.save(photo)
+        pg.set_input_files('#ref-file', photo)
+        pg.wait_for_selector('#ref:not([hidden])'); pg.wait_for_timeout(300)
+        pg.click('#ref-trace'); pg.wait_for_timeout(100)
+        assert pg.evaluate('!!__surface.doc.planes[0].ref'), 'photo traced on page'
+        assert pg.is_visible('#ref-opacity')
+        box = pg.locator('#ref-img').bounding_box(); pg.mouse.move(box['x'] + 30, box['y'] + 30); pg.mouse.down(); pg.mouse.move(box['x'] - 20, box['y'] + 90, steps=5); pg.mouse.up()
+        assert pg.evaluate('__surface.doc.refUI.y') > box['y'] - 10, 'window moved'
+        assert len(pg.evaluate('__surface.doc.planes[0].strokes')) == 8, 'moving the photo window must not draw'
+        shot('1b-reference')
+
         # 2. fold along the right edge -> side wall
         pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(1)'); pg.click('#color-btn')
         tool('fold'); line([(2, -3), (2, 3)], 10)
@@ -85,6 +105,7 @@ def run(width, height, tag):
         assert len(pg.evaluate('__surface.doc.planes.at(-1).strokes')) == n - 1
         pg.wait_for_timeout(400); pg.reload(); pg.wait_for_function('window.__surface')
         assert len(pg.evaluate('__surface.doc.planes')) == 4, 'saved after reload'
+        assert pg.evaluate('!!__surface.doc.planes[0].ref') and pg.is_visible('#ref'), 'photo kept after reload'
         b.close()
         assert not errors, errors
         print(tag, 'ok')

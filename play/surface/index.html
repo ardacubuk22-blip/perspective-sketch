@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Surface Studio · Perspective Sketch</title>
 <meta name="theme-color" content="#f3eee5">
-<link rel="stylesheet" href="./surface.css?v=2">
+<link rel="stylesheet" href="./surface.css?v=3">
 </head>
 <body>
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -42,6 +42,7 @@
   <span class="sep"></span>
   <button class="tool" data-tool="fold" title="Fold: draw a line, the page folds there"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3" /><path d="M12 3v18" class="dash"/></svg></button>
   <button class="tool" data-tool="card" title="Card: tap to stand up a new page"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg></button>
+  <button id="ref-btn" title="Reference photo"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></button>
   <span class="sep"></span>
   <button id="color-btn" title="Colour"><span id="swatch"></span></button>
   <button id="undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12" transform="translate(0 -6)"/></svg></button>
@@ -62,9 +63,21 @@
   <button id="fold-done" class="ok">Done</button>
 </div>
 
+<input type="file" id="ref-file" accept="image/*" hidden>
+<div class="ref" id="ref" hidden>
+  <img id="ref-img" alt="Reference photo" draggable="false">
+  <span class="ref-size" id="ref-size" title="Resize"></span>
+  <div class="ref-bar">
+    <button id="ref-trace" title="Put the photo on the page to trace over it">Trace</button>
+    <input type="range" id="ref-opacity" min="10" max="100" value="45" title="Photo strength" hidden>
+    <button id="ref-swap" title="Choose another photo">↻</button>
+    <button id="ref-close" title="Remove photo">×</button>
+  </div>
+</div>
+
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=2"></script>
+<script type="module" src="./surface.js?v=3"></script>
 </body>
 </html>
