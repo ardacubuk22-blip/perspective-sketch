@@ -30,3 +30,27 @@ test('painted and unknown legacy surfaces cannot be reshaped',()=>{
  assert.equal(deformLoft({...flat,rails:flat.rails.map(r=>r.map(p=>[p[0],2.9,p[2]]))},h,[0,.5,0]),null);
  assert.equal(validLoft({...flat,paintLocked:'false'}),false);
 });
+
+import {makeAnchor,resolveAnchor,validAnchor} from './loft-ink.mjs';
+test('ink attachment follows reshaping without changing pressure or face identity',()=>{
+ const mesh=loftMesh(flat), face=120, ids=mesh.indices.slice(face*3,face*3+3);
+ const pts=ids.map(i=>mesh.positions.slice(i*3,i*3+3));
+ const xyz=pts[0].map((v,i)=>.2*v+.3*pts[1][i]+.5*pts[2][i]);
+ const anchor=makeAnchor(mesh,face,xyz,[0,1,0]);assert.ok(validAnchor(anchor));
+ const before=resolveAnchor(mesh,anchor,.73);assert.ok(before);
+ const next=deformLoft(flat,{rail:1,i:15},[0,.4,0]);assert.ok(next);
+ const changed=loftMesh(next);assert.deepEqual(changed.indices,mesh.indices);
+ const after=resolveAnchor(changed,anchor,.73);assert.ok(after[1]>before[1]);assert.equal(after[6],.73);
+ assert.ok(Math.abs(Math.hypot(...after.slice(3,6))-1)<1e-8);
+ assert.deepEqual(resolveAnchor(mesh,anchor,.73),before);
+ const art={shape:'blank',lofts:[next],strokes:[{brush:'ink',color:'#222222',size:3,opacity:1,continuous:true,breaks:[],points:[after],anchors:[anchor],loftIndex:0}]};
+ assert.ok(validArt(JSON.parse(JSON.stringify(art))));
+ assert.equal(validArt({...art,strokes:[{...art.strokes[0],loftIndex:99}]}),false);
+ assert.equal(validArt({...art,strokes:[{...art.strokes[0],anchors:[]}]}),false);
+ assert.equal(validArt({...art,strokes:[{...art.strokes[0],points:[[0,0,0,0,1,0,.73]]}]}),false);
+});
+test('invalid surface anchor weights and face indices are rejected',()=>{
+ assert.equal(validAnchor([0,.8,.8,0,1]),false);
+ assert.equal(validAnchor([256,.3,.3,.4,1]),false);
+ assert.equal(resolveAnchor(loftMesh(flat),[255,.3,.3,.4,1],2),null);
+});
