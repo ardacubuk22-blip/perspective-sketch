@@ -6,7 +6,7 @@ runLesson({
  lead:'A roof slope that runs away from you has its own vanishing point, straight above the first one. Build a gable roof and find it.',
  learn:['True middle','Carry the roof height','Roof VP above the VP'],
  resultTitle:'Your roof, on its own point.',resultText:'Rising slopes meet straight above the vanishing point, falling slopes straight below it. Stairs, ramps and roofs all follow this rule.',
- prev:{href:'../level-7/',label:'Level 7'},
+ prev:{href:'../level-7/',label:'Level 7'},next:{href:'../level-9/',label:'Level 9'},
  cam:{pos:[0,1.6,0],look:[0,1.6,-100]},horizon:true,seed:113,
  fit:[top(F),foot(F),[X,AP,F],apex],
  steps:[

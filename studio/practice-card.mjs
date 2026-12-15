@@ -7,6 +7,8 @@ const C={
  l4:{m:1,lvl:'Level 4 · Telegraph Road',task:'Draw a fence of 6 posts. Draw the first two, then find every next post with the diagonal through the middle line.'},
  l5:{m:1,lvl:'Level 5 · The Quiet Room',task:'Draw your own room: back wall first, then a bed against the left wall and a window on the right wall.'},
  l6:{m:1,lvl:'Level 6 · Lantern Street',task:'Draw a long wall going back and split it into 4 shops with the X of the diagonals.'},
+ l8:{m:1,lvl:'Level 8 · Gable Lane',task:'Draw a row of 3 houses along a street with gable roofs. Each roof slope runs to a point straight above (or below) the VP.'},
+ l9:{m:1,lvl:'Level 9 · Sun Court',task:'Draw a box and a lamp post with the sun from the left: flat shadow lines, sun rays all at the same slant.'},
  l7:{m:2,lvl:'Level 7 · The Fountain',task:'Draw a round table in two-point: a square on the floor, its X, then the circle through the four middle points.'}
 };
 const key=new URLSearchParams(location.search).get('practice'),c=C[key];
