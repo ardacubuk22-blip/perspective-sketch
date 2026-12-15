@@ -10,15 +10,36 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#stage').width >= innerWidth")
         assert page.locator('#stage').get_attribute('data-shape')=='blank'
         assert page.locator('#stage').get_attribute('data-guide')=='false'
+        def view_tools():
+            if page.locator('#view-tools-toggle').get_attribute('aria-expanded') != 'true':
+                page.locator('#view-tools-toggle').click()
+        def view_click(selector):
+            view_tools()
+            page.locator(selector).click()
+        def choose_front():
+            view_click('[data-open=shape]')
+            page.locator('[data-plane=front]').click()
+            view_click('[data-open=shape]')
+            page.locator('#gizmo-face').click()
+            page.locator('#plane-ready').click()
+        def study_click():
+            page.locator('[data-open=settings]').click()
+            page.locator('#study').click()
+        # The minimized workspace hides secondary tools until expanded.
+        assert page.locator('.dock').is_hidden()
+        view_tools()
         # Layout gate: controls stay in the outer margins, never over the canvas center.
         for selector in ['.top','.view-control','.rail','.dock']:
             box=page.locator(selector).bounding_box()
+            assert box is not None, selector
             assert box['x']>=-1 and box['y']>=-1
             assert box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1
             assert not (box['x']<w/2<box['x']+box['width'] and box['y']<h/2<box['y']+box['height'])
-        for tool in page.locator('.rail button,.dock button').all():
+        for tool in page.locator('.rail button:visible,.dock button:visible').all():
             box=tool.bounding_box()
             assert box['width']>=43 and box['height']>=43
+        page.locator('#view-tools-toggle').click()
+        choose_front()
         page.locator('[data-open=brush]').click()
         assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='true'
         assert page.locator('.brush-art svg').count()==5
@@ -103,16 +124,16 @@ with sync_playwright() as p:
             page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
         assert all(abs(p[2])<1e-5 for p in first['points'])
         before=page.locator('#stage').get_attribute('data-view')
-        page.locator('#near').click()
+        view_click('#near')
         assert page.locator('#view-zoom').inner_text()=='125%'
-        page.locator('#pan-mode').click()
+        view_click('#pan-mode')
         page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.56,h*.54,steps=8);page.mouse.up()
         assert page.locator('#stage').get_attribute('data-view').split(',')[3:]!=before.split(',')[3:]
-        page.locator('#fit').click()
+        view_click('#fit')
         assert page.locator('#view-zoom').inner_text()=='100%'
-        page.locator('#orbit-mode').click()
+        view_click('#orbit-mode')
         page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.68,h*.49,steps=12);page.mouse.up()
-        page.locator('#draw-mode').click()
+        view_click('#draw-mode')
         page.locator('[data-open=brush]').click()
         page.locator('[data-brush=leaf]').click()
         page.mouse.move(w*.48,h*.46);page.mouse.down();page.mouse.move(w*.55,h*.50,steps=15);page.mouse.up()
@@ -120,44 +141,46 @@ with sync_playwright() as p:
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1].brush")=='leaf'
         page.locator('#undo').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
+        if not page.locator('#redo').is_visible(): page.locator('#ink-more').click()
         page.locator('#redo').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
-        page.locator('#guide').click()
+        view_click('#guide')
         page.screenshot(path=f'/tmp/surface-{w}.png')
         page.reload(wait_until='networkidle')
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==2
         page.on('dialog',lambda d:d.accept())
-        page.locator('[data-open=shape]').click()
+        view_click('[data-open=shape]')
         page.locator('[data-shape=torus]').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='torus'")
         assert page.evaluate("JSON.parse(localStorage.getItem(localStorage.getItem('ps-surface-studio-v1-last-archive'))).strokes.length")==2
-        page.locator('[data-open=shape]').click()
+        view_click('[data-open=shape]')
         page.locator('[data-shape=tree]').click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='tree'")
         page.screenshot(path=f'/tmp/surface-tree-{w}.png')
-        page.locator('#study').click()
+        study_click()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')||'{}').strokes?.length>5")
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.reduce((n,s)=>n+s.points.length,0)")>400
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.some(s=>s.brush==='bark')")
         page.wait_for_timeout(2400)
         page.screenshot(path=f'/tmp/surface-painted-{w}.png')
-        page.locator('#orbit-mode').click()
+        view_click('#orbit-mode')
         page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.75,h*.49,steps=12);page.mouse.up()
         page.screenshot(path=f'/tmp/surface-orbit-{w}.png')
-        page.locator('#study').click()
+        study_click()
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape")=='tree'
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==0
         # Existing marks stay in world coordinates when the working plane changes.
-        page.locator('[data-open=shape]').click()
+        view_click('[data-open=shape]')
         page.locator('[data-shape=blank]').click()
         page.wait_for_function("document.querySelector('#stage').dataset.shape==='blank'")
+        choose_front()
         page.mouse.move(w*.46,h*.46);page.mouse.down();page.mouse.move(w*.54,h*.51,steps=12);page.mouse.up()
         page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length===1")
         front=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
         assert all(abs(v[2])<1e-6 for v in front['points'])
-        page.locator('[data-open=shape]').click()
+        view_click('[data-open=shape]')
         page.locator('[data-plane=side]').click()
-        page.locator('[data-open=shape]').click()
+        view_click('[data-open=shape]')
         page.locator('#plane-depth').fill('0.5')
         page.locator('#plane-ready').click()
         page.mouse.move(w*.46,h*.46);page.mouse.down();page.mouse.move(w*.54,h*.51,steps=12);page.mouse.up()
@@ -166,7 +189,7 @@ with sync_playwright() as p:
         assert spatial[0]==front
         assert all(abs(v[0]-.5)<1e-5 for v in spatial[1]['points'])
         assert max(v[2] for v in spatial[1]['points'])-min(v[2] for v in spatial[1]['points'])>.05
-        page.locator('#orbit-mode').click()
+        view_click('#orbit-mode')
         page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.67,h*.46,steps=8);page.mouse.up()
         page.screenshot(path=f'/tmp/surface-spatial-{w}.png')
         page.reload(wait_until='networkidle')
