@@ -14,7 +14,7 @@ const pendingInk=new Set();let fillMode=false,drawOnLoft=false,reshapeDrag=null;
 const $=id=>document.getElementById(id),canvas=$('stage'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),KEY='ps-surface-studio-v1';
 let data={shape:'blank',profile:null,strokes:[]},study=false,personal=null,personalHistory=null,personalRedo=null,redo=[],history=[],brush='ink',color='#2e2d2b',size=3,opacity=1,mode='draw',erase=false,grid=false,panel='',paper='#ffffff',light=1,drag=null,active=null,profile=[],profileDrag=null,noticeTimer,saveTimer,dirty=true;
 const touches=new Map();let gesture=null,penId=null;
-let renderer,scene,camera,surface,wire,hemi,sun,markGroup,activeMesh,yaw=0,pitch=0,distance=4.8,aspect=1,zoom=1,showClay=false;const textures=new Map();const yAxis=new T.Vector3(0,1,0),up=new T.Vector3(),across=new T.Vector3(),basis=new T.Matrix4();let savedView=null;const target=new T.Vector3(),cameraRight=new T.Vector3(),cameraUp=new T.Vector3();let smoothness=.82,filtered=null;const ZMIN=.12,ZMAX=128;
+let renderer,scene,camera,surface,wire,hemi,sun,markGroup,activeMesh,yaw=0,pitch=0,distance=4.8,aspect=1,zoom=1,showClay=false;const textures=new Map();const yAxis=new T.Vector3(0,1,0),up=new T.Vector3(),across=new T.Vector3(),basis=new T.Matrix4();let savedView=null;const target=new T.Vector3(),cameraRight=new T.Vector3(),cameraUp=new T.Vector3();let smoothness=.82,filtered=null;const ZMIN=.12,ZMAX=256;
 const ray=new T.Raycaster(),ndc=new T.Vector2(),zAxis=new T.Vector3(0,0,1),matrix=new T.Matrix4(),quat=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3(),normal=new T.Vector3();
 function tell(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,2200)}
 function captureWorkPlane(){if(data.shape!=='blank')return;const h=foldBase,p=h?{axis:h.axis,normal:h.n0.toArray(),depth:h.depth,viewDepth:h.viewDepth}:{axis:drawingAxis,normal:drawingNormal.toArray(),depth:drawingDepth,viewDepth};if(validWorkPlane(p))data.workPlane=p}
@@ -47,14 +47,50 @@ function houseGeometry(){
 function geometry(){switch(data.shape){case 'house':return houseGeometry();case 'blank':return new T.PlaneGeometry(6,6,12,12);case 'tree':return treeGeometry();case 'box':return new T.BoxGeometry(2,2,2,12,12,12);case 'cone':return new T.ConeGeometry(1.13,2.4,64,20);case 'torus':return new T.TorusGeometry(.88,.36,32,72);case 'cylinder':return new T.CylinderGeometry(.95,.95,2.3,64,20);case 'plane':return new T.PlaneGeometry(2.45,2.45,24,24);case 'custom':return new T.LatheGeometry(data.profile.map(p=>new T.Vector2(p.x,p.y)),80);default:return new T.SphereGeometry(1.19,72,40)}}
 let outline=null;
 function setSurface(){hideFoldChip();setFoldMode(false);drawOnLoft=false;if(surface){scene.remove(surface,wire);dispose(surface);dispose(wire)}if(outline){scene.remove(outline);dispose(outline);outline=null}const geo=geometry();surface=new T.Mesh(geo,new T.MeshStandardMaterial({color:'#e5dfce',roughness:.9,side:T.DoubleSide}));surface.material.colorWrite=showClay&&data.shape!=='blank';surface.material.depthWrite=data.shape!=='blank';surface.renderOrder=0;scene.add(surface);wire=new T.LineSegments(new T.WireframeGeometry(geo),new T.LineBasicMaterial({color:'#847c68',transparent:true,opacity:.14,depthWrite:false}));wire.scale.setScalar(1.0009);wire.renderOrder=1;scene.add(wire);wire.visible=grid;if(data.shape==='house'||data.shape==='box'){outline=new T.LineSegments(new T.EdgesGeometry(geo,25),new T.LineBasicMaterial({color:'#4a3d2e',transparent:true,opacity:1,depthWrite:false}));outline.renderOrder=2;wire.material.opacity=.05;outline.visible=grid;scene.add(outline)}if(data.shape==='blank')resetDrawingPlane();dirty=true}
-function cameraUpdate(){queueMicrotask(gizmoUpdate);const r=Math.max(2.1,distance/Math.min(zoom,2));camera.position.set(r*Math.sin(yaw)*Math.cos(pitch),r*Math.sin(pitch),r*Math.cos(yaw)*Math.cos(pitch)).add(target);camera.lookAt(target);camera.zoom=zoom*r/distance;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);if(drawingAxis==='view'&&data.shape==='blank'&&!active&&!data.strokes.length&&!data.folds?.length&&!hingeDrag&&!foldBase)alignViewPlane();$('view-zoom').textContent=Math.round(zoom*100)+'%';canvas.dataset.view=[yaw,pitch,zoom,target.x,target.y,target.z].map(n=>n.toFixed(4)).join(',');dirty=true}
+function cameraUpdate(){queueMicrotask(gizmoUpdate);const r=Math.max(2.1,distance/Math.max(.5,Math.min(zoom,2)));camera.position.set(r*Math.sin(yaw)*Math.cos(pitch),r*Math.sin(pitch),r*Math.cos(yaw)*Math.cos(pitch)).add(target);camera.lookAt(target);camera.zoom=zoom*r/distance;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);if(drawingAxis==='view'&&data.shape==='blank'&&!active&&!data.strokes.length&&!data.folds?.length&&!hingeDrag&&!foldBase)alignViewPlane();$('view-zoom').textContent=Math.round(zoom*100)+'%';canvas.dataset.view=[yaw,pitch,zoom,target.x,target.y,target.z].map(n=>n.toFixed(4)).join(',');dirty=true}
 function pan(dx,dy){cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraUp.setFromMatrixColumn(camera.matrixWorld,1);const world=2*camera.position.distanceTo(target)*Math.tan(T.MathUtils.degToRad(21))/(Math.max(1,innerHeight)*camera.zoom);target.addScaledVector(cameraRight,-dx*world).addScaledVector(cameraUp,dy*world);if(target.length()>5)target.setLength(5);cameraUpdate()}
 function zoomAnchor(x,y){const b=canvas.getBoundingClientRect();ndc.set((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),target);return ray.ray.intersectPlane(plane,new T.Vector3())}
 function zoomBy(f,x=null,y=null){const anchor=x===null?null:zoomAnchor(x,y);zoom=clamp(zoom*f,ZMIN,ZMAX);cameraUpdate();if(anchor){const after=zoomAnchor(x,y);if(after){target.add(anchor.sub(after));if(target.length()>5)target.setLength(5);cameraUpdate()}}}
 function fitDistance(){const radius=data.shape==='house'?2.05:data.shape==='box'?1.75:data.shape==='tree'?1.65:1.36;const half=Math.atan(Math.tan(T.MathUtils.degToRad(21))*Math.min(aspect,1));distance=Math.max(4.6,radius/Math.sin(half)*1.16)}
 function resize(){aspect=innerWidth/innerHeight;fitDistance();camera.aspect=aspect;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.setSize(innerWidth,innerHeight,false);cameraUpdate()}
+// On devices without WebGL2 keep the same camera, ray casting and world ink.
+function softwareInk(){
+ const ctx=canvas.getContext('2d'),v=new T.Vector3();let ratio=1;
+ function point(p){
+  v.fromArray(p).project(camera);
+  return v.z>=-1&&v.z<=1?[(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2]:null;
+ }
+ function path(points,breaks){
+  ctx.beginPath();let start=true,j=0;
+  for(let i=0;i<points.length;i++){
+   if(breaks?.[j]===i){start=true;j++}
+   const xy=point(points[i]);if(!xy){start=true;continue}
+   if(start){ctx.moveTo(...xy);ctx.lineTo(...xy);start=false}else ctx.lineTo(...xy);
+  }
+ }
+ function ink(s){
+  ctx.strokeStyle=s.color;ctx.globalAlpha=s.opacity;
+  ctx.lineWidth=Math.max(.75,s.size*.44*zoom*(s.inkScale??1));
+  path(s.points,s.breaks);ctx.stroke()
+ }
+ return {setPixelRatio(r){ratio=r},setSize(w,h){canvas.width=w*ratio;canvas.height=h*ratio},
+ render(){
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
+  ctx.lineCap=ctx.lineJoin='round';
+  if(hingeFace){
+   const p=hingeFace.geometry.attributes.position;
+   path([0,1,2,5].map(i=>v.fromBufferAttribute(p,i).toArray()));
+   ctx.fillStyle='#698ab229';ctx.fill()
+  }
+  data.strokes.forEach(ink);if(active)ink(active);
+  ctx.globalAlpha=1;ctx.setLineDash([6,5]);ctx.strokeStyle='#627186';ctx.lineWidth=1.3;
+  for(const f of data.folds||[]){path([f.a,f.b]);ctx.stroke()}
+  if(hingeLine){path([0,1].map(i=>v.fromBufferAttribute(hingeLine.geometry.attributes.position,i).toArray()));ctx.stroke()}
+  ctx.setLineDash([])
+ }}
+}
 function init(){
- renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+ renderer=canvas.getContext("webgl2",{alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:"low-power"})?new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'}):softwareInk();renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
  scene=new T.Scene();camera=new T.PerspectiveCamera(42,1,.1,40);hemi=new T.HemisphereLight('#fff7e8','#8b9290',1.55);sun=new T.DirectionalLight('#fff0cf',2.5);sun.position.set(-3,4,5);scene.add(hemi,sun);
  markGroup=new T.Group();scene.add(markGroup);try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(validArt(saved)&&!(saved.shape==='sphere'&&!saved.strokes.length)){data=saved;history=(data.lofts?.length||data.faces?.length)?[]:data.strokes.map((stroke,index)=>({type:'add',stroke,index}));if(data.shape!=='blank'){yaw=.38;pitch=.14;grid=true;showClay=true}}}catch(e){}
  if(data.shape==='blank'){yaw=0;pitch=0;if(validWorkPlane(data.workPlane)){const n=data.workPlane.normal;yaw=Math.atan2(n[0],n[2]);pitch=clamp(Math.asin(n[1]),-1.55,1.55)}}setSurface();rebuild();resize();planeVisuals();addEventListener('resize',resize);modeSet('draw');drawProfile();requestAnimationFrame(frame);
@@ -405,21 +441,36 @@ function resolveGuidePlane(x,y){
 
 // Hinge line: a dedicated construction gesture, independent of ink.
 function foldSnaps(){return (data.folds||[]).flatMap(f=>[f.a,f.b])}
-function addFoldLine(f){const l=new T.Line(new T.BufferGeometry().setFromPoints([V3(f.a),V3(f.b)]),new T.LineDashedMaterial({color:'#9a7658',dashSize:.065,gapSize:.045,transparent:true,opacity:.8,depthWrite:false}));l.computeLineDistances();l.renderOrder=3;l.userData.fold=true;markGroup.add(l)}
+function addFoldLine(f){const l=new T.Line(new T.BufferGeometry().setFromPoints([V3(f.a),V3(f.b)]),new T.LineDashedMaterial({color:'#9a7658',dashSize:.065/zoom,gapSize:.045/zoom,transparent:true,opacity:.8,depthWrite:false}));l.computeLineDistances();l.renderOrder=3;l.userData.fold=true;markGroup.add(l)}
 function dropHingePreview(){for(const m of [hingeLine,hingeFace])if(m){scene?.remove(m);dispose(m)}hingeLine=hingeFace=null;dirty=true}
 function drawHingePreview(A,B,N=null){
  if(A.distanceTo(B)<.0001){dropHingePreview();return}
- if(!hingeLine){hingeLine=new T.Line(new T.BufferGeometry().setFromPoints([A,B]),new T.LineDashedMaterial({color:'#565d69',dashSize:.07,gapSize:.045,depthTest:false,transparent:true,opacity:1}));hingeLine.renderOrder=10;scene.add(hingeLine)}else{hingeLine.geometry.setFromPoints([A,B]);hingeLine.geometry.computeBoundingSphere()}hingeLine.computeLineDistances();
- if(N){const axis=B.clone().sub(A).normalize(),side=new T.Vector3().crossVectors(axis,N).normalize().multiplyScalar(Math.min(2.5,A.distanceTo(B)));const C=B.clone().add(side),D=A.clone().add(side);if(!hingeFace){const g=new T.BufferGeometry().setFromPoints([A,B,C,A,C,D]);hingeFace=new T.Mesh(g,new T.MeshBasicMaterial({color:'#a2a5ad',transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false}));hingeFace.renderOrder=-1;scene.add(hingeFace)}else{hingeFace.geometry.setFromPoints([A,B,C,A,C,D]);hingeFace.geometry.computeBoundingSphere()}}else if(hingeFace){scene.remove(hingeFace);dispose(hingeFace);hingeFace=null}dirty=true
+ if(!hingeLine){hingeLine=new T.Line(new T.BufferGeometry().setFromPoints([A,B]),new T.LineDashedMaterial({color:'#565d69',dashSize:.07/zoom,gapSize:.045/zoom,depthTest:false,transparent:true,opacity:1}));hingeLine.renderOrder=10;scene.add(hingeLine)}else{hingeLine.geometry.setFromPoints([A,B]);hingeLine.geometry.computeBoundingSphere()}hingeLine.computeLineDistances();
+ if(N){const axis=B.clone().sub(A).normalize(),side=new T.Vector3().crossVectors(axis,N).normalize().multiplyScalar((foldBase?.outward??1)*Math.min(2.5,A.distanceTo(B)));const C=B.clone().add(side),D=A.clone().add(side);if(!hingeFace){const g=new T.BufferGeometry().setFromPoints([A,B,C,A,C,D]);hingeFace=new T.Mesh(g,new T.MeshBasicMaterial({color:'#a2a5ad',transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false}));hingeFace.renderOrder=-1;scene.add(hingeFace)}else{hingeFace.geometry.setFromPoints([A,B,C,A,C,D]);hingeFace.geometry.computeBoundingSphere()}}else if(hingeFace){scene.remove(hingeFace);dispose(hingeFace);hingeFace=null}dirty=true
 }
 function setFoldMode(v){foldMode=v;if(v)setViewTools(false);$('fold')?.setAttribute('aria-pressed',String(v||!!foldBase));if(v){drawOnLoft=false;erase=false;setFill(false);$('hint').textContent='Draw an angle line along the edge.'}else if(mode==='draw')$('hint').textContent=''}
-function hideFoldChip(){if(foldBase){drawingNormal.copy(foldBase.n0);drawingDepth=foldBase.depth;drawingAxis=foldBase.axis;viewDepth=foldBase.viewDepth;syncDrawingPlane()}foldBase=null;hingeDrag=null;dropHingePreview();const c=$('fold-chip');if(c)c.hidden=true;$('fold')?.setAttribute('aria-pressed',String(foldMode))}
-function applyFoldAngle(deg){if(!foldBase)return;const {n0,A,B}=foldBase;deg=clamp(deg,-180,180);const frame=hingeFrame(A.toArray(),B.toArray(),n0.toArray(),deg);if(!frame)return;drawingNormal.fromArray(frame.normal);drawingDepth=frame.depth;drawingAxis='fold';foldBase.deg=deg;syncDrawingPlane();drawHingePreview(A,B,drawingNormal);gizmoUpdate();update();$('fold-angle').textContent=Math.round(deg)+'°';$('fold-range').value=String(Math.round(deg))}
+// Keep the hinge midpoint under the same screen pixel through the turn.
+function followCorner(h){
+ const mid=h.A.clone().lerp(h.B,.5), pixel=mid.clone().project(camera);
+ const normal=drawingNormal.clone().multiplyScalar(h.side);
+ const direction=normal.applyAxisAngle(h.d,-h.deg*Math.PI/180*.38);
+ yaw=Math.atan2(direction.x,direction.z);
+ pitch=Math.asin(clamp(direction.y,-.99999,.99999));
+ target.copy(mid);cameraUpdate();
+ pixel.z=mid.clone().project(camera).z;
+ target.add(mid.sub(pixel.unproject(camera)));cameraUpdate();
+}
+function hideFoldChip(){if(foldBase){
+ yaw=foldBase.yaw;pitch=foldBase.pitch;target.copy(foldBase.target);cameraUpdate();drawingNormal.copy(foldBase.n0);drawingDepth=foldBase.depth;drawingAxis=foldBase.axis;viewDepth=foldBase.viewDepth;syncDrawingPlane()}foldBase=null;hingeDrag=null;dropHingePreview();const c=$('fold-chip');if(c)c.hidden=true;$('fold')?.setAttribute('aria-pressed',String(foldMode))}
+function applyFoldAngle(deg){if(!foldBase)return;const {n0,A,B}=foldBase;deg=clamp(deg,-180,180);const frame=hingeFrame(A.toArray(),B.toArray(),n0.toArray(),deg);if(!frame)return;drawingNormal.fromArray(frame.normal);drawingDepth=frame.depth;drawingAxis='fold';foldBase.deg=deg;syncDrawingPlane();followCorner(foldBase);drawHingePreview(A,B,drawingNormal);gizmoUpdate();update();$('fold-angle').textContent=Math.round(deg)+'°';$('fold-range').value=String(Math.round(deg))}
 function hingePoint(x,y){const p=hit(x,y);if(!p)return null;const near=(drawingAxis==='fold'?faceJoin(x,y,14):null)||nearestSnap(x,y,14,.025);return near?V3(near).addScaledVector(drawingNormal,drawingDepth-drawingNormal.dot(V3(near))):V3(p)}
 function hingePointerStart(x,y){if(foldBase){hingeDrag={angle:true,x,y,deg:foldBase.deg};return}if(drawingAxis==='view'&&!data.strokes.length&&!data.folds?.length)alignViewPlane();const A=hingePoint(x,y);if(!A)return;hingeDrag={A,B:A.clone(),startX:x,startY:y,endX:x,endY:y}}
-function hingePointerMove(x,y){if(!hingeDrag)return;if(hingeDrag.angle){const {A,B}=foldBase,r=canvas.getBoundingClientRect(),a=A.clone().project(camera),b=B.clone().project(camera),dx=(b.x-a.x)*r.width,dy=-(b.y-a.y)*r.height,len=Math.hypot(dx,dy);if(len>1){const shift=((x-hingeDrag.x)*(-dy)+(y-hingeDrag.y)*dx)/len;applyFoldAngle(hingeDrag.deg+shift*180/Math.max(120,Math.min(r.width,r.height)*.65))}return}const B=hingePoint(x,y);if(B){hingeDrag.B=B;hingeDrag.endX=x;hingeDrag.endY=y;drawHingePreview(hingeDrag.A,B)}}
+function hingePointerMove(x,y){if(!hingeDrag)return;if(hingeDrag.angle){const {A,B}=foldBase,r=canvas.getBoundingClientRect(),a=A.clone().project(camera),b=B.clone().project(camera),dx=(b.x-a.x)*r.width,dy=-(b.y-a.y)*r.height,len=Math.hypot(dx,dy);if(len>1){const shift=((x-hingeDrag.x)*(-dy)+(y-hingeDrag.y)*dx)/len;const raw=hingeDrag.deg+shift*180/Math.max(120,Math.min(r.width,r.height)*.65),stop=Math.round(raw/45)*45;applyFoldAngle(Math.abs(raw-stop)<4?stop:raw)}return}const B=hingePoint(x,y);if(B){hingeDrag.B=B;hingeDrag.endX=x;hingeDrag.endY=y;drawHingePreview(hingeDrag.A,B)}}
 function cancelHingeDrag(){if(!hingeDrag)return;if(hingeDrag.angle)applyFoldAngle(hingeDrag.deg);else dropHingePreview();hingeDrag=null}
-function hingePointerEnd(cancel){if(cancel){cancelHingeDrag();return}const h=hingeDrag;hingeDrag=null;if(!h||h.angle)return;if(h.A.distanceTo(h.B)<.0001||Math.hypot(h.endX-h.startX,h.endY-h.startY)<12){dropHingePreview();tell('Draw a longer angle line.');return}foldBase={A:h.A,B:h.B,d:h.B.clone().sub(h.A).normalize(),n0:drawingNormal.clone(),depth:drawingDepth,axis:drawingAxis,viewDepth,deg:0};foldMode=false;$('fold-chip').hidden=false;applyFoldAngle(35);$('fold').setAttribute('aria-pressed','true');$('hint').textContent='Drag sideways to turn the new plane. Tap ✓ to draw.'}
+function hingePointerEnd(cancel){if(cancel){cancelHingeDrag();return}const h=hingeDrag;hingeDrag=null;if(!h||h.angle)return;if(h.A.distanceTo(h.B)<.0001||Math.hypot(h.endX-h.startX,h.endY-h.startY)<12){dropHingePreview();tell('Draw a longer angle line.');return}foldBase={A:h.A,B:h.B,d:h.B.clone().sub(h.A).normalize(),n0:drawingNormal.clone(),depth:drawingDepth,axis:drawingAxis,viewDepth,deg:0,yaw,pitch,target:target.clone(),side:camera.position.clone().sub(target).dot(drawingNormal)<0?-1:1};const side=foldBase.d.clone().cross(drawingNormal);
+ const previous=data.strokes.at(-1)?.points||[];
+ foldBase.outward=previous.reduce((sum,p)=>sum+V3(p).sub(h.A).dot(side),0)>0?-1:1;
+ foldMode=false;$('fold-chip').hidden=false;applyFoldAngle(35);$('fold').setAttribute('aria-pressed','true');$('hint').textContent='Drag sideways to turn the new plane. Tap ✓ to draw.'}
 function commitHinge(){if(!foldBase||drag)return;const h=foldBase;if(Math.abs(h.deg)<1){hideFoldChip();setFoldMode(false);return}const f={a:h.A.toArray(),b:h.B.toArray()};if(data.folds.length>=120){tell('Hinge limit reached.');return}data.folds.push(f);history.push({type:'fold',prevN:h.n0,prevD:h.depth,prevA:h.axis,prevView:h.viewDepth,nextN:drawingNormal.clone(),nextD:drawingDepth,nextA:'fold',f});redo=[];foldBase=null;hingeDrag=null;dropHingePreview();$('fold-chip').hidden=true;setFoldMode(false);addFoldLine(f);captureWorkPlane();const look=camera.position.clone().sub(target).normalize();if(Math.abs(look.dot(drawingNormal))<.35){const n=drawingNormal.clone().multiplyScalar(look.dot(drawingNormal)>=0?1:-1),dir=n.multiplyScalar(.7).addScaledVector(look,.5).normalize();yaw=Math.atan2(dir.x,dir.z);pitch=clamp(Math.asin(dir.y),-1.55,1.55);cameraUpdate()}update();save();tell('New drawing plane ready.')}
 $('fold')?.addEventListener('click',()=>{if(drag||active)return;if(data.shape!=='blank'){tell('Hinge works in a blank spatial sketch.');return}if(foldBase){hideFoldChip();setFoldMode(false);return}if(mode!=='draw')modeSet('draw');setFoldMode(!foldMode)});
 $('fold-range')?.addEventListener('input',e=>{if(!drag)applyFoldAngle(+e.target.value)});
