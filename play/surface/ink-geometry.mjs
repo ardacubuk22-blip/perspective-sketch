@@ -3,9 +3,9 @@
 export const INK_VERTICES=42;
 const COS=Array.from({length:13},(_,i)=>Math.cos(i*Math.PI/6));
 const SIN=Array.from({length:13},(_,i)=>Math.sin(i*Math.PI/6));
-export function writeInkPatch(out,offset,prev,p,size,broken=false){
+export function writeInkPatch(out,offset,prev,p,size,broken=false,lift=.009){
  const nn=Math.hypot(p[3],p[4],p[5])||1,nx=p[3]/nn,ny=p[4]/nn,nz=p[5]/nn;
- const cx=p[0]+nx*.009,cy=p[1]+ny*.009,cz=p[2]+nz*.009,r=size*.0045*(.55+.9*p[6])*.5;
+ const cx=p[0]+nx*lift,cy=p[1]+ny*lift,cz=p[2]+nz*lift,r=size*.0045*(.55+.9*p[6])*.5;
  let ux,uy,uz;
  if(Math.abs(ny)<.9){ux=nz;uy=0;uz=-nx}else{ux=-ny;uy=nx;uz=0}
  const un=Math.hypot(ux,uy,uz)||1;ux/=un;uy/=un;uz/=un;
@@ -19,7 +19,7 @@ export function writeInkPatch(out,offset,prev,p,size,broken=false){
  }
  if(prev&&!broken){
   const pn=Math.hypot(prev[3],prev[4],prev[5])||1,px=prev[3]/pn,py=prev[4]/pn,pz=prev[5]/pn;
-  const x=prev[0]+px*.009,y=prev[1]+py*.009,z=prev[2]+pz*.009,dx=cx-x,dy=cy-y,dz=cz-z,len=Math.hypot(dx,dy,dz);
+  const x=prev[0]+px*lift,y=prev[1]+py*lift,z=prev[2]+pz*lift,dx=cx-x,dy=cy-y,dz=cz-z,len=Math.hypot(dx,dy,dz);
   if(len>1e-7&&len<=Math.max(.16,r*5)&&px*nx+py*ny+pz*nz>.5){
    let ax=py*dz-pz*dy,ay=pz*dx-px*dz,az=px*dy-py*dx,bx=ny*dz-nz*dy,by=nz*dx-nx*dz,bz=nx*dy-ny*dx;
    const an=Math.hypot(ax,ay,az),bn=Math.hypot(bx,by,bz);
