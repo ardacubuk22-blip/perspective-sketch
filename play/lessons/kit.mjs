@@ -21,6 +21,7 @@ const Sound=(()=>{
   toggle(){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:.2,ac.currentTime,.04);if(!muted)init();else pencilOff();return muted}};
 })();
 
+const Voice=(()=>{let a=null,muted=false;return{play(url){if(!url)return;try{if(a){a.pause()}a=new Audio(url);a.volume=.95;if(!muted)a.play().catch(()=>{})}catch(e){}},stop(){if(a)a.pause()},mute(m){muted=m;if(m&&a)a.pause()}}})();
 function el(html){const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild}
 
 export function runLesson(cfg){
@@ -29,7 +30,7 @@ export function runLesson(cfg){
 <canvas id="gl" aria-hidden="true"></canvas><canvas id="ink" tabindex="0" aria-label="${cfg.title}: drawing area"></canvas>
 <div id="hud"><div class="top">${cfg.prev?`<a class="chip" href="${cfg.prev.href}">← ${cfg.prev.label}</a>`:''}<div class="spacer"></div><button id="mute" type="button" class="chip" aria-pressed="false">Sound on</button><a class="chip" href="../../" aria-label="Home">⌂</a></div>
 <div id="steps" class="steps" aria-hidden="true"></div><div id="notice" role="status" aria-live="polite"></div>
-<div class="prompt" id="prompt" hidden><div class="num" id="pnum">1</div><div class="txt" aria-live="polite"><p class="t1" id="pt1"></p><p class="t2" id="pt2"></p><div class="kind" id="kind"></div></div>
+<div class="prompt" id="prompt" hidden><button class="num" id="pnum" type="button" aria-label="Play the step again" style="border:0;cursor:pointer">1</button><div class="txt" aria-live="polite"><p class="t1" id="pt1"></p><p class="t2" id="pt2"></p><div class="kind" id="kind"></div></div>
 <div class="actions"><button id="hint" class="btn ghost" type="button">Hint</button><button id="assist" class="btn ghost" type="button" hidden>Show me</button><button id="cont" class="btn" type="button" hidden>Continue</button></div></div></div>
 <div id="start" class="overlay"><div class="panel"><div class="kicker">${cfg.kicker}</div><h1>${cfg.title}</h1><p class="lead">${cfg.lead}</p><div class="learn">${(cfg.learn||[]).map(x=>`<span>${x}</span>`).join('')}</div><button id="go" class="btn big" type="button">Start</button>${cfg.worksheet?`<div><a class="link" href="${cfg.worksheet}" download>⬇ Printable worksheet (PDF)</a></div>`:''}</div></div>
 <button id="skip" class="btn" type="button" hidden>Skip →</button>
@@ -141,13 +142,15 @@ export function runLesson(cfg){
   $('kind').innerHTML=kinds.filter(Boolean).map(k=>`<span>${KIND_LABEL[k]||k}</span>`).join('');
   $('hint').hidden=s.type==='given';$('cont').hidden=s.type!=='given';$('assist').hidden=st.misses<3||s.type==='given';
  }
- function next(grade){if(grade!=null)st.grades.push(grade);Sound.ok();st.i++;st.misses=0;st.showHint=false;st.hinted=false;st.drag=null;st.stepT=performance.now();if(st.i>=steps.length){finish();return}ui()}
+ function speak(){if(cfg.voice&&st.started&&!st.done&&steps[st.i])Voice.play(cfg.voice+'s'+st.i+'.mp3?v='+(cfg.voiceV||1))}
+ function next(grade){if(grade!=null)st.grades.push(grade);Sound.ok();st.i++;st.misses=0;st.showHint=false;st.hinted=false;st.drag=null;st.stepT=performance.now();if(st.i>=steps.length){finish();return}ui();speak()}
  function miss(msg){st.misses++;Sound.miss();tell(msg);if(st.misses>=2)st.showHint=true;ui()}
  $('hint').onclick=()=>{Sound.init();if(!st.hinted){st.hints++;st.hinted=true}st.showHint=!st.showHint};
+ $('pnum').onclick=()=>{Sound.init();speak()};
  $('cont').onclick=()=>{Sound.init();next(null)};
  $('assist').onclick=()=>{st.assisted++;Sound.tick();next(.35)};
- $('mute').onclick=()=>{const m=Sound.toggle();$('mute').textContent=m?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(m))};
- $('go').onclick=()=>{Sound.init();$('start').classList.add('hide');$('start').inert=true;st.started=true;st.stepT=performance.now();ui();layout()};
+ $('mute').onclick=()=>{const m=Sound.toggle();Voice.mute(m);$('mute').textContent=m?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(m))};
+ $('go').onclick=()=>{Sound.init();$('start').classList.add('hide');$('start').inert=true;st.started=true;st.stepT=performance.now();ui();layout();speak()};
  $('again').onclick=()=>location.reload();
 
  function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
@@ -183,7 +186,7 @@ export function runLesson(cfg){
   if(mean>T*.6){miss('Make it rounder. Pass through each blue point, smooth like an egg on its side.');return}
   next(clamp(1-mean/Math.min(W,H)/.025,0,1))}
  function finish(){
-  st.done=true;$('prompt').hidden=true;Sound.reveal();
+  st.done=true;$('prompt').hidden=true;Sound.reveal();if(cfg.voice)Voice.play(cfg.voice+'result.mp3?v='+(cfg.voiceV||1));
   const avg=st.grades.length?st.grades.reduce((a,b)=>a+b,0)/st.grades.length:1;
   const stars=st.assisted?1:avg>=.78&&st.hints<=1?3:avg>=.5?2:1;
   $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');
@@ -217,7 +220,7 @@ export function runLesson(cfg){
   for(const s of vpS){const v=S({vp:s.dir});g.save();g.fillStyle='#e0362c';g.beginPath();g.arc(v.x,v.y,5,0,7);g.fill();g.font='700 13px system-ui';g.textAlign='center';g.fillText(s.label||'VP',v.x,v.y-10);g.restore()}
   return canvas.toDataURL('image/png')}
  if(window.__PRINT){document.getElementById('hud').style.display='none';$('start').style.display='none';W=innerWidth;H=innerHeight;DPR=2;canvas.width=W*2;canvas.height=H*2;fitFov();
-  window.__printPage=printPage;window.__printBox=()=>{const P=[];for(const s of steps){for(const k of['a','b','at'])if(s[k])P.push(S(s[k]));if(s.type==='vp')P.push(S({vp:s.dir}));if(s.lines)for(const l of s.lines)P.push(S(l.a),S(l.b));if(s.type==='curve')P.push(...curvePts(s))}const xs=P.map(p=>p.x),ys=P.map(p=>p.y);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),W,H}};window.__printInfo=()=>({title:cfg.title,kicker:cfg.kicker,lead:cfg.lead,learn:cfg.learn,practice:cfg.practice,steps:steps.map(s=>({type:s.type,title:s.title,text:s.text,kind:s.type==='given'?[...new Set(s.lines.map(l=>l.kind))].filter(Boolean):s.kind?[s.kind]:[]}))});return}
+  window.__printPage=printPage;window.__printBox=()=>{const P=[];for(const s of steps){for(const k of['a','b','at'])if(s[k])P.push(S(s[k]));if(s.type==='vp')P.push(S({vp:s.dir}));if(s.lines)for(const l of s.lines)P.push(S(l.a),S(l.b));if(s.type==='curve')P.push(...curvePts(s))}const xs=P.map(p=>p.x),ys=P.map(p=>p.y);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),W,H}};window.__printInfo=()=>({resultText:cfg.resultText,title:cfg.title,kicker:cfg.kicker,lead:cfg.lead,learn:cfg.learn,practice:cfg.practice,steps:steps.map(s=>({type:s.type,title:s.title,text:s.text,kind:s.type==='given'?[...new Set(s.lines.map(l=>l.kind))].filter(Boolean):s.kind?[s.kind]:[]}))});return}
  addEventListener('resize',layout);layout();requestAnimationFrame(loop);
  window.__lesson={st,steps,S,cfg,W:()=>W,H:()=>H};
 }

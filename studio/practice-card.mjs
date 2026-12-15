@@ -9,6 +9,7 @@ const C={
  l6:{m:1,lvl:'Level 6 · Lantern Street',task:'Draw a long wall going back and split it into 4 shops with the X of the diagonals.'},
  l8:{m:1,lvl:'Level 8 · Gable Lane',task:'Draw a row of 3 houses along a street with gable roofs. Each roof slope runs to a point straight above (or below) the VP.'},
  l9:{m:1,lvl:'Level 9 · Sun Court',task:'Draw a box and a lamp post with the sun from the left: flat shadow lines, sun rays all at the same slant.'},
+ l10:{m:1,lvl:'Level 10 · Into the Sun',task:'Draw two lamp posts and a fence with the sun in front of you: shadow lines from the point below the sun, sun rays from the sun.'},
  l7:{m:2,lvl:'Level 7 · The Fountain',task:'Draw a round table in two-point: a square on the floor, its X, then the circle through the four middle points.'}
 };
 const key=new URLSearchParams(location.search).get('practice'),c=C[key];

@@ -2,7 +2,7 @@ import {runLesson,THREE} from '../lessons/kit.mjs';
 const R=2,CZ=-11,FZ=CZ+R,BZ=CZ-R,VP={vp:[0,0,-1]};
 const p=(x,z)=>[x,0,z];
 runLesson({
- key:'ps-play-l7',practice:'l7',worksheet:'../../worksheets/play-level-7.pdf',kicker:'Level 7 · Circles in perspective',title:'The Fountain',
+ key:'ps-play-l7',voice:'./voice/',voiceV:1,practice:'l7',worksheet:'../../worksheets/play-level-7.pdf',kicker:'Level 7 · Circles in perspective',title:'The Fountain',
  lead:'A circle on the ground looks like a flat oval. Never guess it: build a square first, find its middle, then draw the circle through four points.',
  learn:['Square on the ground','Centre with the X','Circle through 4 points'],
  resultTitle:'A circle that sits on the ground.',resultText:'Square, X, cross, four points, then one smooth curve. Wheels, tables, wells and towers all start like this.',

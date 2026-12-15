@@ -4,11 +4,11 @@ const PX=-1,PZ=-12,PH=3,BX0=-2.4,BX1=-1,BH=1.4,BZ0=-7,BZ1=-8.6,VP={vp:[0,0,-1]};
 const tipP=[PX+PH*T,0,PZ],tip1=[BX1+BH*T,0,BZ0],tip2=[BX1+BH*T,0,BZ1];
 const S0=[-2.9,3.3,PZ],S1=[S0[0]+D[0]*1.3,S0[1]+D[1]*1.3,PZ];
 runLesson({
- key:'ps-play-l9',practice:'l9',worksheet:'../../worksheets/play-level-9.pdf',kicker:'Level 9 · Shadows in the sun',title:'Sun Court',
+ key:'ps-play-l9',voice:'./voice/',voiceV:1,practice:'l9',worksheet:'../../worksheets/play-level-9.pdf',kicker:'Level 9 · Shadows in the sun',title:'Sun Court',
  lead:'When the sun shines from the side, every shadow on the ground runs flat, and every sun ray has the same slant. Two lines find any shadow.',
  learn:['Flat shadow line','Parallel sun rays','Shadow edges to the VP'],
  resultTitle:'Light you can measure.',resultText:'Shadow line flat, sun ray at the same slant, and where they cross is the tip. The shadow of an edge that goes to the VP goes to the VP too.',
- prev:{href:'../level-8/',label:'Level 8'},
+ prev:{href:'../level-8/',label:'Level 8'},next:{href:'../level-10/',label:'Level 10'},
  cam:{pos:[0,1.6,0],look:[0,1.6,-100]},horizon:true,seed:131,
  fit:[[PX,PH,PZ],tipP,[BX0,0,BZ0],[BX1,BH,BZ0],tip1,[2.1,0,PZ],S0],
  steps:[
