@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 export {THREE};
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const KIND_LABEL={vp:'To the VP',vertical:'Vertical',horizontal:'Horizontal',slanted:'Slanted · measuring'};
+const KIND_LABEL={vp:'To the VP',vertical:'Vertical',horizontal:'Horizontal',slanted:'Slanted · measuring',curve:'Curve · freehand'};
 
 const Sound=(()=>{
  let ac,master,muted=false;
@@ -35,7 +35,7 @@ export function runLesson(cfg){
 <button id="skip" class="btn" type="button" hidden>Skip →</button>
 <div id="result" class="overlay hide" inert><div class="panel"><div class="kicker">${cfg.kicker}</div><h1>${cfg.resultTitle}</h1><div id="rating" role="img" aria-label="Stars"></div>
 <div class="stats"><div class="stat"><b id="sAcc">–</b><span>Accuracy</span></div><div class="stat"><b id="sHint">0</b><span>Hints</span></div><div class="stat"><b id="sSteps">${cfg.steps.length}</b><span>Steps</span></div></div>
-<p class="lead" id="summary">${cfg.resultText||''}</p><div class="row"><button id="again" class="btn ghost" type="button">Play again</button>${cfg.next?`<a class="btn" href="${cfg.next.href}">${cfg.next.label} →</a>`:`<span class="btn ghost" aria-disabled="true">More levels soon</span>`}</div><a class="link" href="../../studio/">Draw freely in the Studio</a></div></div>`);
+<p class="lead" id="summary">${cfg.resultText||''}</p><div class="row"><button id="again" class="btn ghost" type="button">Play again</button>${cfg.next?`<a class="btn" href="${cfg.next.href}">${cfg.next.label} →</a>`:`<span class="btn ghost" aria-disabled="true">More levels soon</span>`}</div><a class="btn ghost" style="margin-top:10px" href="../../studio/?practice=${cfg.practice||''}">✎ Practice in the Studio</a></div></div>`);
 
  const canvas=$('ink'),g=canvas.getContext('2d'),steps=cfg.steps;
  const st={i:0,misses:0,hints:0,assisted:0,grades:[],drag:null,showHint:false,hinted:false,paper:0,done:false,stepT:0,started:false};
@@ -56,14 +56,16 @@ export function runLesson(cfg){
  function mkMat(){const m=new Map();return(k,opt)=>{if(!m.has(k))m.set(k,new THREE.MeshStandardMaterial(opt||{color:k,roughness:.85}));return m.get(k)}}
 
  function setCam(){const c=cfg.cam;camera.position.set(...c.pos);camera.lookAt(new THREE.Vector3(...c.look));camera.updateMatrixWorld(true)}
+ let offY=0;
  function fitFov(){
-  setCam();camera.aspect=W/H;const inv=camera.matrixWorldInverse;let tx=0,ty=0;
-  const pts=(cfg.fit||[]).map(p=>new THREE.Vector3(...p).applyMatrix4(inv));
-  for(const v of pts){if(v.z>=-.01)continue;tx=Math.max(tx,Math.abs(v.x/-v.z));ty=Math.max(ty,Math.abs(v.y/-v.z))}
-  for(const s of steps)if(s.type==='vp'){const v=new THREE.Vector3(...s.dir).transformDirection(inv);if(v.z<0){tx=Math.max(tx,Math.abs(v.x/-v.z));ty=Math.max(ty,Math.abs(v.y/-v.z))}}
-  const tanV=Math.max(ty/.56,tx/(.86*camera.aspect),cfg.minTan||.32);fov=2*Math.atan(tanV)*180/Math.PI;camera.fov=fov;camera.updateProjectionMatrix()}
+  setCam();camera.aspect=W/H;camera.clearViewOffset();const inv=camera.matrixWorldInverse,hy=cfg.horizonY||.5;
+  const pr=$('prompt'),bottom=Math.max(170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=118;
+  let f=(H/2)/(cfg.minTan||.32);const lim=(tx,ty)=>{if(Math.abs(tx)>1e-4)f=Math.min(f,(W/2*.9)/Math.abs(tx));if(ty>1e-4)f=Math.min(f,(hy*H-topM)/ty);if(ty<-1e-4)f=Math.min(f,(H*(1-hy)-bottom)/-ty)};
+  for(const p of cfg.fit||[]){const v=new THREE.Vector3(...p).applyMatrix4(inv);if(v.z<-.01)lim(v.x/-v.z,v.y/-v.z)}
+  for(const s of steps)if(s.type==='vp'){const v=new THREE.Vector3(...s.dir).transformDirection(inv);if(v.z<0)lim(v.x/-v.z,v.y/-v.z)}
+  f=Math.max(f,40);fov=2*Math.atan((H/2)/f)*180/Math.PI;camera.fov=fov;offY=H*(.5-hy);if(offY)camera.setViewOffset(W,H,0,offY,W,H);camera.updateProjectionMatrix()}
  function proj(p){const v=new THREE.Vector3(...p).project(camera);return{x:(v.x+1)*W/2,y:(1-v.y)*H/2}}
- function vpScreen(d){const v=new THREE.Vector3(...d).transformDirection(camera.matrixWorldInverse),f=(H/2)/Math.tan(fov*Math.PI/360);return{x:W/2+f*v.x/-v.z,y:H/2-f*v.y/-v.z}}
+ function vpScreen(d){const v=new THREE.Vector3(...d).transformDirection(camera.matrixWorldInverse),f=(H/2)/Math.tan(fov*Math.PI/360);return{x:W/2+f*v.x/-v.z,y:H/2-offY-f*v.y/-v.z}}
  const S=p=>p&&p.vp?vpScreen(p.vp):proj(p);
  api.S=S;api.proj=proj;
 
@@ -86,6 +88,8 @@ export function runLesson(cfg){
  function dot(p,label,c){g.save();g.fillStyle=c;g.strokeStyle=c;g.lineWidth=2.4;g.beginPath();g.arc(p.x,p.y,10,0,7);g.stroke();g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill();if(label){g.font='800 12px system-ui';g.textAlign='center';g.fillText(label,p.x,p.y-17)}g.restore()}
  function cross(p,c='#d0662f'){g.save();g.strokeStyle=c;g.lineWidth=2.2;g.beginPath();g.moveTo(p.x-6,p.y-6);g.lineTo(p.x+6,p.y+6);g.moveTo(p.x+6,p.y-6);g.lineTo(p.x-6,p.y+6);g.stroke();g.restore()}
  function bracket(a,b,label){const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,nx=-dy/l*14,ny=dx/l*14;const A={x:a.x+nx,y:a.y+ny},B={x:b.x+nx,y:b.y+ny};g.save();g.strokeStyle='#d0662f';g.fillStyle='#b4531f';g.lineWidth=1.6;g.setLineDash([5,4]);g.beginPath();g.moveTo(A.x,A.y);g.lineTo(B.x,B.y);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(A.x-nx*.4,A.y-ny*.4);g.lineTo(A.x+nx*.4,A.y+ny*.4);g.moveTo(B.x-nx*.4,B.y-ny*.4);g.lineTo(B.x+nx*.4,B.y+ny*.4);g.stroke();if(label){g.font='800 12px system-ui';g.textAlign='center';g.textBaseline='middle';const m={x:(A.x+B.x)/2+nx*1.1,y:(A.y+B.y)/2+ny*1.1};g.fillStyle='#fffaf0e6';g.fillRect(m.x-g.measureText(label).width/2-4,m.y-9,g.measureText(label).width+8,18);g.fillStyle='#b4531f';g.fillText(label,m.x,m.y)}g.restore()}
+ function curvePts(s){if(!s._pts){const c=s.circle,out=[];for(let k=0;k<=72;k++){const t=k/72*Math.PI*2;out.push([c.c[0]+Math.cos(t)*c.r*(c.ax||[1,0,0])[0]+Math.sin(t)*c.r*(c.ay||[0,0,1])[0],c.c[1]+Math.cos(t)*c.r*(c.ax||[1,0,0])[1]+Math.sin(t)*c.r*(c.ay||[0,0,1])[1],c.c[2]+Math.cos(t)*c.r*(c.ax||[1,0,0])[2]+Math.sin(t)*c.r*(c.ay||[0,0,1])[2]])}s._pts=out}return s._pts.map(p=>S(p))}
+ function poly(P,style){g.save();g.lineCap=g.lineJoin='round';if(style==='hint'){g.strokeStyle='#ff8a4c';g.lineWidth=2;g.setLineDash([9,7])}else{g.strokeStyle=st.paper>.5?'#24262d':'#fff';g.lineWidth=2.3}g.beginPath();P.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.restore()}
  function lineStyle(L){return L.style||(L.kind==='vp'?'guide':L.kind==='slanted'?'measure':'ink')}
  function extendTo(a,b,edge){// extend segment a->b across the whole screen (for hints of the horizon)
   const d={x:b.x-a.x,y:b.y-a.y};return{x:a.x+d.x*edge,y:a.y+d.y*edge}}
@@ -104,6 +108,8 @@ export function runLesson(cfg){
    if(s.type==='given')for(const L of s.lines)seg(S(L.a),S(L.b),lineStyle(L));
    else if(s.type==='line')seg(S(s.a),S(s.b),lineStyle(s));
    else if(s.type==='tap')cross(S(s.at));
+   else if(s.type==='curve')poly(curvePts(s),'ink');
+   if(s.dots)for(const d of s.dots)cross(S(d),'#2f6fd0');
   }
   for(let k=0;k<upto;k++){const s=steps[k];if(s.type==='vp')dot(S({vp:s.dir}),s.label||'VP',st.paper>.5?'#d24f2a':'#ffd36b')}
   // measuring marks show in their own step and the next one
@@ -117,6 +123,8 @@ export function runLesson(cfg){
    if(s.through)for(const p of s.through)ring(S(p),'#2f6fd0',8);
    if(st.showHint)seg(A,B,'hint')}
   if(s.type==='tap'&&st.showHint)ring(S(s.at),'#ff8a4c',14,true);
+  if(s.dots&&s.type!=='curve'&&!(upto>st.i))for(const d of s.dots)cross(S(d),'#2f6fd0');
+  if(s.type==='curve'){for(const d of s.touch||[])ring(S(d),st.paper>.5?'#2f6fd0':'#9fd0ff',10,!st.drag);if(st.showHint)poly(curvePts(s),'hint')}
   if(st.drag&&st.drag.pts.length>1){g.save();g.strokeStyle=st.paper>.5?'#24262d':'#fff';g.lineWidth=2.4;g.lineCap=g.lineJoin='round';g.beginPath();st.drag.pts.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.restore()}
  }
 
@@ -139,18 +147,18 @@ export function runLesson(cfg){
  $('cont').onclick=()=>{Sound.init();next(null)};
  $('assist').onclick=()=>{st.assisted++;Sound.tick();next(.35)};
  $('mute').onclick=()=>{const m=Sound.toggle();$('mute').textContent=m?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(m))};
- $('go').onclick=()=>{Sound.init();$('start').classList.add('hide');$('start').inert=true;st.started=true;st.stepT=performance.now();ui()};
+ $('go').onclick=()=>{Sound.init();$('start').classList.add('hide');$('start').inert=true;st.started=true;st.stepT=performance.now();ui();layout()};
  $('again').onclick=()=>location.reload();
 
  function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
  canvas.addEventListener('pointerdown',e=>{
   if(!st.started||st.done||e.button>0||st.drag)return;Sound.init();const s=steps[st.i],p=pos(e);
-  if(s.type==='line'){st.drag={id:e.pointerId,pts:[p]};canvas.setPointerCapture(e.pointerId);Sound.pencilOn();return}
+  if(s.type==='line'||s.type==='curve'){st.drag={id:e.pointerId,pts:[p]};canvas.setPointerCapture(e.pointerId);Sound.pencilOn();return}
   if(s.type==='vp'||s.type==='tap'){const target=s.type==='vp'?S({vp:s.dir}):S(s.at),d=dist(p,target),T=tol()*(s.type==='vp'?1.5:1.1)*(s.tol||1);
    if(d<T)next(clamp(1-d/(T*1.4),0,1));else miss(s.missText||(s.type==='vp'?'Not quite. Follow the edges until they meet.':'Look again: measure it, don’t guess.'))}
  });
  canvas.addEventListener('pointermove',e=>{if(st.drag?.id!==e.pointerId)return;const p=pos(e),l=st.drag.pts.at(-1);if(dist(p,l)>2)st.drag.pts.push(p)});
- const endDrag=e=>{if(st.drag?.id!==e.pointerId)return;Sound.pencilOff();const pts=st.drag.pts;pts.push(pos(e));st.drag=null;assessLine(steps[st.i],pts)};
+ const endDrag=e=>{if(st.drag?.id!==e.pointerId)return;Sound.pencilOff();const pts=st.drag.pts;pts.push(pos(e));st.drag=null;const cs=steps[st.i];if(cs.type==='curve')assessCurve(cs,pts);else assessLine(cs,pts)};
  canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',e=>{if(st.drag?.id===e.pointerId){st.drag=null;Sound.pencilOff()}});
 
  function assessLine(s,pts){
@@ -164,6 +172,16 @@ export function runLesson(cfg){
   const endErr=fwd?(dist(s0,A)+dist(e0,B))/2:(dist(s0,B)+dist(e0,A))/2,err=(mean*1.4+endErr*.6)/Math.min(W,H);
   next(clamp(1-err/.03,0,1))}
 
+ function assessCurve(s,pts){
+  const P=curvePts(s),T=tol()*(s.tol||1);let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;for(const p of P){minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y)}
+  const size=Math.max(maxx-minx,maxy-miny);if(pts.length<8){miss('Draw the whole circle in one stroke.');return}
+  const dSeg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy||1,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/l,0,1);return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)};
+  const toIdeal=p=>{let m=1e9;for(let k=1;k<P.length;k++)m=Math.min(m,dSeg(p,P[k-1],P[k]));return m};
+  const toStroke=q=>{let m=1e9;for(let k=1;k<pts.length;k++)m=Math.min(m,dSeg(q,pts[k-1],pts[k]));return m};
+  let sum=0;for(const p of pts)sum+=toIdeal(p);const mean=sum/pts.length;let cov=0;for(const q of P)if(toStroke(q)<T*1.1)cov++;cov/=P.length;
+  if(cov<.8){miss(dist(pts[0],pts.at(-1))>size*.3?'Go all the way round and close the circle.':'Touch all four blue points on the way round.');return}
+  if(mean>T*.6){miss('Make it rounder. Pass through each blue point, smooth like an egg on its side.');return}
+  next(clamp(1-mean/Math.min(W,H)/.025,0,1))}
  function finish(){
   st.done=true;$('prompt').hidden=true;Sound.reveal();
   const avg=st.grades.length?st.grades.reduce((a,b)=>a+b,0)/st.grades.length:1;

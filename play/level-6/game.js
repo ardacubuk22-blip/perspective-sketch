@@ -2,11 +2,11 @@ import {runLesson,THREE} from '../lessons/kit.mjs';
 const X=-2.2,H=5,F=-9,B=-25,C=-17,Q1=-13,Q2=-21;
 const top=z=>[X,H,z],foot=z=>[X,0,z],mid=z=>[X,H/2,z],VP={vp:[0,0,-1]};
 runLesson({
- key:'ps-play-l6',kicker:'Level 6 · The true middle',title:'Lantern Street',
+ key:'ps-play-l6',practice:'l6',kicker:'Level 6 · The true middle',title:'Lantern Street',
  lead:'A wall running away from you looks shorter at the back. Its real middle is not the middle on screen. Two diagonals find it, every time.',
  learn:['Diagonal X','True middle','Halving in depth'],
  resultTitle:'Four shops, four equal bays.',resultText:'The X of the diagonals found the true middle, and halving again gave you quarters. Use it for windows, doors and arches on any receding wall.',
- prev:{href:'../level-5/',label:'Level 5'},
+ prev:{href:'../level-5/',label:'Level 5'},next:{href:'../level-7/',label:'Level 7'},
  cam:{pos:[0,1.6,0],look:[0,1.6,-100]},horizon:true,seed:73,exposure:1.0,
  fit:[top(F),foot(F),[2.6,0,-9]],
  steps:[

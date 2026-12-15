@@ -2,7 +2,7 @@ import {runLesson,THREE} from '../lessons/kit.mjs';
 const RX=2,RH=2.8,BACK=-9,NEAR=-6.5,SILL=1,TOPW=2.1,W1=-6.8,W2=-8.2;
 const VP={vp:[0,0,-1]};
 runLesson({
- key:'ps-play-l5',kicker:'Level 5 · Inside one-point',title:'The Quiet Room',
+ key:'ps-play-l5',practice:'l5',kicker:'Level 5 · Inside one-point',title:'The Quiet Room',
  lead:'Stand inside a room. The back wall faces you, everything else runs to one point. Then carry a window’s height along the wall — measured on the back wall, where sizes are true.',
  learn:['Room box','Carry heights to the VP','True sizes on the back wall'],
  resultTitle:'A room you can walk into.',resultText:'You built the room from the back wall and carried the window height along lines to the VP. That is how every interior starts.',
