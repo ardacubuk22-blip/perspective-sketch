@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {analyzeShell} from './closed-shell.mjs';
+const cube=[{normal:[0,0,1],points:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]},{normal:[0,0,-1],points:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]]},{normal:[1,0,0],points:[[1,0,0],[1,0,1],[1,1,1],[1,1,0]]},{normal:[-1,0,0],points:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},{normal:[0,1,0],points:[[0,1,0],[1,1,0],[1,1,1],[0,1,1]]},{normal:[0,-1,0],points:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]}].map(f=>({...f,color:'#a0b0c0'}));
+test('six cube faces weld to eight shared vertices and 12 triangles',()=>{const s=analyzeShell(cube);assert.ok(s.closed);assert.equal(s.vertexCount,8);assert.equal(s.indices.length,36);assert.equal(s.groups.length,6);assert.ok(Math.abs(s.volume-1)<1e-8);assert.ok(analyzeShell(cube.map(f=>({...f,normal:f.normal.map(x=>-x)}))).closed);});
+test('missing, duplicated and disconnected faces do not produce closed forms',()=>{const open=analyzeShell(cube.slice(0,5));assert.equal(open.closed,false);assert.equal(open.openEdges,4);assert.equal(analyzeShell([...cube,cube[0]]).reason,'non-manifold');assert.equal(analyzeShell([...cube,...cube.map(f=>({...f,points:f.points.map(p=>p.map(x=>x+1.5))}))]).reason,'disconnected');});
+test('a small edge mismatch welds, while a larger gap is not hidden',()=>{const shift=d=>cube.map((f,i)=>i===0?{...f,points:f.points.map(([x,y,z])=>[x,y,z+d])}:f);assert.ok(analyzeShell(shift(.001)).closed);assert.equal(analyzeShell(shift(.02)).closed,false);});

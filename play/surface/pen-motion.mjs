@@ -5,10 +5,12 @@ export function samplesBetween(a,b,step=.8,cap=160){
  return Array.from({length:n},(_,i)=>{const t=(i+1)/n;return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,p:a.p+(b.p-a.p)*t}})
 }
 export function smoothPoint(previous,next,strength,force=false){
- if(!previous||force)return {...next};
+ if(!previous||force)return {...next,p:clamp(next.p,0,1)};
  const distance=Math.hypot(next.x-previous.x,next.y-previous.y);
  const s=clamp(strength,0,.95),gain=clamp(1-s*.90+distance*.045,.17,1);
- return{x:previous.x+(next.x-previous.x)*gain,y:previous.y+(next.y-previous.y)*gain,p:previous.p+(next.p-previous.p)*gain}
+ // Keep pressure independent of positional lag; a steady pen must not pulse with sampling frequency.
+ const pressureGain=clamp(.35+distance*.1,.35,.85);
+ return{x:previous.x+(next.x-previous.x)*gain,y:previous.y+(next.y-previous.y)*gain,p:clamp(previous.p+(next.p-previous.p)*pressureGain,0,1)}
 }
 
 export const MAX_INK_POINTS=3600;
