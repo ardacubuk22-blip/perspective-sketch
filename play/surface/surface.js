@@ -14,7 +14,7 @@ let renderer,scene,camera,surface,wire,hemi,sun,markGroup,activeMesh,yaw=0,pitch
 const ray=new T.Raycaster(),ndc=new T.Vector2(),zAxis=new T.Vector3(0,0,1),matrix=new T.Matrix4(),quat=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3(),normal=new T.Vector3();
 function tell(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,2200)}
 function captureWorkPlane(){if(data.shape!=='blank')return;const h=foldBase,p=h?{axis:h.axis,normal:h.n0.toArray(),depth:h.depth,viewDepth:h.viewDepth}:{axis:drawingAxis,normal:drawingNormal.toArray(),depth:drawingDepth,viewDepth};if(validWorkPlane(p))data.workPlane=p}
-function persist(){try{captureWorkPlane();localStorage.setItem(study?KEY+'-study':KEY,JSON.stringify(data));$('status').textContent=study?'Study saved':'Saved on device'}catch(e){$('status').textContent='Save failed · export JSON'}}function save(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,220)}addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}});
+function persist(){try{captureWorkPlane();localStorage.setItem(study?KEY+'-study':KEY,JSON.stringify(data));$('status').textContent=study?'Study saved':'Saved on device'}catch(e){$('status').textContent='Save failed · export JSON';tell('Save failed. Export an editable JSON backup.')}}function save(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,220)}addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}});
 function dispose(obj){pendingInk.delete(obj);obj.dispose?.();obj.geometry?.dispose();obj.material?.dispose()}
 function treeGeometry(){
  // A single raycastable guide with trunk, branch and irregular overlapping crowns.
