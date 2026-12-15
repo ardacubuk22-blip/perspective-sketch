@@ -196,5 +196,28 @@ with sync_playwright() as p:
         assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes")==spatial
         assert not errors,errors
         page.close()
+    # Independent minimal-canvas scenario: no prior artwork or settings.
+    page=browser.new_page(viewport={'width':393,'height':851})
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto('http://127.0.0.1:8765/play/surface/',wait_until='networkidle')
+    page.wait_for_function("document.querySelector('#stage').dataset.shape==='blank'")
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor")=='rgb(255, 255, 255)'
+    assert page.locator('.dock').is_hidden()
+    assert page.locator('#paper').is_hidden()
+    # Draw a hinge, rotate by dragging and confirm. It must not create an ink stroke.
+    page.locator('#fold').click()
+    page.mouse.move(190,300);page.mouse.down();page.mouse.move(190,470,steps=12);page.mouse.up()
+    assert page.locator('#fold-chip').is_visible()
+    angle=page.locator('#fold-angle').inner_text()
+    page.mouse.move(230,385);page.mouse.down();page.mouse.move(280,385,steps=10);page.mouse.up()
+    assert page.locator('#fold-angle').inner_text()!=angle
+    page.locator('#fold-done').click()
+    page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').folds?.length===1")
+    assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==0
+    assert page.locator('#stage').get_attribute('data-plane')=='fold'
+    page.screenshot(path='/tmp/surface-white-angle-393.png')
+    assert not errors,errors
+    page.close()
     browser.close()
 print('Surface interaction scenarios passed')
