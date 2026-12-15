@@ -1,200 +1,93 @@
+"""Browser check for Surface Studio v2: draw, fold, draw on the fold, ground fold, standing card, touch orbit.
+Run from the repo root with a static server on :8765.  Screenshots go to /tmp/surface-*.png"""
+import math, os, sys
 from playwright.sync_api import sync_playwright
-import json
-with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-    for w,h in [(393,851),(768,1024),(1440,900)]:
-        page=browser.new_page(viewport={'width':w,'height':h})
-        errors=[]
-        page.on('pageerror',lambda e:errors.append(str(e)))
-        page.goto('http://127.0.0.1:8765/play/surface/',wait_until='networkidle')
-        page.wait_for_function("document.querySelector('#stage').width >= innerWidth")
-        assert page.locator('#stage').get_attribute('data-shape')=='blank'
-        assert page.locator('#stage').get_attribute('data-guide')=='false'
-        def view_tools():
-            if page.locator('#view-tools-toggle').get_attribute('aria-expanded') != 'true':
-                page.locator('#view-tools-toggle').click()
-        def view_click(selector):
-            view_tools()
-            page.locator(selector).click()
-        def choose_front():
-            view_click('[data-open=shape]')
-            page.locator('[data-plane=front]').click()
-            view_click('[data-open=shape]')
-            page.locator('#gizmo-face').click()
-            page.locator('#plane-ready').click()
-        def study_click():
-            page.locator('[data-open=settings]').click()
-            page.locator('#study').click()
-        # The minimized workspace hides secondary tools until expanded.
-        assert page.locator('.dock').is_hidden()
-        view_tools()
-        # Layout gate: controls stay in the outer margins, never over the canvas center.
-        for selector in ['.top','.view-control','.rail','.dock']:
-            box=page.locator(selector).bounding_box()
-            assert box is not None, selector
-            assert box['x']>=-1 and box['y']>=-1
-            assert box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1
-            assert not (box['x']<w/2<box['x']+box['width'] and box['y']<h/2<box['y']+box['height'])
-        for tool in page.locator('.rail button:visible,.dock button:visible').all():
-            box=tool.bounding_box()
-            assert box['width']>=43 and box['height']>=43
-        page.locator('#view-tools-toggle').click()
-        choose_front()
-        page.locator('[data-open=brush]').click()
-        assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='true'
-        assert page.locator('.brush-art svg').count()==5
-        page.screenshot(path=f'/tmp/surface-ui-brush-{w}.png')
-        page.keyboard.press('Escape')
-        assert page.locator('[data-panel=brush]').is_hidden()
-        assert page.locator('[data-open=brush]').get_attribute('aria-expanded')=='false'
-        page.screenshot(path=f'/tmp/surface-ui-{w}.png')
-        page.locator('[data-open=color]').click()
-        assert page.locator('#pigment-hex').inner_text().startswith('#')
-        page.screenshot(path=f'/tmp/surface-ui-color-{w}.png')
-        page.keyboard.press('Escape')
-        page.mouse.move(w*.45,h*.48);page.mouse.down();page.mouse.move(w*.55,h*.52,steps=1);page.mouse.up()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
-        first=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
-        assert len(first['points'])>3
-        assert first['continuous'] is True and first['breaks']==[]
-        assert max(((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2)**.5 for a,b in zip(first['points'],first['points'][1:]))<.16
-        # Check actual rendered pixels along the fast stroke, not just saved coordinates.
-        coverage=page.evaluate("""() => {
-          const src=document.querySelector('#stage'), c=document.createElement('canvas');
-          c.width=src.width;c.height=src.height;const g=c.getContext('2d');g.drawImage(src,0,0);
-          const d=g.getImageData(0,0,c.width,c.height).data;
-          let covered=0;
-          for(let i=1;i<=30;i++){
-            const t=i/31,x=Math.round(c.width*(.45+.10*t)),y=Math.round(c.height*(.48+.04*t));
-            let hit=false;
-            for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const k=((y+dy)*c.width+x+dx)*4;if(d[k+3]>100&&d[k]<140&&d[k+1]<140&&d[k+2]<140)hit=true}
-            if(hit)covered++;
-          }return covered
-        }""")
-        assert coverage==30, f'Ink continuity: {coverage}/30'
-        page.screenshot(path=f'/tmp/surface-ink-fast-{w}.png')
-        # Reconstructed strokes must look identical after the save/reload roundtrip.
-        pixel_hash=page.evaluate("document.querySelector('#stage').toDataURL()")
-        page.reload(wait_until='networkidle')
-        page.wait_for_function("document.querySelector('#stage').dataset.shape==='blank'")
-        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-        assert page.evaluate("document.querySelector('#stage').toDataURL()")==pixel_hash
-        # A sparse curved gesture must stay connected after resampling.
-        import math
-        page.mouse.move(w*.37,h*.60);page.mouse.down()
-        for i in range(1,19):
-            t=i/18
-            page.mouse.move(w*(.37+.26*t),h*(.60+.026*math.sin(t*math.pi*2)),steps=1)
-        page.mouse.up()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
-        curve=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1]")
-        assert curve['continuous'] and not curve['breaks'] and len(curve['points'])>18
-        page.screenshot(path=f'/tmp/surface-ink-curve-{w}.png')
-        page.locator('#undo').click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
-        if w==393:
-            # A long gesture must expand the live mesh instead of stopping at 900 samples.
-            page.mouse.move(w*.30,h*.38);page.mouse.down()
-            for i in range(26):
-                page.mouse.move(w*(.70 if i%2==0 else .30),h*(.38+i*.008),steps=1)
-            page.mouse.up()
-            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
-            long=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1]")
-            assert 900<len(long['points'])<=3600, len(long['points'])
-            assert long['continuous'] and long['breaks']==[]
-            page.screenshot(path='/tmp/surface-long-ink-393.png')
-            page.reload(wait_until='networkidle')
-            assert page.locator('#stage').get_attribute('data-shape')=='blank'
-            assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1].points.length")==len(long['points'])
-            page.locator('#undo').click()
-            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
-        if w==393:
-            # An intentional right angle should reach the vertex rather than cut it off.
-            page.mouse.move(w*.38,h*.40);page.mouse.down()
-            page.mouse.move(w*.60,h*.40,steps=1)
-            page.mouse.move(w*.60,h*.54,steps=1)
-            page.mouse.up()
-            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
-            corner=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1]")
-            xs=[v[0] for v in corner['points']];ys=[v[1] for v in corner['points']]
-            assert any(abs(v[0]-max(xs))<.0001 and abs(v[1]-max(ys))<.0001 for v in corner['points'])
-            assert not corner['breaks']
-            page.screenshot(path='/tmp/surface-ink-corner-393.png')
-            page.locator('#undo').click()
-            page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
-        assert all(abs(p[2])<1e-5 for p in first['points'])
-        before=page.locator('#stage').get_attribute('data-view')
-        view_click('#near')
-        assert page.locator('#view-zoom').inner_text()=='125%'
-        view_click('#pan-mode')
-        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.56,h*.54,steps=8);page.mouse.up()
-        assert page.locator('#stage').get_attribute('data-view').split(',')[3:]!=before.split(',')[3:]
-        view_click('#fit')
-        assert page.locator('#view-zoom').inner_text()=='100%'
-        view_click('#orbit-mode')
-        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.68,h*.49,steps=12);page.mouse.up()
-        view_click('#draw-mode')
-        page.locator('[data-open=brush]').click()
-        page.locator('[data-brush=leaf]').click()
-        page.mouse.move(w*.48,h*.46);page.mouse.down();page.mouse.move(w*.55,h*.50,steps=15);page.mouse.up()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[1].brush")=='leaf'
-        page.locator('#undo').click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===1")
-        if not page.locator('#redo').is_visible(): page.locator('#ink-more').click()
-        page.locator('#redo').click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')||'{}').strokes?.length===2")
-        view_click('#guide')
-        page.screenshot(path=f'/tmp/surface-{w}.png')
-        page.reload(wait_until='networkidle')
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==2
-        page.on('dialog',lambda d:d.accept())
-        view_click('[data-open=shape]')
-        page.locator('[data-shape=torus]').click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='torus'")
-        assert page.evaluate("JSON.parse(localStorage.getItem(localStorage.getItem('ps-surface-studio-v1-last-archive'))).strokes.length")==2
-        view_click('[data-open=shape]')
-        page.locator('[data-shape=tree]').click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape==='tree'")
-        page.screenshot(path=f'/tmp/surface-tree-{w}.png')
-        study_click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')||'{}').strokes?.length>5")
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.reduce((n,s)=>n+s.points.length,0)")>400
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1-study')).strokes.some(s=>s.brush==='bark')")
-        page.wait_for_timeout(2400)
-        page.screenshot(path=f'/tmp/surface-painted-{w}.png')
-        view_click('#orbit-mode')
-        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.75,h*.49,steps=12);page.mouse.up()
-        page.screenshot(path=f'/tmp/surface-orbit-{w}.png')
-        study_click()
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).shape")=='tree'
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length")==0
-        # Existing marks stay in world coordinates when the working plane changes.
-        view_click('[data-open=shape]')
-        page.locator('[data-shape=blank]').click()
-        page.wait_for_function("document.querySelector('#stage').dataset.shape==='blank'")
-        choose_front()
-        page.mouse.move(w*.46,h*.46);page.mouse.down();page.mouse.move(w*.54,h*.51,steps=12);page.mouse.up()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length===1")
-        front=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes[0]")
-        assert all(abs(v[2])<1e-6 for v in front['points'])
-        view_click('[data-open=shape]')
-        page.locator('[data-plane=side]').click()
-        view_click('[data-open=shape]')
-        page.locator('#plane-depth').fill('0.5')
-        page.locator('#plane-ready').click()
-        page.mouse.move(w*.46,h*.46);page.mouse.down();page.mouse.move(w*.54,h*.51,steps=12);page.mouse.up()
-        page.wait_for_function("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes.length===2")
-        spatial=page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes")
-        assert spatial[0]==front
-        assert all(abs(v[0]-.5)<1e-5 for v in spatial[1]['points'])
-        assert max(v[2] for v in spatial[1]['points'])-min(v[2] for v in spatial[1]['points'])>.05
-        view_click('#orbit-mode')
-        page.mouse.move(w*.5,h*.5);page.mouse.down();page.mouse.move(w*.67,h*.46,steps=8);page.mouse.up()
-        page.screenshot(path=f'/tmp/surface-spatial-{w}.png')
-        page.reload(wait_until='networkidle')
-        assert page.evaluate("JSON.parse(localStorage.getItem('ps-surface-studio-v1')).strokes")==spatial
-        assert not errors,errors
-        page.close()
-    browser.close()
-print('Surface interaction scenarios passed')
+
+BASE = os.environ.get('SURFACE_URL', 'http://127.0.0.1:8765/play/surface/?test')
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+
+def run(width, height, tag):
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        ctx = b.new_context(viewport={'width': width, 'height': height}, has_touch=True, device_scale_factor=2)
+        pg = ctx.new_page(); errors = []
+        pg.on('pageerror', lambda e: errors.append(str(e)))
+        pg.on('console', lambda m: m.type == 'error' and 'favicon' not in (m.location or {}).get('url', '') and errors.append(m.text))
+        pg.goto(BASE); pg.wait_for_function('window.__surface')
+        pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_function('window.__surface')
+
+        def xy(u, v): return pg.evaluate(f'__surface.toClient({u},{v})')
+        def line(pts, steps=14):
+            x, y = xy(*pts[0]); pg.mouse.move(x, y); pg.mouse.down()
+            for a, b2 in zip(pts, pts[1:]):
+                for i in range(1, steps + 1):
+                    t = i / steps; x, y = xy(a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t); pg.mouse.move(x, y)
+            pg.mouse.up(); pg.wait_for_timeout(30)
+        def tool(t): pg.click(f'[data-tool={t}]')
+        def shot(name): pg.wait_for_timeout(120); pg.screenshot(path=f'/tmp/surface-{tag}-{name}.png')
+
+        # 1. a facade on the first page
+        line([(-2, -3), (2, -3), (2, 3), (-2, 3), (-2, -3)])
+        for r in range(3):
+            for c in range(2):
+                u, v = -1.5 + c * 1.6, -2.4 + r * 1.9
+                line([(u, v), (u + 1, v), (u + 1, v + 1.2), (u, v + 1.2), (u, v)], 4)
+        tool('fill'); pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(8)'); pg.click('#color-btn')
+        tool('fill'); line([(-2, 0.9), (2, 0.9), (2, 1.25), (-2, 1.25)], 6)
+        n0 = len(pg.evaluate('__surface.doc.planes[0].strokes')); shot('1-facade'); assert n0 == 8, ('facade strokes', n0)
+        shot('1-facade')
+
+        # 2. fold along the right edge -> side wall
+        pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(1)'); pg.click('#color-btn')
+        tool('fold'); line([(2, -3), (2, 3)], 10)
+        d = pg.evaluate('__surface.doc'); assert len(d['planes']) == 2 and d['planes'][1]['angle'] == 90, d['planes']
+        assert pg.is_visible('#foldbar'), 'fold bar should open'
+        shot('2-folded')
+        pg.click('#fold-done'); pg.wait_for_timeout(50)
+        # draw the side wall on the folded page (local u along hinge = up the wall, v = away from facade)
+        line([(0.3, 0.2), (0.3, 3.4), (5.7, 3.4), (5.7, 0.2)])
+        for k in range(3):
+            v = 0.5 + k * 0.7; line([(1.2, v), (1.2, v + 0.45), (4.6, v + 0.45), (4.6, v), (1.2, v)], 4)
+        assert len(pg.evaluate('__surface.doc.planes[1].strokes')) == 4
+        shot('3-side-face')
+
+        # 3. ground: back to layer 1, fold along the bottom edge
+        pg.click('#layer-chip'); pg.click('#layer-list button:nth-child(1)'); pg.wait_for_timeout(50)
+        tool('fold'); line([(-2, -3), (2, -3)], 10)
+        d = pg.evaluate('__surface.doc'); assert len(d['planes']) == 3
+        pg.click('#fold-done'); pg.wait_for_timeout(50)
+        line([(-3, 0.4), (6, 0.4)]); line([(-3, 2.2), (6, 2.2)])
+        # 4. a standing card (tree) on the ground
+        pg.evaluate('__surface.view3D()'); pg.wait_for_timeout(50)
+        tool('card'); x, y = xy(-1.2, 3.2); pg.mouse.click(x, y)
+        d = pg.evaluate('__surface.doc'); assert d['planes'][-1]['kind'] == 'card', 'card made'
+        line([(0, 0), (0, 1.4)])
+        for i in range(10):
+            a = i / 10 * math.tau; line([(math.cos(a) * 0.9, 2.1 + math.sin(a) * 0.8), (math.cos(a + .7) * 0.9, 2.1 + math.sin(a + .7) * 0.8)], 3)
+
+        # 5. 3D view
+        pg.evaluate('__surface.view3D()'); shot('4-3d')
+
+        # 6. two-finger touch turns the view and draws nothing
+        before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))'); th = pg.evaluate('__surface.cam.theta')
+        cdp = ctx.new_cdp_session(pg); cx, cy = width / 2, height / 2
+        tp = lambda dx: [{'x': cx - 60 + dx, 'y': cy, 'id': 1}, {'x': cx + 60 + dx, 'y': cy, 'id': 2}]
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': tp(0)})
+        for i in range(1, 12): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': tp(-i * 12)})
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        pg.wait_for_timeout(60)
+        assert pg.evaluate('__surface.cam.theta') != th, 'two fingers should orbit'
+        assert pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))') == before, 'two fingers must not draw'
+        shot('5-orbit')
+
+        # 7. undo + reload keeps the drawing
+        n = len(pg.evaluate('__surface.doc.planes.at(-1).strokes')); pg.click('#undo')
+        assert len(pg.evaluate('__surface.doc.planes.at(-1).strokes')) == n - 1
+        pg.wait_for_timeout(400); pg.reload(); pg.wait_for_function('window.__surface')
+        assert len(pg.evaluate('__surface.doc.planes')) == 4, 'saved after reload'
+        b.close()
+        assert not errors, errors
+        print(tag, 'ok')
+
+if __name__ == '__main__':
+    run(393, 851, 'phone'); run(1280, 860, 'desktop')
