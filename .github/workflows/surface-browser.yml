@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m pip install playwright
+      - run: python -m pip install playwright pillow
       - name: Browser interaction checks (draw, fold, card, touch orbit, undo, reload)
         run: |
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/surface-http.log 2>&1 &
