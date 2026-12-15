@@ -188,7 +188,7 @@ const unitPerPx = () => (2 * cam.r * Math.tan(THREE.MathUtils.degToRad(camera.fo
 // ---------- tools ----------
 let tool = 'pen';
 const HINTS = {
-  pen: 'Draw on the page · two fingers turn the view',
+  pen: 'Draw · hold still at the end to make it straight · two fingers turn the view',
   fill: 'Draw a closed shape to fill it with colour',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
@@ -200,7 +200,7 @@ function setTool(t) {
 }
 
 let live = null; // current gesture of the drawing tool
-function extend(pl, u, v, m = 0.6) {
+function extend(pl, u, v, m = 0.35) {
   const e = pl.ext; let ch = false;
   if (u - m < e[0]) { e[0] = u - m; ch = true; } if (u + m > e[1]) { e[1] = u + m; ch = true; }
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
@@ -214,8 +214,9 @@ function startTool(ev) {
   if (!h) return;
   if (tool === 'pen' || tool === 'fill') {
     const w = doc.size * 0.011 * (tool === 'fill' ? 1 : pressureFactor(ev));
-    const s = { t: tool === 'fill' ? 'fill' : 'line', c: doc.color, o: doc.opacity, p: [[h.u, h.v, w]] };
-    live = { kind: 'draw', pl, s, sm: [h.u, h.v], mesh: null, pen: ev.pointerType === 'pen' };
+    const st = tool === 'pen' ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
+    const s = { t: tool === 'fill' ? 'fill' : 'line', c: doc.color, o: doc.opacity, p: [[st[0], st[1], w]] };
+    live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: tool === 'pen' && doc.ruler, a: st, w, cur: st };
     redrawLive();
   } else if (tool === 'erase') {
     live = { kind: 'erase', pl, saved: JSON.stringify(doc), changed: false }; eraseAt(pl, h);
@@ -231,12 +232,25 @@ function moveTool(ev) {
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
   for (const e of (evs.length ? evs : [ev])) {
     const h = hitPlane(live.pl, e.clientX, e.clientY); if (!h || h.grazing) continue;
-    if (live.kind === 'draw') { addPoint(h, e); live.raw = [h.u, h.v, e]; }
+    if (live.kind === 'draw') { live.cur = [h.u, h.v]; if (!live.straight) { addPoint(h, e); live.raw = [h.u, h.v, e]; armHold(e); } }
     else if (live.kind === 'erase') eraseAt(live.pl, h);
     else if (live.kind === 'fold') live.b = snapFold(live.pl, live.a, [h.u, h.v]);
   }
   if (live.kind === 'draw') redrawLive(); else if (live.kind === 'fold') drawFoldPreview();
 }
+// keep the pen still for a moment at the end of a line and it snaps straight (like QuickLine)
+function armHold(e) {
+  const L = live; if (L.s.t !== 'line') return;
+  if (L.holdAt && Math.hypot(e.clientX - L.holdAt[0], e.clientY - L.holdAt[1]) < 7) return;
+  L.holdAt = [e.clientX, e.clientY]; clearTimeout(L.holdT);
+  L.holdT = setTimeout(() => {
+    if (live !== L || L.straight || L.s.p.length < 4) return;
+    const p = L.s.p, a = p[0], b = p[p.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let dev = 0; for (const q of p) dev = Math.max(dev, Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / (len || 1));
+    if (len > unitPerPx() * 25 && dev < len * 0.22) { L.straight = true; L.a = [a[0], a[1]]; redrawLive(); navigator.vibrate?.(8); }
+  }, 420);
+}
+function straightEnd(L) { return snapFold(L.pl, L.a, L.cur); }
 function addPoint(h, e) {
   const L = live, k = L.pen ? 0.7 : 0.6; // light stabiliser
   L.sm[0] += (h.u - L.sm[0]) * k; L.sm[1] += (h.v - L.sm[1]) * k;
@@ -253,17 +267,20 @@ function redrawLive() {
   const L = live, o = objs.get(L.pl.id);
   if (L.mesh) { o.strokes.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); L.mesh = null; }
   let s = L.s;
+  if (L.straight) { const b = straightEnd(L); s = { ...s, p: [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]] }; }
   if (s.t === 'fill' && s.p.length < 3) s = { ...s, t: 'line' };
-  if (s.t === 'line') s = { ...s, p: taper(s.p, L.pen) };
+  if (s.t === 'line' && !L.straight) s = { ...s, p: taper(s.p, L.pen) };
   L.mesh = strokeMesh(s, L.pl.strokes.length); if (L.mesh) o.strokes.add(L.mesh); dirty = true;
 }
 function endTool() {
   const L = live; live = null; if (!L) return;
   if (L.kind === 'draw') {
-    if (L.raw) { const last = L.s.p[L.s.p.length - 1], [u, v, e] = L.raw; if (Math.hypot(u - last[0], v - last[1]) > 1e-4) L.s.p.push([u, v, last[2]]); }
+    clearTimeout(L.holdT);
+    if (L.straight) { const b = straightEnd(L); if (Math.hypot(b[0] - L.a[0], b[1] - L.a[1]) < unitPerPx() * 3) { if (L.mesh) { objs.get(L.pl.id).strokes.remove(L.mesh); } dirty = true; return; } L.s.p = [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]]; }
+    else if (L.raw) { const last = L.s.p[L.s.p.length - 1], [u, v] = L.raw; const end = L.s.t === 'line' ? snapEndpoint(L.pl, [u, v]) : [u, v]; if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 1e-4) L.s.p.push([end[0], end[1], last[2]]); }
     const o = objs.get(L.pl.id); if (L.mesh) { o.strokes.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); }
     if (L.s.t === 'fill' && L.s.p.length < 3) { dirty = true; return; }
-    if (L.s.t === 'line') L.s.p = taper(L.s.p, L.pen);
+    if (L.s.t === 'line' && !L.straight) L.s.p = taper(L.s.p, L.pen);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
     snapshot(); L.pl.strokes.push(L.s);
     for (const q of L.s.p) extend(L.pl, q[0], q[1]);
@@ -302,9 +319,11 @@ function pointInPoly(x, y, p) {
 
 // fold line helpers: snap ends to stroke ends/corners, snap direction to page axes
 function snapEndpoint(pl, pt) {
-  const r = unitPerPx() * 16; let best = null, bd = r;
+  // compare on screen, so snapping feels the same on a flat or a foreshortened page
+  const R = 6, b = basisOf(pl), proj = (u, v) => { const p = toWorld(b, u, v).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+  const c = proj(pt[0], pt[1]); let best = null, bd = R;
   for (const s of pl.strokes) if (s.t === 'line') for (const q of [s.p[0], s.p[s.p.length - 1]]) {
-    const d = Math.hypot(q[0] - pt[0], q[1] - pt[1]); if (d < bd) { bd = d; best = [q[0], q[1]]; }
+    const sc = proj(q[0], q[1]), d = Math.hypot(sc[0] - c[0], sc[1] - c[1]); if (d < bd) { bd = d; best = [q[0], q[1]]; }
   }
   return best || pt;
 }
@@ -480,8 +499,17 @@ function sphereRadius(box) {
 }
 function view3D() {
   const box = boxOf(doc.planes), c = box.getCenter(new THREE.Vector3()), r = sphereRadius(box);
-  const theta = cam.theta + 0.55; railShift(c, r, theta);
-  animateTo({ target: c, r, theta, phi: 1.12 });
+  // pick the angle that shows every drawn page best (none edge-on)
+  const Ns = doc.planes.filter((p) => p.strokes.length || p.id === doc.active).map((p) => fullBasis(p).N);
+  let best = { theta: cam.theta + 0.55, phi: 1.12 }, bs = -1;
+  for (let i = 0; i < 16; i++) for (const phi of [1.0, 1.2, 1.38]) {
+    const theta = cam.theta + (i / 16) * Math.PI * 2, s = Math.sin(phi), d = new THREE.Vector3(s * Math.sin(theta), Math.cos(phi), s * Math.cos(theta));
+    let sc = 1; for (const N of Ns) sc = Math.min(sc, Math.abs(d.dot(N)) + 0.05);
+    sc -= Math.abs(Math.atan2(Math.sin(theta - cam.theta), Math.cos(theta - cam.theta))) * 0.02; // prefer small turns
+    if (sc > bs) { bs = sc; best = { theta, phi }; }
+  }
+  railShift(c, r, best.theta);
+  animateTo({ target: c, r, ...best });
   $('orbit-view').classList.add('on'); $('face').classList.remove('on');
 }
 
@@ -506,10 +534,11 @@ $('angle').addEventListener('input', (e) => {
 });
 $('angle').addEventListener('change', () => { angleSnapTaken = false; });
 $('flip').onclick = () => { const pl = activePlane(); if (pl.kind !== 'fold') return; snapshot(); pl.toward *= -1; placeAll(); save(); };
-$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); faceActive(); toast('Now draw on the folded page'); };
+$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast('Draw on the new page — the square button faces it flat'); };
 
 document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => { closePops(); setTool(b.dataset.tool); }));
 $('undo').onclick = undo; $('redo').onclick = redo;
+$('ruler').onclick = () => { doc.ruler = !doc.ruler; $('ruler').classList.toggle('on', !!doc.ruler); if (tool !== 'pen') setTool('pen'); toast(doc.ruler ? 'Ruler on — every line is straight' : 'Ruler off — hold still at the end of a line to straighten it'); save(); };
 $('face').onclick = faceActive; $('orbit-view').onclick = view3D;
 
 // colour pop
@@ -638,7 +667,7 @@ $('ref-opacity').oninput = (e) => {
 // ---------- start ----------
 doc = load();
 resize(); addEventListener('resize', () => { resize(); });
-rebuildAll(); updateUI(); updateUndo(); setTool('pen');
+rebuildAll(); updateUI(); updateUndo(); setTool('pen'); $('ruler').classList.toggle('on', !!doc.ruler);
 try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
 { // start looking straight at the active page, like a sheet of paper
   const pl = activePlane(); camera.aspect = innerWidth / innerHeight;

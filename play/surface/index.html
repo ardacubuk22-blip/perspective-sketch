@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Surface Studio · Perspective Sketch</title>
 <meta name="theme-color" content="#f3eee5">
-<link rel="stylesheet" href="./surface.css?v=3">
+<link rel="stylesheet" href="./surface.css?v=4">
 </head>
 <body>
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -37,6 +37,7 @@
 
 <nav class="rail" aria-label="Tools">
   <button class="tool on" data-tool="pen" title="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+  <button id="ruler" title="Ruler: straight lines"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
   <button class="tool" data-tool="fill" title="Fill (draw a shape)"><svg viewBox="0 0 24 24"><path d="M5 17c2-6 6-10 13-11-1 7-5 11-11 13z" class="solid"/></svg></button>
   <button class="tool" data-tool="erase" title="Eraser"><svg viewBox="0 0 24 24"><path d="M8 19h11M5 15l8-9 6 6-6 7H9z"/></svg></button>
   <span class="sep"></span>
@@ -78,6 +79,6 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=3"></script>
+<script type="module" src="./surface.js?v=4"></script>
 </body>
 </html>

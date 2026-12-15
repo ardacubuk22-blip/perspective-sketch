@@ -106,6 +106,18 @@ def run(width, height, tag):
         pg.wait_for_timeout(400); pg.reload(); pg.wait_for_function('window.__surface')
         assert len(pg.evaluate('__surface.doc.planes')) == 4, 'saved after reload'
         assert pg.evaluate('!!__surface.doc.planes[0].ref') and pg.is_visible('#ref'), 'photo kept after reload'
+        # 8. ruler: a shaky line becomes one straight line; hold-to-straighten without ruler
+        pg.evaluate('__surface.faceActive()'); pg.wait_for_timeout(50)
+        pg.click('#ruler'); x, y = xy(-0.8, 0.5); x2, y2 = xy(0.8, 0.6)
+        pg.mouse.move(x, y); pg.mouse.down()
+        for i in range(1, 20): pg.mouse.move(x + (x2 - x) * i / 19, y + (y2 - y) * i / 19 + (4 if i % 2 else -4))
+        pg.mouse.up(); last = pg.evaluate('__surface.doc.planes.at(-1).strokes.at(-1).p')
+        assert len(last) == 2 and abs(last[0][1] - last[1][1]) < 1e-6, ('ruler line straight + level', last)
+        pg.click('#ruler'); x, y = xy(-0.8, 1.2); x2, y2 = xy(0.7, 1.5)
+        pg.mouse.move(x, y); pg.mouse.down()
+        for i in range(1, 20): pg.mouse.move(x + (x2 - x) * i / 19, y + (y2 - y) * i / 19 + (3 if i % 2 else -3))
+        pg.wait_for_timeout(600); pg.mouse.up()
+        assert len(pg.evaluate('__surface.doc.planes.at(-1).strokes.at(-1).p')) == 2, 'hold still straightens'
         b.close()
         assert not errors, errors
         print(tag, 'ok')

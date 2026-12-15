@@ -51,3 +51,5 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 .ref-bar #ref-trace{flex:1}.ref-bar #ref-trace.on{background:var(--accent);color:#fff}
 .ref-bar input{order:9;flex:1 0 100%;margin:4px 2px 2px;accent-color:var(--accent)}
 #ref-btn.on{background:#efe7db}
+
+#ruler.on{background:var(--accent);color:#fff}
