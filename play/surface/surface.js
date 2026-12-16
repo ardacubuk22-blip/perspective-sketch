@@ -62,7 +62,17 @@ function descendants(id) { const out = []; for (const p of doc.planes) if (p.kin
 
 // ---------- three.js scene ----------
 const canvas = $('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
+} catch (error) {
+  const message = document.createElement('main');
+  message.style.cssText = 'max-width:32rem;margin:12vh auto;padding:24px;line-height:1.6';
+  message.innerHTML = '<h2>3D canvas unavailable</h2><p>This browser could not start WebGL 2. Try opening Studio in a browser with hardware acceleration enabled.</p><button style="padding:12px;border:1px solid;border-radius:12px">Try again</button>';
+  message.querySelector('button').onclick = () => location.reload();
+  document.body.replaceChildren(message);
+  throw error;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.setClearColor(0xf6f1e7, 0);
 const scene = new THREE.Scene();
@@ -338,7 +348,22 @@ function wallsOf(pl) {
   const o = objs.get(pl.id); if (!o) return [];
   if (o.walls && o.wallsN === pl.strokes.length && o.wallsV === pl.strokes) return o.walls;
   const walls = [], segs = [], edges = [], nodes = [];
-  const node = (q) => { for (let i = 0; i < nodes.length; i++) if (Math.hypot(nodes[i][0] - q[0], nodes[i][1] - q[1]) < WALL_TOL) return i; nodes.push([q[0], q[1]]); return nodes.length - 1; };
+  // Merge close intersections without scanning every previous corner.
+  const bins = new Map();
+  function node(q) {
+    const x = Math.floor(q[0] / WALL_TOL), y = Math.floor(q[1] / WALL_TOL);
+    for (let i = x-1; i <= x+1; i++) for (let j = y-1; j <= y+1; j++) {
+      const ids = bins.get(i + ':' + j);
+      if (ids) for (const id of ids) {
+        const p = nodes[id];
+        if ((p[0]-q[0])**2 + (p[1]-q[1])**2 < WALL_TOL**2) return id;
+      }
+    }
+    const key = x + ':' + y, id = nodes.push(q) - 1;
+    if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push(id);
+    return id;
+  }
   for (const s of pl.strokes) {
     const p = s.p; if (!p || p.length < 2) continue;
     const a = p[0], b = p[p.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -360,14 +385,38 @@ function wallsOf(pl) {
     if (t < -ga || t > 1 + ga || u < -gc || u > 1 + gc) continue;
     const n = node([a[0] + r[0] * t, a[1] + r[1] * t]); cuts[i].push([t, n]); cuts[j].push([u, n]);
   }
-  cuts.forEach((cs) => { cs.sort((x, y) => x[0] - y[0]); for (let k = 1; k < cs.length; k++) if (cs[k][1] !== cs[k - 1][1]) edges.push([cs[k - 1][1], cs[k][1]]); });
-  // smallest loop through each edge (up to 6 sides) = one wall
-  const adj = nodes.map(() => []); edges.forEach(([i, j], k) => { adj[i].push([j, k]); adj[j].push([i, k]); });
+  // Retracing an edge should not turn the shortest cycle into a two-edge loop.
+  const neighbors = nodes.map(() => new Set());
+  for (const cs of cuts) {
+    cs.sort((a,b) => a[0]-b[0]);
+    for (let k = 1; k < cs.length; k++) {
+      const a = cs[k-1][1], b = cs[k][1];
+      if (a !== b) { neighbors[a].add(b); neighbors[b].add(a); }
+    }
+  }
+  // Trim open branches, then collapse straight subdivisions left by tick marks.
+  const pending = nodes.map((_,i) => i);
+  while (pending.length) {
+    const i = pending.pop(), ns = neighbors[i];
+    if (!ns.size || ns.size > 2) continue;
+    const [a,b] = ns;
+    if (b !== undefined) {
+      const [x,y] = nodes[i], dx = nodes[a][0]-x, dy = nodes[a][1]-y;
+      const ex = nodes[b][0]-x, ey = nodes[b][1]-y;
+      if (dx*ex + dy*ey >= 0 || Math.abs(dx*ey-dy*ex) > 1e-6*Math.hypot(dx,dy)*Math.hypot(ex,ey)) continue;
+      neighbors[a].add(b); neighbors[b].add(a);
+    }
+    for (const n of ns) { neighbors[n].delete(i); pending.push(n); }
+    ns.clear();
+  }
+  neighbors.forEach((ns,i) => { for (const j of ns) if (i < j) edges.push([i,j]); });
+  const adj = nodes.map(() => []);
+  edges.forEach(([i,j],k) => { adj[i].push([j,k]); adj[j].push([i,k]); });
   const seen = new Set();
   edges.forEach(([s0, t0], k0) => {
     const prev = new Map([[s0, -1]]), q = [[s0, 0]];
-    while (q.length) {
-      const [n, d] = q.shift(); if (n === t0 || d >= 5) continue;
+    for (let head = 0; head < q.length && !prev.has(t0); head++) {
+      const [n, d] = q[head]; if (n === t0 || d >= 5) continue;
       for (const [m, k] of adj[n]) if (k !== k0 && !prev.has(m)) { prev.set(m, n); q.push([m, d + 1]); }
     }
     if (!prev.has(t0)) return;
@@ -391,12 +440,12 @@ function pageUnder(cx, cy) {
   const act = activePlane(), hits = [];
   for (const pl of doc.planes) { if (!objs.get(pl.id)) continue; const h = hitPlane(pl, cx, cy); if (h && !h.grazing) hits.push({ pl, h, d: h.P.distanceTo(camera.position) }); }
   hits.sort((a, b) => a.d - b.d);
-  // the page you are on wins where it stands in front of a wall
-  const ah = hits.find((x) => x.pl === act), actOn = ah && onSheet(act, ah.h);
-  for (const x of hits) { if (actOn && x.d >= ah.d) break; for (const w of wallsOf(x.pl)) if (inPoly(w, x.h.u, x.h.v)) return { pl: x.pl, wall: w }; }
-  if (actOn) return { pl: act };
-  const other = hits.find((x) => x.pl !== act && onSheet(x.pl, x.h));
-  return { pl: other ? other.pl : act };
+  // Only real geometry can occlude another wall. A hidden sheet is not ink.
+  for (const x of hits) {
+    for (const wall of wallsOf(x.pl)) if (inPoly(wall, x.h.u, x.h.v)) return { pl: x.pl, wall };
+    if (x.pl.ref && onSheet(x.pl, x.h)) return { pl: x.pl };
+  }
+  return { pl: act };
 }
 let flashObj = null;
 function flashWall(pl, w) {
@@ -420,8 +469,11 @@ function showTip(pl, u, v) {
   a.array.set([u - k, v, 0.01, u + k, v, 0.01, u, v - k, 0.01, u, v + k, 0.01]); a.needsUpdate = true; tipObj.geometry.computeBoundingSphere(); dirty = true;
 }
 function hideTip() { if (tipObj) { disposeObj(tipObj); tipObj = null; dirty = true; } }
+function autoPickEnabled() {
+  return doc.mode === 'pro' && !doc.surfaceLock && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP);
+}
 function startTool(ev) {
-  if (doc.mode === 'pro' && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP)) {
+  if (autoPickEnabled()) {
     const { pl: under, wall } = pageUnder(ev.clientX, ev.clientY);
     if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); toast('Drawing on ' + planeLabel(under)); flashWall(under, wall); }
   }
@@ -604,6 +656,33 @@ function drawFoldPreview() {
   L.line.computeLineDistances(); L.line.renderOrder = 4; o.group.add(L.line); dirty = true;
 }
 
+// Reuse the original edge as a hinge without modifying the artist's stroke.
+function hingeFromLine(stroke, minLength) {
+  if (stroke?.t !== 'line' || !stroke.p || stroke.p.length < 2) return null;
+  const p = stroke.p, a = p[0], b = p[p.length-1];
+  const dx = b[0]-a[0], dy = b[1]-a[1], len = Math.hypot(dx,dy);
+  if (!Number.isFinite(len) || len < Math.max(1e-6,minLength)) return null;
+  let travel = 0;
+  for (let i=1; i<p.length; i++) {
+    const [x,y] = p[i];
+    travel += Math.hypot(x-p[i-1][0], y-p[i-1][1]);
+    if (Math.abs(dx*(y-a[1])-dy*(x-a[0])) > .06*len*len) return null;
+  }
+  return travel <= 1.35*len ? [a.slice(0,2), b.slice(0,2)] : null;
+}
+$('from-line').onclick = () => {
+  closePops();
+  if (curveP || live || doc.mirror) return toast('Finish the stroke and turn off Mirror first');
+  const pl = activePlane(), edge = hingeFromLine(pl.strokes[pl.strokes.length-1], unitPerPx()*30);
+  if (!edge) return toast('Draw one long, nearly straight line first');
+  setTool('pen');
+  makeFold(pl, ...edge);
+};
+$('lock-plane').onclick = () => {
+  doc.surfaceLock = !doc.surfaceLock;
+  closePops(); updateStatus(); save();
+  toast(doc.surfaceLock ? 'Locked to the selected surface' : 'Auto · nearest wall under the pen');
+};
 function makeFold(par, a, b) {
   snapshot();
   // the new page grows on the side away from what is already drawn
@@ -616,6 +695,7 @@ function makeFold(par, a, b) {
   const toward = B.N.dot(camera.position.clone().sub(A)) >= 0 ? 1 : -1;
   const pl = { id: doc.next++, kind: 'fold', parent: par.id, h0: a, h1: b, side, toward, angle: 90, ext: [-0.4, L + 0.4, 0, Math.max(2.5, L * 0.7)], strokes: [] };
   doc.planes.push(pl); doc.active = pl.id;
+  if (doc.mode === 'pro') { doc.surfaceLock = true; setTool('pen'); }
   buildPlane(pl); buildHinge(pl); placeAll(); styleActive(); updateUI(); save();
   showFoldbar(true);
   // turn the view so the fold is visible
@@ -778,7 +858,7 @@ function view3D() {
 
 // ---------- UI ----------
 function updateUI() {
-  const pl = activePlane(); $('layer-name').textContent = planeLabel(pl);
+  const pl = activePlane();
   if (typeof updateStatus === 'function') { updateStatus(); markQuick(); drawGizmo(); }
   $('swatch').style.background = doc.color;
   if (pl.kind !== 'fold') showFoldbar(false);
@@ -798,7 +878,7 @@ $('angle').addEventListener('input', (e) => {
 });
 $('angle').addEventListener('change', () => { angleSnapTaken = false; });
 $('flip').onclick = () => { const pl = activePlane(); if (pl.kind !== 'fold') return; snapshot(); pl.toward *= -1; placeAll(); save(); };
-$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast('Draw on the new page — the square button faces it flat'); };
+$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast(doc.surfaceLock ? 'Surface locked · Plane tools → Unlock for auto' : 'Draw on the new surface'); };
 
 document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => { if (!b.closest('#brush-pop')) closePops(); setTool(b.dataset.tool, b.dataset.brush); save(); }));
 $('undo').onclick = undo; $('redo').onclick = redo;
@@ -1125,7 +1205,12 @@ function updateStatus() {
   if (!doc) return;
   $('st-brush').textContent = (BRUSH[doc.brush || 'pen']) + (doc.ruler ? ' · Ruler' : '');
   $('st-orbit').classList.toggle('on', !!doc.orbit1F);
-  $('st-plane').textContent = planeLabel(activePlane());
+  const locked = doc.mode === 'pro' && !!doc.surfaceLock;
+  $('layer-name').textContent = planeLabel(activePlane()) + (locked ? ' 🔒' : '');
+  $('lock-plane').classList.toggle('on', locked);
+  $('lock-plane').setAttribute('aria-pressed', String(locked));
+  $('lock-plane').querySelector('span').textContent = locked ? 'Unlock' : 'Lock';
+  $('st-plane').textContent = planeLabel(activePlane()) + (locked ? ' · Locked' : '');
   const ax = axisOf(activePlane()); $('plane-dot').style.background = ax ? AX[ax].col : '#8a8178';
   $('mirror-pill').hidden = !doc.mirror;
   document.querySelectorAll('[data-learn-axis]').forEach((b) => b.classList.toggle('on', b.dataset.learnAxis === ax));
@@ -1340,7 +1425,7 @@ $('selbar').addEventListener('click', (e) => { const op = e.target.closest('[dat
 
 // ---------- Learn / Pro interface ----------
 function setMode(m) {
-  doc.mode = m; document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
+  doc.mode = m; updateStatus(); document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
   $('mode-learn').classList.toggle('on', m === 'learn'); $('mode-pro').classList.toggle('on', m === 'pro');
   closePops(); if (m === 'learn' && !['pen', 'erase'].includes(tool)) setTool('pen');
   $('grid-btn').classList.toggle('on', gridOn()); if (objs.size) styleActive(); save();
