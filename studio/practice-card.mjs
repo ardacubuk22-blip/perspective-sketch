@@ -12,6 +12,14 @@ const C={
  l10:{m:1,lvl:'Level 10 · Into the Sun',task:'Draw two lamp posts and a fence with the sun in front of you: shadow lines from the point below the sun, sun rays from the sun.'},
  l11:{m:1,lvl:'Level 11 · Garden Stairs',task:'Draw a staircase of 5 steps going up beside a wall: mark equal heights on the front edge, carry them to the VP, then one slope line.'},
  l12:{m:1,lvl:'Level 12 · Still Lake',task:'Draw a lake with a jetty, two posts and a little house, then their reflections, measured from the water line.'},
+ l13:{m:1,lvl:'Level 13 · Window Rhythm',task:'Draw a long wall going back and divide it into 5 equal bays with a measuring line and a measuring point.'},
+ l14:{m:2,lvl:'Level 14 · The Corner Kiosk',task:'Draw three boxes of different sizes in two-point: a crate, a table and a small house.'},
+ l15:{m:1,lvl:'Level 15 · People in the Square',task:'Draw a street with 6 people at different distances: adults with heads on the horizon, plus two children.'},
+ l16:{m:1,lvl:'Level 16 · The Arcade',task:'Draw an arcade of 3 arches along a wall going back: posts, springing line, half-squares and curves.'},
+ l17:{m:1,lvl:'Level 17 · The Cart Wheel',task:'Draw a bicycle seen from the side as it rides away from you: two standing circles in their squares.'},
+ l18:{m:1,lvl:'Level 18 · The Water Tower',task:'Draw a cup, a can and a round tower: each is a bottom circle, a top circle and two straight sides.'},
+ l19:{m:1,lvl:'Level 19 · Hill Street',task:'Draw a street that climbs a hill with three houses: road edges to the hill point, houses level to the VP.'},
+ l20:{m:1,lvl:'Level 20 · Your Street',task:'Draw your own street: measure the houses with people, split the walls with the X, add doors, windows and lamps.'},
  l7:{m:2,lvl:'Level 7 · The Fountain',task:'Draw a round table in two-point: a square on the floor, its X, then the circle through the four middle points.'}
 };
 const key=new URLSearchParams(location.search).get('practice'),c=C[key];

@@ -57,16 +57,16 @@ export function runLesson(cfg){
  function mkMat(){const m=new Map();return(k,opt)=>{if(!m.has(k))m.set(k,new THREE.MeshStandardMaterial(opt||{color:k,roughness:.85}));return m.get(k)}}
 
  function setCam(){const c=cfg.cam;camera.position.set(...c.pos);camera.lookAt(new THREE.Vector3(...c.look));camera.updateMatrixWorld(true)}
- let offY=0;
+ let offY=0,offX=0;
  function fitFov(){
-  setCam();camera.aspect=W/H;camera.clearViewOffset();const inv=camera.matrixWorldInverse,hy=cfg.horizonY||.5;
-  const pr=$('prompt'),PRINT=window.__PRINT,bottom=PRINT?46:Math.max(170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=PRINT?46:118;
-  let f=(H/2)/(cfg.minTan||.32);const lim=(tx,ty)=>{if(Math.abs(tx)>1e-4)f=Math.min(f,(W/2*.9)/Math.abs(tx));if(ty>1e-4)f=Math.min(f,(hy*H-topM)/ty);if(ty<-1e-4)f=Math.min(f,(H*(1-hy)-bottom)/-ty)};
+  setCam();camera.aspect=W/H;camera.clearViewOffset();const inv=camera.matrixWorldInverse,hy=cfg.horizonY||.5,hx=cfg.vpX||.5,sideM=Math.max(16,W*.05);
+  const pr=$('prompt'),PRINT=window.__PRINT,bottom=PRINT?46:Math.max(W<600?252:170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=PRINT?46:118;
+  let f=(H/2)/(cfg.minTan||.32);const lim=(tx,ty)=>{if(tx>1e-4)f=Math.min(f,(W*(1-hx)-sideM)/tx);if(tx<-1e-4)f=Math.min(f,(W*hx-sideM)/-tx);if(ty>1e-4)f=Math.min(f,(hy*H-topM)/ty);if(ty<-1e-4)f=Math.min(f,(H*(1-hy)-bottom)/-ty)};
   for(const p of cfg.fit||[]){const v=new THREE.Vector3(...p).applyMatrix4(inv);if(v.z<-.01)lim(v.x/-v.z,v.y/-v.z)}
   for(const s of steps)if(s.type==='vp'){const v=new THREE.Vector3(...s.dir).transformDirection(inv);if(v.z<0)lim(v.x/-v.z,v.y/-v.z)}
-  f=Math.max(f,40);fov=2*Math.atan((H/2)/f)*180/Math.PI;camera.fov=fov;offY=H*(.5-hy);if(offY)camera.setViewOffset(W,H,0,offY,W,H);camera.updateProjectionMatrix()}
+  f=Math.max(f,40);fov=2*Math.atan((H/2)/f)*180/Math.PI;camera.fov=fov;offY=H*(.5-hy);offX=W*(.5-hx);if(offY||offX)camera.setViewOffset(W,H,offX,offY,W,H);camera.updateProjectionMatrix()}
  function proj(p){const v=new THREE.Vector3(...p).project(camera);return{x:(v.x+1)*W/2,y:(1-v.y)*H/2}}
- function vpScreen(d){const v=new THREE.Vector3(...d).transformDirection(camera.matrixWorldInverse),f=(H/2)/Math.tan(fov*Math.PI/360);return{x:W/2+f*v.x/-v.z,y:H/2-offY-f*v.y/-v.z}}
+ function vpScreen(d){const v=new THREE.Vector3(...d).transformDirection(camera.matrixWorldInverse),f=(H/2)/Math.tan(fov*Math.PI/360);return{x:W/2-offX+f*v.x/-v.z,y:H/2-offY-f*v.y/-v.z}}
  const S=p=>p&&p.vp?vpScreen(p.vp):proj(p);
  api.S=S;api.proj=proj;
 
@@ -89,7 +89,7 @@ export function runLesson(cfg){
  function dot(p,label,c){g.save();g.fillStyle=c;g.strokeStyle=c;g.lineWidth=2.4;g.beginPath();g.arc(p.x,p.y,10,0,7);g.stroke();g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill();if(label){g.font='800 12px system-ui';g.textAlign='center';g.fillText(label,p.x,p.y-17)}g.restore()}
  function cross(p,c='#d0662f'){g.save();g.strokeStyle=c;g.lineWidth=2.2;g.beginPath();g.moveTo(p.x-6,p.y-6);g.lineTo(p.x+6,p.y+6);g.moveTo(p.x+6,p.y-6);g.lineTo(p.x-6,p.y+6);g.stroke();g.restore()}
  function bracket(a,b,label){const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,nx=-dy/l*14,ny=dx/l*14;const A={x:a.x+nx,y:a.y+ny},B={x:b.x+nx,y:b.y+ny};g.save();g.strokeStyle='#d0662f';g.fillStyle='#b4531f';g.lineWidth=1.6;g.setLineDash([5,4]);g.beginPath();g.moveTo(A.x,A.y);g.lineTo(B.x,B.y);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(A.x-nx*.4,A.y-ny*.4);g.lineTo(A.x+nx*.4,A.y+ny*.4);g.moveTo(B.x-nx*.4,B.y-ny*.4);g.lineTo(B.x+nx*.4,B.y+ny*.4);g.stroke();if(label){g.font='800 12px system-ui';g.textAlign='center';g.textBaseline='middle';const m={x:(A.x+B.x)/2+nx*1.1,y:(A.y+B.y)/2+ny*1.1};g.fillStyle='#fffaf0e6';g.fillRect(m.x-g.measureText(label).width/2-4,m.y-9,g.measureText(label).width+8,18);g.fillStyle='#b4531f';g.fillText(label,m.x,m.y)}g.restore()}
- function curvePts(s){if(!s._pts){const c=s.circle,out=[];for(let k=0;k<=72;k++){const t=k/72*Math.PI*2;out.push([c.c[0]+Math.cos(t)*c.r*(c.ax||[1,0,0])[0]+Math.sin(t)*c.r*(c.ay||[0,0,1])[0],c.c[1]+Math.cos(t)*c.r*(c.ax||[1,0,0])[1]+Math.sin(t)*c.r*(c.ay||[0,0,1])[1],c.c[2]+Math.cos(t)*c.r*(c.ax||[1,0,0])[2]+Math.sin(t)*c.r*(c.ay||[0,0,1])[2]])}s._pts=out}return s._pts.map(p=>S(p))}
+ function curvePts(s){if(!s._pts){const c=s.circle,out=[];for(let k=0;k<=72;k++){const t=(c.t0||0)+k/72*((c.t1??Math.PI*2)-(c.t0||0));out.push([c.c[0]+Math.cos(t)*c.r*(c.ax||[1,0,0])[0]+Math.sin(t)*c.r*(c.ay||[0,0,1])[0],c.c[1]+Math.cos(t)*c.r*(c.ax||[1,0,0])[1]+Math.sin(t)*c.r*(c.ay||[0,0,1])[1],c.c[2]+Math.cos(t)*c.r*(c.ax||[1,0,0])[2]+Math.sin(t)*c.r*(c.ay||[0,0,1])[2]])}s._pts=out}return s._pts.map(p=>S(p))}
  function poly(P,style){g.save();g.lineCap=g.lineJoin='round';if(style==='hint'){g.strokeStyle='#ff8a4c';g.lineWidth=2;g.setLineDash([9,7])}else{g.strokeStyle=st.paper>.5?'#24262d':'#fff';g.lineWidth=2.3}g.beginPath();P.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.restore()}
  function lineStyle(L){return L.style||(L.kind==='vp'?'guide':L.kind==='slanted'?'measure':'ink')}
  function extendTo(a,b,edge){// extend segment a->b across the whole screen (for hints of the horizon)
@@ -182,7 +182,7 @@ export function runLesson(cfg){
   const toIdeal=p=>{let m=1e9;for(let k=1;k<P.length;k++)m=Math.min(m,dSeg(p,P[k-1],P[k]));return m};
   const toStroke=q=>{let m=1e9;for(let k=1;k<pts.length;k++)m=Math.min(m,dSeg(q,pts[k-1],pts[k]));return m};
   let sum=0;for(const p of pts)sum+=toIdeal(p);const mean=sum/pts.length;let cov=0;for(const q of P)if(toStroke(q)<T*1.1)cov++;cov/=P.length;
-  if(cov<.8){miss(dist(pts[0],pts.at(-1))>size*.3?'Go all the way round and close the circle.':'Touch all four blue points on the way round.');return}
+  if(cov<.8){miss(s.circle.t1!=null?'Go along the whole curve, from one blue point to the other.':dist(pts[0],pts.at(-1))>size*.3?'Go all the way round and close the circle.':'Touch all four blue points on the way round.');return}
   if(mean>T*.6){miss('Make it rounder. Pass through each blue point, smooth like an egg on its side.');return}
   next(clamp(1-mean/Math.min(W,H)/.025,0,1))}
  function finish(){
@@ -222,5 +222,5 @@ export function runLesson(cfg){
  if(window.__PRINT){document.getElementById('hud').style.display='none';$('start').style.display='none';W=innerWidth;H=innerHeight;DPR=2;canvas.width=W*2;canvas.height=H*2;fitFov();
   window.__printPage=printPage;window.__printBox=()=>{const P=[];for(const s of steps){for(const k of['a','b','at'])if(s[k])P.push(S(s[k]));if(s.type==='vp')P.push(S({vp:s.dir}));if(s.lines)for(const l of s.lines)P.push(S(l.a),S(l.b));if(s.type==='curve')P.push(...curvePts(s))}const xs=P.map(p=>p.x),ys=P.map(p=>p.y);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),W,H}};window.__printInfo=()=>({resultText:cfg.resultText,title:cfg.title,kicker:cfg.kicker,lead:cfg.lead,learn:cfg.learn,practice:cfg.practice,steps:steps.map(s=>({type:s.type,title:s.title,text:s.text,kind:s.type==='given'?[...new Set(s.lines.map(l=>l.kind))].filter(Boolean):s.kind?[s.kind]:[]}))});return}
  addEventListener('resize',layout);layout();requestAnimationFrame(loop);
- window.__lesson={st,steps,S,cfg,W:()=>W,H:()=>H};
+ window.__lesson={st,steps,S,cfg,W:()=>W,H:()=>H,curve:i=>curvePts(steps[i])};
 }

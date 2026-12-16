@@ -7,7 +7,7 @@ runLesson({
  lead:'Calm water is a mirror. A reflection hangs straight down from the water line, exactly as long as the thing above it. The secret is to measure from the water, not from the object.',
  learn:['Measure from the water line','Bank plus post','Reflected edges to the VP'],
  resultTitle:'A lake that holds the sky.',resultText:'Reflections drop straight down from the water line and keep their length. Edges that go to the VP still go to the VP in the water.',
- prev:{href:'../level-11/',label:'Level 11'},
+ prev:{href:'../level-11/',label:'Level 11'},next:{href:'../level-13/',label:'Level 13'},
  cam:{pos:[0,1.2,0],look:[0,1.2,-100]},horizon:true,seed:191,
  fit:[[P1[0],H1,P1[1]],[P1[0],-H1,P1[1]],[P2[0],B2+H2,P2[1]],[P2[0],-(B2+H2),P2[1]],[BX1,BH,BZ0],[BX1,-BH,BZ0],[BX0,-BH,BZ0]],
  steps:[
