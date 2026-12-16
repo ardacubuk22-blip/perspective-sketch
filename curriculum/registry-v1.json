@@ -1,0 +1,570 @@
+{
+ "version": "v1-draft",
+ "date": "2026-12-16",
+ "approved": false,
+ "note": "Stable IDs never change; \"no\" is display only. Old addresses must redirect and keep progress.",
+ "city_rewards": {
+  "op.horizon": "plot with sky and ground",
+  "op.road": "road and pavement",
+  "op.volume": "plain block",
+  "op.windows-doors": "door and windows on the block",
+  "op.first-house": "finished house, visible to others + badge u1"
+ },
+ "lessons": [
+  {
+   "id": "op.horizon",
+   "no": "1.1",
+   "unit": 1,
+   "title": "The Horizon",
+   "mins": 5,
+   "free": true,
+   "status": "rebuild",
+   "old": [
+    "first-stroke/",
+    "play/ (level 1)",
+    "app:road steps 1-2"
+   ],
+   "kids": "kd.horizon",
+   "assets": {
+    "voice": [
+     "a-road-0",
+     "a-road-1"
+    ]
+   },
+   "missing": [
+    "animation",
+    "3 voice clips",
+    "horizon.pdf",
+    "book spread 1"
+   ]
+  },
+  {
+   "id": "op.road",
+   "no": "1.2",
+   "unit": 1,
+   "title": "The Road",
+   "mins": 6,
+   "free": true,
+   "status": "rebuild",
+   "old": [
+    "app:road steps 1-4",
+    "kids:kroad"
+   ],
+   "kids": "kd.road",
+   "assets": {
+    "voice": [
+     "a-road-0..3"
+    ],
+    "pdf": [
+     "road.pdf p1",
+     "road-kids.pdf"
+    ]
+   },
+   "missing": [
+    "animation",
+    "2 voice clips",
+    "road.pdf p2 new"
+   ]
+  },
+  {
+   "id": "op.volume",
+   "no": "1.3",
+   "unit": 1,
+   "title": "The First Volume",
+   "mins": 6,
+   "free": true,
+   "status": "adapt",
+   "old": [
+    "app:box1",
+    "kids:kgift"
+   ],
+   "kids": "kd.volume",
+   "assets": {
+    "voice": [
+     "a-box1-0..5"
+    ],
+    "pdf": [
+     "box1.pdf",
+     "box1-kids.pdf"
+    ]
+   },
+   "missing": [
+    "animation",
+    "step: three boxes"
+   ]
+  },
+  {
+   "id": "op.windows-doors",
+   "no": "1.4",
+   "unit": 1,
+   "title": "Windows & Doors",
+   "mins": 8,
+   "free": true,
+   "status": "rebuild",
+   "old": [
+    "app:room steps 5-8",
+    "play/level-6/"
+   ],
+   "kids": "kd.windows-doors",
+   "assets": {
+    "voice": [
+     "a-room-4..7"
+    ],
+    "pdf": [
+     "play-level-6.pdf"
+    ]
+   },
+   "missing": [
+    "animation",
+    "3 voice clips",
+    "windows-doors.pdf"
+   ]
+  },
+  {
+   "id": "op.first-house",
+   "no": "1.5",
+   "unit": 1,
+   "title": "My First House",
+   "mins": 9,
+   "free": true,
+   "status": "new",
+   "old": [
+    "kids:khouse",
+    "app:house steps 2-5 (adapted to one-point)"
+   ],
+   "kids": "kd.first-house",
+   "assets": {
+    "voice": [
+     "k-khouse-*"
+    ]
+   },
+   "missing": [
+    "lesson steps",
+    "animation",
+    "9 voice clips",
+    "first-house.pdf"
+   ]
+  },
+  {
+   "id": "op.depth-steps",
+   "no": "2.1",
+   "unit": 2,
+   "title": "Equal steps into depth",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:road steps 5-8",
+    "play/level-4/"
+   ]
+  },
+  {
+   "id": "op.room",
+   "no": "2.2",
+   "unit": 2,
+   "title": "Your first room",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:room",
+    "play/level-5/"
+   ]
+  },
+  {
+   "id": "op.street",
+   "no": "2.3",
+   "unit": 2,
+   "title": "City street",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:street"
+   ]
+  },
+  {
+   "id": "sl.stairs",
+   "no": "2.4",
+   "unit": 2,
+   "title": "Stairs in one-point",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:stairs",
+    "play/level-11/"
+   ]
+  },
+  {
+   "id": "op.bedroom",
+   "no": "2.5",
+   "unit": 2,
+   "title": "Cozy bedroom",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:bedroom"
+   ]
+  },
+  {
+   "id": "op.bookshelf",
+   "no": "2.6",
+   "unit": 2,
+   "title": "Bookshelf with books",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:bookshelf"
+   ]
+  },
+  {
+   "id": "op.window-rhythm",
+   "no": "2.7",
+   "unit": 2,
+   "title": "Window rhythm",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-13/"
+   ]
+  },
+  {
+   "id": "tp.box",
+   "no": "3.1",
+   "unit": 3,
+   "title": "Box in two-point",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app:box2",
+    "kids:kblock"
+   ]
+  },
+  {
+   "id": "tp.atelier",
+   "no": "3.2",
+   "unit": 3,
+   "title": "The Corner Atelier",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-2/"
+   ]
+  },
+  {
+   "id": "tp.kiosk",
+   "no": "3.3",
+   "unit": 3,
+   "title": "The Corner Kiosk",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-14/"
+   ]
+  },
+  {
+   "id": "tp.house",
+   "no": "3.4",
+   "unit": 3,
+   "title": "A simple house",
+   "free": false,
+   "status": "existing",
+   "old": [
+    "app:house"
+   ]
+  },
+  {
+   "id": "tp.gables",
+   "no": "3.5",
+   "unit": 3,
+   "title": "Gable Lane",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-8/"
+   ]
+  },
+  {
+   "id": "tp.cafe",
+   "no": "3.6",
+   "unit": 3,
+   "title": "Corner café",
+   "free": false,
+   "status": "existing",
+   "old": [
+    "app:cafe"
+   ]
+  },
+  {
+   "id": "3p.tower",
+   "no": "4.1",
+   "unit": 4,
+   "title": "Tower looking up",
+   "free": false,
+   "status": "existing",
+   "old": [
+    "app:tower"
+   ]
+  },
+  {
+   "id": "3p.birdseye",
+   "no": "4.2",
+   "unit": 4,
+   "title": "Building from above",
+   "free": false,
+   "status": "existing",
+   "old": [
+    "app:birdseye"
+   ]
+  },
+  {
+   "id": "3p.skyward",
+   "no": "4.3",
+   "unit": 4,
+   "title": "Skyward",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-3/"
+   ]
+  },
+  {
+   "id": "3p.glass",
+   "no": "4.4",
+   "unit": 4,
+   "title": "Glass tower with even columns",
+   "free": false,
+   "status": "existing",
+   "old": [
+    "app:glass"
+   ]
+  },
+  {
+   "id": "sl.hill-street",
+   "no": "4.5",
+   "unit": 4,
+   "title": "Hill Street",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-19/"
+   ]
+  },
+  {
+   "id": "cv.fountain",
+   "no": "5.1",
+   "unit": 5,
+   "title": "The Fountain",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-7/"
+   ]
+  },
+  {
+   "id": "cv.arcade",
+   "no": "5.2",
+   "unit": 5,
+   "title": "The Arcade",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-16/"
+   ]
+  },
+  {
+   "id": "cv.wheel",
+   "no": "5.3",
+   "unit": 5,
+   "title": "The Cart Wheel",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-17/"
+   ]
+  },
+  {
+   "id": "cv.water-tower",
+   "no": "5.4",
+   "unit": 5,
+   "title": "The Water Tower",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-18/"
+   ]
+  },
+  {
+   "id": "lt.sun-court",
+   "no": "6.1",
+   "unit": 6,
+   "title": "Sun Court",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-9/"
+   ]
+  },
+  {
+   "id": "lt.into-sun",
+   "no": "6.2",
+   "unit": 6,
+   "title": "Into the Sun",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-10/"
+   ]
+  },
+  {
+   "id": "lt.still-lake",
+   "no": "6.3",
+   "unit": 6,
+   "title": "Still Lake",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-12/"
+   ]
+  },
+  {
+   "id": "sc.people",
+   "no": "7.1",
+   "unit": 7,
+   "title": "People in the Square",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-15/"
+   ]
+  },
+  {
+   "id": "sf.house-3d",
+   "no": "8.1",
+   "unit": 8,
+   "title": "A house in 3D",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/surface/ lesson"
+   ]
+  },
+  {
+   "id": "cl.four-point",
+   "no": "9.1",
+   "unit": 9,
+   "title": "Four-point: the curved street",
+   "free": true,
+   "status": "new",
+   "old": []
+  },
+  {
+   "id": "cl.five-point",
+   "no": "9.2",
+   "unit": 9,
+   "title": "Five-point: the fisheye",
+   "free": true,
+   "status": "new",
+   "old": []
+  },
+  {
+   "id": "cl.fisheye-city",
+   "no": "9.3",
+   "unit": 9,
+   "title": "Fisheye city",
+   "free": false,
+   "status": "existing",
+   "old": [
+    "app-library:fishcity"
+   ]
+  },
+  {
+   "id": "op.your-street",
+   "no": "C",
+   "unit": 0,
+   "title": "Your Street (capstone)",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "play/level-20/"
+   ]
+  },
+  {
+   "id": "ob.robot",
+   "no": "O",
+   "title": "Robot",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:robot"
+   ]
+  },
+  {
+   "id": "ob.cat",
+   "no": "O",
+   "title": "Cat",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:cat"
+   ]
+  },
+  {
+   "id": "ob.dog",
+   "no": "O",
+   "title": "Dog",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:dog"
+   ]
+  },
+  {
+   "id": "ob.train",
+   "no": "O",
+   "title": "Train",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:train"
+   ]
+  },
+  {
+   "id": "ob.rocket",
+   "no": "O",
+   "title": "Rocket",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:rocket"
+   ]
+  },
+  {
+   "id": "ob.treehouse",
+   "no": "O",
+   "title": "Treehouse",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:treehouse"
+   ]
+  },
+  {
+   "id": "ob.face",
+   "no": "O",
+   "title": "Face",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:face"
+   ]
+  },
+  {
+   "id": "ob.tree",
+   "no": "O",
+   "title": "Tree",
+   "free": true,
+   "status": "existing",
+   "old": [
+    "app-library:tree"
+   ]
+  }
+ ]
+}

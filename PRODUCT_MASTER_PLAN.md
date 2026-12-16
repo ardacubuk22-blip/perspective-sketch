@@ -161,3 +161,4 @@ Kids path: same units, shorter steps (kids versions of the lessons above + kbloc
 | Date | Change | By |
 |---|---|---|
 | 2026-12-16 | Plan created: architecture, full audit, decisions D1–D8, curriculum draft v0 | Claude |
+| 2026-12-16 | D1, D2, D4, D5, D7, D8 approved; D3, D6 approved with conditions (keep compatibility, features and user data). Curriculum v1 drafted in `CURRICULUM_V1.md` + `curriculum/registry-v1.json`; replaces section 6 once Arda approves (v0 wrongly put `box1` in two-point) | Claude |
