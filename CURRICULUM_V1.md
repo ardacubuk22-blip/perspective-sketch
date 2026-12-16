@@ -40,7 +40,7 @@ I read the step text of every lesson: 21 main-app lessons, 6 kids lessons, First
   - `ob`: objects
   - `sf`: Surface 3D
   - `kd`: kids twin
-- **Old addresses keep working.** The main-app `lesson id` and `play/level-N/` both redirect to the new lesson and keep progress already earned (`S.done[old id]` counts for the new ID).
+- **Target for migration (pending tests).** The main-app `lesson id` and `play/level-N/` both redirect to the new lesson and keep progress already earned (retain old records, verify covered steps per new ID and grant each reward only once).
 
 The full old → new table is in `curriculum/registry-v1.json`. A summary:
 
@@ -87,15 +87,15 @@ Every lesson has the same seven parts. The **quality bar** (from the master plan
 | City | A visible piece added to the student's street |
 
 ### 1.1 The Horizon — `op.horizon` · 5 min · free
-- **Idea:** the horizon is your eye height. Things that go away from you meet at one point on it, the vanishing point (VP).
+- **Idea:** the horizon is your eye height. The parallel edges of a straight, level road appear to meet at one point on it, the vanishing point (VP).
 - **Steps:**
   1. Warm-up: trace two road edges (First Stroke).
   2. Find your eye level: drag the horizon (play level 1).
   3. Tap where the road edges meet: the VP.
-  4. Move your eyes up and down, and see the horizon move with you (new).
+  4. Raise a level camera and observe the fixed horizon, then tilt to move the horizon in the frame (new).
   5. Draw a light horizon and one VP on paper.
 - **Exercise:** on 3 photos, draw the horizon, then the VP.
-- **Animation:** a camera rises from the ground to a rooftop, and the horizon line rises with it (new).
+- **Animation:** the camera changes height while the horizon remains centered in a level, symmetric frame (new).
 - **Voice:** reuse `a-road-0`, `a-road-1`; 3 new clips.
 - **PDF:** new `horizon.pdf` (three frames: low, middle, high eye level).
 - **Book:** Book 1, spread 1 (the cream A4 page with the teal horizon and orange VP that ChatGPT is making fits here).
@@ -138,7 +138,7 @@ Every lesson has the same seven parts. The **quality bar** (from the master plan
 ### 1.4 Windows & Doors — `op.windows-doors` · 8 min · free
 - **Idea:**
   - On the face that looks at you, shapes stay true (door).
-  - On a side face, heights run to the VP (window).
+  - On a side face, the horizontal depth edges run to the VP. Vertical edges stay upright (window).
   - The X of the diagonals finds the true middle.
 - **Steps:**
   1. Start with the 1.3 box.
@@ -172,7 +172,7 @@ Every lesson has the same seven parts. The **quality bar** (from the master plan
 - **Voice:** new (9 clips); kids version from `k-khouse`.
 - **PDF:** new `first-house.pdf` plus kids twin.
 - **Book:** spread 5, plus an end-of-unit page "Your street so far".
-- **City reward:** **your house is finished and others can see it on your street**, with the unit badge "One-point master" (existing badge `u1`).
+- **City reward:** **your house is finished and private by default. Adults may opt into sharing**, with the unit badge "One-point Foundations" (existing badge `u1`).
 
 **Kids twin for every lesson:** same drawing, shorter words. It reuses `kroad`, `kgift`, `khouse`; `kd.horizon` and `kd.windows-doors` are new.
 
@@ -203,8 +203,10 @@ Every lesson has the same seven parts. The **quality bar** (from the master plan
 - **O — Objects and characters:** robot, cat, dog, train, rocket, treehouse, face, tree.
 - **A — Architecture:** façades, interiors, a city block.
 - **U — Urban sketching:** real streets, photos to line.
-- **K — Kids:** the twins of every lesson.
+- **K — Kids:** available from first entry, exempt from the Unit 3 prerequisite.
 - **C — Comics and scenes:** dramatic angles, using Units 4 and 9.
+
+Level 8 uses a sloping vanishing point vertically above the road VP. Keep its stable key as an extension exercise.
 
 **Books:**
 - Book 1 = Units 1–2 (one-point).

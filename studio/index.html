@@ -318,5 +318,13 @@ if (document.documentElement.dataset.gate) {
 } else { import('./studio.js?v=avenue-bridge-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
-</body>
+<script>
+if(new URLSearchParams(location.search).get('from')==='horizon'){
+ const a=document.querySelector('a.home');
+ const k=new URLSearchParams(location.search).get('lessonKey');
+ const lesson=['road','volume','windows-doors','first-house'].includes(k);
+ if(a){a.href='../preview/horizon/'+(lesson?'chapter.html#'+k:'');a.title='Resume lesson';a.setAttribute('aria-label',a.title)}
+}
+</script></body>
 </html>
+

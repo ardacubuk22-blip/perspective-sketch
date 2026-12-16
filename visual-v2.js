@@ -47,10 +47,10 @@
     var head=app.querySelector('header.top');
     var wrap=document.createElement('section');wrap.className='v2-home';wrap.setAttribute('aria-label','Start');
     wrap.innerHTML=
-      '<a class="v2-hero" href="first-stroke/" aria-label="Start First Stroke lesson">'+
-        '<span class="v2-hero-art"><img src="free/img/kitchen-lines.jpg" alt="" decoding="async"></span>'+
-        '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">Preview</span></span>'+
-        '<span class="v2-hero-cap"><small>START DRAWING</small><b>First Stroke</b></span>'+
+      '<a class="v2-hero" href="preview/horizon/#learn" aria-label="My First Street lessons">'+
+        '<span class="v2-hero-art"><img src="preview/horizon/istanbul.jpg" alt="" decoding="async"></span>'+
+        '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">5 lessons</span></span>'+
+        '<span class="v2-hero-cap"><small>START DRAWING</small><b>My First Street</b></span>'+
         '<span class="v2-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>'+
       '</a>'+
       '<a class="v2-studio-preview" style="display:inline-flex;align-items:center;justify-self:start;min-height:44px;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px" href="/studio/">Perspective Studio (Beta)</a>'+
@@ -87,6 +87,10 @@
     document.body.classList.toggle('v2',!kid);
     if(kid){clearNext();nextKept=null;return;}
     if(!app)return;
+    if(name==='universe'){
+      var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
+      if(title){entry.href='./preview/horizon/#learn';title.textContent='My First Street · 5 lessons';}
+    }
     patch3d();
     if(name==='learn')home(app);
     if(name==='foundation')lesson(app);
