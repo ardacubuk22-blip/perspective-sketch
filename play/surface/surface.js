@@ -237,16 +237,24 @@ function styleActive() {
   dirty = true;
 }
 let gridObj = null;
+// the grid runs past the sheet and fades out, so the page reads as endless
+const GRID_FADE = 6;
+function gridMat(op, ext) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    uniforms: { col: { value: new THREE.Color(0x9a8c7c) }, op: { value: op }, ext: { value: new THREE.Vector4(...ext) }, fade: { value: GRID_FADE } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 col; uniform float op; uniform vec4 ext; uniform float fade; varying vec2 vP; void main(){ vec2 d = max(vec2(ext.x - vP.x, ext.z - vP.y), vec2(vP.x - ext.y, vP.y - ext.w)); float o = length(max(d, 0.0)); float a = op * (1.0 - smoothstep(0.0, fade, o)); if (a < 0.004) discard; gl_FragColor = vec4(col, a);\n#include <colorspace_fragment>\n}' });
+}
 function updateGrid() {
   if (gridObj) { gridObj.parent?.remove(gridObj); gridObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); gridObj = null; }
   const pl = planeById(doc.active), o = pl && objs.get(pl.id); if (!o || doc.grid === false) return;
-  const [u0, u1, v0, v1] = pl.ext, step = 0.5, minor = [], major = [];
+  const ext = pl.ext, [u0, u1, v0, v1] = [ext[0] - GRID_FADE, ext[1] + GRID_FADE, ext[2] - GRID_FADE, ext[3] + GRID_FADE], step = 0.5, minor = [], major = [];
   for (let u = Math.ceil(u0 / step) * step; u <= u1; u += step) (Math.abs(u / 2 - Math.round(u / 2)) < 1e-6 ? major : minor).push(u, v0, 0.0008, u, v1, 0.0008);
   for (let v = Math.ceil(v0 / step) * step; v <= v1; v += step) (Math.abs(v / 2 - Math.round(v / 2)) < 1e-6 ? major : minor).push(u0, v, 0.0008, u1, v, 0.0008);
   gridObj = new THREE.Group();
   for (const [arr, op] of [[minor, 0.1], [major, 0.22]]) {
     if (!arr.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9a8c7c, transparent: true, opacity: op, depthWrite: false })); l.renderOrder = 0.6; gridObj.add(l);
+    const l = new THREE.LineSegments(g, gridMat(op, ext)); l.renderOrder = 0.6; gridObj.add(l);
   }
   o.group.add(gridObj);
 }
@@ -316,7 +324,26 @@ function brushW(ev) {
 function brushO() { const b = doc.brush || 'pen'; return b === 'pencil' ? Math.min(doc.opacity, 50) : b === 'marker' ? Math.min(doc.opacity, 55) : doc.opacity; }
 function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (ev.pressure || 0.5) : 1; }
 
+// Feather-style: a page has no edge. Draw wherever you zoom — if the finger lands on another
+// page (a wall you already drew on) that page becomes the one you draw on; otherwise the
+// active page simply continues past its sheet.
+const DRAW_TOOLS = new Set(['pen', 'fill', 'stripes', 'erase', 'curve', 'text']);
+function onSheet(pl, h) { const e = pl.ext; return h && !h.grazing && h.u >= e[0] && h.u <= e[1] && h.v >= e[2] && h.v <= e[3]; }
+function pageUnder(cx, cy) {
+  const act = activePlane();
+  if (onSheet(act, hitPlane(act, cx, cy))) return act;
+  let best = null, bd = Infinity;
+  for (const pl of doc.planes) {
+    if (pl === act || !objs.get(pl.id)) continue; const h = hitPlane(pl, cx, cy); if (!onSheet(pl, h)) continue;
+    const d = h.P.distanceTo(camera.position); if (d < bd) { bd = d; best = pl; }
+  }
+  return best || act;
+}
 function startTool(ev) {
+  if (doc.mode === 'pro' && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP)) {
+    const under = pageUnder(ev.clientX, ev.clientY);
+    if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); toast('Drawing on ' + planeLabel(under)); }
+  }
   const pl = activePlane(), h = hitPlane(pl, ev.clientX, ev.clientY);
   if (tool === 'anchor') { anchorAt(ev.clientX, ev.clientY); return; }
   if (tool === 'select') {
