@@ -11,6 +11,11 @@ def run(width, height, tag):
         b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         ctx = b.new_context(viewport={'width': width, 'height': height}, has_touch=True, device_scale_factor=2, accept_downloads=True)
         pg = ctx.new_page(); errors = []
+        _click = pg.click
+        def click(sel, **kw):
+            pg.evaluate('s => window.__reveal && __reveal(s)', sel); _click(sel, **kw)
+            pg.evaluate('() => window.__closeFlyouts && __closeFlyouts()'); pg.wait_for_timeout(30)
+        pg.click = click
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'favicon' not in (m.location or {}).get('url', '') and errors.append(m.text))
         pg.goto(BASE); pg.wait_for_function('window.__surface'); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_function('window.__surface')

@@ -4,97 +4,153 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Surface Studio · Perspective Sketch</title>
-<meta name="theme-color" content="#f3eee5">
-<link rel="stylesheet" href="./surface.css?v=6">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./surface.css?v=7">
 </head>
-<body>
+<body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
 
+<!-- ============ top bar ============ -->
 <header class="top">
-  <a class="round" href="../level-2/" aria-label="Back">
-    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
-  </a>
-  <button class="chip" id="layer-chip" aria-haspopup="true">
-    <span id="layer-name">Layer 1</span><svg viewBox="0 0 24 24" class="caret"><path d="M6 9l6 6 6-6"/></svg>
-  </button>
-  <div class="top-right">
-    <button class="round" id="face" title="Look straight at this layer" aria-label="Face layer">
-      <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg>
-    </button>
-    <button class="round" id="orbit-view" title="3D view" aria-label="3D view">
-      <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
-    </button>
+  <a class="round" href="../level-2/" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div class="seg" role="group" aria-label="Mode">
+    <button id="mode-learn" class="on">Learn</button>
+    <button id="mode-pro">Pro</button>
   </div>
+  <button class="round" id="menu-btn" aria-label="Menu and share"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" class="dot"/><circle cx="12" cy="12" r="1.7" class="dot"/><circle cx="19" cy="12" r="1.7" class="dot"/></svg></button>
 </header>
 
-<div class="menu" id="layer-menu" hidden>
-  <div id="layer-list"></div>
-  <hr>
-  <button data-act="guides">Hide fold lines</button>
-  <button data-act="render">Render mode</button>
-  <button data-act="vp">Show vanishing points</button>
-  <button data-act="lesson">Lesson: a house in 3D</button>
-  <hr>
-  <button data-act="theme">Dark mode</button>
-  <button data-act="bg">Paper colour</button>
-  <hr>
-  <button data-act="video">Turntable video</button>
-  <button data-act="sheet">Practice sheet (2D)</button>
-  <button data-act="obj">Export 3D (.obj)</button>
-  <button data-act="savefile">Save project file</button>
-  <button data-act="openfile">Open project file</button>
-  <button data-act="png">Save image</button>
-  <button data-act="clear" class="danger">Clear everything</button>
+<!-- status pills (Pro) -->
+<div class="pills pro-only">
+  <button class="pill" id="layer-chip" aria-haspopup="true"><i class="axdot" id="plane-dot"></i><span id="layer-name">Layer 1</span></button>
+  <button class="pill warm" id="mirror-pill" hidden>Mirror on</button>
 </div>
+<!-- old status bar kept for the code, out of sight -->
+<div class="status" id="status" hidden><button id="st-brush">Pen</button><button id="st-orbit">1F Orbit</button><button id="st-plane">Front</button></div>
 
-<nav class="rail" aria-label="Tools">
-  <button class="tool on" data-tool="pen" data-brush="pen" title="Pen (pressure)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
-  <button class="tool" data-tool="pen" data-brush="pencil" title="Pencil: light construction lines"><svg viewBox="0 0 24 24"><path d="M5 19l2-6 9-9 3 3-9 9z" stroke-dasharray="2.2 1.6"/></svg></button>
-  <button class="tool" data-tool="pen" data-brush="marker" title="Marker: wide soft strokes"><svg viewBox="0 0 24 24"><path d="M4 18c4-2 9-6 16-9" stroke-width="5" stroke-opacity=".45"/></svg></button>
-  <button id="ruler" title="Ruler: straight lines"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
-  <button id="circle-btn" title="Circle: drag from the centre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.2" class="dot"/></svg></button>
-  <button class="tool" data-tool="erase" title="Eraser"><svg viewBox="0 0 24 24"><path d="M8 19h11M5 15l8-9 6 6-6 7H9z"/></svg></button>
-  <button class="tool" data-tool="fill" title="Fill (draw a shape)"><svg viewBox="0 0 24 24"><path d="M5 17c2-6 6-10 13-11-1 7-5 11-11 13z" class="solid"/></svg></button>
+<!-- ============ Learn mode ============ -->
+<div class="learn-plane learn-only" id="learn-plane">
+  <span class="cap">DRAW ON</span>
+  <div class="row">
+    <button data-learn-axis="z" class="axb z"><b>Z</b><span>Front</span></button>
+    <button data-learn-axis="x" class="axb x"><b>X</b><span>Side</span></button>
+    <button data-learn-axis="y" class="axb y"><b>Y</b><span>Ground</span></button>
+  </div>
+  <div class="row small">
+    <button id="learn-turn"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Turn</button>
+    <button id="learn-flat"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>Flat</button>
+  </div>
+</div>
+<nav class="learn-dock learn-only" aria-label="Learn tools">
+  <button class="ld" id="ld-pencil"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L16 4.8l3.2 3.2L8.4 18.8z"/><path d="M14 6.8l3.2 3.2"/></svg><span>Pencil</span></button>
+  <button class="ld" id="ld-straight"><svg viewBox="0 0 24 24"><path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.6" class="dot"/><circle cx="20" cy="5" r="1.6" class="dot"/></svg><span>Straight</span></button>
+  <button class="ld" id="ld-erase"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 15.5l8.5-9.5 6 6-7 8H9z"/></svg><span>Eraser</span></button>
+  <button class="ld" id="ld-undo"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5"/><path d="M4 11h10a5 5 0 010 10h-2"/></svg><span>Undo</span></button>
+  <button class="ld" id="ld-colour"><i class="sw" id="ld-swatch"></i><span>Colour</span></button>
+</nav>
+<p class="learn-hint learn-only" id="learn-hint">Two fingers turn the view</p>
+
+<!-- ============ Pro mode ============ -->
+<nav class="rail pro-only" aria-label="Tools">
+  <button class="rb" data-pop="brush-pop" id="rb-brush" title="Brushes, size and colour"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L16 4.8l3.2 3.2L8.4 18.8z"/></svg></button>
+  <button class="rb" data-pop="shape-pop" id="rb-shape" title="Lines, circles, curves, fills, text"><svg viewBox="0 0 24 24"><path d="M4 18L16 6"/><circle cx="17" cy="15" r="4"/></svg></button>
+  <button class="rb tool" data-tool="select" title="Select: draw around lines"><svg viewBox="0 0 24 24"><path d="M5 9c0-3 3-5 7-5s7 2 7 5-3 5-7 5c-1.5 0-2.9-.3-4-.8" stroke-dasharray="2.4 2"/><path d="M7 13l-2 7 3-2 2 3"/></svg></button>
+  <button class="rb tool" data-tool="erase" title="Eraser"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 15.5l8.5-9.5 6 6-7 8H9z"/></svg></button>
   <span class="sep"></span>
-  <div class="dots" id="quick-colors"></div>
-  <button id="color-btn" class="mini" title="More colours"><span id="swatch"></span></button>
-  <span class="sep"></span>
-  <div class="dots" id="quick-sizes"></div>
-  <span class="sep"></span>
-  <button id="undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12" transform="translate(0 -6)"/></svg></button>
-  <button id="redo" title="Redo"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12" transform="translate(0 -6)"/></svg></button>
+  <button class="rb" id="mirror-btn" title="Mirror: draw one side, the other side draws itself"><svg viewBox="0 0 24 24"><path d="M12 3v18" class="dash"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></svg></button>
+  <button class="rb" data-pop="plane-pop" id="rb-plane" title="Drawing plane tools: move, fold, stand up, grid, photo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
 </nav>
 
-<div class="dock" id="dock">
-  <div class="arc">
-    <button class="tool" data-tool="anchor" title="Move the drawing plane to a point: tap a line"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
-    <button id="mirror-btn" title="Mirror: draw one side, the other side draws itself"><svg viewBox="0 0 24 24"><path d="M12 3v18" class="dash"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></svg></button>
-    <button class="tool" data-tool="select" title="Select: draw around lines, then move, copy or resize"><svg viewBox="0 0 24 24"><path d="M5 9c0-3 3-5 7-5s7 2 7 5-3 5-7 5c-1.6 0-3-.3-4.2-.8" stroke-dasharray="2.5 2"/><path d="M7 13l-2 7 3-2 2 3"/></svg></button>
-    <button id="grid-btn" class="on" title="Grid on the drawing plane"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></button>
-    <button class="tool" data-tool="fold" title="Fold: draw a line, the page folds there"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3" /><path d="M12 3v18" class="dash"/></svg></button>
-    <button class="tool" data-tool="card" title="Card: tap to stand up a new page"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg></button>
-    <button id="ref-btn" title="Reference photo"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></button>
+<div class="flyout" id="brush-pop" hidden>
+  <div class="chips">
+    <button class="chipb tool" data-tool="pen" data-brush="pen"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L16 4.8l3.2 3.2L8.4 18.8z"/></svg><span>Pen</span></button>
+    <button class="chipb tool" data-tool="pen" data-brush="pencil"><svg viewBox="0 0 24 24"><path d="M5 19l2-6 9-9 3 3-9 9z" stroke-dasharray="2.2 1.6"/></svg><span>Pencil</span></button>
+    <button class="chipb tool" data-tool="pen" data-brush="marker"><svg viewBox="0 0 24 24"><path d="M4 17c4-2 9-6 16-9" stroke-width="5" stroke-opacity=".4"/></svg><span>Marker</span></button>
+    <button class="chipb tool" data-tool="pen" data-brush="glow"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" class="dot"/><circle cx="12" cy="12" r="7" stroke-opacity=".35"/><circle cx="12" cy="12" r="10" stroke-opacity=".15"/></svg><span>Glow</span></button>
+    <button class="chipb tool" data-tool="pen" data-brush="leaves"><svg viewBox="0 0 24 24"><path d="M7 15c0-4 3-7 7-7 0 4-3 7-7 7zM13 19c0-3 2-5 5-5 0 3-2 5-5 5zM4 9c0-2.5 2-4.5 4.5-4.5 0 2.5-2 4.5-4.5 4.5z"/></svg><span>Leaves</span></button>
+    <button class="chipb tool" data-tool="pen" data-brush="bulbs"><svg viewBox="0 0 24 24"><path d="M2 7c6 6 14 6 20 0"/><circle cx="7" cy="12" r="1.8" class="dot"/><circle cx="12" cy="13.4" r="1.8" class="dot"/><circle cx="17" cy="12" r="1.8" class="dot"/></svg><span>Bulbs</span></button>
   </div>
+  <label class="slider">Size <input type="range" id="size" min="1" max="12" value="3"></label>
+  <label class="slider">Opacity <input type="range" id="opacity" min="15" max="100" value="100"></label>
+  <div class="dots" id="quick-colors"></div>
+  <div class="dots" id="quick-sizes" hidden></div>
+</div>
+
+<div class="flyout" id="shape-pop" hidden>
+  <div class="chips">
+    <button class="chipb" id="ruler"><svg viewBox="0 0 24 24"><path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.6" class="dot"/><circle cx="20" cy="5" r="1.6" class="dot"/></svg><span>Straight</span></button>
+    <button class="chipb" id="circle-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.2" class="dot"/></svg><span>Circle</span></button>
+    <button class="chipb tool" data-tool="curve"><svg viewBox="0 0 24 24"><path d="M3 18C6 6 18 6 21 18"/><circle cx="3" cy="18" r="1.5" class="dot"/><circle cx="21" cy="18" r="1.5" class="dot"/></svg><span>Curve</span></button>
+    <button class="chipb tool" data-tool="fill"><svg viewBox="0 0 24 24"><path d="M5 17c2-6 6-10 13-11-1 7-5 11-11 13z" class="solid"/></svg><span>Fill</span></button>
+    <button class="chipb tool" data-tool="stripes"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 5v14M12 5v14M16 5v14" stroke-width="2.6" stroke-opacity=".6"/></svg><span>Stripes</span></button>
+    <button class="chipb tool" data-tool="text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg><span>Text</span></button>
+  </div>
+  <p class="tip">Repeat windows or posts: select them, then tap Repeat.</p>
+</div>
+
+<div class="flyout" id="plane-pop" hidden>
+  <div class="chips">
+    <button class="chipb tool" data-tool="anchor"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Move to</span></button>
+    <button class="chipb tool" data-tool="fold"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3"/><path d="M12 3v18" class="dash"/></svg><span>Fold</span></button>
+    <button class="chipb tool" data-tool="card"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg><span>Stand up</span></button>
+    <button class="chipb on" id="grid-btn"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>Grid</span></button>
+    <button class="chipb" id="ref-btn"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg><span>Photo</span></button>
+    <button class="chipb" id="face"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg><span>Flat</span></button>
+  </div>
+</div>
+
+<div class="undo-pill pro-only">
+  <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5"/><path d="M4 11h10a5 5 0 010 10h-2"/></svg></button>
+  <button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 6l5 5-5 5"/><path d="M20 11H10a5 5 0 000 10h2"/></svg></button>
+</div>
+
+<div class="dial pro-only" id="dial" title="Drag the ring to turn the view · tap X, Y or Z to choose the drawing plane">
+  <svg class="ring" viewBox="-75 -75 150 150" aria-hidden="true"><circle r="66" class="track"/><path d="M-30 -58 A66 66 0 0 1 30 -58" class="ay"/><path d="M27 -64 l6 6 -8 3" class="ay"/><path d="M58 30 A66 66 0 0 1 30 58" class="ax"/><path d="M-58 30 A66 66 0 0 0 -30 58" class="az"/></svg>
   <svg class="gizmo" id="gizmo" viewBox="-60 -60 120 120" aria-label="Drawing plane: tap an axis to turn the plane, drag it to move the plane"></svg>
-  <div class="dial" id="dial" title="Drag to turn the view">
-    <svg viewBox="-50 -50 100 100"><circle r="38" class="ring"/><path d="M-16 -34a38 38 0 0 1 32 0" class="ax-y"/><path d="M14 -40l5 6-7 2" class="ax-y"/><path d="M34 16a38 38 0 0 1-20 22" class="ax-x"/><path d="M8 34l6 5 1-8" class="ax-x"/><path d="M-34 16a38 38 0 0 0 20 22" class="ax-z"/><circle r="2.5" class="hub"/></svg>
-  </div>
+  <button class="mini3d" id="orbit-view" aria-label="3D view"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
 </div>
 
-<div class="status" id="status">
-  <button id="st-brush">Pen</button><span>·</span>
-  <button id="st-orbit" title="One finger turns the view (two fingers draw nothing)">1F Orbit</button><span>·</span>
-  <button id="st-plane" title="Drawing plane">Front</button>
-</div>
-
+<!-- ============ colour popover (both modes) ============ -->
 <div class="pop" id="color-pop" hidden>
   <div class="swatches" id="swatches"></div>
-  <label>Size <input type="range" id="size" min="1" max="12" value="3"></label>
-  <label>Opacity <input type="range" id="opacity" min="15" max="100" value="100"></label>
+  <button id="color-btn" hidden><span id="swatch"></span></button>
+</div>
+
+<!-- ============ share sheet / menu ============ -->
+<div class="sheet" id="layer-menu" hidden>
+  <span class="grab"></span>
+  <div class="toggles">
+    <button data-act="vp">Vanishing points</button>
+    <button data-act="render">Render</button>
+    <button data-act="theme">Dark</button>
+    <button data-act="bg">Paper colour</button>
+    <button data-act="orbit1f">1-finger turn</button>
+  </div>
+  <h2>Share your sketch</h2>
+  <div class="cards">
+    <button data-act="video"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg><b>Turntable video</b><small>360° spin for Reels</small></button>
+    <button data-act="sheet"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7M9 17h5M9 9h3"/></svg><b>Practice sheet</b><small>A4 · trace, then draw</small></button>
+    <button data-act="png"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 3 3-2 4 4"/></svg><b>Image</b><small>PNG of this view</small></button>
+    <button data-act="obj"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><b>3D file</b><small>.obj for other apps</small></button>
+  </div>
+  <h3>Layers</h3>
+  <div id="layer-list"></div>
+  <h3>More</h3>
+  <div class="list">
+    <button data-act="lesson">Lesson: a house in 3D</button>
+    <button data-act="guides">Hide fold lines</button>
+    <button data-act="savefile">Save project file</button>
+    <button data-act="openfile">Open project file</button>
+    <button data-act="clear" class="danger">Clear everything</button>
+  </div>
 </div>
 
 <div class="selbar" id="selbar" hidden>
-  <button data-op="copy" title="Copy">Copy</button>
+  <button data-op="repeat-r" title="Repeat to the right">Repeat →</button>
+  <button data-op="repeat-u" title="Repeat upward">Repeat ↑</button>
+  <button data-op="copy">Copy</button>
   <button data-op="flip" title="Flip">⇋</button>
   <button data-op="rotate" title="Rotate 15°">↻</button>
   <button data-op="smaller" title="Smaller">−</button>
@@ -110,11 +166,12 @@
   <button id="flip" title="Fold the other way">⇅</button>
   <button id="fold-done" class="ok">Done</button>
 </div>
+<div class="foldbar" id="curvebar" hidden><span class="lbl">Now drag to bend the curve</span><button id="curve-done" class="ok">Done</button></div>
 
 <input type="file" id="ref-file" accept="image/*" hidden>
 <input type="file" id="proj-file" accept=".json,.surface,application/json" hidden>
 <svg id="vp-layer" class="vp-layer" hidden></svg>
-<div class="lesson" id="lesson" hidden><div class="lesson-step" id="lesson-step"></div><div class="lesson-text" id="lesson-text"></div><div class="lesson-bar"><button id="lesson-skip">Skip</button><button id="lesson-next" class="ok">Next</button><button id="lesson-close">×</button></div></div>
+<div class="lesson" id="lesson" hidden><div class="lesson-step" id="lesson-step"></div><div class="lesson-text" id="lesson-text"></div><div class="lesson-bar"><button id="lesson-skip">Skip</button><button id="lesson-next" class="ok">Next</button><button id="lesson-close" aria-label="Close">×</button></div></div>
 <div class="rec" id="rec" hidden>● Recording…</div>
 <div class="ref" id="ref" hidden>
   <img id="ref-img" alt="Reference photo" draggable="false">
@@ -123,13 +180,13 @@
     <button id="ref-trace" title="Put the photo on the page to trace over it">Trace</button>
     <input type="range" id="ref-opacity" min="10" max="100" value="45" title="Photo strength" hidden>
     <button id="ref-swap" title="Choose another photo">↻</button>
-    <button id="ref-close" title="Remove photo">×</button>
+    <button id="ref-close" title="Close">×</button>
   </div>
 </div>
 
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=6"></script>
+<script type="module" src="./surface.js?v=7"></script>
 </body>
 </html>

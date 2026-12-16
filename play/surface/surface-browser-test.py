@@ -11,6 +11,11 @@ def run(width, height, tag):
         b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         ctx = b.new_context(viewport={'width': width, 'height': height}, has_touch=True, device_scale_factor=2)
         pg = ctx.new_page(); errors = []
+        _click = pg.click
+        def click(sel, **kw):
+            pg.evaluate('s => window.__reveal && __reveal(s)', sel); _click(sel, **kw)
+            pg.evaluate('() => window.__closeFlyouts && __closeFlyouts()'); pg.wait_for_timeout(30)
+        pg.click = click
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'favicon' not in (m.location or {}).get('url', '') and errors.append(m.text))
         pg.goto(BASE); pg.wait_for_function('window.__surface')
@@ -32,7 +37,7 @@ def run(width, height, tag):
             for c in range(2):
                 u, v = -1.5 + c * 1.6, -2.4 + r * 1.9
                 line([(u, v), (u + 1, v), (u + 1, v + 1.2), (u, v + 1.2), (u, v)], 4)
-        tool('fill'); pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(8)'); pg.click('#color-btn')
+        tool('fill'); pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(8)'); pg.evaluate("document.querySelector('#color-btn').click()")
         tool('fill'); line([(-2, 0.9), (2, 0.9), (2, 1.25), (-2, 1.25)], 6)
         n0 = len(pg.evaluate('__surface.doc.planes[0].strokes')); shot('1-facade'); assert n0 == 8, ('facade strokes', n0)
         shot('1-facade')
@@ -58,7 +63,7 @@ def run(width, height, tag):
         shot('1b-reference')
 
         # 2. fold along the right edge -> side wall
-        pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(1)'); pg.click('#color-btn')
+        pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(1)'); pg.evaluate("document.querySelector('#color-btn').click()")
         tool('fold'); line([(2, -3), (2, 3)], 10)
         d = pg.evaluate('__surface.doc'); assert len(d['planes']) == 2 and d['planes'][1]['angle'] == 90, d['planes']
         assert pg.is_visible('#foldbar'), 'fold bar should open'
@@ -90,7 +95,7 @@ def run(width, height, tag):
 
         # 6. two-finger touch turns the view and draws nothing
         before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))'); th = pg.evaluate('__surface.cam.theta')
-        cdp = ctx.new_cdp_session(pg); cx, cy = width / 2, height / 2
+        cdp = ctx.new_cdp_session(pg); cx, cy = width / 2, height * 0.6
         tp = lambda dx: [{'x': cx - 60 + dx, 'y': cy, 'id': 1}, {'x': cx + 60 + dx, 'y': cy, 'id': 2}]
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': tp(0)})
         for i in range(1, 12): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': tp(-i * 12)})
@@ -118,6 +123,7 @@ def run(width, height, tag):
         for i in range(1, 20): pg.mouse.move(x + (x2 - x) * i / 19, y + (y2 - y) * i / 19 + (3 if i % 2 else -3))
         pg.wait_for_timeout(600); pg.mouse.up()
         assert len(pg.evaluate('__surface.doc.planes.at(-1).strokes.at(-1).p')) == 2, 'hold still straightens'
+        pg.click('#ref-close')  # photo window out of the way for the next steps
         # 9. plane gizmo: tap X -> side plane; drag it -> plane slides; anchor tool moves the plane to a line
         pg.click('#gizmo circle.k[data-ax=x]'); pg.wait_for_timeout(50)
         a = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return [p.kind,p.axis,p.off]})()')
@@ -138,11 +144,12 @@ def run(width, height, tag):
         st = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return p.strokes.at(-1)})()')
         assert st['b'] == 'marker' and st['o'] <= 55 and st['p'][1][2] > 0.08, st
         # 11. one-finger orbit mode: a single finger turns the view and draws nothing
-        pg.click('#st-orbit'); th = pg.evaluate('__surface.cam.theta'); before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))')
+        pg.evaluate("document.getElementById('st-orbit').click()"); th = pg.evaluate('__surface.cam.theta'); before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))')
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx, 'y': cy, 'id': 5}]})
         for i in range(1, 10): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx - i * 10, 'y': cy, 'id': 5}]})
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
         assert pg.evaluate('__surface.cam.theta') != th and pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))') == before
+        pg.click('#ref-btn'); assert pg.is_visible('#ref')
         # 12. grid toggle
         pg.click('#grid-btn'); assert pg.evaluate('__surface.doc.grid') is False
         shot('6-tools')
