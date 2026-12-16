@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Surface Studio · Perspective Sketch</title>
 <meta name="theme-color" content="#f3eee5">
-<link rel="stylesheet" href="./surface.css?v=5">
+<link rel="stylesheet" href="./surface.css?v=6">
 </head>
 <body>
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -31,6 +31,18 @@
   <div id="layer-list"></div>
   <hr>
   <button data-act="guides">Hide fold lines</button>
+  <button data-act="render">Render mode</button>
+  <button data-act="vp">Show vanishing points</button>
+  <button data-act="lesson">Lesson: a house in 3D</button>
+  <hr>
+  <button data-act="theme">Dark mode</button>
+  <button data-act="bg">Paper colour</button>
+  <hr>
+  <button data-act="video">Turntable video</button>
+  <button data-act="sheet">Practice sheet (2D)</button>
+  <button data-act="obj">Export 3D (.obj)</button>
+  <button data-act="savefile">Save project file</button>
+  <button data-act="openfile">Open project file</button>
   <button data-act="png">Save image</button>
   <button data-act="clear" class="danger">Clear everything</button>
 </div>
@@ -40,6 +52,7 @@
   <button class="tool" data-tool="pen" data-brush="pencil" title="Pencil: light construction lines"><svg viewBox="0 0 24 24"><path d="M5 19l2-6 9-9 3 3-9 9z" stroke-dasharray="2.2 1.6"/></svg></button>
   <button class="tool" data-tool="pen" data-brush="marker" title="Marker: wide soft strokes"><svg viewBox="0 0 24 24"><path d="M4 18c4-2 9-6 16-9" stroke-width="5" stroke-opacity=".45"/></svg></button>
   <button id="ruler" title="Ruler: straight lines"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+  <button id="circle-btn" title="Circle: drag from the centre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.2" class="dot"/></svg></button>
   <button class="tool" data-tool="erase" title="Eraser"><svg viewBox="0 0 24 24"><path d="M8 19h11M5 15l8-9 6 6-6 7H9z"/></svg></button>
   <button class="tool" data-tool="fill" title="Fill (draw a shape)"><svg viewBox="0 0 24 24"><path d="M5 17c2-6 6-10 13-11-1 7-5 11-11 13z" class="solid"/></svg></button>
   <span class="sep"></span>
@@ -55,6 +68,8 @@
 <div class="dock" id="dock">
   <div class="arc">
     <button class="tool" data-tool="anchor" title="Move the drawing plane to a point: tap a line"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button id="mirror-btn" title="Mirror: draw one side, the other side draws itself"><svg viewBox="0 0 24 24"><path d="M12 3v18" class="dash"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></svg></button>
+    <button class="tool" data-tool="select" title="Select: draw around lines, then move, copy or resize"><svg viewBox="0 0 24 24"><path d="M5 9c0-3 3-5 7-5s7 2 7 5-3 5-7 5c-1.6 0-3-.3-4.2-.8" stroke-dasharray="2.5 2"/><path d="M7 13l-2 7 3-2 2 3"/></svg></button>
     <button id="grid-btn" class="on" title="Grid on the drawing plane"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></button>
     <button class="tool" data-tool="fold" title="Fold: draw a line, the page folds there"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3" /><path d="M12 3v18" class="dash"/></svg></button>
     <button class="tool" data-tool="card" title="Card: tap to stand up a new page"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg></button>
@@ -78,6 +93,16 @@
   <label>Opacity <input type="range" id="opacity" min="15" max="100" value="100"></label>
 </div>
 
+<div class="selbar" id="selbar" hidden>
+  <button data-op="copy" title="Copy">Copy</button>
+  <button data-op="flip" title="Flip">⇋</button>
+  <button data-op="rotate" title="Rotate 15°">↻</button>
+  <button data-op="smaller" title="Smaller">−</button>
+  <button data-op="bigger" title="Bigger">+</button>
+  <button data-op="delete" title="Delete">🗑</button>
+  <button data-op="done" class="ok">Done</button>
+</div>
+
 <div class="foldbar" id="foldbar" hidden>
   <span class="lbl">Fold</span>
   <input type="range" id="angle" min="0" max="180" step="1" value="90">
@@ -87,6 +112,10 @@
 </div>
 
 <input type="file" id="ref-file" accept="image/*" hidden>
+<input type="file" id="proj-file" accept=".json,.surface,application/json" hidden>
+<svg id="vp-layer" class="vp-layer" hidden></svg>
+<div class="lesson" id="lesson" hidden><div class="lesson-step" id="lesson-step"></div><div class="lesson-text" id="lesson-text"></div><div class="lesson-bar"><button id="lesson-skip">Skip</button><button id="lesson-next" class="ok">Next</button><button id="lesson-close">×</button></div></div>
+<div class="rec" id="rec" hidden>● Recording…</div>
 <div class="ref" id="ref" hidden>
   <img id="ref-img" alt="Reference photo" draggable="false">
   <span class="ref-size" id="ref-size" title="Resize"></span>
@@ -101,6 +130,6 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=5"></script>
+<script type="module" src="./surface.js?v=6"></script>
 </body>
 </html>

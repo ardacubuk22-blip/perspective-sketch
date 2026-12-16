@@ -21,14 +21,14 @@ function load() {
   return newDoc();
 }
 let saveT = 0;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch (e) {} }, 300); }
+function save() { if (doc && doc.render && typeof updateShadows === 'function') { clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 250); } clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch (e) {} }, 300); }
 const planeById = (id) => doc.planes.find((p) => p.id === id);
 const activePlane = () => planeById(doc.active) || doc.planes[0];
 
 // undo / redo by snapshot
 const undoStack = [], redoStack = [];
 function snapshot() { undoStack.push(JSON.stringify(doc)); if (undoStack.length > 80) undoStack.shift(); redoStack.length = 0; updateUndo(); }
-function restore(json) { doc = JSON.parse(json); rebuildAll(); updateUI(); save(); }
+function restore(json) { if (sel) { sel = null; $('selbar').hidden = true; } doc = JSON.parse(json); rebuildAll(); updateUI(); save(); }
 function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(doc)); restore(undoStack.pop()); updateUndo(); }
 function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(doc)); restore(redoStack.pop()); updateUndo(); }
 function updateUndo() { $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; }
@@ -80,7 +80,7 @@ function resize() {
 }
 
 const objs = new Map(); // plane id -> {group, paper, border, strokes:Group, hinge}
-const paperMat = () => new THREE.MeshBasicMaterial({ color: 0xfffdf8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+const paperMat = () => new THREE.MeshBasicMaterial({ color: doc && doc.dark ? 0x2b2830 : 0xfffdf8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
 
 function ribbonGeometry(p, z) {
   const n = p.length, pos = new Float32Array(Math.max(n, 2) * 6), idx = [];
@@ -97,7 +97,7 @@ function ribbonGeometry(p, z) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
 function strokeMesh(s, order) {
-  const col = new THREE.Color(s.c), op = (s.o ?? 100) / 100;
+  const col = new THREE.Color(doc && doc.dark && s.c === '#2f2b2e' ? '#ece6dc' : s.c), op = (s.o ?? 100) / 100;
   if (s.t === 'fill') {
     if (s.p.length < 3) return null;
     const shape = new THREE.Shape(s.p.map((q) => new THREE.Vector2(q[0], q[1])));
@@ -158,11 +158,11 @@ function styleActive() {
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue; const on = pl.id === doc.active;
     o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on;
-    o.border.material.opacity = on ? 0.55 : (doc.guides ? 0.16 : 0); o.border.visible = on || doc.guides;
+    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = on || (doc.guides && !doc.render);
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
-    if (o.hinge) o.hinge.visible = doc.guides;
+    if (o.hinge) o.hinge.visible = doc.guides && !doc.render;
   }
-  updateGrid(); drawGizmo();
+  updateGrid(); drawGizmo(); if (typeof updateMirrorPlane === 'function' && doc) updateMirrorPlane();
   dirty = true;
 }
 let gridObj = null;
@@ -207,12 +207,14 @@ let tool = 'pen';
 const HINTS = {
   pen: 'Hold still at the end of a line to make it straight',
   anchor: 'Tap a line — the drawing plane moves to that point',
+  select: 'Draw around lines to select them · drag inside to move',
   fill: 'Draw a closed shape to fill it with colour',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
   card: 'Tap where a new standing page should go',
 };
 function setTool(t, brush) {
+  if (t !== 'select' && typeof clearSel === 'function' && sel) clearSel();
   tool = t; if (brush) doc.brush = brush;
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t && (!b.dataset.brush || b.dataset.brush === (doc.brush || 'pen'))));
   $('hint').textContent = HINTS[t] || ''; if (t !== 'pen' && HINTS[t] && doc) toast(HINTS[t]);
@@ -239,6 +241,11 @@ function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (e
 function startTool(ev) {
   const pl = activePlane(), h = hitPlane(pl, ev.clientX, ev.clientY);
   if (tool === 'anchor') { anchorAt(ev.clientX, ev.clientY); return; }
+  if (tool === 'select') {
+    const h0 = hitPlane(pl, ev.clientX, ev.clientY); if (!h0 || h0.grazing) return;
+    if (sel && sel.pl === pl && inSelBox(h0)) { snapshot(); live = { kind: 'move', pl, last: [h0.u, h0.v] }; return; }
+    clearSel(); live = { kind: 'lasso', pl, pts: [[h0.u, h0.v]], line: null }; return;
+  }
   if (h && h.grazing) { toast('This page is edge-on — tap the square button to face it'); return; }
   if (!h) return;
   if (tool === 'pen' || tool === 'fill') {
@@ -246,7 +253,8 @@ function startTool(ev) {
     const st = tool === 'pen' ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
     const s = { t: tool === 'fill' ? 'fill' : 'line', c: doc.color, o: tool === 'fill' ? doc.opacity : brushO(), p: [[st[0], st[1], w]] };
     if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
-    live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: tool === 'pen' && doc.ruler, a: st, w, cur: st };
+    live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: tool === 'pen' && doc.ruler && !doc.circleMode, a: st, w, cur: st };
+    if (tool === 'pen' && doc.circleMode) { live.circle = { cx: st[0], cy: st[1], rx: 0, ry: 0 }; live.straight = false; }
     redrawLive();
   } else if (tool === 'erase') {
     live = { kind: 'erase', pl, saved: JSON.stringify(doc), changed: false }; eraseAt(pl, h);
@@ -262,11 +270,13 @@ function moveTool(ev) {
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
   for (const e of (evs.length ? evs : [ev])) {
     const h = hitPlane(live.pl, e.clientX, e.clientY); if (!h || h.grazing) continue;
-    if (live.kind === 'draw') { live.cur = [h.u, h.v]; if (!live.straight) { addPoint(h, e); live.raw = [h.u, h.v, e]; armHold(e); } }
+    if (live.kind === 'draw') { live.cur = [h.u, h.v]; if (live.circle) live.circle.rx = live.circle.ry = Math.hypot(h.u - live.circle.cx, h.v - live.circle.cy); else if (!live.straight && !live.shape) { addPoint(h, e); live.raw = [h.u, h.v, e]; armHold(e); } }
+    else if (live.kind === 'lasso') { const q = live.pts[live.pts.length - 1]; if (Math.hypot(h.u - q[0], h.v - q[1]) > unitPerPx() * 3) live.pts.push([h.u, h.v]); }
+    else if (live.kind === 'move') moveSel(h);
     else if (live.kind === 'erase') eraseAt(live.pl, h);
     else if (live.kind === 'fold') live.b = snapFold(live.pl, live.a, [h.u, h.v]);
   }
-  if (live.kind === 'draw') redrawLive(); else if (live.kind === 'fold') drawFoldPreview();
+  if (live.kind === 'draw') redrawLive(); else if (live.kind === 'fold') drawFoldPreview(); else if (live.kind === 'lasso') drawLasso();
 }
 // keep the pen still for a moment at the end of a line and it snaps straight (like QuickLine)
 function armHold(e) {
@@ -277,10 +287,25 @@ function armHold(e) {
     if (live !== L || L.straight || L.s.p.length < 4) return;
     const p = L.s.p, a = p[0], b = p[p.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     let dev = 0; for (const q of p) dev = Math.max(dev, Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / (len || 1));
-    if (len > unitPerPx() * 25 && dev < len * 0.22) { L.straight = true; L.a = [a[0], a[1]]; redrawLive(); navigator.vibrate?.(8); }
+    if (len > unitPerPx() * 25 && dev < len * 0.22) { L.straight = true; L.a = [a[0], a[1]]; redrawLive(); navigator.vibrate?.(8); return; }
+    const sh = fitShape(p); if (sh) { L.shape = sh; redrawLive(); navigator.vibrate?.(8); }
   }, 420);
 }
 function straightEnd(L) { return snapFold(L.pl, L.a, L.cur); }
+// a roughly closed loop held still becomes a clean circle or ellipse
+function fitShape(p) {
+  if (p.length < 10) return null;
+  let per = 0; for (let i = 1; i < p.length; i++) per += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  const gap = Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]);
+  if (gap > per * 0.18 || per < unitPerPx() * 60) return null;
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const q of p) { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
+  const cx = (u0 + u1) / 2, cy = (v0 + v1) / 2; let rx = (u1 - u0) / 2, ry = (v1 - v0) / 2;
+  let err = 0; for (const q of p) err += Math.abs(Math.hypot((q[0] - cx) / rx, (q[1] - cy) / ry) - 1); err /= p.length;
+  if (err > 0.22) return null;
+  if (Math.abs(rx - ry) / Math.max(rx, ry) < 0.14) rx = ry = (rx + ry) / 2;
+  return { cx, cy, rx, ry };
+}
+function ellipsePts(c, w, n = 72) { const out = []; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; out.push([c.cx + Math.cos(a) * c.rx, c.cy + Math.sin(a) * c.ry, w]); } return out; }
 function addPoint(h, e) {
   const L = live, k = L.pen ? 0.7 : 0.6; // light stabiliser
   L.sm[0] += (h.u - L.sm[0]) * k; L.sm[1] += (h.v - L.sm[1]) * k;
@@ -298,23 +323,31 @@ function redrawLive() {
   if (L.mesh) { o.strokes.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); L.mesh = null; }
   let s = L.s;
   if (L.straight) { const b = straightEnd(L); s = { ...s, p: [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]] }; }
+  if (L.shape) s = { ...s, p: ellipsePts(L.shape, L.w) };
+  if (L.circle) s = { ...s, p: L.circle.rx > 0 ? ellipsePts(L.circle, L.w) : s.p };
   if (s.t === 'fill' && s.p.length < 3) s = { ...s, t: 'line' };
-  if (s.t === 'line' && !L.straight) s = { ...s, p: taper(s.p, L.pen, s.b) };
+  if (s.t === 'line' && !L.straight && !L.shape) s = { ...s, p: taper(s.p, L.pen, s.b) };
   L.mesh = strokeMesh(s, L.pl.strokes.length); if (L.mesh) o.strokes.add(L.mesh); dirty = true;
 }
 function endTool() {
   const L = live; live = null; if (!L) return;
   if (L.kind === 'draw') {
     clearTimeout(L.holdT);
-    if (L.straight) { const b = straightEnd(L); if (Math.hypot(b[0] - L.a[0], b[1] - L.a[1]) < unitPerPx() * 3) { if (L.mesh) { objs.get(L.pl.id).strokes.remove(L.mesh); } dirty = true; return; } L.s.p = [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]]; }
+    if (L.circle) { if (L.circle.rx < unitPerPx() * 4) { if (L.mesh) objs.get(L.pl.id).strokes.remove(L.mesh); dirty = true; return; } L.s.p = ellipsePts(L.circle, L.w); L.shape = true; }
+    else if (L.shape) L.s.p = ellipsePts(L.shape, L.w);
+    else if (L.straight) { const b = straightEnd(L); if (Math.hypot(b[0] - L.a[0], b[1] - L.a[1]) < unitPerPx() * 3) { if (L.mesh) { objs.get(L.pl.id).strokes.remove(L.mesh); } dirty = true; return; } L.s.p = [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]]; }
     else if (L.raw) { const last = L.s.p[L.s.p.length - 1], [u, v] = L.raw; const end = L.s.t === 'line' ? snapEndpoint(L.pl, [u, v]) : [u, v]; if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 1e-4) L.s.p.push([end[0], end[1], last[2]]); }
     const o = objs.get(L.pl.id); if (L.mesh) { o.strokes.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); }
     if (L.s.t === 'fill' && L.s.p.length < 3) { dirty = true; return; }
-    if (L.s.t === 'line' && !L.straight) L.s.p = taper(L.s.p, L.pen, L.s.b);
+    if (L.s.t === 'line' && !L.straight && !L.shape) L.s.p = taper(L.s.p, L.pen, L.s.b);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
     snapshot(); L.pl.strokes.push(L.s);
     for (const q of L.s.p) extend(L.pl, q[0], q[1]);
-    rebuildStrokes(L.pl); save();
+    rebuildStrokes(L.pl); if (doc.mirror) mirrorStroke(L.pl, L.s); save();
+  } else if (L.kind === 'lasso') {
+    clearLasso(); selectInLasso(L.pl, L.pts);
+  } else if (L.kind === 'move') {
+    save();
   } else if (L.kind === 'erase') {
     if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); save(); }
   } else if (L.kind === 'fold') {
@@ -329,6 +362,7 @@ function cancelTool() {
   const L = live; live = null; if (!L) return;
   if (L.kind === 'draw' && L.mesh) { objs.get(L.pl.id).strokes.remove(L.mesh); L.mesh.geometry.dispose(); }
   if (L.kind === 'fold' && L.line) L.line.parent.remove(L.line);
+  if (L.kind === 'lasso') clearLasso();
   if (L.kind === 'erase' && L.changed) { doc = JSON.parse(L.saved); rebuildAll(); }
   dirty = true;
 }
@@ -592,6 +626,9 @@ function fillLayerMenu() {
   }
   if (activePlane().kind === 'fold') { const b = document.createElement('button'); b.textContent = 'Change fold angle'; b.onclick = () => { closePops(); showFoldbar(true); view3D(); }; list.appendChild(b); }
   document.querySelector('[data-act=guides]').textContent = doc.guides ? 'Hide fold lines' : 'Show fold lines';
+  document.querySelector('[data-act=render]').textContent = doc.render ? 'Render mode: on' : 'Render mode';
+  document.querySelector('[data-act=vp]').textContent = doc.vp ? 'Hide vanishing points' : 'Show vanishing points';
+  document.querySelector('[data-act=theme]').textContent = doc.dark ? 'Light mode' : 'Dark mode';
 }
 function selectPlane(id) { setActive(id); styleActive(); updateUI(); save(); faceActive(); }
 function deletePlane(id) {
@@ -603,15 +640,20 @@ $('layer-menu').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
   if (act === 'guides') { doc.guides = !doc.guides; styleActive(); save(); fillLayerMenu(); }
   if (act === 'png') { closePops(); savePng(); }
+  if (act === 'render') { doc.render = !doc.render; applyLook(); save(); fillLayerMenu(); toast(doc.render ? 'Render mode: depth haze and shadows, guides hidden' : 'Render mode off'); }
+  if (act === 'vp') { doc.vp = !doc.vp; drawVP(); save(); fillLayerMenu(); }
+  if (act === 'lesson') { closePops(); startLesson(); }
+  if (act === 'theme') { doc.dark = !doc.dark; if (doc.dark && doc.color === '#2f2b2e') doc.color = '#ffffff'; if (!doc.dark && doc.color === '#ffffff') doc.color = '#2f2b2e'; applyLook(); updateUI(); save(); fillLayerMenu(); }
+  if (act === 'bg') { const L = doc.dark ? BG_DARK : BG_LIGHT; doc.bg = L[(L.indexOf(doc.bg) + 1) % L.length]; applyLook(); save(); }
+  if (act === 'video') { closePops(); recordTurntable(); }
+  if (act === 'sheet') { closePops(); practiceSheet(); }
+  if (act === 'obj') { closePops(); exportOBJ(); }
+  if (act === 'savefile') { closePops(); download(new Blob([JSON.stringify({ app: 'perspective-sketch-surface', v: 2, doc, ref: refData || null })], { type: 'application/json' }), 'drawing.surface.json'); }
+  if (act === 'openfile') { closePops(); $('proj-file').click(); }
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); doc = newDoc(); rebuildAll(); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
-  const keep = doc.active; doc.active = -1; styleActive();
-  for (const o of objs.values()) if (o.photo) o.photo.visible = false;
-  renderer.render(scene, camera);
-  for (const o of objs.values()) if (o.photo) o.photo.visible = true;
-  const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click();
-  doc.active = keep; styleActive();
+  cleanRender(() => { const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click(); });
 }
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu,.pop,#layer-chip,#color-btn')) closePops(); });
@@ -622,6 +664,83 @@ addEventListener('keydown', (e) => {
   const k = { p: 'pen', b: 'pen', f: 'fill', e: 'erase', l: 'fold', c: 'card' }[e.key]; if (k && !e.metaKey && !e.ctrlKey) setTool(k);
 });
 
+
+// ---------- mirror (symmetry across x = 0) ----------
+const reflect = (v) => new THREE.Vector3(-v.x, v.y, v.z);
+function mirrorStroke(pl, s) {
+  const b = fullBasis(pl), O2 = reflect(b.O), N2 = reflect(b.N);
+  let tgt = null;
+  if (Math.abs(N2.dot(b.N)) > 0.9999 && Math.abs(O2.clone().sub(b.O).dot(b.N)) < 1e-4) tgt = pl;
+  else tgt = doc.planes.find((p) => { const q = fullBasis(p); return Math.abs(q.N.dot(N2)) > 0.9999 && Math.abs(q.O.clone().sub(O2).dot(q.N)) < 1e-3; });
+  if (!tgt) {
+    if (pl.kind === 'axis' || pl.kind === 'root') {
+      const ax = axisOf(pl), A = AX[ax], off = ax === 'x' ? -offOf(pl) : offOf(pl);
+      tgt = { id: doc.next++, kind: 'axis', axis: ax, off, O: v3(A.n).multiplyScalar(off).toArray(), U: A.U, V: A.V, ext: pl.ext.slice(), strokes: [] };
+    } else tgt = { id: doc.next++, kind: 'card', mirrorOf: pl.id, O: O2.toArray(), U: reflect(b.U).toArray(), V: reflect(b.V).toArray(), ext: pl.ext.slice(), strokes: [] };
+    doc.planes.push(tgt); buildPlane(tgt); placeAll();
+  }
+  const t = fullBasis(tgt); let same = tgt === pl, maxd = 0;
+  const p2 = s.p.map((q) => { const P = reflect(toWorld(b, q[0], q[1])).sub(t.O); const r = [P.dot(t.U), P.dot(t.V), q[2]]; maxd = Math.max(maxd, Math.hypot(r[0] - q[0], r[1] - q[1])); return r.map((x) => Math.round(x * 1e4) / 1e4); });
+  if (same && maxd < 1e-3) return; // drawn on the mirror plane itself
+  const s2 = { ...s, p: p2 }; tgt.strokes.push(s2); for (const q of p2) extend(tgt, q[0], q[1]);
+  rebuildStrokes(tgt); styleActive();
+}
+let mirrorObj = null;
+function updateMirrorPlane() {
+  if (mirrorObj) { scene.remove(mirrorObj); mirrorObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); mirrorObj = null; }
+  if (!doc.mirror) return;
+  const box = boxOf(doc.planes); const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const h = Math.max(sz.y, 4) * 1.2, d = Math.max(sz.z, 4) * 1.2;
+  mirrorObj = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(d, h), new THREE.MeshBasicMaterial({ color: 0xd64b3c, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(d, h)), new THREE.LineDashedMaterial({ color: 0xd64b3c, dashSize: 0.15, gapSize: 0.1, transparent: true, opacity: 0.6 }));
+  e.computeLineDistances(); mirrorObj.add(m, e); mirrorObj.rotation.y = Math.PI / 2; mirrorObj.position.set(0, c.y, c.z); m.renderOrder = 0.4;
+  scene.add(mirrorObj); dirty = true;
+}
+
+// ---------- lasso select + transform ----------
+let sel = null, lassoLine = null;
+function drawLasso() {
+  clearLasso(); const L = live, o = objs.get(L.pl.id); if (L.pts.length < 2) return;
+  const g = new THREE.BufferGeometry().setFromPoints(L.pts.map((q) => new THREE.Vector3(q[0], q[1], 0.01)));
+  lassoLine = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xd9773f, dashSize: 0.08, gapSize: 0.06 })); lassoLine.computeLineDistances(); lassoLine.renderOrder = 5;
+  o.group.add(lassoLine); dirty = true;
+}
+function clearLasso() { if (lassoLine) { lassoLine.parent?.remove(lassoLine); lassoLine.geometry.dispose(); lassoLine = null; dirty = true; } }
+function selectInLasso(pl, poly) {
+  if (poly.length < 3) { clearSel(); return; }
+  const idx = [];
+  pl.strokes.forEach((s, i) => { let n = 0; for (const q of s.p) if (pointInPoly(q[0], q[1], poly)) n++; if (n >= s.p.length * 0.5) idx.push(i); });
+  if (!idx.length) { toast('Nothing inside — draw around the lines'); clearSel(); return; }
+  sel = { pl, idx }; showSel();
+}
+function selBox() { let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const i of sel.idx) for (const q of sel.pl.strokes[i].p) { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); } return [u0, u1, v0, v1]; }
+function inSelBox(h) { const [u0, u1, v0, v1] = selBox(), m = unitPerPx() * 14; return h.u > u0 - m && h.u < u1 + m && h.v > v0 - m && h.v < v1 + m; }
+let selBoxObj = null;
+function showSel() {
+  if (selBoxObj) { selBoxObj.parent?.remove(selBoxObj); selBoxObj.geometry.dispose(); selBoxObj = null; }
+  $('selbar').hidden = !sel; if (!sel) { dirty = true; return; }
+  const [u0, u1, v0, v1] = selBox(), m = 0.08, o = objs.get(sel.pl.id);
+  const g = new THREE.BufferGeometry().setFromPoints([[u0 - m, v0 - m], [u1 + m, v0 - m], [u1 + m, v1 + m], [u0 - m, v1 + m], [u0 - m, v0 - m]].map(([a, b]) => new THREE.Vector3(a, b, 0.01)));
+  selBoxObj = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xd9773f, dashSize: 0.1, gapSize: 0.07 })); selBoxObj.computeLineDistances(); selBoxObj.renderOrder = 5;
+  o?.group.add(selBoxObj); dirty = true;
+}
+function clearSel() { sel = null; showSel(); }
+function moveSel(h) { const d = [h.u - live.last[0], h.v - live.last[1]]; live.last = [h.u, h.v]; xformSel((q) => [q[0] + d[0], q[1] + d[1]]); }
+function xformSel(fn) {
+  for (const i of sel.idx) sel.pl.strokes[i].p = sel.pl.strokes[i].p.map((q) => { const r = fn(q); return [Math.round(r[0] * 1e4) / 1e4, Math.round(r[1] * 1e4) / 1e4, q[2]]; });
+  for (const i of sel.idx) for (const q of sel.pl.strokes[i].p) extend(sel.pl, q[0], q[1]);
+  rebuildStrokes(sel.pl); showSel(); save();
+}
+function selCentre() { const [u0, u1, v0, v1] = selBox(); return [(u0 + u1) / 2, (v0 + v1) / 2]; }
+function selOp(op) {
+  if (!sel) return; snapshot(); const [cx, cy] = selCentre();
+  if (op === 'bigger' || op === 'smaller') { const k = op === 'bigger' ? 1.15 : 1 / 1.15; xformSel((q) => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]); }
+  if (op === 'rotate') { const a = Math.PI / 12, c = Math.cos(a), s2 = Math.sin(a); xformSel((q) => [cx + (q[0] - cx) * c - (q[1] - cy) * s2, cy + (q[0] - cx) * s2 + (q[1] - cy) * c]); }
+  if (op === 'flip') xformSel((q) => [2 * cx - q[0], q[1]]);
+  if (op === 'copy') { const n = sel.pl.strokes.length; const d = unitPerPx() * 30; sel.idx.forEach((i) => sel.pl.strokes.push({ ...sel.pl.strokes[i], p: sel.pl.strokes[i].p.map((q) => [q[0] + d, q[1] - d, q[2]]) })); sel.idx = sel.idx.map((_, k) => n + k); rebuildStrokes(sel.pl); showSel(); save(); }
+  if (op === 'delete') { const set = new Set(sel.idx); sel.pl.strokes = sel.pl.strokes.filter((_, i) => !set.has(i)); rebuildStrokes(sel.pl); clearSel(); save(); }
+}
 
 // ---------- drawing plane gizmo (X / Y / Z) ----------
 const AX = {
@@ -746,6 +865,201 @@ $('st-orbit').onclick = () => { doc.orbit1F = !doc.orbit1F; updateStatus(); save
 $('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); };
 $('grid-btn').onclick = () => { doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', doc.grid !== false); updateGrid(); dirty = true; save(); };
 
+// ---------- look: render mode, dark mode, paper colour ----------
+const BG_LIGHT = ['#efe9df', '#ffffff', '#e9eef2', '#f4e6cf'], BG_DARK = ['#1c1a1f', '#10141c', '#24201c'];
+let shadowObj = null, shadowT = 0;
+function applyLook() {
+  document.body.classList.toggle('dark', !!doc.dark);
+  const L = doc.dark ? BG_DARK : BG_LIGHT; if (!L.includes(doc.bg)) doc.bg = L[0];
+  renderer.setClearColor(doc.bg, 1);
+  for (const o of objs.values()) o.paper.material.color.set(doc.dark ? 0x2b2830 : 0xfffdf8);
+  const box = boxOf(doc.planes), r = Math.max(box.getSize(new THREE.Vector3()).length(), 6);
+  scene.fog = doc.render ? new THREE.Fog(doc.bg, cam.r * 0.9, cam.r + r * 3.2) : null;
+  for (const o of objs.values()) o.group.traverse((c) => { if (c.material) { c.material.fog = !!doc.render; c.material.needsUpdate = true; } });
+  if (doc.render) { doc.guidesWas ??= doc.guides; } updateShadows(); styleActive();
+}
+// soft ground shadow: every stroke flattened onto the lowest point, offset by a sun direction
+function updateShadows() {
+  if (shadowObj) { scene.remove(shadowObj); shadowObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); shadowObj = null; }
+  if (!doc.render) { dirty = true; return; }
+  const box = boxOf(doc.planes), gy = box.min.y - 0.01, mat = new THREE.MeshBasicMaterial({ color: doc.dark ? 0x000000 : 0x5a4a3a, transparent: true, opacity: doc.dark ? 0.35 : 0.13, side: THREE.DoubleSide, depthWrite: false });
+  shadowObj = new THREE.Group();
+  for (const pl of doc.planes) {
+    const o = objs.get(pl.id); if (!o) continue;
+    for (const m of o.strokes.children) {
+      const g = m.geometry.clone(); g.applyMatrix4(o.group.matrix); const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const h = p.getY(i) - gy; p.setXYZ(i, p.getX(i) + h * 0.45, gy, p.getZ(i) + h * 0.3); }
+      const sm = new THREE.Mesh(g, mat); sm.renderOrder = -1; shadowObj.add(sm);
+    }
+  }
+  scene.add(shadowObj); dirty = true;
+}
+function cleanRender(fn) {
+  const keep = doc.active, g = doc.grid; doc.active = -1; styleActive();
+  for (const o of objs.values()) { if (o.photo) o.photo.visible = false; o.border.visible = false; }
+  if (mirrorObj) mirrorObj.visible = false;
+  renderer.render(scene, camera); fn();
+  for (const o of objs.values()) if (o.photo) o.photo.visible = true;
+  doc.active = keep; doc.grid = g; styleActive();
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+
+// ---------- live vanishing points ----------
+function vpOf(d) {
+  const f = new THREE.Vector3(); camera.getWorldDirection(f);
+  let dir = d.clone(); if (dir.dot(f) < 0) dir.negate(); if (dir.dot(f) < 0.03) return null;
+  const p = camera.position.clone().addScaledVector(dir, 1e5).project(camera);
+  return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, dir };
+}
+function drawVP() {
+  const L = $('vp-layer'); if (!doc || !doc.vp) { L.setAttribute('hidden', ''); return; }
+  L.removeAttribute('hidden'); L.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+  const out = [], f = new THREE.Vector3(); camera.getWorldDirection(f);
+  // horizon = where all horizontal directions vanish
+  const hf = new THREE.Vector3(f.x, 0, f.z); let hz = null;
+  if (hf.lengthSq() > 1e-4) {
+    hf.normalize(); const a = vpOf(hf), b = vpOf(hf.clone().applyAxisAngle(UP, 0.5));
+    if (a && b) { const dx = b.x - a.x, dy = b.y - a.y, k = 4000 / Math.hypot(dx, dy); hz = a;
+      out.push(`<line x1="${a.x - dx * k}" y1="${a.y - dy * k}" x2="${a.x + dx * k}" y2="${a.y + dy * k}" stroke="#d9773f" stroke-width="1.5"/>`);
+      out.push(`<text x="12" y="${Math.min(Math.max(a.y + (12 - a.x) * dy / dx - 6, 70), innerHeight - 10)}" fill="#d9773f" font-size="11" font-weight="700" font-family="system-ui">HORIZON · EYE LEVEL</text>`); }
+  }
+  const axes = [['x', '#d64b3c'], ['z', '#3d6fd1'], ['y', '#4f9a5b']], vps = {};
+  for (const [k, c] of axes) { const v = vpOf(v3(AX[k].n)); if (v && Math.abs(v.x) < innerWidth * 6 && Math.abs(v.y) < innerHeight * 6) vps[k] = { ...v, c }; }
+  // rays: every line that runs along an axis is extended to its vanishing point
+  let n = 0;
+  for (const pl of doc.planes) { const b = basisOf(pl); for (const s of pl.strokes) {
+    if (s.t !== 'line' || n > 90) continue; const A = toWorld(b, s.p[0][0], s.p[0][1]), B = toWorld(b, s.p.at(-1)[0], s.p.at(-1)[1]), d = B.clone().sub(A);
+    if (d.length() < 0.2) continue; d.normalize();
+    for (const k of Object.keys(vps)) if (Math.abs(d.dot(v3(AX[k].n))) > 0.995) {
+      const v = vps[k], pa = A.clone().project(camera), pb = B.clone().project(camera);
+      for (const p of [pa, pb]) { const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight; out.push(`<line x1="${x}" y1="${y}" x2="${v.x}" y2="${v.y}" stroke="${v.c}" stroke-width="0.8" stroke-dasharray="4 4" opacity="${k === 'y' ? 0.3 : 0.55}"/>`); n++; }
+    }
+  } }
+  for (const k of Object.keys(vps)) {
+    const v = vps[k], inside = v.x > -20 && v.y > -20 && v.x < innerWidth + 20 && v.y < innerHeight + 20;
+    if (inside) { out.push(`<circle cx="${v.x}" cy="${v.y}" r="7" fill="${v.c}" stroke="#fff" stroke-width="2"/><text x="${v.x + 10}" y="${v.y - 9}" fill="${v.c}" font-size="11" font-weight="700" font-family="system-ui">VP ${k.toUpperCase()}</text>`); continue; }
+    // off screen: a marker on the edge pointing to it
+    const cx = innerWidth / 2, cy = innerHeight / 2, dx = v.x - cx, dy = v.y - cy, t = Math.min((innerWidth / 2 - 22) / Math.abs(dx || 1e-6), (innerHeight / 2 - 22) / Math.abs(dy || 1e-6));
+    const ex = cx + dx * t, ey = cy + dy * t, a = Math.atan2(dy, dx) * 180 / Math.PI, tx = Math.min(Math.max(ex - 20, 6), innerWidth - 60);
+    out.push(`<g transform="translate(${ex} ${ey}) rotate(${a})"><circle r="9" fill="${v.c}" opacity=".9"/><path d="M-3 -4L4 0L-3 4" fill="none" stroke="#fff" stroke-width="2"/></g><text x="${tx}" y="${ey + (ey < cy ? 24 : -14)}" fill="${v.c}" font-size="10" font-weight="700" font-family="system-ui">VP ${k.toUpperCase()} →</text>`);
+  }
+  L.innerHTML = out.join('');
+}
+
+// ---------- turntable video ----------
+async function recordTurntable() {
+  if (!canvas.captureStream || typeof MediaRecorder === 'undefined') { toast('This browser cannot record video'); return; }
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], type = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  const keep = { active: doc.active, vp: doc.vp, theta: cam.theta, phi: cam.phi, r: cam.r, t: cam.target.clone() };
+  doc.active = -1; doc.vp = false; drawVP(); styleActive(); for (const o of objs.values()) { o.border.visible = false; if (o.photo) o.photo.visible = false; } if (mirrorObj) mirrorObj.visible = false;
+  const box = boxOf(doc.planes); cam.target.copy(box.getCenter(new THREE.Vector3())); cam.r = sphereRadius(box) * 0.95; cam.phi = 1.2; applyCamera();
+  const stream = canvas.captureStream(30), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const done = new Promise((r) => (rec.onstop = r));
+  $('rec').hidden = false; rec.start(200);
+  const T = isTest ? 1200 : 6000, t0 = performance.now(), th0 = cam.theta;
+  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; applyCamera(); renderer.render(scene, camera); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  rec.stop(); await done; $('rec').hidden = true;
+  const blob = new Blob(chunks, { type: type || 'video/webm' }); window.__lastVideo = blob.size;
+  download(blob, 'surface-turntable.' + (type.includes('mp4') ? 'mp4' : 'webm'));
+  doc.active = keep.active; doc.vp = keep.vp; cam.theta = keep.theta; cam.phi = keep.phi; cam.r = keep.r; cam.target.copy(keep.t); applyCamera(); styleActive(); drawVP();
+  toast('Video saved');
+}
+
+// ---------- 2D practice sheet ----------
+function practiceSheet() {
+  let img = null; renderer.setClearColor('#ffffff', 1); const fogKeep = scene.fog; scene.fog = null; if (shadowObj) shadowObj.visible = false;
+  cleanRender(() => { img = canvas.toDataURL('image/png'); });
+  renderer.setClearColor(doc.bg, 1); scene.fog = fogKeep; if (shadowObj) shadowObj.visible = true; dirty = true;
+  // crop to the drawing (+ the vanishing points if they are near)
+  const bx = boxOf(doc.planes); let x0s = 1e9, x1s = -1e9, y0s = 1e9, y1s = -1e9;
+  for (const pl of doc.planes) { const b = basisOf(pl); for (const st of pl.strokes) for (const q of st.p) { const p = toWorld(b, q[0], q[1]).project(camera); const X = (p.x + 1) / 2 * innerWidth, Y = (1 - p.y) / 2 * innerHeight; x0s = Math.min(x0s, X); x1s = Math.max(x1s, X); y0s = Math.min(y0s, Y); y1s = Math.max(y1s, Y); } }
+  if (x0s > x1s) { x0s = 0; x1s = innerWidth; y0s = 0; y1s = innerHeight; }
+  // keep the horizon and nearby vanishing points on the sheet
+  { const f = new THREE.Vector3(); camera.getWorldDirection(f); const hf = new THREE.Vector3(f.x, 0, f.z); if (hf.lengthSq() > 1e-4) { const a = vpOf(hf.normalize()), hgt = Math.max(y1s - y0s, 60); if (a && a.y > y0s - hgt * 0.9 && a.y < y1s + hgt * 0.9) { y0s = Math.min(y0s, a.y - 10); y1s = Math.max(y1s, a.y + 10); } }
+  }
+  const pad = 40; let crop = { x: x0s - pad, y: y0s - pad }; crop.w = x1s + pad - crop.x; crop.h = y1s + pad - crop.y;
+  const W = 1240, H = 1754, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#2f2b2e'; g.font = '700 34px system-ui'; g.fillText('Perspective Sketch · practice sheet', 70, 90);
+  g.font = '22px system-ui'; g.fillStyle = '#6b625b'; g.fillText('1. Trace over the light drawing.   2. Draw it again below, using only the horizon and vanishing points.', 70, 130);
+  const im = new Image();
+  im.onload = () => {
+    const sx = im.width / innerWidth, boxW = W - 140, boxH = (H - 260) / 2 - 20, k = Math.min(boxW / crop.w, boxH / crop.h) * 0.92, w = crop.w * k, h = crop.h * k, x0 = 70 + (boxW - w) / 2;
+    const panels = [170, 170 + boxH + 40], top = (boxH - h) / 2;
+    g.save(); g.beginPath(); g.rect(70, panels[0], boxW, boxH); g.clip(); g.globalAlpha = 0.45; g.filter = 'grayscale(1)'; g.drawImage(im, 0, 0, im.width, im.height, x0 - crop.x * k, panels[0] + top - crop.y * k, innerWidth * k, innerHeight * k); g.restore();
+    // horizon + VPs on both panels, from the live view
+    const f = new THREE.Vector3(); camera.getWorldDirection(f); const hf = new THREE.Vector3(f.x, 0, f.z).normalize();
+    const a = vpOf(hf), b = vpOf(hf.clone().applyAxisAngle(UP, 0.5)), vps = ['x', 'z', 'y'].map((q) => [q, vpOf(v3(AX[q].n))]).filter((e) => e[1]);
+    for (const py of panels) {
+      g.strokeStyle = '#e4dccf'; g.lineWidth = 2; g.strokeRect(70, py, boxW, boxH);
+      g.save(); g.beginPath(); g.rect(70, py, boxW, boxH); g.clip();
+      const X = (x) => x0 + (x - crop.x) * k, Y = (y) => py + top + (y - crop.y) * k;
+      if (a && b) { const dx = b.x - a.x, dy = b.y - a.y, kk = 5000 / Math.hypot(dx, dy); g.strokeStyle = '#d9773f'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(a.x - dx * kk), Y(a.y - dy * kk)); g.lineTo(X(a.x + dx * kk), Y(a.y + dy * kk)); g.stroke(); }
+      g.restore();
+      if (a) { const hy = Y(a.y); if (hy < py || hy > py + boxH) { g.fillStyle = '#d9773f'; g.font = '700 19px system-ui'; g.fillText(hy < py ? '↑ Horizon (eye level) is above this frame' : '↓ Horizon (eye level) is below this frame', 70 + boxW / 2 - 190, hy < py ? py + 30 : py + boxH - 16); } }
+      for (const [q, v] of vps) {
+        const col = q === 'x' ? '#d64b3c' : q === 'z' ? '#3d6fd1' : '#4f9a5b', px = X(v.x), pyy = Y(v.y); g.fillStyle = col; g.font = '700 20px system-ui';
+        if (px > 70 && px < 70 + boxW && pyy > py && pyy < py + boxH) { g.beginPath(); g.arc(px, pyy, 9, 0, 7); g.fill(); g.fillText('VP ' + q.toUpperCase(), px + 14, pyy - 10); continue; }
+        // off the panel: arrow on the panel edge, pointing at it
+        const cx = 70 + boxW / 2, cy = py + boxH / 2, dx = px - cx, dy = pyy - cy, t = Math.min((boxW / 2 - 16) / Math.abs(dx || 1e-6), (boxH / 2 - 16) / Math.abs(dy || 1e-6)), ex = cx + dx * t, ey = cy + dy * t, an = Math.atan2(dy, dx);
+        g.save(); g.translate(ex, ey); g.rotate(an); g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -10); g.lineTo(-8, 10); g.closePath(); g.fill(); g.restore();
+        g.fillText('VP ' + q.toUpperCase() + (dx > 0 ? ' →' : ''), Math.min(Math.max(ex - 40, 80), 70 + boxW - 90), ey + (ey < cy ? 34 : -18));
+      }
+    }
+    g.fillStyle = '#a59b90'; g.font = '18px system-ui'; g.fillText('perspective-sketch.com', 70, H - 40);
+    c.toBlob((bl) => { window.__lastSheet = bl.size; download(bl, 'practice-sheet.png'); toast('Practice sheet saved'); });
+  };
+  im.src = img;
+}
+
+// ---------- 3D export (.obj) ----------
+function exportOBJ() {
+  const lines = ['# Perspective Sketch · Surface Studio', 'o sketch']; let base = 1, n = 0;
+  for (const pl of doc.planes) { const o = objs.get(pl.id); if (!o) continue;
+    for (const m of o.strokes.children) {
+      const g = m.geometry, p = g.attributes.position, idx = g.index; if (!idx || !p) continue; n++;
+      lines.push(`g stroke_${n}`);
+      for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(o.group.matrix); lines.push(`v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`); }
+      for (let i = 0; i < idx.count; i += 3) lines.push(`f ${idx.getX(i) + base} ${idx.getX(i + 1) + base} ${idx.getX(i + 2) + base}`);
+      base += p.count;
+    } }
+  if (!n) { toast('Draw something first'); return; }
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain' }); window.__lastObj = blob.size; download(blob, 'surface-sketch.obj'); toast('3D file saved (.obj)');
+}
+$('proj-file').onchange = (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  f.text().then((t) => { try { const d = JSON.parse(t), nd = d.doc || d; if (!nd.planes || !nd.planes.length) throw 0; snapshot(); doc = nd; rebuildAll(); applyLook(); updateUI(); save(); if (d.ref) { setRefImage(d.ref, true); } view3D(); toast('Project opened'); } catch (_) { toast('That is not a Surface project file'); } });
+};
+
+// ---------- guided lesson: a house in 3D ----------
+const LESSON = [
+  { t: 'Draw the front of a house on this page: a box and a door. Hold still at the end of each line to make it straight.', ok: () => (planeById(1)?.strokes.length || 0) >= 4 },
+  { t: 'Turn the view: drag the small round dial at the bottom a little.', ok: (L) => Math.abs(cam.theta - L.theta0) > 0.25 || Math.abs(cam.phi - L.phi0) > 0.2 },
+  { t: 'Tap X on the axis circle. The drawing page turns to the side.', ok: () => axisOf(activePlane()) === 'x' },
+  { t: 'Tap the target button ⊙ and then the right corner of your house. The side page jumps to that corner.', ok: () => axisOf(activePlane()) === 'x' && Math.abs(offOf(activePlane())) > 0.2 },
+  { t: 'Draw the side wall on this page. The square button shows it flat if that is easier.', ok: () => axisOf(activePlane()) === 'x' && activePlane().strokes.length >= 3 },
+  { t: 'Tap Y for the ground. Tap ⊙ and the bottom of the house, then draw the ground lines.', ok: () => doc.planes.some((p) => axisOf(p) === 'y' && p.strokes.length >= 1) },
+  { t: 'Open the Layer menu and tap "Show vanishing points". Every wall line runs to its vanishing point on the horizon.', ok: () => !!doc.vp },
+  { t: 'Well done — that is two-point perspective, built in 3D. Save a turntable video or a practice sheet from the menu.', ok: () => false, last: true },
+];
+let lesson = null;
+function startLesson() { lesson = { i: 0, theta0: cam.theta, phi0: cam.phi }; $('lesson').hidden = false; showLesson(); }
+function showLesson() {
+  const st = LESSON[lesson.i]; $('lesson-step').textContent = `Step ${lesson.i + 1} of ${LESSON.length}`; $('lesson-text').textContent = st.t;
+  $('lesson').classList.toggle('done', !!st.last); $('lesson-next').textContent = st.last ? 'Finish' : 'Next';
+  if (lesson.i === 1) { lesson.theta0 = cam.theta; lesson.phi0 = cam.phi; }
+}
+function lessonNext() { if (!lesson) return; if (LESSON[lesson.i].last) { endLesson(); return; } lesson.i++; showLesson(); navigator.vibrate?.(10); }
+function endLesson() { lesson = null; $('lesson').hidden = true; }
+$('lesson-next').onclick = lessonNext; $('lesson-skip').onclick = endLesson; $('lesson-close').onclick = endLesson;
+setInterval(() => { if (lesson && !LESSON[lesson.i].last && LESSON[lesson.i].ok(lesson)) lessonNext(); }, 450);
+
+// ---------- buttons for mirror / circle / select bar ----------
+$('mirror-btn').onclick = () => { doc.mirror = !doc.mirror; $('mirror-btn').classList.toggle('on', doc.mirror); updateMirrorPlane(); save(); toast(doc.mirror ? 'Mirror on — the red plane copies every line to the other side' : 'Mirror off'); };
+$('circle-btn').onclick = () => { doc.circleMode = !doc.circleMode; $('circle-btn').classList.toggle('on', doc.circleMode); if (doc.circleMode) setTool('pen'); save(); toast(doc.circleMode ? 'Circle: drag from the centre outwards' : 'Circle off · tip: draw a loop and hold still to make it round'); };
+$('selbar').addEventListener('click', (e) => { const op = e.target.closest('[data-op]')?.dataset.op; if (!op) return; if (op === 'done') { clearSel(); setTool('pen'); } else selOp(op); });
+
 // ---------- reference photo ----------
 const REF_KEY = STORE + '-ref';
 let refTex = null, refData = null;
@@ -821,7 +1135,7 @@ $('ref-opacity').oninput = (e) => {
 // ---------- start ----------
 doc = load();
 resize(); addEventListener('resize', () => { resize(); });
-rebuildAll(); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', doc.grid !== false); markQuick(); drawGizmo();
+rebuildAll(); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', doc.grid !== false); markQuick(); drawGizmo(); applyLook(); $('mirror-btn').classList.toggle('on', !!doc.mirror); $('circle-btn').classList.toggle('on', !!doc.circleMode); drawVP();
 try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
 { // start looking straight at the active page, like a sheet of paper
   const pl = activePlane(); camera.aspect = innerWidth / innerHeight;
@@ -831,7 +1145,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   railShift(cam.target, cam.r, cam.theta);
   applyCamera(); $('face').classList.add('on');
 }
-function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); dirty = false; } requestAnimationFrame(frame); }
+function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
+window.__surface = { get doc() { return doc; }, cam, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };

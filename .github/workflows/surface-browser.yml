@@ -14,11 +14,12 @@ jobs:
         with:
           persist-credentials: false
       - run: python -m pip install playwright pillow
-      - name: Browser interaction checks (draw, fold, card, touch orbit, undo, reload)
+      - name: Browser interaction checks (draw, fold, card, touch orbit, undo, reload, mirror, shapes, select, exports, lesson)
         run: |
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/surface-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/play/surface/ >/dev/null && break; sleep 1; done
           python play/surface/surface-browser-test.py
+          python play/surface/surface-features-test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
