@@ -228,8 +228,9 @@ function rebuildAll() {
 function styleActive() {
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue; const on = pl.id === doc.active;
-    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on;
-    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = on || (doc.guides && !doc.render);
+    const sheet = gridOn();
+    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on && sheet;
+    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = sheet && (on || (doc.guides && !doc.render));
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
     if (o.hinge) o.hinge.visible = doc.guides && !doc.render;
   }
@@ -237,6 +238,8 @@ function styleActive() {
   dirty = true;
 }
 let gridObj = null;
+// Pro: the sheet and grid are a helper you switch on, not where drawing has to happen
+const gridOn = () => (doc.mode === 'pro' ? !!doc.proGrid : doc.grid !== false);
 // the grid runs past the sheet and fades out, so the page reads as endless
 const GRID_FADE = 6;
 function gridMat(op, ext) {
@@ -247,7 +250,7 @@ function gridMat(op, ext) {
 }
 function updateGrid() {
   if (gridObj) { gridObj.parent?.remove(gridObj); gridObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); gridObj = null; }
-  const pl = planeById(doc.active), o = pl && objs.get(pl.id); if (!o || doc.grid === false) return;
+  const pl = planeById(doc.active), o = pl && objs.get(pl.id); if (!o || !gridOn()) return;
   const ext = pl.ext, [u0, u1, v0, v1] = [ext[0] - GRID_FADE, ext[1] + GRID_FADE, ext[2] - GRID_FADE, ext[3] + GRID_FADE], step = 0.5, minor = [], major = [];
   for (let u = Math.ceil(u0 / step) * step; u <= u1; u += step) (Math.abs(u / 2 - Math.round(u / 2)) < 1e-6 ? major : minor).push(u, v0, 0.0008, u, v1, 0.0008);
   for (let v = Math.ceil(v0 / step) * step; v <= v1; v += step) (Math.abs(v / 2 - Math.round(v / 2)) < 1e-6 ? major : minor).push(u0, v, 0.0008, u1, v, 0.0008);
@@ -259,7 +262,7 @@ function updateGrid() {
   o.group.add(gridObj);
 }
 function rebuildStrokes(pl) {
-  const o = objs.get(pl.id); if (!o) return;
+  const o = objs.get(pl.id); if (!o) return; o.walls = null;
   for (const c of [...o.strokes.children]) disposeObj(c);
   pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) o.strokes.add(m); }); dirty = true;
 }
@@ -328,21 +331,99 @@ function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (e
 // page (a wall you already drew on) that page becomes the one you draw on; otherwise the
 // active page simply continues past its sheet.
 const DRAW_TOOLS = new Set(['pen', 'fill', 'stripes', 'erase', 'curve', 'text']);
-function onSheet(pl, h) { const e = pl.ext; return h && !h.grazing && h.u >= e[0] && h.u <= e[1] && h.v >= e[2] && h.v <= e[3]; }
-function pageUnder(cx, cy) {
-  const act = activePlane();
-  if (onSheet(act, hitPlane(act, cx, cy))) return act;
-  let best = null, bd = Infinity;
-  for (const pl of doc.planes) {
-    if (pl === act || !objs.get(pl.id)) continue; const h = hitPlane(pl, cx, cy); if (!onSheet(pl, h)) continue;
-    const d = h.P.distanceTo(camera.position); if (d < bd) { bd = d; best = pl; }
+// a closed shape the artist drew (a loop, a filled area, or straight lines that meet) is a wall:
+// touching inside it later draws on that wall's page
+const WALL_TOL = 0.15;
+function wallsOf(pl) {
+  const o = objs.get(pl.id); if (!o) return [];
+  if (o.walls && o.wallsN === pl.strokes.length && o.wallsV === pl.strokes) return o.walls;
+  const walls = [], segs = [], edges = [], nodes = [];
+  const node = (q) => { for (let i = 0; i < nodes.length; i++) if (Math.hypot(nodes[i][0] - q[0], nodes[i][1] - q[1]) < WALL_TOL) return i; nodes.push([q[0], q[1]]); return nodes.length - 1; };
+  for (const s of pl.strokes) {
+    const p = s.p; if (!p || p.length < 2) continue;
+    const a = p[0], b = p[p.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (s.t === 'fill' && p.length >= 3) { walls.push(p.map((q) => [q[0], q[1]])); continue; }
+    if (s.t !== 'line') continue;
+    let per = 0; for (let i = 1; i < p.length; i++) per += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (p.length >= 8 && per > 0.4 && len < Math.max(WALL_TOL, per * 0.08)) { walls.push(p.map((q) => [q[0], q[1]])); continue; }
+    let dev = 0; for (const q of p) dev = Math.max(dev, Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / (len || 1));
+    if (len > WALL_TOL && dev < len * 0.2) segs.push([a, b, len]);
   }
-  return best || act;
+  // straight lines meet where they cross (corners may overshoot or fall a little short)
+  const cuts = segs.map(() => []);
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const [a, b, la] = segs[i], [c, d, lc] = segs[j];
+    const r = [b[0] - a[0], b[1] - a[1]], q = [d[0] - c[0], d[1] - c[1]], den = r[0] * q[1] - r[1] * q[0];
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+    const ga = WALL_TOL / la, gc = WALL_TOL / lc;
+    if (t < -ga || t > 1 + ga || u < -gc || u > 1 + gc) continue;
+    const n = node([a[0] + r[0] * t, a[1] + r[1] * t]); cuts[i].push([t, n]); cuts[j].push([u, n]);
+  }
+  cuts.forEach((cs) => { cs.sort((x, y) => x[0] - y[0]); for (let k = 1; k < cs.length; k++) if (cs[k][1] !== cs[k - 1][1]) edges.push([cs[k - 1][1], cs[k][1]]); });
+  // smallest loop through each edge (up to 6 sides) = one wall
+  const adj = nodes.map(() => []); edges.forEach(([i, j], k) => { adj[i].push([j, k]); adj[j].push([i, k]); });
+  const seen = new Set();
+  edges.forEach(([s0, t0], k0) => {
+    const prev = new Map([[s0, -1]]), q = [[s0, 0]];
+    while (q.length) {
+      const [n, d] = q.shift(); if (n === t0 || d >= 5) continue;
+      for (const [m, k] of adj[n]) if (k !== k0 && !prev.has(m)) { prev.set(m, n); q.push([m, d + 1]); }
+    }
+    if (!prev.has(t0)) return;
+    const loop = []; for (let n = t0; n !== -1; n = prev.get(n)) loop.push(n);
+    if (loop.length < 3) return; const key = [...loop].sort((x, y) => x - y).join(',');
+    if (seen.has(key)) return; seen.add(key); walls.push(loop.map((n) => nodes[n]));
+  });
+  o.walls = walls; o.wallsN = pl.strokes.length; o.wallsV = pl.strokes; return walls;
 }
+function inPoly(poly, u, v) {
+  let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > v) !== (b[1] > v) && u < (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
+  return c;
+}
+function drawnBox(pl) {
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const s of pl.strokes) for (const q of s.p) { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
+  return u0 === Infinity ? null : [u0 - 0.3, u1 + 0.3, v0 - 0.3, v1 + 0.3];
+}
+function onSheet(pl, h) { const e = drawnBox(pl) || pl.ext; return h && !h.grazing && h.u >= e[0] && h.u <= e[1] && h.v >= e[2] && h.v <= e[3]; }
+function pageUnder(cx, cy) {
+  const act = activePlane(), hits = [];
+  for (const pl of doc.planes) { if (!objs.get(pl.id)) continue; const h = hitPlane(pl, cx, cy); if (h && !h.grazing) hits.push({ pl, h, d: h.P.distanceTo(camera.position) }); }
+  hits.sort((a, b) => a.d - b.d);
+  // the page you are on wins where it stands in front of a wall
+  const ah = hits.find((x) => x.pl === act), actOn = ah && onSheet(act, ah.h);
+  for (const x of hits) { if (actOn && x.d >= ah.d) break; for (const w of wallsOf(x.pl)) if (inPoly(w, x.h.u, x.h.v)) return { pl: x.pl, wall: w }; }
+  if (actOn) return { pl: act };
+  const other = hits.find((x) => x.pl !== act && onSheet(x.pl, x.h));
+  return { pl: other ? other.pl : act };
+}
+let flashObj = null;
+function flashWall(pl, w) {
+  const o = objs.get(pl.id); if (!o || !w) return; if (flashObj) disposeObj(flashObj);
+  const g = new THREE.BufferGeometry().setFromPoints(w.map((q) => new THREE.Vector3(q[0], q[1], 0.01)));
+  const m = new THREE.LineBasicMaterial({ color: 0xd9773f, transparent: true, opacity: 0.9, depthTest: false });
+  flashObj = new THREE.LineLoop(g, m); flashObj.renderOrder = 5; o.group.add(flashObj); dirty = true;
+  const t0 = performance.now(), me = flashObj;
+  (function fade() { if (flashObj !== me) return; const k = (performance.now() - t0) / 700; if (k >= 1) { disposeObj(me); flashObj = null; dirty = true; return; } m.opacity = 0.9 * (1 - k); dirty = true; requestAnimationFrame(fade); })();
+}
+// small cross at the pen tip: shows which way the page runs when the grid is hidden
+let tipObj = null;
+function showTip(pl, u, v) {
+  if (doc.mode !== 'pro' || gridOn()) return hideTip();
+  const o = objs.get(pl.id); if (!o) return;
+  if (!tipObj || tipObj.parent !== o.group) {
+    hideTip(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
+    tipObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xd9773f, transparent: true, opacity: 0.45, depthTest: false })); tipObj.renderOrder = 5; o.group.add(tipObj);
+  }
+  const k = unitPerPx() * 46, a = tipObj.geometry.attributes.position;
+  a.array.set([u - k, v, 0.01, u + k, v, 0.01, u, v - k, 0.01, u, v + k, 0.01]); a.needsUpdate = true; tipObj.geometry.computeBoundingSphere(); dirty = true;
+}
+function hideTip() { if (tipObj) { disposeObj(tipObj); tipObj = null; dirty = true; } }
 function startTool(ev) {
   if (doc.mode === 'pro' && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP)) {
-    const under = pageUnder(ev.clientX, ev.clientY);
-    if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); toast('Drawing on ' + planeLabel(under)); }
+    const { pl: under, wall } = pageUnder(ev.clientX, ev.clientY);
+    if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); toast('Drawing on ' + planeLabel(under)); flashWall(under, wall); }
   }
   const pl = activePlane(), h = hitPlane(pl, ev.clientX, ev.clientY);
   if (tool === 'anchor') { anchorAt(ev.clientX, ev.clientY); return; }
@@ -362,6 +443,7 @@ function startTool(ev) {
     const s = { t: isFill ? 'fill' : 'line', c: doc.color, o: isFill ? doc.opacity : brushO(), p: [[st[0], st[1], w]] };
     if (tool === 'stripes') s.pat = { c2: ['#e9d5b5', '#ffffff'].find((c) => c !== doc.color), k: Math.max(0.04, doc.size * 0.07) };
     if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
+    showTip(pl, st[0], st[1]);
     live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: tool === 'pen' && doc.ruler && !doc.circleMode, a: st, w, cur: st };
     if (tool === 'pen' && doc.circleMode) { live.circle = { cx: st[0], cy: st[1], rx: 0, ry: 0 }; live.straight = false; }
     redrawLive();
@@ -379,7 +461,7 @@ function moveTool(ev) {
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
   for (const e of (evs.length ? evs : [ev])) {
     const h = hitPlane(live.pl, e.clientX, e.clientY); if (!h || h.grazing) continue;
-    if (live.kind === 'draw') { live.cur = [h.u, h.v]; if (live.circle) live.circle.rx = live.circle.ry = Math.hypot(h.u - live.circle.cx, h.v - live.circle.cy); else if (!live.straight && !live.shape) { addPoint(h, e); live.raw = [h.u, h.v, e]; armHold(e); } }
+    if (live.kind === 'draw') { live.cur = [h.u, h.v]; showTip(live.pl, h.u, h.v); if (live.circle) live.circle.rx = live.circle.ry = Math.hypot(h.u - live.circle.cx, h.v - live.circle.cy); else if (!live.straight && !live.shape) { addPoint(h, e); live.raw = [h.u, h.v, e]; armHold(e); } }
     else if (live.kind === 'lasso') { const q = live.pts[live.pts.length - 1]; if (Math.hypot(h.u - q[0], h.v - q[1]) > unitPerPx() * 3) live.pts.push([h.u, h.v]); }
     else if (live.kind === 'move') moveSel(h);
     else if (live.kind === 'curveAB') { live.b = snapFold(live.pl, live.a, [h.u, h.v]); drawCurvePreview(live.a, live.b, null); }
@@ -441,7 +523,7 @@ function redrawLive() {
   L.mesh = strokeMesh(s, L.pl.strokes.length); if (L.mesh) o.strokes.add(L.mesh); dirty = true;
 }
 function endTool() {
-  const L = live; live = null; if (!L) return;
+  const L = live; live = null; hideTip(); if (!L) return;
   if (L.kind === 'draw') {
     clearTimeout(L.holdT);
     if (L.circle) { if (L.circle.rx < unitPerPx() * 4) { if (L.mesh) objs.get(L.pl.id).strokes.remove(L.mesh); dirty = true; return; } L.s.p = ellipsePts(L.circle, L.w); L.shape = true; }
@@ -475,7 +557,7 @@ function endTool() {
   }
 }
 function cancelTool() {
-  const L = live; live = null; if (!L) return;
+  const L = live; live = null; hideTip(); if (!L) return;
   if (L.kind === 'draw' && L.mesh) disposeObj(L.mesh);
   if (L.kind === 'curveAB' || L.kind === 'curveBend') { /* keep the pending curve */ }
   if (L.kind === 'fold' && L.line) L.line.parent.remove(L.line);
@@ -1056,7 +1138,7 @@ function updateStatus() {
 $('st-brush').onclick = () => { const order = ['pen', 'pencil', 'marker'], b = order[(order.indexOf(doc.brush || 'pen') + 1) % 3]; setTool('pen', b); save(); };
 $('st-orbit').onclick = () => { doc.orbit1F = !doc.orbit1F; updateStatus(); save(); toast(doc.orbit1F ? 'One finger turns the view · draw with a pen or the mouse' : 'One finger draws · two fingers turn the view'); };
 $('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); };
-$('grid-btn').onclick = () => { doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', doc.grid !== false); updateGrid(); dirty = true; save(); };
+$('grid-btn').onclick = () => { if (doc.mode === 'pro') doc.proGrid = !doc.proGrid; else doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', gridOn()); styleActive(); dirty = true; save(); };
 
 // ---------- look: render mode, dark mode, paper colour ----------
 const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
@@ -1260,7 +1342,8 @@ $('selbar').addEventListener('click', (e) => { const op = e.target.closest('[dat
 function setMode(m) {
   doc.mode = m; document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
   $('mode-learn').classList.toggle('on', m === 'learn'); $('mode-pro').classList.toggle('on', m === 'pro');
-  closePops(); if (m === 'learn' && !['pen', 'erase'].includes(tool)) setTool('pen'); save();
+  closePops(); if (m === 'learn' && !['pen', 'erase'].includes(tool)) setTool('pen');
+  $('grid-btn').classList.toggle('on', gridOn()); if (objs.size) styleActive(); save();
 }
 $('mode-learn').onclick = () => setMode('learn'); $('mode-pro').onclick = () => setMode('pro');
 $('menu-btn').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); };
@@ -1416,7 +1499,7 @@ $('ref-opacity').oninput = (e) => {
 doc = load();
 resize(); addEventListener('resize', () => { resize(); });
 doc.orbit1F = false;
-rebuildAll(); setMode(doc.mode || 'learn'); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', doc.grid !== false); markQuick(); drawGizmo(); applyLook(); $('mirror-btn').classList.toggle('on', !!doc.mirror); $('circle-btn').classList.toggle('on', !!doc.circleMode); drawVP();
+rebuildAll(); setMode(doc.mode || 'learn'); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', gridOn()); markQuick(); drawGizmo(); applyLook(); $('mirror-btn').classList.toggle('on', !!doc.mirror); $('circle-btn').classList.toggle('on', !!doc.circleMode); drawVP();
 try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
 { // start looking straight at the active page, like a sheet of paper
   const pl = activePlane(); camera.aspect = innerWidth / innerHeight;
