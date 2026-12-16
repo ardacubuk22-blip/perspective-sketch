@@ -6,7 +6,7 @@ body{background:#fcf9f1;max-width:1160px;color:#163f40}header{padding:13px 0}hea
 @media(max-width:600px){#cover{height:min(80vw,40svh)}h1{font-size:34px}p{margin:6px 0 12px}#status{min-width:60px;text-align:center}header b{font-size:16px}header{padding:7px 0}button,select,a{padding:9px}header b:before{display:none}footer a{flex:auto;text-align:center}#sound{min-width:58px}}
 @media(max-width:360px) and (max-height:640px){header{gap:3px}header b{font-size:14px}header button,select{padding:5px}#cover{height:33svh}h1{font-size:26px;margin:4px 0}p{font-size:13px;margin:4px 0 7px}small{margin-top:6px}nav{padding:4px 0}#track{margin-top:5px}input{width:73px}label{gap:3px;font-size:12px}#controls{gap:4px}}
 </style>
-<header><b>Perspective Sketch</b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><style>
+<style>.street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js"></script><header><b>Perspective Sketch</b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><style>
 #doors{display:grid;grid-template-columns:repeat(4,1fr);padding:0;border-bottom:1px solid #d8d6c8;gap:0}
 #doors button{border:0;border-radius:0;padding:11px 0;color:#4a5b56}
 #doors button:first-child{color:#11645c;box-shadow:inset 0 -3px #11645c}
@@ -36,7 +36,7 @@ dialog button.close{float:right}
 <dialog id="panel" aria-labelledby="sectionName"><button class="close" onclick="this.parentElement.close()">Close</button><h2 id="sectionName"></h2><section id="shelf"></section></dialog>
 
 <small id=tag></small><h1 id=title></h1><p id=copy></p><figure><img id=cover src="istanbul.jpg" alt="A watercolor study of a hillside street in Istanbul"><span id=caption>Istanbul · Field sketch</span><canvas id=c aria-label="Street study. Draw across the scene or use the controls below."></canvas></figure><div id=track></div><nav id=controls></nav><div id=hint role=status></div><div class=bar><button id=back>Back</button><span id=status></span><button id=go>Next →</button></div>
-<footer><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="Horizon-A4.pdf" download>Worksheet ↓</a><a href="Horizon-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
+<footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="Horizon-A4.pdf" download>Worksheet ↓</a><a href="Horizon-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
 <script>
 const $=s=>document.getElementById(s),c=$('c'),g=c.getContext('2d'),kids=()=>$('mode').selectedIndex===1;
 let phase=0,w,h,x,y,eye=1.6,tilt=0,seed,anim,ink=[],drag=false,ok=false,tries=0,mark=null;
@@ -122,7 +122,7 @@ function pass(){
 if(phase===5&&tries===2)study={line:ink.map(([a,b])=>[a/w,b/h]),vp:[mark[0]/w,mark[1]/h]};
 ok=true;$('go').disabled=false;$('hint').textContent=['','','That line is at eye level.','Both edges share this point.'][phase]||'Good work. Follow the guides to check your drawing.';scene()}
 function render(){
- $('roadLink').hidden=phase!==6;
+ $('streetButton').onclick=()=>openDoor('City');$('streetButton').hidden=$('roadLink').hidden=phase!==6;
 cancelAnimationFrame(anim);quiet();
 c.hidden=!phase;$('cover').hidden=$('caption').hidden=!!phase;
 $('city').hidden=$('sketch').hidden=phase!==6||kids()||!study;
@@ -139,7 +139,7 @@ let start=performance.now();function play(q){let t=Math.min(1,(q-start)/6000);ey
 if(phase==6)try{localStorage.setItem('ps.preview.'+(kids()?'kd':'op')+'.horizon',JSON.stringify({done:true,plot:1,study}));$('hint').textContent='Plot saved privately on this device.'}catch{$('hint').textContent='Storage unavailable. This plot is temporary.'}
 if(!phase)try{
 const prior=JSON.parse(localStorage.getItem('ps.preview.'+(kids()?'kd':'op')+'.horizon'));
-if(prior?.done){$('roadLink').hidden=false;
+if(prior?.done){$('streetButton').hidden=$('roadLink').hidden=false;
  $('hint').textContent='Completed · Your plot is saved.';
  if(!kids()){
  $('city').hidden=false;
@@ -269,13 +269,15 @@ function openDoor(name){
  $('erase').onclick=()=>ctx.clearRect(0,0,720,360)
  }
  }else{
- shelf.innerHTML='<small>MY STREET</small>'+rows.map(r=>'<div>'+(r.done?'✓ ':'○ ')+r.reward+'</div>').join('')+'<p>'+(earned?'Plot 1 · Your land is ready.':'Finish The Horizon to earn your first plot.')+'</p>'+(!kids()?'<a href="../../world/?view=city&lesson=op.horizon">Explore City →</a>':'')+resume
+ shelf.innerHTML='<small>MY STREET</small><section id="cityReport"></section>'+rows.map(r=>'<div>'+(r.done?'✓ ':'○ ')+r.reward+'</div>').join('')+'<p>'+(earned?'Plot 1 · Your land is ready.':'Finish The Horizon to earn your first plot.')+'</p>'+(!kids()?'<a href="../../world/?view=city&lesson=op.horizon">Explore City →</a>':'')+resume
  }
  $('resume').onclick=e=>{e.preventDefault();sectionPanel.close()};const restart=document.getElementById('restart');
  if(restart)restart.onclick=e=>{e.preventDefault();phase=tries=0;study=null;sectionPanel.close();render();checkpoint()};
+ if(name==='City')streetStudy.mount($('cityReport'),kids());
  sectionPanel.showModal()
 }
 for(const b of $('doors').children)b.onclick=()=>openDoor(b.textContent)
+if(location.hash==='#street'){openDoor('City');history.replaceState(null,'',location.pathname+location.search)}
 if(location.hash==='#learn'){openDoor('Learn');history.replaceState(null,'',location.pathname+location.search)}
 </script></html>
 
