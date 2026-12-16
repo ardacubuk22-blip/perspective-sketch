@@ -7,12 +7,15 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=13">
+<link rel="stylesheet" href="./surface.css?v=14">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
 
 <!-- ============ top bar ============ -->
+<div class="cafe-nav"><button id="cafe-home" aria-label="Reset café view"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button><button id="cafe-edit">Edit sketch</button></div>
+<div class="cafe-name"><small>ISTANBUL &nbsp; / &nbsp; 01</small><strong>Café Moda</strong></div>
+<div class="cafe-help">Drag to orbit &nbsp; · &nbsp; Pinch to zoom</div>
 <header class="top">
   <a class="round" href="../level-2/" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
   <div class="seg" role="group" aria-label="Mode">
@@ -147,6 +150,7 @@
   <div id="layer-list"></div>
   <h3>More</h3>
   <div class="list">
+    <button data-act="cafe">Explore Café Moda</button>
     <button data-act="lesson">Lesson: a house in 3D</button>
     <button data-act="guides">Hide fold lines</button>
     <button data-act="savefile">Save project file</button>
@@ -195,6 +199,6 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=13"></script>
+<script type="module" src="./surface.js?v=14"></script>
 </body>
 </html>
