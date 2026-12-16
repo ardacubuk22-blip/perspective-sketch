@@ -10,11 +10,11 @@ runLesson({
  lead:'When you look toward the sun, shadows come toward you. They all start from one point on the horizon, straight below the sun.',
  learn:['The shadow VP','Rays from the sun','Shadows toward you'],
  resultTitle:'Shadows that come toward you.',resultText:'Shadow lines start at the shadow vanishing point below the sun. Sun rays start at the sun. Where they meet is the tip of the shadow.',
- prev:{href:'../level-9/',label:'Level 9'},
+ prev:{href:'../level-9/',label:'Level 9'},next:{href:'../level-11/',label:'Level 11'},
  cam:{pos:[0,1.6,0],look:[0,1.6,-100]},horizon:true,horizonY:.46,seed:151,exposure:1.05,
  fit:[[PX,PH,PZ],tipP,tipL,tipR,[WX1,WH,WZ],past(PX,PZ,PH),past(WX1,WZ,WH)],
  steps:[
-  {type:'vp',dir:[0,0,-1],title:'Find the vanishing point',text:'The road edges meet at one point on the horizon. Tap it.',hintSegs:[[[-1.4,0,-6],[-1.4,0,-30]],[[1.4,0,-6],[1.4,0,-30]]]},
+  {type:'vp',dir:[0,0,-1],title:'Find the vanishing point',text:'The road edges meet at one point on the horizon. Tap it.',hintSegs:[[[-.65,0,-6],[-.65,0,-30]],[[.65,0,-6],[.65,0,-30]]]},
   {type:'vp',dir:U,label:'Sun',title:'Find the sun',text:'We are looking toward the sun. Tap the sun.',missText:'The bright sun, above the horizon.'},
   {type:'vp',dir:SD,label:'Shadow VP',title:'The shadow point',text:'Go straight down from the sun to the horizon. Tap there. Every shadow on the ground starts at this point.',hintSegs:[[[SX*60,1.6+SY*60,-60],[SX*60,1.6+SY*20,-60]]],missText:'Straight below the sun, on the horizon line.'},
   {type:'given',paper:true,title:'A lamp post',text:'The lamp post is drawn for you. Now find its shadow.',lines:[{a:[PX,0,PZ],b:[PX,PH,PZ],kind:'vertical'}]},
@@ -36,7 +36,7 @@ runLesson({
   const halo=new THREE.Mesh(new THREE.CircleGeometry(11,40),new THREE.MeshBasicMaterial({color:'#ffdca0',transparent:true,opacity:.35,fog:false}));halo.position.copy(disk.position).multiplyScalar(1.01);halo.lookAt(0,1.6,0);scene.add(halo);
   const sand=tex(256,256,(g)=>{g.fillStyle='#d9c3a0';g.fillRect(0,0,256,256);for(let i=0;i<2500;i++){const v=rand();g.fillStyle=`rgba(${170+v*60|0},${150+v*50|0},${110+v*40|0},.3)`;g.fillRect(rand()*256,rand()*256,2,2)}});sand.repeat.set(40,40);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({map:sand,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.z=-60;ground.receiveShadow=true;scene.add(ground);
-  const road=new THREE.Mesh(new THREE.PlaneGeometry(2.8,200),mat('#bba582'));road.rotation.x=-Math.PI/2;road.position.set(0,.01,-100);road.receiveShadow=true;scene.add(road);
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(1.3,200),mat('#a8916c'));road.rotation.x=-Math.PI/2;road.position.set(0,.01,-100);road.receiveShadow=true;scene.add(road);
   const post=new THREE.Group();const pc=new THREE.Mesh(new THREE.CylinderGeometry(.08,.11,PH,12),mat('#2f2b2a'));pc.position.y=PH/2;pc.castShadow=true;const head=new THREE.Mesh(new THREE.BoxGeometry(.35,.3,.35),mat('#2f2b2a'));head.position.y=PH;head.castShadow=true;post.add(pc,head);post.position.set(PX,0,PZ);scene.add(post);
   const wall=new THREE.Mesh(new THREE.BoxGeometry(WX1-WX0,WH,.3),mat('#e9d2b0'));wall.position.set((WX0+WX1)/2,WH/2,WZ-.15);wall.castShadow=wall.receiveShadow=true;scene.add(wall);
   const cap=new THREE.Mesh(new THREE.BoxGeometry(WX1-WX0+.2,.15,.45),mat('#b98f68'));cap.position.set((WX0+WX1)/2,WH+.07,WZ-.15);cap.castShadow=true;scene.add(cap);

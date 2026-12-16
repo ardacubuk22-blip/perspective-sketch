@@ -10,6 +10,8 @@ const C={
  l8:{m:1,lvl:'Level 8 · Gable Lane',task:'Draw a row of 3 houses along a street with gable roofs. Each roof slope runs to a point straight above (or below) the VP.'},
  l9:{m:1,lvl:'Level 9 · Sun Court',task:'Draw a box and a lamp post with the sun from the left: flat shadow lines, sun rays all at the same slant.'},
  l10:{m:1,lvl:'Level 10 · Into the Sun',task:'Draw two lamp posts and a fence with the sun in front of you: shadow lines from the point below the sun, sun rays from the sun.'},
+ l11:{m:1,lvl:'Level 11 · Garden Stairs',task:'Draw a staircase of 5 steps going up beside a wall: mark equal heights on the front edge, carry them to the VP, then one slope line.'},
+ l12:{m:1,lvl:'Level 12 · Still Lake',task:'Draw a lake with a jetty, two posts and a little house, then their reflections, measured from the water line.'},
  l7:{m:2,lvl:'Level 7 · The Fountain',task:'Draw a round table in two-point: a square on the floor, its X, then the circle through the four middle points.'}
 };
 const key=new URLSearchParams(location.search).get('practice'),c=C[key];
