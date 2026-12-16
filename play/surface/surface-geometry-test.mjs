@@ -13,17 +13,26 @@ const model = Function('THREE',[
   `let doc, sel=null, tool='pen', curveP=null, live=null;
    const objs=new Map(), innerWidth=393, innerHeight=851;
    const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.05,500);
-   const noop=()=>{}, buildPlane=p=>objs.set(p.id,{}), buildHinge=noop, placeAll=noop,
+   const noop=()=>{},stopAnim=noop, buildPlane=p=>objs.set(p.id,{}), buildHinge=noop, placeAll=noop,
      updateUI=noop,updateUndo=noop,showBoth=noop,showFoldbar=noop,styleActive=noop,
      setTool=t=>tool=t, save=noop, rebuildAll=()=>doc.planes.forEach(buildPlane);`,
   part('const planeById','function updateUndo'),
   part('const v3 =','function planeLabel'),
   part('const ray =','function toClient'),
   part('const DRAW_TOOLS','let flashObj'),
+  part('function strokeNear','function eraseAt'),
+  part('function zoom(f','// animated camera moves'),
   part('function autoPickEnabled','function startTool'),
-  part('function hingeFromLine',"$('from-line').onclick"),
+  part('function hingeFromLine',"$('guide-quick').onclick"),
   part('function makeFold','function showBoth'),
-  `return {wallsOf,hingeFromLine,makeFold,fullBasis,toWorld,undo,redo,autoPickEnabled,
+  `const cam={target:new THREE.Vector3(),r:10};
+   function applyCamera(){camera.position.copy(cam.target);camera.position.z+=cam.r;camera.lookAt(cam.target);camera.updateMatrixWorld();}
+   return {strokeNear, zoomTest(){
+     applyCamera();
+     const before=hitPlane(activePlane(),240,345).P;
+     zoom(.15,240,345);
+     return before.distanceTo(hitPlane(activePlane(),240,345).P);
+   },wallsOf,hingeFromLine,makeFold,fullBasis,toWorld,undo,redo,autoPickEnabled,
     reset(d){doc=d;objs.clear();rebuildAll();undoStack.length=redoStack.length=0;},
     get d(){return doc;}, pick(z){camera.position.set(2,2,z);camera.lookAt(2,2,0);
        camera.updateMatrixWorld();return pageUnder(innerWidth/2,innerHeight/2).pl.id;}}`
@@ -54,6 +63,9 @@ model.d.mode='learn';assert.equal(model.autoPickEnabled(),false);
 const parent=root(), ink=line([[0,0,.2],[.02,1,.3],[0,4,.4]]);
 parent.strokes=[ink];
 model.reset({planes:[parent],next:2,active:1,mode:'pro'});
+assert.ok(model.zoomTest()<1e-8);
+assert.ok(model.strokeNear([[0,0,.02],[4,0,.02]],2,0,.05));
+assert.ok(!model.strokeNear([[0,0,.02],[4,0,.02]],2,.2,.05));
 const before=JSON.stringify(model.d);
 assert.equal(model.hingeFromLine(line([[0,0],[2,2],[4,0]]),.3),null);
 assert.equal(model.hingeFromLine(line([[0,0],[.01,0]]),.3),null);
