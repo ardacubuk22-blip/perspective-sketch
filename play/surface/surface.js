@@ -321,7 +321,7 @@ function brushW(ev) {
   if (b === 'marker') return doc.size * 0.045;
   if (b === 'leaves') return doc.size * 0.032;
   if (b === 'bulbs') return doc.size * 0.014;
-  if (b === 'glow') return doc.size * 0.012 * pressureFactor(ev);
+  if (b === 'glow') return doc.size * 0.026 * pressureFactor(ev);
   return doc.size * 0.011 * pressureFactor(ev);
 }
 function brushO() { const b = doc.brush || 'pen'; return b === 'pencil' ? Math.min(doc.opacity, 50) : b === 'marker' ? Math.min(doc.opacity, 55) : doc.opacity; }
@@ -386,7 +386,11 @@ function drawnBox(pl) {
   for (const s of pl.strokes) for (const q of s.p) { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
   return u0 === Infinity ? null : [u0 - 0.3, u1 + 0.3, v0 - 0.3, v1 + 0.3];
 }
-function onSheet(pl, h) { const e = drawnBox(pl) || pl.ext; return h && !h.grazing && h.u >= e[0] && h.u <= e[1] && h.v >= e[2] && h.v <= e[3]; }
+function onSheet(pl, h) {
+  // the whole sheet counts, plus anything drawn past its edge — not only the box around the drawing,
+  // or a stroke started beside the first drawing on a card jumps to the wall behind it
+  const d = drawnBox(pl), x = pl.ext, e = d ? [Math.min(d[0], x[0]), Math.max(d[1], x[1]), Math.min(d[2], x[2]), Math.max(d[3], x[3])] : x;
+  return h && !h.grazing && h.u >= e[0] && h.u <= e[1] && h.v >= e[2] && h.v <= e[3]; }
 function pageUnder(cx, cy) {
   const act = activePlane(), hits = [];
   for (const pl of doc.planes) { if (!objs.get(pl.id)) continue; const h = hitPlane(pl, cx, cy); if (h && !h.grazing) hits.push({ pl, h, d: h.P.distanceTo(camera.position) }); }
@@ -862,6 +866,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sheet,
 let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2200); }
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closePops(); if (curveP) clearCurve(); return; }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   const k = { p: 'pen', b: 'pen', f: 'fill', e: 'erase', l: 'fold', c: 'card' }[e.key]; if (k && !e.metaKey && !e.ctrlKey) setTool(k);
 });
@@ -914,12 +919,18 @@ const ACCENT = { 'É': ['E', '1.6,6.8 2.6,7.8'], 'È': ['E', '1.4,7.8 2.4,6.8'],
 function placeText(pl, ev) {
   const h = hitPlane(pl, ev.clientX, ev.clientY); if (!h || h.grazing) return;
   const txt = (window.__textAnswer ?? prompt('Text to write on the page')) || ''; window.__textAnswer = undefined; if (!txt.trim()) return;
-  const up = txt.toUpperCase(), H = Math.max(unitPerPx() * 44, doc.size * 0.1), k = H / 6, w = brushW(ev), strokes = []; let x = h.u, skipped = false;
+  const up = txt.toUpperCase(), H = Math.max(unitPerPx() * 44, doc.size * 0.1), k = H / 6, w = brushW(ev), strokes = []; let x = 0, skipped = false;
+  // the page's own u axis can point left on screen (page seen from its back, or turned): lay the letters
+  // along the screen's right and up directions as they fall on the page, so text always reads normally
+  const B = fullBasis(pl), cr = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), cu = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  let R = [cr.dot(B.U), cr.dot(B.V)], rl = Math.hypot(R[0], R[1]); if (rl < 1e-3) { R = [1, 0]; rl = 1; } R = [R[0] / rl, R[1] / rl];
+  let Up = [-R[1], R[0]]; if (Up[0] * cu.dot(B.U) + Up[1] * cu.dot(B.V) < 0) Up = [R[1], -R[0]];
+  const at = (a, b) => [h.u + a * R[0] + b * Up[0], h.v + a * R[1] + b * Up[1]];
   for (const ch of up) {
     if (ch === ' ') { x += 3.2 * k; continue; }
     const acc = ACCENT[ch], g = acc ? FONT[acc[0]] + '|' + acc[1] : FONT[ch];
     if (!g) { skipped = true; x += 3.2 * k; continue; }
-    for (const part of g.split('|')) strokes.push({ t: 'line', c: doc.color, o: brushO(), ...(doc.brush && doc.brush !== 'pen' ? { b: doc.brush } : {}), p: part.trim().split(' ').map((q) => { const [a, b] = q.split(',').map(Number); return [Math.round((x + a * k) * 1e4) / 1e4, Math.round((h.v + b * k) * 1e4) / 1e4, w]; }) });
+    for (const part of g.split('|')) strokes.push({ t: 'line', c: doc.color, o: brushO(), ...(doc.brush && doc.brush !== 'pen' ? { b: doc.brush } : {}), p: part.trim().split(' ').map((q) => { const [a, b] = q.split(',').map(Number), [u, v] = at(x + a * k, b * k); return [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4, w]; }) });
     x += 5.2 * k;
   }
   snapshot(); for (const s of strokes) { pl.strokes.push(s); for (const q of s.p) extend(pl, q[0], q[1]); }
@@ -1509,7 +1520,14 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   railShift(cam.target, cam.r, cam.theta);
   applyCamera(); $('face').classList.add('on');
 }
-function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
+function strokesFaceViewer() {
+  for (const pl of doc.planes) {
+    const o = objs.get(pl.id); if (!o) continue;
+    const m = o.group.matrix.elements, s = (camera.position.x - m[12]) * m[8] + (camera.position.y - m[13]) * m[9] + (camera.position.z - m[14]) * m[10] >= 0 ? 1 : -1;
+    if (o.strokes.scale.z !== s) o.strokes.scale.z = s;
+  }
+}
+function frame(now) { stepAnim(now); if (dirty) { strokesFaceViewer(); renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
