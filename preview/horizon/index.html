@@ -6,7 +6,26 @@ body{background:#fcf9f1;max-width:1160px;color:#163f40}header{padding:13px 0}hea
 @media(max-width:600px){#cover{height:min(80vw,40svh)}h1{font-size:34px}p{margin:6px 0 12px}#status{min-width:60px;text-align:center}header b{font-size:16px}header{padding:7px 0}button,select,a{padding:9px}header b:before{display:none}footer a{flex:auto;text-align:center}#sound{min-width:58px}}
 @media(max-width:360px) and (max-height:640px){header{gap:3px}header b{font-size:14px}header button,select{padding:5px}#cover{height:33svh}h1{font-size:26px;margin:4px 0}p{font-size:13px;margin:4px 0 7px}small{margin-top:6px}nav{padding:4px 0}#track{margin-top:5px}input{width:73px}label{gap:3px;font-size:12px}#controls{gap:4px}}
 </style>
-<header><b>Perspective Sketch</b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header>
+<header><b>Perspective Sketch</b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><style>
+#doors{display:grid;grid-template-columns:repeat(4,1fr);padding:0;border-bottom:1px solid #d8d6c8;gap:0}
+#doors button{border:0;border-radius:0;padding:11px 0;color:#4a5b56}
+#doors button:first-child{color:#11645c;box-shadow:inset 0 -3px #11645c}
+#doors button:hover{background:#e6eadd}
+dialog{width:min(430px,94vw);border:none;border-radius:20px;padding:24px;color:#203e3b;background:#faf7ee;max-height:85dvh}
+dialog::backdrop{background:#102e2ca8}
+dialog h2{font:32px Georgia;margin:0 0 16px}
+dialog button.close{float:right}
+#shelf>*{display:block;margin:10px 0}
+#shelf a,#shelf button{width:100%;text-align:left;box-sizing:border-box;padding:14px 18px}
+#shelf button{background:#164d45;color:white}
+#shelf div{padding:8px;border-bottom:1px solid #ddd9cf;font-size:14px}
+#shelf em{float:right;color:#6a6258;font:12px system-ui}
+#shelf canvas{aspect-ratio:2/1;cursor:auto}
+@media(max-height:700px){#doors button{padding:7px 0}#cover{height:32vh;min-height:160px}}
+</style>
+<nav id="doors" aria-label="Explore Perspective Sketch"><button>Learn</button><button>Studio</button><button>Library</button><button>City</button></nav>
+<dialog id="panel" aria-labelledby="sectionName"><button class="close" onclick="this.parentElement.close()">Close</button><h2 id="sectionName"></h2><section id="shelf"></section></dialog>
+
 <small id=tag></small><h1 id=title></h1><p id=copy></p><figure><img id=cover src="istanbul.jpg" alt="A watercolor study of a hillside street in Istanbul"><span id=caption>Istanbul · Field sketch</span><canvas id=c aria-label="Street study. Draw across the scene or use the controls below."></canvas></figure><div id=track></div><nav id=controls></nav><div id=hint role=status></div><div class=bar><button id=back>Back</button><span id=status></span><button id=go>Next →</button></div>
 <footer><a href="Horizon-A4.pdf" download>Worksheet ↓</a><a href="Horizon-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
 <script>
@@ -166,4 +185,31 @@ else if(Math.abs(A-a)<w*.5||ink.some(p=>Math.abs(p[1]-y)>h*.065))$('hint').textC
 else if(phase==5){mark=[-20,-20];$('hint').textContent='Now tap the vanishing point.'}else pass();scene()};
 window.onpageshow=()=>{$('sketch').disabled=false};
 window.onresize=()=>{let W=w,H=h;drag=false;scene();if(W&&H&&!c.hidden){ink=ink.map(([a,b])=>[a*w/W,b*h/H]);if(mark)mark=[mark[0]*w/W,mark[1]*h/H];scene()}};render()
+const sectionPanel=$('panel'),shelf=$('shelf');
+function openDoor(name){
+ quiet();$('sectionName').textContent=name;
+ let earned=phase===6;
+ try{earned ||= JSON.parse(localStorage.getItem('ps.preview.'+(kids()?'kd':'op')+'.horizon'))?.done===true}catch{}
+ const resume='<button id="resume">Continue The Horizon →</button>';
+ if(name==='Learn'){
+ shelf.innerHTML='<small>ONE-POINT PERSPECTIVE</small><p>'+(earned?'1 of 5 completed':'Build your first house in five lessons.')+'</p>'+resume+
+ ['The Road','The First Volume','Windows & Doors','My First House'].map((s,i)=>'<div><em>Planned</em>1.'+(i+2)+' · '+s+'</div>').join('')
+ }else if(name==='Library'){
+ shelf.innerHTML='<small>1.1 · THE HORIZON</small><p>Practice on paper or read the illustrated lesson.</p><a href="Horizon-A4.pdf" download>Download practice sheets · A4 ↓</a><a href="Horizon-Book.pdf" download>Download book pages · PDF ↓</a>'+resume
+ }else if(name==='Studio'){
+ shelf.innerHTML=kids()?'<p>Draw a street on your own. Your sketch stays here until you clear or close it.</p><canvas width="720" height="360" aria-label="Free drawing pad"></canvas><button id="erase">Clear sketch</button>'+resume:
+ '<p>Draw freely in Sketch or continue the guided lesson.</p><a href="../../studio/" target="_blank" rel="noopener">Open Sketch ↗</a>'+(earned&&study?'<button id="take">Edit my horizon in Sketch →</button>':'')+resume;
+ if($('take'))$('take').onclick=()=>{sectionPanel.close();$('sketch').click()};
+ if(kids()){
+ const pad=shelf.querySelector('canvas'),ctx=pad.getContext('2d');let point=e=>[e.offsetX*720/pad.clientWidth,e.offsetY*360/pad.clientHeight];
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle='#145651';ctx.moveTo(...point(e))};
+ pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId)){ctx.lineTo(...point(e));ctx.stroke()}};
+ $('erase').onclick=()=>ctx.clearRect(0,0,720,360)
+ }
+ }else{
+ shelf.innerHTML='<small>MY STREET</small><p>'+(earned?'Plot 1 · Your land is ready.':'Finish The Horizon to earn your first plot.')+'</p>'+(!kids()?'<a target="_blank" rel="noopener" href="../../world/?view=city&lesson=op.horizon">Explore City ↗</a>':'')+resume
+ }
+ $('resume').onclick=()=>sectionPanel.close();sectionPanel.showModal()
+}
+for(const b of $('doors').children)b.onclick=()=>openDoor(b.textContent)
 </script></html>
