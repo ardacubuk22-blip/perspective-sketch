@@ -143,3 +143,17 @@ body.dark #ruler.on,body.dark #circle-btn.on{background:#4a2c1a;color:#ffc9a3}
 .mode-pro .flyout{top:calc(var(--st) + 70px)}
 .mode-pro #foldbar{bottom:calc(var(--sb) + 12px);width:min(400px,calc(100vw - 260px))}
 }
+
+.cafe-nav,.cafe-name,.cafe-help{display:none}
+body.cafe{background-image:none}
+.cafe .cafe-nav{position:fixed;display:flex;right:12px;bottom:calc(var(--sb) + 174px);gap:8px;z-index:5}
+.cafe-nav button{display:grid;place-items:center;background:var(--ui);height:42px;min-width:42px;border-radius:24px;box-shadow:var(--shadow);border:1px solid var(--line)}
+#cafe-edit{background:#184f47;color:#fff;padding:0 19px;font-size:14px;font-weight:600}
+body.showcase>:not(#stage,.cafe-nav,.cafe-name,.cafe-help,script){display:none!important}
+.showcase .cafe-nav{top:calc(var(--st) + 24px);right:5%;bottom:auto}
+.showcase .cafe-name,.showcase .cafe-help{display:block;position:fixed;pointer-events:none;color:#204c45}
+.cafe-name{top:calc(var(--st) + 22px);left:5%}
+.cafe-name small{display:block;font-size:10px;font-weight:650;letter-spacing:.19em}
+.cafe-name strong{display:block;font:italic 32px Georgia,serif}
+.cafe-help{bottom:calc(var(--sb) + 22px);width:100%;text-align:center;font-size:13px}
+@media(max-height:470px){.cafe-help{display:none!important}.cafe-name strong{font-size:23px}.cafe-name small{font-size:8px}}
