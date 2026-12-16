@@ -321,7 +321,9 @@ if (document.documentElement.dataset.gate) {
 <script>
 if(new URLSearchParams(location.search).get('from')==='horizon'){
  const a=document.querySelector('a.home');
- if(a){a.href="../preview/horizon/";a.title='Resume The Horizon';a.setAttribute('aria-label',a.title)}
+ const k=new URLSearchParams(location.search).get('lessonKey');
+ const lesson=['road','volume','windows-doors','first-house'].includes(k);
+ if(a){a.href='../preview/horizon/'+(lesson?'chapter.html#'+k:'');a.title='Resume lesson';a.setAttribute('aria-label',a.title)}
 }
 </script></body>
 </html>
