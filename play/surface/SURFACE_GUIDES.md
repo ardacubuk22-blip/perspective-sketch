@@ -1,0 +1,28 @@
+# Surface Studio Pro · Guide decisions and acceptance tests
+
+## Reference behavior
+
+| Product | Documented interaction | Decision for Perspective Sketch |
+|---|---|---|
+| Feather | [Draw a guide](https://support.feather.art/docs/3dguide/draw) uses a dedicated tool and the current view. [Drawing with a brush](https://support.feather.art/docs/brushes/drawanderase) adds curves to that guide. | Preserve free ink. Use From line to explicitly turn the last straight stroke into a hinge. Fold draws a new hinge directly. |
+| Feather | [Loft](https://support.feather.art/docs/3dguide/loft) previews a surface through two or more selected curves and allows tension edits. | Treat curved surfaces as future geometry work. A planar hinge only follows its endpoint chord. |
+| Procreate | [Drawing Assist](https://help.procreate.com/procreate/handbook/5.4/guides/guides-drawing-assist) constrains strokes to a guide. | Keep brush constraints separate from the selection of the target surface. |
+| Infinite Painter | [Perspective grids](https://docs.infinitestudio.art/painter/perspective/?lang=en) guide strokes along their geometry. | Preserve a clean canvas. Grid visibility and target locking are independent. |
+
+## v12 behavior
+
+In Pro, draw an edge, open Plane tools, then choose From line. The edge stays on its parent. A new blank plane shares the edge and starts at 90°. Flip changes the opening side. Adjust the angle, then tap Done. Repeat on the child for another plane. The plane stays locked while the camera turns. Choose Unlock for automatic wall picking. A closed region identifies the plane to draw on. It does not create a solid mesh or clip paint.
+
+From line checks the most recent stroke on the current surface. Use a line at least 30 nominal screen pixels long at the current camera scale. Turn off Mirror first. Strong bends, loops and long backtracking are rejected. Grid and lock are separate. A missing surfaceLock flag in an old project defaults to automatic picking.
+
+## Verification
+
+Run `node play/surface/surface-geometry-test.mjs` with Node 22.18+ from the repository root. The suite uses Three.js with a perspective camera. Rendering, DOM controls and persistence are stubbed. Timings measure CPU geometry only.
+
+Before release, test these steps in a real browser on Android and iPad.
+
+1. Start from a copy of an existing Learn drawing. Switch to Pro and verify all marks remain. Draw a nearly straight line and choose From line.
+2. Adjust to 45°, flip, return to 90° and finish. Orbit with two fingers. Draw across the projected parent and check only the child receives ink.
+3. Create another surface on the child. Undo and redo. Reload and check both hinges, lock state and stroke locations.
+4. Unlock. Test overlapping walls from both sides. Retrace four edges, then add three short ticks to the top edge. Check the enclosed area still selects the correct plane.
+5. Check the plane menu in landscape, test finger and pen input, then return to Learn. Verify grid settings, project export, reference photos and saved gallery entries.
