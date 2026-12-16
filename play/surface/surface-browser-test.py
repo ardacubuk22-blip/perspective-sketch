@@ -144,13 +144,18 @@ def run(width, height, tag):
         st = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return p.strokes.at(-1)})()')
         assert st['b'] == 'marker' and st['o'] <= 55 and st['p'][1][2] > 0.08, st
         # 11. a single finger always draws on a phone with no pen (two fingers turn the view)
-        th = pg.evaluate('__surface.cam.theta'); before = len(pg.evaluate('__surface.doc.planes.find(p=>p.id===__surface.doc.active).strokes'))
+        th = pg.evaluate('__surface.cam.theta'); before = pg.evaluate('__surface.doc.planes.reduce((n,p)=>n+p.strokes.length,0)')  # Pro may draw on the wall under the finger
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx, 'y': cy, 'id': 5}]})
         for i in range(1, 10): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx - i * 10, 'y': cy, 'id': 5}]})
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
-        assert pg.evaluate('__surface.cam.theta') == th and len(pg.evaluate('__surface.doc.planes.find(p=>p.id===__surface.doc.active).strokes')) == before + 1, 'one finger draws'
+        assert pg.evaluate('__surface.cam.theta') == th and pg.evaluate('__surface.doc.planes.reduce((n,p)=>n+p.strokes.length,0)') == before + 1, 'one finger draws'
         # 12. grid toggle
-        pg.click('#grid-btn'); assert pg.evaluate('__surface.doc.grid') is False
+        # Pro keeps its own grid switch (off by default); Learn uses doc.grid
+        key = 'proGrid' if pg.evaluate('__surface.doc.mode') == 'pro' else 'grid'
+        on0 = pg.evaluate(f"(()=>{{const d=__surface.doc;return '{key}'==='proGrid'?!!d.proGrid:d.grid!==false}})()")
+        pg.click('#grid-btn')
+        on1 = pg.evaluate(f"(()=>{{const d=__surface.doc;return '{key}'==='proGrid'?!!d.proGrid:d.grid!==false}})()")
+        assert on1 != on0, (key, on0, on1)
         shot('6-tools')
         b.close()
         assert not errors, errors
