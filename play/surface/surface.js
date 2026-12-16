@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
+import { openSketch } from './storage.mjs';
 const STORE = 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
 const UP = new THREE.Vector3(0, 1, 0);
@@ -16,12 +17,40 @@ function newDoc() {
   return { next: 2, active: 1, guides: true, color: PALETTE[0], size: 3, opacity: 100,
     planes: [{ id: 1, kind: 'root', name: 'Layer 1', O: [0, 0, 0], U: [1, 0, 0], V: [0, 1, 0], ext: [-hw, hw, -hh, hh], strokes: [] }] };
 }
-function load() {
-  try { const s = localStorage.getItem(STORE); if (s) { const d = JSON.parse(s); if (d && d.planes && d.planes.length) return d; } } catch (e) {}
-  return newDoc();
+const warning = document.createElement('div');
+warning.id = 'save-warning';
+warning.setAttribute('role', 'alert');
+warning.hidden = true;
+document.body.append(warning);
+function warn(message) { warning.textContent = message; warning.hidden = false; }
+let storage;
+try {
+  const loaded = await openSketch(STORE);
+  if (loaded.drawing != null && !loaded.drawing.planes?.length) throw Error('Invalid sketch');
+  storage = loaded;
+} catch {
+  warn('Could not open your sketch. Autosave is off. Export a PNG before leaving.');
 }
-let saveT = 0;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch (e) {} }, 300); }
+let saveT = 0, revision = 0, photoDirty = false;
+async function flush() {
+  if (!saveT || !storage) return;
+  clearTimeout(saveT); saveT = 0;
+  const current = revision;
+  try {
+    await storage.write(doc, photoDirty ? refData : undefined);
+    if (revision === current) { warning.hidden = true; photoDirty = false; }
+  } catch {
+    warn('Sketch not saved. Free up storage or export a PNG before leaving.');
+  }
+}
+function save() {
+  if (!storage) return;
+  revision++;
+  clearTimeout(saveT);
+  saveT = setTimeout(flush, 250);
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 const planeById = (id) => doc.planes.find((p) => p.id === id);
 const activePlane = () => planeById(doc.active) || doc.planes[0];
 
@@ -61,7 +90,19 @@ function descendants(id) { const out = []; for (const p of doc.planes) if (p.kin
 
 // ---------- three.js scene ----------
 const canvas = $('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+} catch {
+  const message = document.createElement('p');
+  message.textContent = '3D Sketch Studio needs WebGL. ';
+  const link = document.createElement('a');
+  link.href = '../../studio/';
+  link.textContent = 'Open the drawing studio';
+  message.append(link);
+  document.body.replaceChildren(message);
+  throw Error('WebGL unavailable');
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.setClearColor(0xefe9df, 1);
 const scene = new THREE.Scene();
@@ -155,8 +196,8 @@ function rebuildAll() {
 function styleActive() {
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue; const on = pl.id === doc.active;
-    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on;
-    o.border.material.opacity = on ? 0.55 : (doc.guides ? 0.16 : 0); o.border.visible = on || doc.guides;
+    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on && doc.guides;
+    o.border.material.opacity = on ? 0.55 : (doc.guides ? 0.16 : 0); o.border.visible = doc.guides;
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
     if (o.hinge) o.hinge.visible = doc.guides;
   }
@@ -434,8 +475,22 @@ function mid(t) {
 function touchGesture() {
   const t = touchPts(), m = mid(t); if (!m || !pinch || m.n !== pinch.n) { pinch = m; return; }
   const dx = m.x - pinch.x, dy = m.y - pinch.y;
-  if (m.n >= 3) pan(dx, dy); else orbit(dx, dy);
-  if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d);
+  if (m.n >= 3) pan(dx, dy);
+  else if (m.n === 2) {
+    // Pointer events arrive one finger at a time. Wait for a clear intent.
+    const travel = Math.hypot(dx, dy), spread = Math.abs(m.d - pinch.d);
+    if (!pinch.intent) {
+      if (Math.max(travel, spread / 2) < 8) return;
+      pinch.intent = spread > travel * 2.5 ? 'zoom' : 'orbit';
+      if (spread > travel * 1.5 && spread <= travel * 2.5 && travel < 18) {
+        pinch.intent = null;
+        return;
+      }
+    }
+    m.intent = pinch.intent;
+    if (m.intent === 'orbit') orbit(dx, dy);
+    else if (pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d);
+  } else if (penSeen) orbit(dx, dy);
   pinch = m;
 }
 function orbit(dx, dy) { cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
@@ -443,7 +498,7 @@ function pan(dx, dy) {
   const k = unitPerPx(), right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
   cam.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); applyCamera();
 }
-function zoom(f) { cam.r = THREE.MathUtils.clamp(cam.r * f, 1.5, 120); applyCamera(); }
+function zoom(f) { cam.r = THREE.MathUtils.clamp(cam.r * f, 0.35, 120); applyCamera(); }
 
 // animated camera moves
 let anim = null;
@@ -560,7 +615,7 @@ function fillLayerMenu() {
     list.appendChild(b);
   }
   if (activePlane().kind === 'fold') { const b = document.createElement('button'); b.textContent = 'Change fold angle'; b.onclick = () => { closePops(); showFoldbar(true); view3D(); }; list.appendChild(b); }
-  document.querySelector('[data-act=guides]').textContent = doc.guides ? 'Hide fold lines' : 'Show fold lines';
+  document.querySelector('[data-act=guides]').textContent = doc.guides ? 'Hide page guides' : 'Show page guides';
 }
 function selectPlane(id) { doc.active = id; styleActive(); updateUI(); save(); faceActive(); }
 function deletePlane(id) {
@@ -575,12 +630,22 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); doc = newDoc(); rebuildAll(); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
-  const keep = doc.active; doc.active = -1; styleActive();
-  for (const o of objs.values()) if (o.photo) o.photo.visible = false;
-  renderer.render(scene, camera);
-  for (const o of objs.values()) if (o.photo) o.photo.visible = true;
-  const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click();
-  doc.active = keep; styleActive();
+  const hidden = [];
+  try {
+    for (const o of objs.values()) {
+      for (const item of [o.paper, o.border, o.hinge, o.photo]) {
+        if (item?.visible) { hidden.push(item); item.visible = false; }
+      }
+    }
+    renderer.render(scene, camera);
+    const a = document.createElement('a');
+    a.download = 'surface-sketch.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  } finally {
+    for (const item of hidden) item.visible = true;
+    dirty = true;
+  }
 }
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu,.pop,#layer-chip,#color-btn')) closePops(); });
@@ -593,7 +658,7 @@ addEventListener('keydown', (e) => {
 
 
 // ---------- reference photo ----------
-const REF_KEY = STORE + '-ref';
+
 let refTex = null, refData = null;
 function setRefImage(url, persist) {
   refData = url; $('ref-img').src = url;
@@ -604,7 +669,7 @@ function setRefImage(url, persist) {
     rebuildAll();
   };
   img.src = url;
-  if (persist) { try { localStorage.setItem(REF_KEY, url); } catch (e) { toast('Photo is too big to keep after reload'); } }
+  if (persist) { photoDirty = true; save(); }
 }
 function showRef(on) {
   $('ref').hidden = !on; $('ref-btn').classList.toggle('on', on);
@@ -617,8 +682,9 @@ function syncRefBar() {
 }
 function placeRefUI() {
   const u = doc.refUI || {}, el = $('ref');
-  if (u.w) el.style.width = u.w + 'px';
-  if (u.x != null) { el.style.left = Math.min(Math.max(u.x, 0), innerWidth - 80) + 'px'; el.style.top = Math.min(Math.max(u.y, 0), innerHeight - 80) + 'px'; el.style.right = 'auto'; }
+  if (el.hidden) return;
+  if (u.w) el.style.width = Math.min(u.w, innerWidth - 20) + 'px';
+  if (u.x != null) { el.style.left = Math.max(8, Math.min(u.x, innerWidth - el.offsetWidth - 8)) + 'px'; el.style.top = Math.max(8, Math.min(u.y, innerHeight - el.offsetHeight - 8)) + 'px'; el.style.right = 'auto'; }
 }
 $('ref-btn').onclick = () => { closePops(); if (!refData) $('ref-file').click(); else showRef($('ref').hidden); };
 $('ref-swap').onclick = () => $('ref-file').click();
@@ -665,10 +731,12 @@ $('ref-opacity').oninput = (e) => {
 }
 
 // ---------- start ----------
-doc = load();
+doc = storage?.drawing || newDoc();
 resize(); addEventListener('resize', () => { resize(); });
 rebuildAll(); updateUI(); updateUndo(); setTool('pen'); $('ruler').classList.toggle('on', !!doc.ruler);
-try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
+new ResizeObserver(placeRefUI).observe($('ref'));
+addEventListener('resize', placeRefUI);
+if (storage?.photo) { setRefImage(storage.photo, false); if (doc.refUI?.open) showRef(true); }
 { // start looking straight at the active page, like a sheet of paper
   const pl = activePlane(); camera.aspect = innerWidth / innerHeight;
   const b = fullBasis(pl), [u0, u1, v0, v1] = pl.ext;
@@ -681,3 +749,4 @@ function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera)
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, toClient: (u, v) => toClient(activePlane(), u, v), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
+

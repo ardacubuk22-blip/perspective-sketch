@@ -50,3 +50,14 @@ h1{font:800 clamp(32px,8.5vw,50px)/1.04 system-ui;margin:0 0 12px;letter-spacing
 .revealing #steps,.revealing #notice{visibility:hidden}
 @media(max-height:560px){.prompt{width:min(80vw,560px);bottom:6px;padding:8px 10px}.prompt .t2{font-size:12px}.steps{top:56px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+
+.overlay{overflow-y:auto;touch-action:pan-y}
+@media (orientation:landscape) and (max-height:560px){
+ .prompt{left:auto;right:8px;transform:none;width:clamp(190px,34vw,300px);max-height:calc(100% - 76px);overflow-y:auto;touch-action:pan-y}
+ .prompt .txt{flex-basis:110px}
+ .overlay{padding:10px}
+ .panel h1{margin:4px 0;font-size:26px}
+ .panel .lead,.panel .learn{margin:6px auto}
+}
+@media (orientation:landscape) and (max-height:560px){.actions{flex-wrap:wrap}.actions .btn{padding:8px}}

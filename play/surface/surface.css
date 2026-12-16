@@ -53,3 +53,9 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 #ref-btn.on{background:#efe7db}
 
 #ruler.on{background:var(--accent);color:#fff}
+
+
+#save-warning{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:min(90vw,420px);padding:10px;background:#762f23;color:white;border-radius:12px;text-align:center;z-index:30;pointer-events:none}
+.ref img{max-height: min(38vh,calc(100vh - 200px));object-fit:contain}
+.ref-bar input{min-width:0;width:100%}
+@media(max-width:480px){.ref{width:132px}.ref-bar button{padding:0 5px}}

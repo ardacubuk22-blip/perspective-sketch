@@ -47,10 +47,10 @@ export function runLesson(cfg){
   renderer=new THREE.WebGLRenderer({canvas:$('gl'),alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=cfg.exposure||1.1;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
- }catch(e){$('start').querySelector('.lead').textContent='This level needs WebGL. Try another browser.';$('go').hidden=true;return}
+ }catch(e){renderer=null;$('gl').style.display='none';$('start').querySelector('.lead').append(' · 2D practice mode')}
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(60,1,.1,400);
  const api={THREE,scene,camera,renderer,tex,rand:mkRand(cfg.seed||7),mat:mkMat()};
- ctx=cfg.build(api)||{};ctx.api=api;
+ ctx=(renderer && cfg.build(api))||{};ctx.api=api;
 
  function tex(w,h,paint,repeat=true){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}
  function mkRand(s){let seed=s;return()=>(seed=seed*16807%2147483647)/2147483647}
@@ -58,9 +58,10 @@ export function runLesson(cfg){
 
  function setCam(){const c=cfg.cam;camera.position.set(...c.pos);camera.lookAt(new THREE.Vector3(...c.look));camera.updateMatrixWorld(true)}
  let offY=0;
+ const side=()=>!window.__PRINT&&matchMedia('(orientation: landscape) and (max-height:560px)').matches;
  function fitFov(){
-  setCam();camera.aspect=W/H;camera.clearViewOffset();const inv=camera.matrixWorldInverse,hy=cfg.horizonY||.5;
-  const pr=$('prompt'),PRINT=window.__PRINT,bottom=PRINT?46:Math.max(170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=PRINT?46:118;
+  setCam();camera.aspect=W/H;camera.clearViewOffset();const inv=camera.matrixWorldInverse,hy=side()?clamp(cfg.horizonY||.5,100/H,1-54/H):cfg.horizonY||.5;
+  const pr=$('prompt'),PRINT=window.__PRINT,bottom=PRINT?46:side()?22:Math.max(170,(pr&&!pr.hidden?pr.offsetHeight:150)+34),topM=PRINT?46:side()?78:118;
   let f=(H/2)/(cfg.minTan||.32);const lim=(tx,ty)=>{if(Math.abs(tx)>1e-4)f=Math.min(f,(W/2*.9)/Math.abs(tx));if(ty>1e-4)f=Math.min(f,(hy*H-topM)/ty);if(ty<-1e-4)f=Math.min(f,(H*(1-hy)-bottom)/-ty)};
   for(const p of cfg.fit||[]){const v=new THREE.Vector3(...p).applyMatrix4(inv);if(v.z<-.01)lim(v.x/-v.z,v.y/-v.z)}
   for(const s of steps)if(s.type==='vp'){const v=new THREE.Vector3(...s.dir).transformDirection(inv);if(v.z<0)lim(v.x/-v.z,v.y/-v.z)}
@@ -70,7 +71,8 @@ export function runLesson(cfg){
  const S=p=>p&&p.vp?vpScreen(p.vp):proj(p);
  api.S=S;api.proj=proj;
 
- function layout(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,W<768?2:2);canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);renderer.setPixelRatio(Math.min(devicePixelRatio||1,W<768?1.6:2));renderer.setSize(W,H,false);if(!revealing)fitFov();dirty3d=true;makeGrain()}
+ function layout(){W=innerWidth-(side()?Math.ceil(Math.min(300,Math.max(190,innerWidth*.34)))+20:0);
+  canvas.style.width=$('gl').style.width=W+'px';H=innerHeight;DPR=Math.min(devicePixelRatio||1,W<768?2:2);canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);renderer?.setPixelRatio(Math.min(devicePixelRatio||1,W<768?1.6:2));renderer?.setSize(W,H,false);if(!revealing)fitFov();dirty3d=true;makeGrain()}
  function makeGrain(){const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),d=x.createImageData(160,160);for(let i=0;i<d.data.length;i+=4){const v=200+Math.random()*55;d.data[i]=v;d.data[i+1]=v-6;d.data[i+2]=v-18;d.data[i+3]=Math.random()*26}x.putImageData(d,0,0);grain=g.createPattern(c,'repeat')}
 
  // ---------- drawing helpers ----------
@@ -97,7 +99,7 @@ export function runLesson(cfg){
 
  function draw(now){
   g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
-  const target=steps.slice(0,st.done?steps.length:st.i+1).some(s=>s.paper)?1:0;st.paper+=(target-st.paper)*.12;if(Math.abs(target-st.paper)<.01)st.paper=target;
+  const target=(!renderer||steps.slice(0,st.done?steps.length:st.i+1).some(s=>s.paper))?1:0;st.paper+=(target-st.paper)*.12;if(Math.abs(target-st.paper)<.01)st.paper=target;
   document.body.classList.toggle('paperui',st.paper>.5);
   if(st.paper>0){g.globalAlpha=st.paper*(cfg.paperAlpha||.9);g.fillStyle='#f4efe3';g.fillRect(0,0,W,H);g.globalAlpha=st.paper;if(grain){g.fillStyle=grain;g.fillRect(0,0,W,H)}g.globalAlpha=1}
   const upto=st.done?steps.length:st.i;
@@ -118,6 +120,11 @@ export function runLesson(cfg){
   if(!st.started||st.done)return;
   const s=steps[st.i],t=(now-st.stepT)/1000;
   if(s.type==='given'){s.lines.forEach((L,j)=>{const p=clamp((t-j*.55)/.5,0,1);if(p<=0)return;const A=S(L.a),B=seg(A,S(L.b),lineStyle(L),1,p);if(p<1){g.save();g.fillStyle='#d24f2a';g.beginPath();g.arc(B.x,B.y,4,0,7);g.fill();g.restore()}})}
+  if(s.type==='vp'){
+   if(!renderer)for(const [a,b] of s.hintSegs||[])seg(S(a),S(b),'ink',.8);
+   if(!renderer&&s.label==='Sun')dot(S({vp:s.dir}),'Sun','#b8540c');
+   if(!s.hintSegs&&st.showHint)ring(S({vp:s.dir}),'#d24f2a',16,true);
+  }
   if(s.type==='vp'&&st.showHint&&s.hintSegs){const v=S({vp:s.dir});for(const [a,b] of s.hintSegs){const A=S(a),B=S(b);seg(A,B,'hint');seg(B,v,'hint',.6)}ring(v,'#ff8a4c',16,true)}
   if(s.type==='vp'&&!st.showHint&&s.hintSegs&&t<2.4){for(const [a,b] of s.hintSegs){seg(S(a),S(b),'hint',clamp(1-Math.abs(t-1.2)/1.2,0,1)*.9)}}
   if(s.type==='line'){const A=S(s.a),B=S(s.b);ring(A,st.paper>.5?'#d24f2a':'#ffd36b',13,!st.drag);if(!s.hideEnd)ring(B,st.paper>.5?'#2f6fd0':'#9fd0ff',13);
@@ -130,7 +137,7 @@ export function runLesson(cfg){
  }
 
  function loop(now){
-  if(dirty3d&&!revealing){renderer.render(scene,camera);dirty3d=false}
+  if(renderer&&dirty3d&&!revealing){renderer.render(scene,camera);dirty3d=false}
   draw(now);requestAnimationFrame(loop)}
 
  // ---------- UI ----------
@@ -144,8 +151,9 @@ export function runLesson(cfg){
  }
  function speak(){if(cfg.voice&&st.started&&!st.done&&steps[st.i])Voice.play(cfg.voice+'s'+st.i+'.mp3?v='+(cfg.voiceV||1))}
  function next(grade){if(grade!=null)st.grades.push(grade);Sound.ok();st.i++;st.misses=0;st.showHint=false;st.hinted=false;st.drag=null;st.stepT=performance.now();if(st.i>=steps.length){finish();return}ui();speak()}
- function miss(msg){st.misses++;Sound.miss();tell(msg);if(st.misses>=2)st.showHint=true;ui()}
- $('hint').onclick=()=>{Sound.init();if(!st.hinted){st.hints++;st.hinted=true}st.showHint=!st.showHint};
+ function miss(msg){st.misses++;Sound.miss();tell(msg);if(st.misses>=2){st.showHint=true;countHint()};ui()}
+ function countHint(){if(!st.hinted){st.hints++;st.hinted=true}}
+ $('hint').onclick=()=>{Sound.init();countHint();st.showHint=!st.showHint};
  $('pnum').onclick=()=>{Sound.init();speak()};
  $('cont').onclick=()=>{Sound.init();next(null)};
  $('assist').onclick=()=>{st.assisted++;Sound.tick();next(.35)};
@@ -165,7 +173,7 @@ export function runLesson(cfg){
  canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',e=>{if(st.drag?.id===e.pointerId){st.drag=null;Sound.pencilOff()}});
 
  function assessLine(s,pts){
-  const A=S(s.a),B=S(s.b),T=tol()*(s.tol||1);if(pts.length<2||dist(pts[0],pts.at(-1))<T){miss('Draw a longer line, like with a ruler.');return}
+  const A=S(s.a),B=S(s.b),length=dist(A,B),T=Math.min(tol()*(s.tol||1),Math.max(5,length*.45));if(pts.length<2||dist(pts[0],pts.at(-1))<Math.min(T,length*.5)){miss('Draw a longer line, like with a ruler.');return}
   const s0=pts[0],e0=pts.at(-1);const fwd=dist(s0,A)<T&&dist(e0,B)<T*1.35,back=dist(s0,B)<T*1.35&&dist(e0,A)<T;
   if(!fwd&&!back){
    if(Math.min(dist(s0,A),dist(e0,A))>T)miss(s.kind==='vp'?'Start on the vanishing point, then go through the corner.':'Start on the orange ring.');
@@ -182,7 +190,9 @@ export function runLesson(cfg){
   const toIdeal=p=>{let m=1e9;for(let k=1;k<P.length;k++)m=Math.min(m,dSeg(p,P[k-1],P[k]));return m};
   const toStroke=q=>{let m=1e9;for(let k=1;k<pts.length;k++)m=Math.min(m,dSeg(q,pts[k-1],pts[k]));return m};
   let sum=0;for(const p of pts)sum+=toIdeal(p);const mean=sum/pts.length;let cov=0;for(const q of P)if(toStroke(q)<T*1.1)cov++;cov/=P.length;
-  if(cov<.8){miss(dist(pts[0],pts.at(-1))>size*.3?'Go all the way round and close the circle.':'Touch all four blue points on the way round.');return}
+  if(dist(pts[0],pts.at(-1))>Math.min(T*1.2,size*.1)){miss('Go all the way round and close the circle.');return}
+  const reach=Math.min(T*1.1,Math.min(maxx-minx,maxy-miny)*.35);
+  if(cov<.9||(s.touch||[]).some(p=>toStroke(S(p))>reach)){miss('Touch all four blue points on the way round.');return}
   if(mean>T*.6){miss('Make it rounder. Pass through each blue point, smooth like an egg on its side.');return}
   next(clamp(1-mean/Math.min(W,H)/.025,0,1))}
  function finish(){
@@ -192,7 +202,8 @@ export function runLesson(cfg){
   $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');
   $('sAcc').textContent=Math.round(avg*100)+'%';$('sHint').textContent=st.hints;
   try{const prev=JSON.parse(localStorage.getItem(cfg.key)||'null');localStorage.setItem(cfg.key,JSON.stringify({completed:true,stars,bestStars:Math.max(stars,prev?.bestStars||0),accuracy:Math.round(avg*100),assisted:st.assisted,at:Date.now()}))}catch(e){}
-  const show=()=>{revealing=null;$('skip').hidden=true;document.body.classList.remove('revealing');$('result').classList.remove('hide');$('result').inert=false;if(cfg.reveal?.update){cfg.reveal.update(1,ctx);renderer.render(scene,camera)}};
+  const show=()=>{revealing=null;$('skip').hidden=true;document.body.classList.remove('revealing');$('result').classList.remove('hide');$('result').inert=false;if(renderer&&cfg.reveal?.update){cfg.reveal.update(1,ctx);renderer.render(scene,camera)}};
+  if(!renderer){show();return}
   canvas.style.transition='opacity 1.4s ease';canvas.style.opacity='0';
   if(!cfg.reveal||matchMedia('(prefers-reduced-motion: reduce)').matches){show();return}
   document.body.classList.add('revealing');$('skip').hidden=false;cfg.reveal.start?.(ctx);
@@ -221,6 +232,8 @@ export function runLesson(cfg){
   return canvas.toDataURL('image/png')}
  if(window.__PRINT){document.getElementById('hud').style.display='none';$('start').style.display='none';W=innerWidth;H=innerHeight;DPR=2;canvas.width=W*2;canvas.height=H*2;fitFov();
   window.__printPage=printPage;window.__printBox=()=>{const P=[];for(const s of steps){for(const k of['a','b','at'])if(s[k])P.push(S(s[k]));if(s.type==='vp')P.push(S({vp:s.dir}));if(s.lines)for(const l of s.lines)P.push(S(l.a),S(l.b));if(s.type==='curve')P.push(...curvePts(s))}const xs=P.map(p=>p.x),ys=P.map(p=>p.y);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys),W,H}};window.__printInfo=()=>({resultText:cfg.resultText,title:cfg.title,kicker:cfg.kicker,lead:cfg.lead,learn:cfg.learn,practice:cfg.practice,steps:steps.map(s=>({type:s.type,title:s.title,text:s.text,kind:s.type==='given'?[...new Set(s.lines.map(l=>l.kind))].filter(Boolean):s.kind?[s.kind]:[]}))});return}
+ if(window.ResizeObserver)new ResizeObserver(()=>{if(st.started&&!st.done&&!side()&&!st.drag){fitFov();dirty3d=true}}).observe($('prompt'));
  addEventListener('resize',layout);layout();requestAnimationFrame(loop);
  window.__lesson={st,steps,S,cfg,W:()=>W,H:()=>H};
 }
+

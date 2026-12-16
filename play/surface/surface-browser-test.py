@@ -99,6 +99,16 @@ def run(width, height, tag):
         assert pg.evaluate('__surface.cam.theta') != th, 'two fingers should orbit'
         assert pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))') == before, 'two fingers must not draw'
         shot('5-orbit')
+        angle, radius = pg.evaluate('[__surface.cam.theta, __surface.cam.r]')
+        cdp.send('Input.dispatchTouchEvent', {'type':'touchStart', 'touchPoints':tp(0)})
+        for i in range(1, 8):
+            pair = tp(0)
+            pair[0]['x'] -= i * 6
+            pair[1]['x'] += i * 6
+            cdp.send('Input.dispatchTouchEvent', {'type':'touchMove', 'touchPoints':pair})
+        cdp.send('Input.dispatchTouchEvent', {'type':'touchEnd', 'touchPoints':[]})
+        assert pg.evaluate('__surface.cam.theta') == angle, 'pinching should keep the camera angle'
+        assert pg.evaluate('__surface.cam.r') < radius, 'spread fingers to zoom in'
 
         # 7. undo + reload keeps the drawing
         n = len(pg.evaluate('__surface.doc.planes.at(-1).strokes')); pg.click('#undo')
@@ -124,3 +134,4 @@ def run(width, height, tag):
 
 if __name__ == '__main__':
     run(393, 851, 'phone'); run(1280, 860, 'desktop')
+
