@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
+import { openSketch } from './storage.mjs';
 const STORE = 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
 const UP = new THREE.Vector3(0, 1, 0);
@@ -13,22 +14,56 @@ let doc = null;
 function newDoc() {
   const a = innerWidth / innerHeight;
   const hh = 5, hw = Math.min(hh * a * 0.92, 7);
-  return { next: 2, active: 1, guides: true, color: PALETTE[0], size: 3, opacity: 100,
+  return { next: 2, active: 1, guides: false, color: PALETTE[0], size: 3, opacity: 100,
     planes: [{ id: 1, kind: 'root', name: 'Layer 1', O: [0, 0, 0], U: [1, 0, 0], V: [0, 1, 0], ext: [-hw, hw, -hh, hh], strokes: [] }] };
 }
-function load() {
-  try { const s = localStorage.getItem(STORE); if (s) { const d = JSON.parse(s); if (d && d.planes && d.planes.length) return d; } } catch (e) {}
-  return newDoc();
+const warning = document.createElement('div');
+warning.id = 'save-warning';
+warning.setAttribute('role', 'alert');
+warning.hidden = true;
+document.body.append(warning);
+function warn(message) { warning.textContent = message; warning.hidden = false; }
+let storage;
+try {
+  const loaded = await openSketch(STORE);
+  if (loaded.drawing != null && !loaded.drawing.planes?.length) throw Error('Invalid sketch');
+  storage = loaded;
+} catch {
+  warn('Could not open your sketch. Autosave is off. Export a PNG before leaving.');
 }
-let saveT = 0;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch (e) {} }, 300); }
+let saveT = 0, revision = 0, photoDirty = false;
+async function flush() {
+  if (!saveT || !storage) return;
+  clearTimeout(saveT); saveT = 0;
+  const current = revision;
+  try {
+    await storage.write(doc, photoDirty ? refData : undefined);
+    if (revision === current) { warning.hidden = true; photoDirty = false; }
+  } catch {
+    warn('Sketch not saved. Free up storage or export a PNG before leaving.');
+  }
+}
+function save() {
+  if (!storage) return;
+  revision++;
+  clearTimeout(saveT);
+  saveT = setTimeout(flush, 250);
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 const planeById = (id) => doc.planes.find((p) => p.id === id);
 const activePlane = () => planeById(doc.active) || doc.planes[0];
 
 // undo / redo by snapshot
 const undoStack = [], redoStack = [];
 function snapshot() { undoStack.push(JSON.stringify(doc)); if (undoStack.length > 80) undoStack.shift(); redoStack.length = 0; updateUndo(); }
-function restore(json) { doc = JSON.parse(json); rebuildAll(); updateUI(); save(); }
+function restore(json) {
+  const previous = doc.active;
+  doc = JSON.parse(json);
+  rebuildAll(); updateUI();
+  if (previous !== doc.active) faceActive();
+  save();
+}
 function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(doc)); restore(undoStack.pop()); updateUndo(); }
 function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(doc)); restore(redoStack.pop()); updateUndo(); }
 function updateUndo() { $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; }
@@ -61,17 +96,38 @@ function descendants(id) { const out = []; for (const p of doc.planes) if (p.kin
 
 // ---------- three.js scene ----------
 const canvas = $('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+} catch {
+  const message = document.createElement('p');
+  message.textContent = '3D Sketch Studio needs WebGL. ';
+  const link = document.createElement('a');
+  link.href = '../../studio/';
+  link.textContent = 'Open the drawing studio';
+  message.append(link);
+  document.body.replaceChildren(message);
+  throw Error('WebGL unavailable');
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.setClearColor(0xefe9df, 1);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 500);
 const cam = { target: new THREE.Vector3(), r: 18, theta: 0, phi: Math.PI / 2 };
-let dirty = true;
+let dirty = true, facing = true, fitted = true;
+function setFacing(on) {
+  facing = fitted = on;
+  $('face').classList.toggle('on', on);
+  $('orbit-view').classList.toggle('on', !on);
+  renderer.setClearColor(on ? 0xfffdf8 : 0xefe9df, 1);
+  styleActive();
+}
 function applyCamera() {
   const s = Math.sin(cam.phi);
   camera.position.set(cam.target.x + cam.r * s * Math.sin(cam.theta), cam.target.y + cam.r * Math.cos(cam.phi), cam.target.z + cam.r * s * Math.cos(cam.theta));
-  camera.up.copy(UP); camera.lookAt(cam.target); camera.updateMatrixWorld(); dirty = true;
+  // This up vector stays perpendicular even when looking straight down.
+  camera.up.set(-Math.cos(cam.phi) * Math.sin(cam.theta), s, -Math.cos(cam.phi) * Math.cos(cam.theta));
+  camera.lookAt(cam.target); camera.updateMatrixWorld(); dirty = true;
 }
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -153,12 +209,15 @@ function rebuildAll() {
   placeAll(); styleActive();
 }
 function styleActive() {
+  const preview = !$('foldbar').hidden;
+  const guides = !!(facing ? doc.faceGuides : doc.guides) || preview;
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue; const on = pl.id === doc.active;
-    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on;
-    o.border.material.opacity = on ? 0.55 : (doc.guides ? 0.16 : 0); o.border.visible = on || doc.guides;
+    o.group.visible = !facing || on;
+    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = !facing && on && guides;
+    o.border.material.opacity = on ? 0.55 : (doc.guides ? 0.16 : 0); o.border.visible = guides && (!facing || on);
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
-    if (o.hinge) o.hinge.visible = doc.guides;
+    if (o.hinge) o.hinge.visible = guides && !facing;
   }
   dirty = true;
 }
@@ -208,12 +267,14 @@ function extend(pl, u, v, m = 0.35) {
 }
 function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (ev.pressure || 0.5) : 1; }
 
+// Capture width at input time so a size 3 stroke starts at 3 CSS pixels.
+function penWidth(ev) { return doc.size * unitPerPx() * pressureFactor(ev); }
 function startTool(ev) {
   const pl = activePlane(), h = hitPlane(pl, ev.clientX, ev.clientY);
   if (h && h.grazing) { toast('This page is edge-on — tap the square button to face it'); return; }
   if (!h) return;
   if (tool === 'pen' || tool === 'fill') {
-    const w = doc.size * 0.011 * (tool === 'fill' ? 1 : pressureFactor(ev));
+    const w = penWidth(ev);
     const st = tool === 'pen' ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
     const s = { t: tool === 'fill' ? 'fill' : 'line', c: doc.color, o: doc.opacity, p: [[st[0], st[1], w]] };
     live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: tool === 'pen' && doc.ruler, a: st, w, cur: st };
@@ -256,7 +317,7 @@ function addPoint(h, e) {
   L.sm[0] += (h.u - L.sm[0]) * k; L.sm[1] += (h.v - L.sm[1]) * k;
   const last = L.s.p[L.s.p.length - 1], minD = unitPerPx() * 1.6;
   if (Math.hypot(L.sm[0] - last[0], L.sm[1] - last[1]) < minD || L.s.p.length > 5000) return;
-  const w = doc.size * 0.011 * (L.s.t === 'fill' ? 1 : pressureFactor(e));
+  const w = penWidth(e);
   L.s.p.push([L.sm[0], L.sm[1], w]);
 }
 function taper(p, pen) {
@@ -371,7 +432,7 @@ function showBoth(par, pl) {
   }
   const box = boxOf([par, pl]), ctr = box.getCenter(new THREE.Vector3()), rr = sphereRadius(box); railShift(ctr, rr, best.theta);
   animateTo({ ...best, target: ctr, r: rr });
-  $('face').classList.remove('on');
+  setFacing(false);
 }
 function makeCard(par, h) {
   snapshot();
@@ -434,25 +495,40 @@ function mid(t) {
 function touchGesture() {
   const t = touchPts(), m = mid(t); if (!m || !pinch || m.n !== pinch.n) { pinch = m; return; }
   const dx = m.x - pinch.x, dy = m.y - pinch.y;
-  if (m.n >= 3) pan(dx, dy); else orbit(dx, dy);
-  if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d);
+  if (m.n >= 3) pan(dx, dy);
+  else if (m.n === 2) {
+    // Pointer events arrive one finger at a time. Wait for a clear intent.
+    const travel = Math.hypot(dx, dy), spread = Math.abs(m.d - pinch.d);
+    if (!pinch.intent) {
+      if (Math.max(travel, spread / 2) < 8) return;
+      pinch.intent = spread > travel * 2.5 ? 'zoom' : 'orbit';
+      if (spread > travel * 1.5 && spread <= travel * 2.5 && travel < 18) {
+        pinch.intent = null;
+        return;
+      }
+    }
+    m.intent = pinch.intent;
+    if (m.intent === 'orbit') orbit(dx, dy);
+    else if (pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d);
+  } else if (penSeen) orbit(dx, dy);
   pinch = m;
 }
-function orbit(dx, dy) { cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
+function orbit(dx, dy) { if (facing) setFacing(false); cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
 function pan(dx, dy) {
+  fitted = false;
   const k = unitPerPx(), right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
   cam.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); applyCamera();
 }
-function zoom(f) { cam.r = THREE.MathUtils.clamp(cam.r * f, 1.5, 120); applyCamera(); }
+function zoom(f) { fitted = false; cam.r = THREE.MathUtils.clamp(cam.r * f, 0.35, 120); applyCamera(); }
 
 // animated camera moves
 let anim = null;
-function stopAnim() { anim = null; }
+function stopAnim() { if (anim && facing) stepAnim(anim.t0 + anim.ms); anim = null; }
 function animateTo(to, ms = 520) {
   const from = { target: cam.target.clone(), r: cam.r, theta: cam.theta, phi: cam.phi };
-  const tt = { target: to.target || from.target, r: to.r ?? from.r, theta: to.theta ?? from.theta, phi: THREE.MathUtils.clamp(to.phi ?? from.phi, 0.06, Math.PI - 0.06) };
+  const tt = { target: to.target || from.target, r: to.r ?? from.r, theta: to.theta ?? from.theta, phi: THREE.MathUtils.clamp(to.phi ?? from.phi, 0, Math.PI) };
   let dth = tt.theta - from.theta; dth = Math.atan2(Math.sin(dth), Math.cos(dth)); tt.theta = from.theta + dth;
-  if (isTest) ms = 1;
+  if (isTest || matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 1;
   anim = { from, to: tt, t0: performance.now(), ms };
 }
 function stepAnim(now) {
@@ -462,24 +538,28 @@ function stepAnim(now) {
   applyCamera(); if (k >= 1) anim = null;
 }
 const RAIL = 78; // px on the left taken by the tool rail
-function fitRadius(w, h) {
-  const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect * (innerWidth - RAIL * 2) / innerWidth);
-  return Math.max((h / 2) / Math.tan(vf), (w / 2) / Math.tan(hf)) * 1.12 + 0.3;
-}
 // move the target so the page sits in the free area right of the rail
 function railShift(target, r, theta) {
   const k = (2 * r * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / innerHeight;
   target.addScaledVector(new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta)), -RAIL / 2 * k);
 }
-function faceActive() {
+function faceActive(instant = false) {
+  showFoldbar(false);
   const pl = activePlane(), b = fullBasis(pl), [u0, u1, v0, v1] = pl.ext;
-  let N = b.N.clone(); if (N.dot(camera.position.clone().sub(b.O)) < 0) N.negate();
-  const target = toWorld(b, (u0 + u1) / 2, (v0 + v1) / 2);
-  const r = fitRadius(u1 - u0, v1 - v0) * 0.9;
-  const phi = Math.acos(THREE.MathUtils.clamp(N.y, -1, 1)), theta = Math.abs(N.y) > 0.98 ? cam.theta : Math.atan2(N.x, N.z);
-  railShift(target, r, theta);
-  animateTo({ target, r, theta, phi });
-  $('face').classList.add('on'); $('orbit-view').classList.remove('on');
+  const N = b.N.clone().multiplyScalar(pl.faceSign || 1);
+  const theta = Math.hypot(N.x, N.z) < 1e-8 ? (pl.poleTheta ?? 0) : Math.atan2(N.x, N.z);
+  const phi = Math.acos(THREE.MathUtils.clamp(N.y, -1, 1));
+  const right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
+  const up = N.clone().cross(right);
+  // The hinge can be vertical, horizontal or diagonal. Fit its projected bounds.
+  const span = axis => Math.abs(axis.dot(b.U)) * (u1-u0) + Math.abs(axis.dot(b.V)) * (v1-v0);
+  const scale = Math.max(span(right) / Math.max(1, innerWidth - RAIL - 20),
+    span(up) / Math.max(1, innerHeight - 148));
+  const target = toWorld(b, (u0+u1)/2, (v0+v1)/2).addScaledVector(right, -RAIL * scale / 2);
+  const r = scale * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  setFacing(true);
+  animateTo({ target, r, theta, phi }, 340);
+  if (instant === true || isTest) stopAnim();
 }
 function boxOf(planes) {
   const box = new THREE.Box3();
@@ -510,7 +590,7 @@ function view3D() {
   }
   railShift(c, r, best.theta);
   animateTo({ target: c, r, ...best });
-  $('orbit-view').classList.add('on'); $('face').classList.remove('on');
+  setFacing(false);
 }
 
 // ---------- UI ----------
@@ -522,6 +602,9 @@ function updateUI() {
 }
 function showFoldbar(on) {
   const pl = activePlane(); $('foldbar').hidden = !(on && pl.kind === 'fold');
+  $('hint').hidden = !$('foldbar').hidden;
+  placeRefUI();
+  styleActive();
   if (on && pl.kind === 'fold') { $('angle').value = pl.angle; $('angle-out').textContent = Math.round(pl.angle) + '°'; }
 }
 let angleSnapTaken = false;
@@ -534,7 +617,14 @@ $('angle').addEventListener('input', (e) => {
 });
 $('angle').addEventListener('change', () => { angleSnapTaken = false; });
 $('flip').onclick = () => { const pl = activePlane(); if (pl.kind !== 'fold') return; snapshot(); pl.toward *= -1; placeAll(); save(); };
-$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast('Draw on the new page — the square button faces it flat'); };
+$('fold-done').onclick = () => {
+  const pl = activePlane(), b = fullBasis(pl);
+  if (pl.kind !== 'fold') return;
+  // Reopen the same side after orbiting, switching layers or reloading.
+  pl.faceSign ??= b.N.dot(camera.position.clone().sub(b.O)) < 0 ? -1 : 1;
+  pl.poleTheta ??= Math.atan2(-b.U.z, b.U.x);
+  setTool('pen'); faceActive(); save();
+};
 
 document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => { closePops(); setTool(b.dataset.tool); }));
 $('undo').onclick = undo; $('redo').onclick = redo;
@@ -560,27 +650,37 @@ function fillLayerMenu() {
     list.appendChild(b);
   }
   if (activePlane().kind === 'fold') { const b = document.createElement('button'); b.textContent = 'Change fold angle'; b.onclick = () => { closePops(); showFoldbar(true); view3D(); }; list.appendChild(b); }
-  document.querySelector('[data-act=guides]').textContent = doc.guides ? 'Hide fold lines' : 'Show fold lines';
+  document.querySelector('[data-act=guides]').textContent = (facing ? doc.faceGuides : doc.guides) ? 'Hide page guides' : 'Show page guides';
 }
 function selectPlane(id) { doc.active = id; styleActive(); updateUI(); save(); faceActive(); }
 function deletePlane(id) {
   snapshot(); const gone = new Set([id, ...descendants(id).map((p) => p.id)]);
   doc.planes = doc.planes.filter((p) => !gone.has(p.id)); if (gone.has(doc.active)) doc.active = doc.planes[0].id;
-  rebuildAll(); updateUI(); save();
+  rebuildAll(); updateUI(); if (facing) faceActive(); save();
 }
 $('layer-menu').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
-  if (act === 'guides') { doc.guides = !doc.guides; styleActive(); save(); fillLayerMenu(); }
+  if (act === 'guides') { const key = facing ? 'faceGuides' : 'guides'; doc[key] = !doc[key]; styleActive(); save(); fillLayerMenu(); }
   if (act === 'png') { closePops(); savePng(); }
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); doc = newDoc(); rebuildAll(); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
-  const keep = doc.active; doc.active = -1; styleActive();
-  for (const o of objs.values()) if (o.photo) o.photo.visible = false;
-  renderer.render(scene, camera);
-  for (const o of objs.values()) if (o.photo) o.photo.visible = true;
-  const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click();
-  doc.active = keep; styleActive();
+  const hidden = [];
+  try {
+    for (const o of objs.values()) {
+      for (const item of [o.paper, o.border, o.hinge, o.photo]) {
+        if (item?.visible) { hidden.push(item); item.visible = false; }
+      }
+    }
+    renderer.render(scene, camera);
+    const a = document.createElement('a');
+    a.download = 'surface-sketch.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  } finally {
+    for (const item of hidden) item.visible = true;
+    dirty = true;
+  }
 }
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu,.pop,#layer-chip,#color-btn')) closePops(); });
@@ -593,7 +693,7 @@ addEventListener('keydown', (e) => {
 
 
 // ---------- reference photo ----------
-const REF_KEY = STORE + '-ref';
+
 let refTex = null, refData = null;
 function setRefImage(url, persist) {
   refData = url; $('ref-img').src = url;
@@ -604,11 +704,11 @@ function setRefImage(url, persist) {
     rebuildAll();
   };
   img.src = url;
-  if (persist) { try { localStorage.setItem(REF_KEY, url); } catch (e) { toast('Photo is too big to keep after reload'); } }
+  if (persist) { photoDirty = true; save(); }
 }
 function showRef(on) {
   $('ref').hidden = !on; $('ref-btn').classList.toggle('on', on);
-  doc.refUI = { ...(doc.refUI || {}), open: on }; save(); syncRefBar();
+  doc.refUI = { ...(doc.refUI || {}), open: on }; save(); syncRefBar(); placeRefUI();
 }
 function syncRefBar() {
   const pl = activePlane(), t = !!pl.ref;
@@ -617,8 +717,21 @@ function syncRefBar() {
 }
 function placeRefUI() {
   const u = doc.refUI || {}, el = $('ref');
-  if (u.w) el.style.width = u.w + 'px';
-  if (u.x != null) { el.style.left = Math.min(Math.max(u.x, 0), innerWidth - 80) + 'px'; el.style.top = Math.min(Math.max(u.y, 0), innerHeight - 80) + 'px'; el.style.right = 'auto'; }
+  if (el.hidden) return;
+  // Reserve the controls and measured footer, also after rotation or text wrapping.
+  const top = Math.ceil(document.querySelector('.top').getBoundingClientRect().bottom) + 12;
+  const footer = $('foldbar').hidden ? $('hint') : $('foldbar');
+  const bottom = Math.floor(footer.getBoundingClientRect().top) - 10;
+  const left = Math.ceil(document.querySelector('.rail').getBoundingClientRect().right) + 12;
+  const available = Math.max(64, bottom - top);
+  el.style.maxHeight = available + 'px';
+  el.style.width = Math.min(Math.max(132, u.w || (innerWidth <= 480 ? 132 : 150)), innerWidth-left-10) + 'px';
+  const controls = el.querySelector('.ref-bar').offsetHeight + 17;
+  $('ref-img').style.maxHeight = Math.max(36, Math.min(innerHeight * .38, available-controls)) + 'px';
+  const right = innerWidth - el.offsetWidth - 10;
+  el.style.left = Math.max(left, Math.min(u.x ?? right, right)) + 'px';
+  el.style.top = Math.max(top, Math.min(u.y ?? top, bottom - el.offsetHeight)) + 'px';
+  el.style.right = 'auto';
 }
 $('ref-btn').onclick = () => { closePops(); if (!refData) $('ref-file').click(); else showRef($('ref').hidden); };
 $('ref-swap').onclick = () => $('ref-file').click();
@@ -657,7 +770,7 @@ $('ref-opacity').oninput = (e) => {
   const move = (e) => {
     if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, u = doc.refUI || (doc.refUI = {});
     if (drag.mode === 'move') { u.x = drag.r.left + dx; u.y = drag.r.top + dy; }
-    else { u.w = Math.min(Math.max(drag.r.width - dx, 90), innerWidth * 0.85); u.x = drag.r.right - u.w; u.y = drag.r.top + (drag.r.width - u.w) * 0.6; }
+    else { u.w = Math.min(Math.max(drag.r.width - dx, 132), innerWidth * 0.85); u.x = drag.r.right - u.w; u.y = drag.r.top + (drag.r.width - u.w) * 0.6; }
     placeRefUI();
   };
   const end = () => { if (drag) { drag = null; save(); } };
@@ -665,19 +778,16 @@ $('ref-opacity').oninput = (e) => {
 }
 
 // ---------- start ----------
-doc = load();
-resize(); addEventListener('resize', () => { resize(); });
+doc = storage?.drawing || newDoc();
+resize(); addEventListener('resize', () => { resize(); if (fitted) faceActive(true); });
 rebuildAll(); updateUI(); updateUndo(); setTool('pen'); $('ruler').classList.toggle('on', !!doc.ruler);
-try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
-{ // start looking straight at the active page, like a sheet of paper
-  const pl = activePlane(); camera.aspect = innerWidth / innerHeight;
-  const b = fullBasis(pl), [u0, u1, v0, v1] = pl.ext;
-  cam.target.copy(toWorld(b, (u0 + u1) / 2, (v0 + v1) / 2)); cam.r = fitRadius(u1 - u0, v1 - v0) * 0.9;
-  const N = b.N; cam.phi = THREE.MathUtils.clamp(Math.acos(N.y), 0.06, Math.PI - 0.06); cam.theta = Math.atan2(N.x, N.z);
-  railShift(cam.target, cam.r, cam.theta);
-  applyCamera(); $('face').classList.add('on');
-}
+const refLayout = new ResizeObserver(placeRefUI);
+for (const el of [$('ref'), $('hint'), $('foldbar'), $('ref').querySelector('.ref-bar')]) refLayout.observe(el);
+addEventListener('resize', placeRefUI);
+if (storage?.photo) { setRefImage(storage.photo, false); if (doc.refUI?.open) showRef(true); }
+faceActive(true);
 function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, toClient: (u, v) => toClient(activePlane(), u, v), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
+

@@ -31,6 +31,9 @@ async def verify(browser,engine):
  assert await p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
  await p.screenshot(path=f'/tmp/world-home-current-{engine}.png')
  await p.locator('.cu-portal.cu-studio').click()
+ await expect(p).to_have_url(BASE+'create/')
+ await expect(p.locator('a.primary[href^="../play/surface/"]')).to_be_visible()
+ await p.locator('a.primary[href="../studio/"]').click()
  await expect(p).to_have_url(BASE+'studio/')
  await expect(p.locator('#open-project-shortcut')).to_be_visible()
  await p.screenshot(path=f'/tmp/world-studio-direct-{engine}.png')
@@ -90,3 +93,4 @@ async def main():
    finally:await browser.close()
    print(f'{engine}: Create and My Projects routes, labelled controls, import preservation and Kids gate PASS',flush=True)
 asyncio.run(main())
+
