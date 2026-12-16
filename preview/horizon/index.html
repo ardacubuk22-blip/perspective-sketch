@@ -171,7 +171,7 @@ $('sketch').onclick=async()=>{
  engine.addLayer('My street');
  const id='p-'+crypto.randomUUID(),lib=await openLibrary();
  await lib.create([record(id,'1.1 · The Horizon',JSON.stringify(engine.snapshot().project))]);
- location.href='../../studio/?cityPlot=0&cityProject='+id
+ location.href='../../studio/?from=horizon&cityPlot=0&cityProject='+id
  }catch(e){console.warn(e);$('hint').textContent='Could not open Studio. Check adult mode and device storage.';$('sketch').disabled=false}
 };
 function pos(e){let r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
@@ -184,21 +184,61 @@ if(phase==1){if(b>h*.77&&Math.hypot(A-x,B-y)<h*.13&&ink.filter(([u,v])=>Math.abs
 else if(Math.abs(A-a)<w*.5||ink.some(p=>Math.abs(p[1]-y)>h*.065))$('hint').textContent='Draw straight across at least half the view. Aim where the road meets the distance.';
 else if(phase==5){mark=[-20,-20];$('hint').textContent='Now tap the vanishing point.'}else pass();scene()};
 window.onpageshow=()=>{$('sketch').disabled=false};
-window.onresize=()=>{let W=w,H=h;drag=false;scene();if(W&&H&&!c.hidden){ink=ink.map(([a,b])=>[a*w/W,b*h/H]);if(mark)mark=[mark[0]*w/W,mark[1]*h/H];scene()}};render()
+window.onresize=()=>{let W=w,H=h;drag=false;scene();if(W&&H&&!c.hidden){ink=ink.map(([a,b])=>[a*w/W,b*h/H]);if(mark)mark=[mark[0]*w/W,mark[1]*h/H];scene()}};
+const draftKey=()=> 'ps.preview.'+(kids()?'kd':'op')+'.horizon.draft.v1';
+function checkpoint(){
+ try{
+  if(!phase||phase===6){localStorage.removeItem(draftKey());return}
+  if(!w||!h||drag)return;
+  const norm=([a,b])=>[a/w,b/h];
+  localStorage.setItem(draftKey(),JSON.stringify({phase,tries,eye,tilt,ok,
+    ink:ink.slice(0,8000).map(norm),mark:mark&&mark[0]>=0?norm(mark):null,
+    waiting:phase===5&&!!mark}))
+ }catch{$('hint').textContent='Storage unavailable. Keep this lesson open to continue.'}
+}
+function restoreLesson(){
+ phase=tries=0;study=null;
+ let d;
+ try{d=JSON.parse(localStorage.getItem(draftKey()))}catch{}
+ const valid=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=-.15&&n<=1.15);
+ if(!d||![1,2,3,4,5].includes(d.phase)||![0,1,2].includes(d.tries)||
+   (d.phase!==5&&d.tries!==0)||!Array.isArray(d.ink)||d.ink.length>8000||
+   !d.ink.every(valid)||(d.mark!==null&&!valid(d.mark))||
+   !Number.isFinite(d.eye)||d.eye<.7||d.eye>3||!Number.isFinite(d.tilt)||Math.abs(d.tilt)>.19||
+   typeof d.ok!=='boolean'||typeof d.waiting!=='boolean')return render();
+ phase=d.phase;tries=d.tries;render();
+ const scale=([a,b])=>[a*w,b*h];
+ ink=d.ink.map(scale);mark=d.mark?scale(d.mark):d.waiting?[-20,-20]:null;
+ if(phase===4){$('height').value=eye=d.eye;$('tilt').value=tilt=d.tilt}
+ const lineOK=ink.length>=2&&Math.abs(ink.at(-1)[0]-ink[0][0])>=w*.5&&ink.every(p=>Math.abs(p[1]-y)<=h*.065);
+ const pointOK=mark&&Math.hypot(mark[0]-x,mark[1]-y)<Math.max(18,w*.035);
+ if(phase===5&&!lineOK)mark=null;
+ if(d.ok&&(phase===1&&ink.length>=2||phase===2&&lineOK||phase===3&&pointOK||phase===5&&lineOK&&pointOK))pass();
+ else{$('hint').textContent=phase===5&&mark?'Now tap the vanishing point.':'Resumed on this device.';scene()}
+}
+document.addEventListener('click',e=>{if(e.target.closest('button,a'))checkpoint()});
+document.addEventListener('input',e=>{if(e.target.type==='range')checkpoint()});
+window.addEventListener('pagehide',checkpoint);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
+c.addEventListener('pointerup',checkpoint);
+$('mode').onchange=()=>{try{sessionStorage.setItem('ps.horizon.kids',kids()?'1':'0')}catch{}restoreLesson()};
+try{if(sessionStorage.getItem('ps.horizon.kids')==='1')$('mode').selectedIndex=1}catch{}
+restoreLesson();
+
 const sectionPanel=$('panel'),shelf=$('shelf');
 function openDoor(name){
- quiet();$('sectionName').textContent=name;
+ quiet();checkpoint();$('sectionName').textContent=name;
  let earned=phase===6;
  try{earned ||= JSON.parse(localStorage.getItem('ps.preview.'+(kids()?'kd':'op')+'.horizon'))?.done===true}catch{}
- const resume='<button id="resume">Continue The Horizon →</button>';
+ const resume='<button id="resume">Continue · '+titles[phase]+'</button>';
  if(name==='Learn'){
- shelf.innerHTML='<small>ONE-POINT PERSPECTIVE</small><p>'+(earned?'1 of 5 completed':'Build your first house in five lessons.')+'</p>'+resume+
+ shelf.innerHTML='<small>ONE-POINT PERSPECTIVE</small><p>'+(earned?'1 of 5 completed':'Build your first house in five lessons.')+'</p>'+resume+(phase?'<a href="#" id="restart">Start lesson again</a>':'')+
  ['The Road','The First Volume','Windows & Doors','My First House'].map((s,i)=>'<div><em>Planned</em>1.'+(i+2)+' · '+s+'</div>').join('')
  }else if(name==='Library'){
  shelf.innerHTML='<small>1.1 · THE HORIZON</small><p>Practice on paper or read the illustrated lesson.</p><a href="Horizon-A4.pdf" download>Download practice sheets · A4 ↓</a><a href="Horizon-Book.pdf" download>Download book pages · PDF ↓</a>'+resume
  }else if(name==='Studio'){
  shelf.innerHTML=kids()?'<p>Draw a street on your own. Your sketch stays here until you clear or close it.</p><canvas width="720" height="360" aria-label="Free drawing pad"></canvas><button id="erase">Clear sketch</button>'+resume:
- '<p>Draw freely in Sketch or continue the guided lesson.</p><a href="../../studio/" target="_blank" rel="noopener">Open Sketch ↗</a>'+(earned&&study?'<button id="take">Edit my horizon in Sketch →</button>':'')+resume;
+ '<p>Draw freely in Sketch or continue the guided lesson.</p><a href="../../studio/?from=horizon">Open Sketch →</a>'+(earned&&study?'<button id="take">Edit my horizon in Sketch →</button>':'')+resume;
  if($('take'))$('take').onclick=()=>{sectionPanel.close();$('sketch').click()};
  if(kids()){
  const pad=shelf.querySelector('canvas'),ctx=pad.getContext('2d');let point=e=>[e.offsetX*720/pad.clientWidth,e.offsetY*360/pad.clientHeight];
@@ -207,9 +247,12 @@ function openDoor(name){
  $('erase').onclick=()=>ctx.clearRect(0,0,720,360)
  }
  }else{
- shelf.innerHTML='<small>MY STREET</small><p>'+(earned?'Plot 1 · Your land is ready.':'Finish The Horizon to earn your first plot.')+'</p>'+(!kids()?'<a target="_blank" rel="noopener" href="../../world/?view=city&lesson=op.horizon">Explore City ↗</a>':'')+resume
+ shelf.innerHTML='<small>MY STREET</small><p>'+(earned?'Plot 1 · Your land is ready.':'Finish The Horizon to earn your first plot.')+'</p>'+(!kids()?'<a href="../../world/?view=city&lesson=op.horizon">Explore City →</a>':'')+resume
  }
- $('resume').onclick=()=>sectionPanel.close();sectionPanel.showModal()
+ $('resume').onclick=()=>sectionPanel.close();const restart=document.getElementById('restart');
+ if(restart)restart.onclick=e=>{e.preventDefault();phase=tries=0;study=null;sectionPanel.close();render();checkpoint()};
+ sectionPanel.showModal()
 }
 for(const b of $('doors').children)b.onclick=()=>openDoor(b.textContent)
 </script></html>
+
