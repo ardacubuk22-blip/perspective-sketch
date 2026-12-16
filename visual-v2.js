@@ -83,14 +83,52 @@
     wrapped.__v2=true;window.v3open=wrapped;
   }
 
+function streetHome(app,base,preview){
+ const host=app.querySelector('.cu-world');if(!host)return;
+ const keys=['horizon','road','volume','windows-doors','first-house'],titles=['The Horizon','The Road','The First Volume','Windows & Doors','My First House'];
+ let child=true;
+ try{const raw=localStorage.getItem('ps-proto-v1'),s=JSON.parse(raw);child=sessionStorage.getItem('ps.horizon.kids')==='1'||(raw!==null&&(!s||typeof s!=='object'||Array.isArray(s)||(s.mode!=null&&s.mode!=='adult')))}catch{}
+ const prefix='ps.preview.'+(child?'kd':'op')+'.';
+ function read(k){try{return JSON.parse(localStorage.getItem(prefix+k))||{}}catch{return {}}}
+ const records=keys.map(read),done=records.map(r=>r.done===true),count=done.filter(Boolean).length;
+ let i=done.indexOf(false);
+ const started=j=>Number.isInteger(j?records[j].n:read('horizon.draft.v1').phase)&&(j?records[j].n:read('horizon.draft.v1').phase)>0;
+ let last=-1;try{last=keys.indexOf(localStorage.getItem(prefix+'last'))}catch{}
+ if(last>0&&!done[last]&&started(last))i=last;
+ const url=i<0?base+'#street':i?base+'chapter.html#'+keys[i]:base+'#lesson';
+ const items=[['Learn','learn','learn','Five guided lessons'],['Studio','studio','studio',child?'Free drawing':'Sketch & Surface'],['Library','gallery','library','Books & worksheets'],['City','city','street','Your street']];
+ const page=document.createElement('main');page.className='ps-four';
+ page.innerHTML=`<style>
+.ps-four,.ps-four *{box-sizing:border-box}.ps-four{background:#10272d;color:#fff8df;min-height:100svh;font:15px/1.4 system-ui,sans-serif;padding:0 max(16px,calc((100% - 1060px)/2)) 24px}
+.ps-four .ps-head{display:flex;align-items:center;justify-content:space-between;min-height:68px;gap:6px}
+.ps-four .ps-head strong{font:bold 23px Georgia,serif;letter-spacing:-.7px}.ps-four .ps-head button{font:inherit;color:inherit;border:0;background:transparent;min-height:44px;cursor:pointer}
+.ps-four a{color:inherit;text-decoration:none;display:block}.ps-four :focus-visible{outline:3px solid #ffc167;outline-offset:3px}
+.ps-four .ps-scene{background:linear-gradient(90deg,rgba(12,35,40,.98),rgba(12,35,40,.8) 30%,transparent 79%),url("${base}istanbul.jpg") center 52% / cover;border-radius:21px;overflow:hidden;padding:clamp(22px,4vw,50px);border:1px solid #ffffff24}
+.ps-four .ps-tag{color:#ffce88;font:bold 12px system-ui;letter-spacing:.14em}
+.ps-four h1{font:normal clamp(42px,6vw,76px)/1 Georgia,serif;color:#fff9e9;margin:16px 0;letter-spacing:-.04em}
+.ps-four p{margin:0 0 16px;color:#f2f1e7;font:16px/1.5 system-ui}
+.ps-four .ps-cta{display:inline-flex;align-items:center;gap:20px;color:#132f32;background:#ffce88;font:700 16px system-ui;padding:14px 22px;border-radius:30px;min-height:50px}
+.ps-four .ps-map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:20px 0 0}
+.ps-four .ps-door{border:1px solid #ffffff22;border-radius:16px;background:#1b363b;padding:7px;overflow:hidden}
+.ps-four .ps-door:hover{border-color:#ffd48c}.ps-four .ps-door svg{width:100%;height:auto;display:block;background:#2c5054;border-radius:10px}
+.ps-four .ps-door b,.ps-four .ps-door small{display:block;margin:7px 5px;font:21px Georgia,serif;color:#fff8df}.ps-four .ps-door small{font:13px system-ui;color:#c0d4cc}
+.ps-four .ps-door b:after{content:'→';float:right;font:16px system-ui;color:#ffce88}
+.ps-four .ps-track{display:flex;gap:5px;align-items:center;margin-top:19px;font:13px system-ui}
+.ps-four .ps-track i{width:24px;height:5px;background:#ffffff48;border-radius:8px}.ps-four .ps-track i.ok{background:#9bddbb}
+@media(max-width:700px){.ps-four .ps-map{grid-template-columns:1fr 1fr;gap:10px;padding-top:12px}.ps-four .ps-head{min-height:56px}.ps-four .ps-head strong{font-size:19px}.ps-four .ps-head button{font-size:13px}.ps-four .ps-scene{background-image:linear-gradient(0deg,#10282e 0%,#10282ef2 39%,#10282e06 100%),url("${base}istanbul.jpg");padding:85px 17px 19px}.ps-four h1{font-size:clamp(31px,8.4vw,48px);margin:9px 0}.ps-four p{font-size:14px;margin-bottom:12px}.ps-four .ps-door b{font-size:18px;margin:6px 2px 3px}.ps-four .ps-door small{font-size:11px;margin:3px 2px}.ps-four .ps-track{margin-top:13px}.ps-four .ps-tag{text-shadow:0 1px 3px #000}}
+</style><div class="ps-head"><strong>Perspective Sketch</strong>${preview?'': '<button type="button" data-act="cu-route" data-route="profile">Your space ↗</button>'}</div>
+<section class="ps-scene"><div class="ps-tag">01 &nbsp; / &nbsp; ONE-POINT PERSPECTIVE</div><h1>My First Street</h1><p>${i<0?'Your first house is complete.':'1.'+(i+1)+' &nbsp; · &nbsp; '+titles[i]}</p>
+<a class="ps-cta" href="${url}">${i<0?'View my street':started(i)||count?'Continue lesson':'Start lesson 1.1'} <span aria-hidden="true">→</span></a>
+<div class="ps-track">${done.map(d=>'<i class="'+(d?'ok':'')+'"></i>').join('')} &nbsp; ${count} / 5 complete</div></section>
+<nav class="ps-map" aria-label="Main">${items.map(([name,art,route,detail])=>'<a class="ps-door" href="'+base+'#'+route+'"><svg aria-hidden="true" viewBox="0 0 240 145"><use href="#cu-'+art+'-art"/></svg><b>'+name+'</b><small>'+detail+'</small></a>').join('')}</nav>`;
+ host.replaceWith(page);
+}
+
   function apply(name,kid,app){
     document.body.classList.toggle('v2',!kid);
     if(kid){clearNext();nextKept=null;return;}
     if(!app)return;
-    if(name==='universe'){
-      var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
-      if(title){entry.href='./preview/horizon/#learn';title.textContent='My First Street · 5 lessons';}
-    }
+    if(name==='universe'&&!new URLSearchParams(location.search).has('classic'))streetHome(app,'./preview/horizon/',false);
     patch3d();
     if(name==='learn')home(app);
     if(name==='foundation')lesson(app);
