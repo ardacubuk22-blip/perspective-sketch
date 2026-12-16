@@ -41,7 +41,6 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 .foldbar:not([hidden])~.hint{bottom:calc(var(--sb) + 76px)}
 .toast{position:fixed;top:calc(var(--st) + 70px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 15px;border-radius:12px;font-size:13px;z-index:6;pointer-events:none}
 [hidden]{display:none!important}
-@media (max-height:520px){.rail{transform:translateY(-50%) scale(.82);transform-origin:left center}}
 
 .ref{position:fixed;top:calc(var(--st) + 66px);right:10px;width:150px;background:var(--ui);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:5px;z-index:3;touch-action:none}
 .ref img{display:block;width:100%;border-radius:10px;cursor:grab;touch-action:none}
@@ -56,6 +55,25 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 
 
 #save-warning{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:min(90vw,420px);padding:10px;background:#762f23;color:white;border-radius:12px;text-align:center;z-index:30;pointer-events:none}
-.ref img{max-height: min(38vh,calc(100vh - 200px));object-fit:contain}
+.ref img{object-fit:contain}
 .ref-bar input{min-width:0;width:100%}
 @media(max-width:480px){.ref{width:132px}.ref-bar button{padding:0 5px}}
+
+.hint{left:80px;right:12px;transform:none;max-width:none;color:#695f56;text-wrap:balance}
+.ref{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.ref-size{left:1px;top:1px}
+.ref-bar{position:sticky;bottom:0;background:var(--ui)}
+.ref-bar button{padding:0 5px}
+@media(max-height:640px){
+  .rail{top:calc(var(--st) + 66px);bottom:calc(var(--sb) + 10px);transform:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y}
+  .rail button,.rail .sep{flex-shrink:0}
+  .pop{transform:translateY(-50%);max-height:94dvh;overflow-y:auto}
+  .foldbar{left:calc(50% + 34px);width:min(420px,calc(100vw - 92px));gap:5px}
+  .foldbar .lbl{display:none}
+}
+@media(max-width:360px){.foldbar{gap:5px}.foldbar .lbl{display:none}}
+@media(max-width:360px){
+  .top,.top-right{gap:4px}
+  .chip{padding:0 8px;font-size:13px}
+  .round{width:42px;height:42px}
+}

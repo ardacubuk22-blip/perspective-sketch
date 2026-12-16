@@ -55,7 +55,28 @@ def run(width, height, tag):
         box = pg.locator('#ref-img').bounding_box(); pg.mouse.move(box['x'] + 30, box['y'] + 30); pg.mouse.down(); pg.mouse.move(box['x'] - 20, box['y'] + 90, steps=5); pg.mouse.up()
         assert pg.evaluate('__surface.doc.refUI.y') > box['y'] - 10, 'window moved'
         assert len(pg.evaluate('__surface.doc.planes[0].strokes')) == 8, 'moving the photo window must not draw'
+        # Drag to the bottom edge like the phone report and check the whole panel.
+        box = pg.locator('#ref-img').bounding_box()
+        pg.mouse.move(box['x'] + 35, box['y'] + 35)
+        pg.mouse.down()
+        pg.mouse.move(width - 2, height - 2, steps=6)
+        pg.mouse.up()
+        def check_ref():
+            ref = pg.locator('#ref').bounding_box()
+            hint = pg.locator('#hint').bounding_box()
+            assert ref['y'] + ref['height'] <= hint['y']
+            assert ref['x'] + ref['width'] <= pg.viewport_size['width']
+            assert pg.is_visible('#ref-close')
+        check_ref()
+        if width < 500:
+            pg.set_viewport_size(dict(width=height, height=width))
+            pg.wait_for_timeout(100)
+            check_ref()
+            pg.set_viewport_size(dict(width=width, height=height))
+            pg.wait_for_timeout(100)
+            check_ref()
         shot('1b-reference')
+        pg.click('#ref-close')
 
         # 2. fold along the right edge -> side wall
         pg.evaluate("document.querySelector('#color-btn').click()"); pg.click('#swatches button:nth-child(1)'); pg.click('#color-btn')
@@ -64,6 +85,13 @@ def run(width, height, tag):
         assert pg.is_visible('#foldbar'), 'fold bar should open'
         shot('2-folded')
         pg.click('#fold-done'); pg.wait_for_timeout(50)
+        assert pg.locator('#face').evaluate("el => el.classList.contains('on')")
+        assert not pg.is_visible('#foldbar')
+        def check_square():
+            origin, u, v = xy(0,0), xy(1,0), xy(0,1)
+            assert abs(math.dist(origin,u) - math.dist(origin,v)) < 0.01
+            assert abs(math.dist(u,v) - math.sqrt(2)*math.dist(origin,u)) < 0.01
+        check_square()
         # draw the side wall on the folded page (local u along hinge = up the wall, v = away from facade)
         line([(0.3, 0.2), (0.3, 3.4), (5.7, 3.4), (5.7, 0.2)])
         for k in range(3):
@@ -76,10 +104,11 @@ def run(width, height, tag):
         tool('fold'); line([(-2, -3), (2, -3)], 10)
         d = pg.evaluate('__surface.doc'); assert len(d['planes']) == 3
         pg.click('#fold-done'); pg.wait_for_timeout(50)
-        line([(-3, 0.4), (6, 0.4)]); line([(-3, 2.2), (6, 2.2)])
+        check_square()
+        line([(0.1, 0.4), (3.9, 0.4)]); line([(0.1, 2.2), (3.9, 2.2)])
         # 4. a standing card (tree) on the ground
         pg.evaluate('__surface.view3D()'); pg.wait_for_timeout(50)
-        tool('card'); x, y = xy(-1.2, 3.2); pg.mouse.click(x, y)
+        tool('card'); x, y = xy(1.8, 1.4); pg.mouse.click(x, y)
         d = pg.evaluate('__surface.doc'); assert d['planes'][-1]['kind'] == 'card', 'card made'
         line([(0, 0), (0, 1.4)])
         for i in range(10):
@@ -113,9 +142,12 @@ def run(width, height, tag):
         # 7. undo + reload keeps the drawing
         n = len(pg.evaluate('__surface.doc.planes.at(-1).strokes')); pg.click('#undo')
         assert len(pg.evaluate('__surface.doc.planes.at(-1).strokes')) == n - 1
+        pg.click('#ref-btn')
         pg.wait_for_timeout(400); pg.reload(); pg.wait_for_function('window.__surface')
         assert len(pg.evaluate('__surface.doc.planes')) == 4, 'saved after reload'
         assert pg.evaluate('!!__surface.doc.planes[0].ref') and pg.is_visible('#ref'), 'photo kept after reload'
+        check_ref()
+        pg.click('#ref-close')
         # 8. ruler: a shaky line becomes one straight line; hold-to-straighten without ruler
         pg.evaluate('__surface.faceActive()'); pg.wait_for_timeout(50)
         pg.click('#ruler'); x, y = xy(-0.8, 0.5); x2, y2 = xy(0.8, 0.6)
