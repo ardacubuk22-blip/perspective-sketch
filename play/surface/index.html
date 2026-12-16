@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Surface Studio · Perspective Sketch</title>
 <meta name="theme-color" content="#f3eee5">
-<link rel="stylesheet" href="./surface.css?v=4">
+<link rel="stylesheet" href="./surface.css?v=5">
 </head>
 <body>
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -36,19 +36,41 @@
 </div>
 
 <nav class="rail" aria-label="Tools">
-  <button class="tool on" data-tool="pen" title="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+  <button class="tool on" data-tool="pen" data-brush="pen" title="Pen (pressure)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+  <button class="tool" data-tool="pen" data-brush="pencil" title="Pencil: light construction lines"><svg viewBox="0 0 24 24"><path d="M5 19l2-6 9-9 3 3-9 9z" stroke-dasharray="2.2 1.6"/></svg></button>
+  <button class="tool" data-tool="pen" data-brush="marker" title="Marker: wide soft strokes"><svg viewBox="0 0 24 24"><path d="M4 18c4-2 9-6 16-9" stroke-width="5" stroke-opacity=".45"/></svg></button>
   <button id="ruler" title="Ruler: straight lines"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
-  <button class="tool" data-tool="fill" title="Fill (draw a shape)"><svg viewBox="0 0 24 24"><path d="M5 17c2-6 6-10 13-11-1 7-5 11-11 13z" class="solid"/></svg></button>
   <button class="tool" data-tool="erase" title="Eraser"><svg viewBox="0 0 24 24"><path d="M8 19h11M5 15l8-9 6 6-6 7H9z"/></svg></button>
+  <button class="tool" data-tool="fill" title="Fill (draw a shape)"><svg viewBox="0 0 24 24"><path d="M5 17c2-6 6-10 13-11-1 7-5 11-11 13z" class="solid"/></svg></button>
   <span class="sep"></span>
-  <button class="tool" data-tool="fold" title="Fold: draw a line, the page folds there"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3" /><path d="M12 3v18" class="dash"/></svg></button>
-  <button class="tool" data-tool="card" title="Card: tap to stand up a new page"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg></button>
-  <button id="ref-btn" title="Reference photo"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></button>
+  <div class="dots" id="quick-colors"></div>
+  <button id="color-btn" class="mini" title="More colours"><span id="swatch"></span></button>
   <span class="sep"></span>
-  <button id="color-btn" title="Colour"><span id="swatch"></span></button>
+  <div class="dots" id="quick-sizes"></div>
+  <span class="sep"></span>
   <button id="undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12" transform="translate(0 -6)"/></svg></button>
   <button id="redo" title="Redo"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12" transform="translate(0 -6)"/></svg></button>
 </nav>
+
+<div class="dock" id="dock">
+  <div class="arc">
+    <button class="tool" data-tool="anchor" title="Move the drawing plane to a point: tap a line"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button id="grid-btn" class="on" title="Grid on the drawing plane"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></button>
+    <button class="tool" data-tool="fold" title="Fold: draw a line, the page folds there"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3" /><path d="M12 3v18" class="dash"/></svg></button>
+    <button class="tool" data-tool="card" title="Card: tap to stand up a new page"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg></button>
+    <button id="ref-btn" title="Reference photo"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></button>
+  </div>
+  <svg class="gizmo" id="gizmo" viewBox="-60 -60 120 120" aria-label="Drawing plane: tap an axis to turn the plane, drag it to move the plane"></svg>
+  <div class="dial" id="dial" title="Drag to turn the view">
+    <svg viewBox="-50 -50 100 100"><circle r="38" class="ring"/><path d="M-16 -34a38 38 0 0 1 32 0" class="ax-y"/><path d="M14 -40l5 6-7 2" class="ax-y"/><path d="M34 16a38 38 0 0 1-20 22" class="ax-x"/><path d="M8 34l6 5 1-8" class="ax-x"/><path d="M-34 16a38 38 0 0 0 20 22" class="ax-z"/><circle r="2.5" class="hub"/></svg>
+  </div>
+</div>
+
+<div class="status" id="status">
+  <button id="st-brush">Pen</button><span>·</span>
+  <button id="st-orbit" title="One finger turns the view (two fingers draw nothing)">1F Orbit</button><span>·</span>
+  <button id="st-plane" title="Drawing plane">Front</button>
+</div>
 
 <div class="pop" id="color-pop" hidden>
   <div class="swatches" id="swatches"></div>
@@ -79,6 +101,6 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=4"></script>
+<script type="module" src="./surface.js?v=5"></script>
 </body>
 </html>

@@ -118,6 +118,34 @@ def run(width, height, tag):
         for i in range(1, 20): pg.mouse.move(x + (x2 - x) * i / 19, y + (y2 - y) * i / 19 + (3 if i % 2 else -3))
         pg.wait_for_timeout(600); pg.mouse.up()
         assert len(pg.evaluate('__surface.doc.planes.at(-1).strokes.at(-1).p')) == 2, 'hold still straightens'
+        # 9. plane gizmo: tap X -> side plane; drag it -> plane slides; anchor tool moves the plane to a line
+        pg.click('#gizmo circle.k[data-ax=x]'); pg.wait_for_timeout(50)
+        a = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return [p.kind,p.axis,p.off]})()')
+        assert a[0] == 'axis' and a[1] == 'x', a
+        kb = pg.locator('#gizmo circle.k[data-ax=x]').bounding_box(); kx, ky = kb['x'] + kb['width'] / 2, kb['y'] + kb['height'] / 2
+        pg.mouse.move(kx, ky); pg.mouse.down(); pg.mouse.move(kx + 30, ky, steps=6); pg.mouse.move(kx + 60, ky, steps=6); pg.mouse.up()
+        a2 = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return [p.kind,p.axis,p.off]})()')
+        assert a2[1] == 'x' and a2[2] != a[2], ('drag moves the plane', a, a2)
+        n_planes = len(pg.evaluate('__surface.doc.planes'))
+        pg.evaluate('__surface.view3D()'); pg.wait_for_timeout(100); pg.click('[data-tool=anchor]'); fx, fy = pg.evaluate('__surface.project(2, 3, 0)'); pg.mouse.click(fx, fy)
+        a3 = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return [p.kind,p.axis,p.off]})()')
+        assert a3[1] == 'x' and abs(a3[2] - 2) < 0.8, ('anchor moved plane to x=-2', a2, a3)
+        assert len(pg.evaluate('__surface.doc.planes')) == n_planes, 'empty guide plane is reused, not piled up'
+        # 10. marker brush is wide and soft
+        pg.evaluate('__surface.faceActive()'); pg.wait_for_timeout(50)
+        pg.click('[data-brush=marker]'); x, y = xy(-1, 0); x2, y2 = xy(1, 0.3)
+        pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x2, y2, steps=10); pg.mouse.up()
+        st = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return p.strokes.at(-1)})()')
+        assert st['b'] == 'marker' and st['o'] <= 55 and st['p'][1][2] > 0.08, st
+        # 11. one-finger orbit mode: a single finger turns the view and draws nothing
+        pg.click('#st-orbit'); th = pg.evaluate('__surface.cam.theta'); before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))')
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx, 'y': cy, 'id': 5}]})
+        for i in range(1, 10): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx - i * 10, 'y': cy, 'id': 5}]})
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
+        assert pg.evaluate('__surface.cam.theta') != th and pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))') == before
+        # 12. grid toggle
+        pg.click('#grid-btn'); assert pg.evaluate('__surface.doc.grid') is False
+        shot('6-tools')
         b.close()
         assert not errors, errors
         print(tag, 'ok')

@@ -19,7 +19,7 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 .menu .del{color:var(--muted);font-size:18px;padding:0 6px}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}.danger{color:#b2442f}
 
-.rail{position:fixed;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--ui);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);z-index:3}
+.rail{position:fixed;left:10px;top:calc(var(--st) + 66px);max-height:calc(100dvh - var(--st) - 76px);overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--ui);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);z-index:3}
 .rail button{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
 .rail .tool.on{background:var(--ink);color:#fff}.rail .tool.on .dash{stroke:#ffb98d}
 .rail .sep{height:1px;background:var(--line);margin:3px 6px}
@@ -38,10 +38,10 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 .foldbar button{height:38px;min-width:38px;border-radius:19px;padding:0 10px;background:#efe7db}.foldbar .ok{background:var(--ink);color:#fff;padding:0 16px}
 
 .hint{position:fixed;left:50%;bottom:calc(var(--sb) + 10px);transform:translateX(-50%);margin:0;font-size:12px;color:var(--muted);text-align:center;max-width:80vw;pointer-events:none;z-index:2}
-.foldbar:not([hidden])~.hint{bottom:calc(var(--sb) + 76px)}
-.toast{position:fixed;top:calc(var(--st) + 70px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 15px;border-radius:12px;font-size:13px;z-index:6;pointer-events:none}
+
+.toast{position:fixed;top:calc(var(--st) + 84px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 15px;border-radius:12px;font-size:13px;z-index:6;pointer-events:none}
 [hidden]{display:none!important}
-@media (max-height:520px){.rail{transform:translateY(-50%) scale(.82);transform-origin:left center}}
+
 
 .ref{position:fixed;top:calc(var(--st) + 66px);right:10px;width:150px;background:var(--ui);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:5px;z-index:3;touch-action:none}
 .ref img{display:block;width:100%;border-radius:10px;cursor:grab;touch-action:none}
@@ -53,3 +53,29 @@ svg .solid{fill:currentColor;stroke:none}svg .dash{stroke-dasharray:2 2.4;stroke
 #ref-btn.on{background:#efe7db}
 
 #ruler.on{background:var(--accent);color:#fff}
+
+.rail button{flex:none}.rail .dots{display:flex;flex-direction:column;align-items:center;gap:2px}
+.rail .dots button{width:44px;height:30px;border-radius:10px;display:grid;place-items:center}
+.rail .dots i{display:block;border-radius:50%;background:currentColor}
+.rail .dots button.cur{background:#efe7db}
+.rail .dots .c i{width:18px;height:18px;box-shadow:inset 0 0 0 1px #0003}
+.rail .mini{height:30px}.rail .mini #swatch{width:16px;height:16px;background:conic-gradient(#c0392b,#f2c14e,#4f9a5b,#2f6f8f,#6c4fa3,#c0392b)!important}
+.dock{position:fixed;left:66px;bottom:calc(var(--sb) + 40px);display:flex;align-items:flex-end;gap:2px;z-index:3;pointer-events:none}
+.dock>*{pointer-events:auto}
+.arc{display:flex;flex-direction:column;gap:2px;padding:4px;background:var(--ui);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);margin-right:4px}
+.arc button{width:38px;height:38px;border-radius:12px;display:grid;place-items:center}.arc svg{width:19px;height:19px}
+.arc .tool.on,.arc #grid-btn.on{background:var(--ink);color:#fff}.arc .tool.on .dash{stroke:#ffb98d}
+#ref-btn.on{background:#efe7db}
+.gizmo{width:112px;height:112px;background:#fbf8f2e8;border:1px solid var(--line);border-radius:50%;box-shadow:var(--shadow);touch-action:none;overflow:visible}
+.gizmo line{stroke-width:2.4;stroke-linecap:round}.gizmo .neg{opacity:.35}
+.gizmo circle.k{cursor:pointer;stroke:#fff;stroke-width:2}.gizmo text{font:700 10px system-ui;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.gizmo .sel{fill:none;stroke:var(--ink);stroke-width:2.2}
+.dial{width:78px;height:78px;border-radius:50%;background:#fbf8f2e8;border:1px solid var(--line);box-shadow:var(--shadow);touch-action:none;margin-left:-6px;margin-bottom:-26px}
+.dial svg{width:100%;height:100%;stroke-width:3;stroke-linecap:round}.dial .ring{fill:none;stroke:#e4dccf;stroke-width:1.5}
+.dial .ax-x{stroke:#d64b3c}.dial .ax-y{stroke:#4f9a5b}.dial .ax-z{stroke:#3d6fd1}.dial .hub{fill:var(--ink);stroke:none}
+.status{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 60px);background:#fbf8f2d9;border-radius:12px;padding:1px 4px;display:flex;gap:4px;align-items:center;font-size:11px;color:var(--muted);z-index:2;white-space:nowrap}
+.status button{padding:4px 8px;border-radius:10px;font-size:11px;color:var(--muted)}
+.status button.on{background:var(--ink);color:#fff}
+.hint{display:none}
+.foldbar{bottom:calc(var(--sb) + 34px)}
+@media (min-width:700px){.dock{left:70px}}

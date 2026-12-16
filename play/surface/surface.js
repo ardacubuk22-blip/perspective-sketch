@@ -55,6 +55,7 @@ function planeLabel(pl) {
   const i = doc.planes.indexOf(pl) + 1;
   if (pl.kind === 'fold') return `Layer ${i} · ${Math.round(pl.angle)}°`;
   if (pl.kind === 'card') return `Card ${i}`;
+  if (pl.kind === 'axis') return `${AX[pl.axis].name} ${i}`;
   return `Layer ${i}`;
 }
 function descendants(id) { const out = []; for (const p of doc.planes) if (p.kind === 'fold' && p.parent === id) out.push(p, ...descendants(p.id)); return out; }
@@ -129,6 +130,7 @@ function addPhoto(pl, o) {
 function sizePaper(pl) {
   const o = objs.get(pl.id); if (!o) return; const [u0, u1, v0, v1] = pl.ext;
   for (const m of [o.paper, o.border]) { m.scale.set(u1 - u0, v1 - v0, 1); m.position.set((u0 + u1) / 2, (v0 + v1) / 2, 0); }
+  if (pl.id === doc.active && typeof updateGrid === 'function' && objs.size === doc.planes.length) updateGrid();
   dirty = true;
 }
 function placeAll() {
@@ -160,7 +162,22 @@ function styleActive() {
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
     if (o.hinge) o.hinge.visible = doc.guides;
   }
+  updateGrid(); drawGizmo();
   dirty = true;
+}
+let gridObj = null;
+function updateGrid() {
+  if (gridObj) { gridObj.parent?.remove(gridObj); gridObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); gridObj = null; }
+  const pl = planeById(doc.active), o = pl && objs.get(pl.id); if (!o || doc.grid === false) return;
+  const [u0, u1, v0, v1] = pl.ext, step = 0.5, minor = [], major = [];
+  for (let u = Math.ceil(u0 / step) * step; u <= u1; u += step) (Math.abs(u / 2 - Math.round(u / 2)) < 1e-6 ? major : minor).push(u, v0, 0.0008, u, v1, 0.0008);
+  for (let v = Math.ceil(v0 / step) * step; v <= v1; v += step) (Math.abs(v / 2 - Math.round(v / 2)) < 1e-6 ? major : minor).push(u0, v, 0.0008, u1, v, 0.0008);
+  gridObj = new THREE.Group();
+  for (const [arr, op] of [[minor, 0.1], [major, 0.22]]) {
+    if (!arr.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9a8c7c, transparent: true, opacity: op, depthWrite: false })); l.renderOrder = 0.6; gridObj.add(l);
+  }
+  o.group.add(gridObj);
 }
 function rebuildStrokes(pl) {
   const o = objs.get(pl.id); if (!o) return;
@@ -188,15 +205,18 @@ const unitPerPx = () => (2 * cam.r * Math.tan(THREE.MathUtils.degToRad(camera.fo
 // ---------- tools ----------
 let tool = 'pen';
 const HINTS = {
-  pen: 'Draw · hold still at the end to make it straight · two fingers turn the view',
+  pen: 'Hold still at the end of a line to make it straight',
+  anchor: 'Tap a line — the drawing plane moves to that point',
   fill: 'Draw a closed shape to fill it with colour',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
   card: 'Tap where a new standing page should go',
 };
-function setTool(t) {
-  tool = t; document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
-  $('hint').textContent = HINTS[t] + (penSeen && t !== 'card' ? ' · finger turns the view' : '');
+function setTool(t, brush) {
+  tool = t; if (brush) doc.brush = brush;
+  document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t && (!b.dataset.brush || b.dataset.brush === (doc.brush || 'pen'))));
+  $('hint').textContent = HINTS[t] || ''; if (t !== 'pen' && HINTS[t] && doc) toast(HINTS[t]);
+  updateStatus();
 }
 
 let live = null; // current gesture of the drawing tool
@@ -206,16 +226,26 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker' };
+function brushW(ev) {
+  const b = doc.brush || 'pen';
+  if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
+  if (b === 'marker') return doc.size * 0.045;
+  return doc.size * 0.011 * pressureFactor(ev);
+}
+function brushO() { const b = doc.brush || 'pen'; return b === 'pencil' ? Math.min(doc.opacity, 50) : b === 'marker' ? Math.min(doc.opacity, 55) : doc.opacity; }
 function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (ev.pressure || 0.5) : 1; }
 
 function startTool(ev) {
   const pl = activePlane(), h = hitPlane(pl, ev.clientX, ev.clientY);
+  if (tool === 'anchor') { anchorAt(ev.clientX, ev.clientY); return; }
   if (h && h.grazing) { toast('This page is edge-on — tap the square button to face it'); return; }
   if (!h) return;
   if (tool === 'pen' || tool === 'fill') {
-    const w = doc.size * 0.011 * (tool === 'fill' ? 1 : pressureFactor(ev));
+    const w = tool === 'fill' ? 0.03 : brushW(ev);
     const st = tool === 'pen' ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
-    const s = { t: tool === 'fill' ? 'fill' : 'line', c: doc.color, o: doc.opacity, p: [[st[0], st[1], w]] };
+    const s = { t: tool === 'fill' ? 'fill' : 'line', c: doc.color, o: tool === 'fill' ? doc.opacity : brushO(), p: [[st[0], st[1], w]] };
+    if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
     live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: tool === 'pen' && doc.ruler, a: st, w, cur: st };
     redrawLive();
   } else if (tool === 'erase') {
@@ -256,11 +286,11 @@ function addPoint(h, e) {
   L.sm[0] += (h.u - L.sm[0]) * k; L.sm[1] += (h.v - L.sm[1]) * k;
   const last = L.s.p[L.s.p.length - 1], minD = unitPerPx() * 1.6;
   if (Math.hypot(L.sm[0] - last[0], L.sm[1] - last[1]) < minD || L.s.p.length > 5000) return;
-  const w = doc.size * 0.011 * (L.s.t === 'fill' ? 1 : pressureFactor(e));
+  const w = L.s.t === 'fill' ? 0.03 : brushW(e);
   L.s.p.push([L.sm[0], L.sm[1], w]);
 }
-function taper(p, pen) {
-  if (pen) return p; const n = p.length;
+function taper(p, pen, b) {
+  if (pen || b === 'marker') return p; const n = p.length;
   return p.map((q, i) => [q[0], q[1], q[2] * Math.min(1, 0.35 + 0.65 * Math.min(i, n - 1 - i) / 4)]);
 }
 function redrawLive() {
@@ -269,7 +299,7 @@ function redrawLive() {
   let s = L.s;
   if (L.straight) { const b = straightEnd(L); s = { ...s, p: [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]] }; }
   if (s.t === 'fill' && s.p.length < 3) s = { ...s, t: 'line' };
-  if (s.t === 'line' && !L.straight) s = { ...s, p: taper(s.p, L.pen) };
+  if (s.t === 'line' && !L.straight) s = { ...s, p: taper(s.p, L.pen, s.b) };
   L.mesh = strokeMesh(s, L.pl.strokes.length); if (L.mesh) o.strokes.add(L.mesh); dirty = true;
 }
 function endTool() {
@@ -280,7 +310,7 @@ function endTool() {
     else if (L.raw) { const last = L.s.p[L.s.p.length - 1], [u, v] = L.raw; const end = L.s.t === 'line' ? snapEndpoint(L.pl, [u, v]) : [u, v]; if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 1e-4) L.s.p.push([end[0], end[1], last[2]]); }
     const o = objs.get(L.pl.id); if (L.mesh) { o.strokes.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); }
     if (L.s.t === 'fill' && L.s.p.length < 3) { dirty = true; return; }
-    if (L.s.t === 'line' && !L.straight) L.s.p = taper(L.s.p, L.pen);
+    if (L.s.t === 'line' && !L.straight) L.s.p = taper(L.s.p, L.pen, L.s.b);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
     snapshot(); L.pl.strokes.push(L.s);
     for (const q of L.s.p) extend(L.pl, q[0], q[1]);
@@ -397,7 +427,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   stopAnim();
   if (ev.pointerType === 'mouse' && (ev.button === 2 || ev.button === 1 || ev.shiftKey || ev.altKey)) { gesture = { mode: ev.button === 1 || ev.shiftKey ? 'pan' : 'orbit' }; return; }
   const touches = [...pointers.values()].filter((p) => p.type === 'touch');
-  if (ev.pointerType === 'touch' && (touches.length >= 2 || penSeen)) {
+  if (ev.pointerType === 'touch' && (touches.length >= 2 || penSeen || doc.orbit1F)) {
     if (live) cancelTool();
     gesture = { mode: 'touch' }; resetPinch(); return;
   }
@@ -516,6 +546,7 @@ function view3D() {
 // ---------- UI ----------
 function updateUI() {
   const pl = activePlane(); $('layer-name').textContent = planeLabel(pl);
+  if (typeof updateStatus === 'function') { updateStatus(); markQuick(); drawGizmo(); }
   $('swatch').style.background = doc.color;
   if (pl.kind !== 'fold') showFoldbar(false);
   if (typeof syncRefBar === 'function' && $('ref') && !$('ref').hidden) syncRefBar();
@@ -536,9 +567,9 @@ $('angle').addEventListener('change', () => { angleSnapTaken = false; });
 $('flip').onclick = () => { const pl = activePlane(); if (pl.kind !== 'fold') return; snapshot(); pl.toward *= -1; placeAll(); save(); };
 $('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast('Draw on the new page — the square button faces it flat'); };
 
-document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => { closePops(); setTool(b.dataset.tool); }));
+document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => { closePops(); setTool(b.dataset.tool, b.dataset.brush); save(); }));
 $('undo').onclick = undo; $('redo').onclick = redo;
-$('ruler').onclick = () => { doc.ruler = !doc.ruler; $('ruler').classList.toggle('on', !!doc.ruler); if (tool !== 'pen') setTool('pen'); toast(doc.ruler ? 'Ruler on — every line is straight' : 'Ruler off — hold still at the end of a line to straighten it'); save(); };
+$('ruler').onclick = () => { doc.ruler = !doc.ruler; $('ruler').classList.toggle('on', !!doc.ruler); if (tool !== 'pen') setTool('pen'); updateStatus(); toast(doc.ruler ? 'Ruler on — every line is straight' : 'Ruler off — hold still at the end of a line to straighten it'); save(); };
 $('face').onclick = faceActive; $('orbit-view').onclick = view3D;
 
 // colour pop
@@ -562,7 +593,7 @@ function fillLayerMenu() {
   if (activePlane().kind === 'fold') { const b = document.createElement('button'); b.textContent = 'Change fold angle'; b.onclick = () => { closePops(); showFoldbar(true); view3D(); }; list.appendChild(b); }
   document.querySelector('[data-act=guides]').textContent = doc.guides ? 'Hide fold lines' : 'Show fold lines';
 }
-function selectPlane(id) { doc.active = id; styleActive(); updateUI(); save(); faceActive(); }
+function selectPlane(id) { setActive(id); styleActive(); updateUI(); save(); faceActive(); }
 function deletePlane(id) {
   snapshot(); const gone = new Set([id, ...descendants(id).map((p) => p.id)]);
   doc.planes = doc.planes.filter((p) => !gone.has(p.id)); if (gone.has(doc.active)) doc.active = doc.planes[0].id;
@@ -591,6 +622,129 @@ addEventListener('keydown', (e) => {
   const k = { p: 'pen', b: 'pen', f: 'fill', e: 'erase', l: 'fold', c: 'card' }[e.key]; if (k && !e.metaKey && !e.ctrlKey) setTool(k);
 });
 
+
+// ---------- drawing plane gizmo (X / Y / Z) ----------
+const AX = {
+  x: { n: [1, 0, 0], U: [0, 0, -1], V: [0, 1, 0], name: 'Side', col: '#d64b3c' },
+  y: { n: [0, 1, 0], U: [1, 0, 0], V: [0, 0, -1], name: 'Ground', col: '#4f9a5b' },
+  z: { n: [0, 0, 1], U: [1, 0, 0], V: [0, 1, 0], name: 'Front', col: '#3d6fd1' },
+};
+const axisOf = (p) => (p.kind === 'root' ? 'z' : p.kind === 'axis' ? p.axis : null);
+const offOf = (p) => (p.kind === 'root' ? 0 : p.off);
+function setActive(id) {
+  const prev = planeById(doc.active);
+  if (prev && prev.id !== id && prev.kind === 'axis' && !prev.strokes.length && !prev.ref && !doc.planes.some((q) => q.parent === prev.id)) {
+    doc.planes = doc.planes.filter((q) => q !== prev); const o = objs.get(prev.id);
+    if (o) { scene.remove(o.group); o.group.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); objs.delete(prev.id); }
+  }
+  doc.active = id;
+}
+function setGuide(axis, off, keepUndo) {
+  doc.gaxis = axis;
+  off = Math.round(off * 1000) / 1000;
+  const same = doc.planes.find((p) => axisOf(p) === axis && Math.abs(offOf(p) - off) < 1e-3);
+  if (same) { if (same.id !== doc.active) { setActive(same.id); styleActive(); updateUI(); save(); } return same; }
+  const A = AX[axis], n = v3(A.n), U = v3(A.U), V = v3(A.V), C = cam.target;
+  const cur = activePlane();
+  if (cur.kind === 'axis' && !cur.strokes.length && !cur.ref && !doc.planes.some((q) => q.parent === cur.id)) {
+    const recentre = cur.axis !== axis;
+    cur.axis = axis; cur.off = off; cur.O = n.clone().multiplyScalar(off).toArray(); cur.U = A.U; cur.V = A.V;
+    if (recentre) { const cu = C.dot(U), cv = C.dot(V); cur.ext = [cu - 3.5, cu + 3.5, cv - 3.5, cv + 3.5]; }
+    placeAll(); sizePaper(cur); styleActive(); updateUI(); save(); return cur;
+  }
+  if (!keepUndo) snapshot();
+  const cu = C.dot(U), cv = C.dot(V);
+  const pl = { id: doc.next++, kind: 'axis', axis, off, O: n.clone().multiplyScalar(off).toArray(), U: A.U, V: A.V, ext: [cu - 3.5, cu + 3.5, cv - 3.5, cv + 3.5], strokes: [] };
+  doc.planes.push(pl); setActive(pl.id); buildPlane(pl); placeAll(); styleActive(); updateUI(); save();
+  return pl;
+}
+// where the 3 axes point on screen, for the gizmo and for dragging along an axis
+function axisScreen(axis) {
+  const n = v3(AX[axis].n).applyMatrix3(new THREE.Matrix3().setFromMatrix4(camera.matrixWorldInverse));
+  return { x: n.x, y: -n.y, z: n.z };
+}
+function drawGizmo() {
+  const g = $('gizmo'); if (!g) return;
+  const act = axisOf(activePlane()), parts = [];
+  const list = Object.keys(AX).map((k) => ({ k, s: axisScreen(k) })).sort((a, b) => a.s.z - b.s.z);
+  for (const { k, s } of list) {
+    const x = s.x * 40, y = s.y * 40, c = AX[k].col;
+    parts.push(`<line x1="0" y1="0" x2="${(-x).toFixed(1)}" y2="${(-y).toFixed(1)}" stroke="${c}" class="neg"/><circle cx="${(-x).toFixed(1)}" cy="${(-y).toFixed(1)}" r="5" fill="${c}" class="neg" data-ax="${k}"/>`);
+  }
+  for (const { k, s } of list) {
+    const x = s.x * 40, y = s.y * 40, c = AX[k].col;
+    parts.push(`<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${c}"/>`);
+    if (k === act) parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16" class="sel"/>`);
+    parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12" fill="${c}" class="k" data-ax="${k}"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${k.toUpperCase()}</text>`);
+  }
+  parts.push('<circle r="3" fill="#2f2b2e"/>');
+  g.innerHTML = parts.join('');
+}
+{ // tap an axis: the plane turns to face along it. drag it: the plane slides along that axis
+  let gd = null;
+  $('gizmo').addEventListener('pointerdown', (e) => {
+    const k = e.target.closest('[data-ax]')?.dataset.ax; if (!k) return;
+    e.preventDefault(); $('gizmo').setPointerCapture(e.pointerId); closePops();
+    const pl = activePlane(), start = axisOf(pl) === k ? offOf(pl) : Math.round(cam.target.dot(v3(AX[k].n)) * 100) / 100;
+    gd = { k, x: e.clientX, y: e.clientY, moved: false, start };
+  });
+  $('gizmo').addEventListener('pointermove', (e) => {
+    if (!gd) return; const dx = e.clientX - gd.x, dy = e.clientY - gd.y;
+    if (!gd.moved && Math.hypot(dx, dy) < 6) return;
+    if (!gd.moved) { gd.moved = true; snapshot(); }
+    // pixels per world unit along this axis, at the view target
+    const a = v3(AX[gd.k].n), p0 = cam.target.clone().project(camera), p1 = cam.target.clone().add(a).project(camera);
+    const sx = (p1.x - p0.x) * innerWidth / 2, sy = -(p1.y - p0.y) * innerHeight / 2, L = Math.hypot(sx, sy);
+    if (L < 4) { toast('Turn the view — this axis points at you'); return; }
+    const d = (dx * sx + dy * sy) / (L * L);
+    let off = gd.start + d; const snap = Math.round(off * 4) / 4; if (Math.abs(snap - off) < 0.06) off = snap;
+    setGuide(gd.k, off, true); showPlaneTag();
+  });
+  const end = () => { if (gd && !gd.moved) { const pl = activePlane(); setGuide(gd.k, axisOf(pl) === gd.k ? offOf(pl) : gd.start); showPlaneTag(); } gd = null; };
+  $('gizmo').addEventListener('pointerup', end); $('gizmo').addEventListener('pointercancel', () => (gd = null));
+}
+function showPlaneTag() { const pl = activePlane(); if (pl.kind === 'axis' || pl.kind === 'root') toast(`${planeLabel(pl)} · ${AX[axisOf(pl)].name} plane at ${offOf(pl).toFixed(2)}`); }
+// anchor tool: tap near any drawn line, the drawing plane moves through that point
+function anchorAt(cx, cy) {
+  let best = null, bd = 26; const cur = activePlane(), k0 = axisOf(cur);
+  for (const pl of doc.planes) {
+    const b = basisOf(pl), pen = pl.id === cur.id ? 14 : 0; // prefer points that actually move the plane
+    for (const s of pl.strokes) for (let i = 0; i < s.p.length; i += Math.max(1, (s.p.length / 40) | 0)) {
+      const P = toWorld(b, s.p[i][0], s.p[i][1]), q = P.clone().project(camera);
+      const d = Math.hypot((q.x + 1) / 2 * innerWidth - cx, (1 - q.y) / 2 * innerHeight - cy);
+      if (d + pen < bd) { bd = d + pen; best = P; }
+    }
+  }
+  if (!best) { toast('Tap on a line to move the plane there'); return; }
+  const k = k0 || doc.gaxis || 'z';
+  let off = best.dot(v3(AX[k].n)); const q = Math.round(off * 4) / 4; if (Math.abs(q - off) < 0.06) off = q;
+  setGuide(k, off); showPlaneTag(); setTool('pen');
+}
+// orbit dial: one finger turns the view
+{
+  let dd = null;
+  $('dial').addEventListener('pointerdown', (e) => { e.preventDefault(); $('dial').setPointerCapture(e.pointerId); dd = { x: e.clientX, y: e.clientY }; stopAnim(); closePops(); });
+  $('dial').addEventListener('pointermove', (e) => { if (!dd) return; orbit((e.clientX - dd.x) * 1.6, (e.clientY - dd.y) * 1.6); dd = { x: e.clientX, y: e.clientY }; $('face').classList.remove('on'); });
+  const up = () => (dd = null); $('dial').addEventListener('pointerup', up); $('dial').addEventListener('pointercancel', up);
+}
+// quick colours / sizes / status bar
+const QUICK = ['#2f2b2e', '#c0392b', '#2f6f8f', '#ffffff'], SIZES = [2, 4, 8];
+QUICK.forEach((c) => { const b = document.createElement('button'); b.className = 'c'; b.dataset.c = c; b.title = c; b.innerHTML = `<i style="background:${c}"></i>`; b.onclick = () => { doc.color = c; markQuick(); updateUI(); save(); }; $('quick-colors').appendChild(b); });
+SIZES.forEach((z, i) => { const b = document.createElement('button'); b.dataset.z = z; b.title = 'Size ' + z; b.innerHTML = `<i style="width:${4 + i * 4}px;height:${4 + i * 4}px"></i>`; b.onclick = () => { doc.size = z; markQuick(); save(); }; $('quick-sizes').appendChild(b); });
+function markQuick() {
+  for (const b of $('quick-colors').children) b.classList.toggle('cur', b.dataset.c === doc.color);
+  for (const b of $('quick-sizes').children) b.classList.toggle('cur', +b.dataset.z === doc.size);
+}
+function updateStatus() {
+  if (!doc) return;
+  $('st-brush').textContent = (BRUSH[doc.brush || 'pen']) + (doc.ruler ? ' · Ruler' : '');
+  $('st-orbit').classList.toggle('on', !!doc.orbit1F);
+  $('st-plane').textContent = planeLabel(activePlane());
+}
+$('st-brush').onclick = () => { const order = ['pen', 'pencil', 'marker'], b = order[(order.indexOf(doc.brush || 'pen') + 1) % 3]; setTool('pen', b); save(); };
+$('st-orbit').onclick = () => { doc.orbit1F = !doc.orbit1F; updateStatus(); save(); toast(doc.orbit1F ? 'One finger turns the view · draw with a pen or the mouse' : 'One finger draws · two fingers turn the view'); };
+$('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); };
+$('grid-btn').onclick = () => { doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', doc.grid !== false); updateGrid(); dirty = true; save(); };
 
 // ---------- reference photo ----------
 const REF_KEY = STORE + '-ref';
@@ -667,7 +821,7 @@ $('ref-opacity').oninput = (e) => {
 // ---------- start ----------
 doc = load();
 resize(); addEventListener('resize', () => { resize(); });
-rebuildAll(); updateUI(); updateUndo(); setTool('pen'); $('ruler').classList.toggle('on', !!doc.ruler);
+rebuildAll(); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', doc.grid !== false); markQuick(); drawGizmo();
 try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
 { // start looking straight at the active page, like a sheet of paper
   const pl = activePlane(); camera.aspect = innerWidth / innerHeight;
@@ -677,7 +831,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   railShift(cam.target, cam.r, cam.theta);
   applyCamera(); $('face').classList.add('on');
 }
-function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); dirty = false; } requestAnimationFrame(frame); }
+function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, toClient: (u, v) => toClient(activePlane(), u, v), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
+window.__surface = { get doc() { return doc; }, cam, toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
