@@ -324,7 +324,7 @@ function startTool(ev) {
     if (sel && sel.pl === pl && inSelBox(h0)) { snapshot(); live = { kind: 'move', pl, last: [h0.u, h0.v] }; return; }
     clearSel(); live = { kind: 'lasso', pl, pts: [[h0.u, h0.v]], line: null }; return;
   }
-  if (h && h.grazing) { toast('This page is edge-on — tap the square button to face it'); return; }
+  if (h && h.grazing) { faceActive(); toast('The page was edge-on — it now faces you, draw again'); return; }
   if (!h) return;
   if (tool === 'curve') { startCurve(pl, ev); return; }
   if (tool === 'text') { placeText(pl, ev); return; }
@@ -551,7 +551,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   stopAnim();
   if (ev.pointerType === 'mouse' && (ev.button === 2 || ev.button === 1 || ev.shiftKey || ev.altKey)) { gesture = { mode: ev.button === 1 || ev.shiftKey ? 'pan' : 'orbit' }; return; }
   const touches = [...pointers.values()].filter((p) => p.type === 'touch');
-  if (ev.pointerType === 'touch' && (touches.length >= 2 || penSeen || doc.orbit1F)) {
+  if (ev.pointerType === 'touch' && (touches.length >= 2 || penSeen)) {
     if (live) cancelTool();
     gesture = { mode: 'touch' }; resetPinch(); return;
   }
@@ -999,7 +999,7 @@ function anchorAt(cx, cy) {
 // orbit dial: one finger turns the view
 {
   let dd = null;
-  $('dial').addEventListener('pointerdown', (e) => { if (e.target.closest('#orbit-view,[data-ax]')) return; e.preventDefault(); $('dial').setPointerCapture(e.pointerId); dd = { x: e.clientX, y: e.clientY }; stopAnim(); closePops(); });
+  $('dial').addEventListener('pointerdown', (e) => { if (e.target.closest('#orbit-view,#dial-flat,[data-ax]')) return; e.preventDefault(); $('dial').setPointerCapture(e.pointerId); dd = { x: e.clientX, y: e.clientY }; stopAnim(); closePops(); });
   $('dial').addEventListener('pointermove', (e) => { if (!dd) return; orbit((e.clientX - dd.x) * 1.6, (e.clientY - dd.y) * 1.6); dd = { x: e.clientX, y: e.clientY }; $('face').classList.remove('on'); });
   const up = () => (dd = null); $('dial').addEventListener('pointerup', up); $('dial').addEventListener('pointercancel', up);
 }
@@ -1253,7 +1253,7 @@ function smartAxis(k) {
   toast(k === 'x' ? 'Side page — at the right edge of your drawing' : k === 'y' ? 'Ground page — under your drawing' : 'Front page');
 }
 document.querySelectorAll('[data-learn-axis]').forEach((b) => (b.onclick = () => smartAxis(b.dataset.learnAxis)));
-$('learn-turn').onclick = () => view3D(); $('learn-flat').onclick = () => faceActive();
+$('learn-turn').onclick = () => view3D(); $('learn-flat').onclick = () => faceActive(); $('dial-flat').onclick = () => faceActive();
 // Pro rail flyouts
 document.querySelectorAll('.rb[data-pop]').forEach((b) => (b.onclick = (e) => {
   e.stopPropagation(); const f = $(b.dataset.pop), was = f.hidden; closePops(); f.hidden = !was;
@@ -1340,6 +1340,7 @@ $('ref-opacity').oninput = (e) => {
 // ---------- start ----------
 doc = load();
 resize(); addEventListener('resize', () => { resize(); });
+doc.orbit1F = false;
 rebuildAll(); setMode(doc.mode || 'learn'); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', doc.grid !== false); markQuick(); drawGizmo(); applyLook(); $('mirror-btn').classList.toggle('on', !!doc.mirror); $('circle-btn').classList.toggle('on', !!doc.circleMode); drawVP();
 try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); placeRefUI(); if (doc.refUI?.open) showRef(true); } } catch (e) {}
 { // start looking straight at the active page, like a sheet of paper

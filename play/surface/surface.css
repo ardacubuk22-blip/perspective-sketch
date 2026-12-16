@@ -114,3 +114,5 @@ body.dark .axb.on.z{background:#22304d}body.dark .axb.on.x{background:#4a2420}bo
 body.dark #layer-list button.cur{background:#3a3d48}body.dark #layer-list button:hover,body.dark .list button:hover{background:#2e313b}
 body.dark .pill.warm{background:#4a2c1a;border-color:#4a2c1a;color:#ffc9a3}
 body.dark #ruler.on,body.dark #circle-btn.on{background:#4a2c1a;color:#ffc9a3}
+
+.mini3d.flat{right:auto;left:-6px}

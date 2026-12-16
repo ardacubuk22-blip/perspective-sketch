@@ -143,13 +143,12 @@ def run(width, height, tag):
         pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x2, y2, steps=10); pg.mouse.up()
         st = pg.evaluate('(()=>{const d=__surface.doc,p=d.planes.find(q=>q.id===d.active);return p.strokes.at(-1)})()')
         assert st['b'] == 'marker' and st['o'] <= 55 and st['p'][1][2] > 0.08, st
-        # 11. one-finger orbit mode: a single finger turns the view and draws nothing
-        pg.evaluate("document.getElementById('st-orbit').click()"); th = pg.evaluate('__surface.cam.theta'); before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))')
+        # 11. a single finger always draws on a phone with no pen (two fingers turn the view)
+        th = pg.evaluate('__surface.cam.theta'); before = len(pg.evaluate('__surface.doc.planes.find(p=>p.id===__surface.doc.active).strokes'))
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx, 'y': cy, 'id': 5}]})
         for i in range(1, 10): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx - i * 10, 'y': cy, 'id': 5}]})
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
-        assert pg.evaluate('__surface.cam.theta') != th and pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))') == before
-        pg.click('#ref-btn'); assert pg.is_visible('#ref')
+        assert pg.evaluate('__surface.cam.theta') == th and len(pg.evaluate('__surface.doc.planes.find(p=>p.id===__surface.doc.active).strokes')) == before + 1, 'one finger draws'
         # 12. grid toggle
         pg.click('#grid-btn'); assert pg.evaluate('__surface.doc.grid') is False
         shot('6-tools')

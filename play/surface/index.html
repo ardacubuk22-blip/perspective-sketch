@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=7">
+<link rel="stylesheet" href="./surface.css?v=8">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -109,6 +109,7 @@
 <div class="dial pro-only" id="dial" title="Drag the ring to turn the view · tap X, Y or Z to choose the drawing plane">
   <svg class="ring" viewBox="-75 -75 150 150" aria-hidden="true"><circle r="66" class="track"/><path d="M-30 -58 A66 66 0 0 1 30 -58" class="ay"/><path d="M27 -64 l6 6 -8 3" class="ay"/><path d="M58 30 A66 66 0 0 1 30 58" class="ax"/><path d="M-58 30 A66 66 0 0 0 -30 58" class="az"/></svg>
   <svg class="gizmo" id="gizmo" viewBox="-60 -60 120 120" aria-label="Drawing plane: tap an axis to turn the plane, drag it to move the plane"></svg>
+  <button class="mini3d flat" id="dial-flat" aria-label="Face the page"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg></button>
   <button class="mini3d" id="orbit-view" aria-label="3D view"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
 </div>
 
@@ -126,7 +127,6 @@
     <button data-act="render">Render</button>
     <button data-act="theme">Dark</button>
     <button data-act="bg">Paper colour</button>
-    <button data-act="orbit1f">1-finger turn</button>
   </div>
   <h2>Share your sketch</h2>
   <div class="cards">
@@ -187,6 +187,6 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=7"></script>
+<script type="module" src="./surface.js?v=8"></script>
 </body>
 </html>
