@@ -375,4 +375,4 @@ const returnPlot=new URLSearchParams(location.search).get('studioPlot');if(retur
 const studyPlot=new URLSearchParams(location.search).get('studyPlot');if(returnPlot===null&&studyPlot!==null&&/^([0-9]|1[0-7])$/.test(studyPlot)){const id=Number(studyPlot),d=Math.floor(id/6);if(B.unlocked(growth,d)){district=d;renderExpansion(id);}}
 
 // The full city is an explicit entry point; chapter lessons remain available.
-if(returnPlot===null&&studyPlot===null&&new URLSearchParams(location.search).get('view')==='city')renderExpansion();
+if(returnPlot===null&&studyPlot===null&&new URLSearchParams(location.search).get('view')==='city'){const lesson=read('ps.preview.op.horizon');const earned=new URLSearchParams(location.search).get('lesson')==='op.horizon'&&lesson?.done===true&&studioAvailable(localStorage);renderExpansion(earned?0:null);if(earned&&!growth.plots[0]){$('city-plot-heading').textContent='The Horizon · Plot 1';$('city-plot-copy').textContent='Your first plot. Walk the city or design your street.';}}
