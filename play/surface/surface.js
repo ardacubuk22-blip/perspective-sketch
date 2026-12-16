@@ -3,7 +3,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
-const STORE = 'ps-surface-v2';
+import { cafe } from './cafe.js';
+const cafeMode = new URLSearchParams(location.search).has('cafe');
+const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
 const UP = new THREE.Vector3(0, 1, 0);
 const isTest = location.search.includes('test');
@@ -18,17 +20,25 @@ function newDoc() {
 }
 function load() {
   try { const s = localStorage.getItem(STORE); if (s) { const d = JSON.parse(s); if (d && d.planes && d.planes.length) return d; } } catch (e) {}
-  return newDoc();
+  return cafeMode ? cafe() : newDoc();
 }
 let saveT = 0;
-function save() { if (doc && doc.render && typeof updateShadows === 'function') { clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 250); } clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch (e) {} }, 300); }
+function save() { if (doc && doc.render && typeof updateShadows === 'function') { clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 250); } clearTimeout(saveT); saveT = setTimeout(flushDrawing, 300); }
+function flushDrawing() {
+  if (!saveT || !doc || doc.active === -1) return;
+  clearTimeout(saveT); saveT = 0;
+  try { localStorage.setItem(STORE, JSON.stringify(doc)); }
+  catch { toast('Drawing could not be saved on this device. Export a project file from the menu.'); }
+}
+addEventListener('pagehide', flushDrawing);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushDrawing(); });
 const planeById = (id) => doc.planes.find((p) => p.id === id);
 const activePlane = () => planeById(doc.active) || doc.planes[0];
 
 // undo / redo by snapshot
 const undoStack = [], redoStack = [];
 function snapshot() { undoStack.push(JSON.stringify(doc)); if (undoStack.length > 80) undoStack.shift(); redoStack.length = 0; updateUndo(); }
-function restore(json) { if (sel) { sel = null; $('selbar').hidden = true; } const mode = doc.mode; doc = JSON.parse(json); doc.mode = mode; rebuildAll(); updateUI(); save(); }
+function restore(json) { stopAnim(); if (sel) { sel = null; $('selbar').hidden = true; } const mode = doc.mode; doc = JSON.parse(json); doc.mode = mode; rebuildAll(); updateUI(); save(); }
 function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(doc)); restore(undoStack.pop()); updateUndo(); }
 function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(doc)); restore(redoStack.pop()); updateUndo(); }
 function updateUndo() { $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; }
@@ -53,6 +63,7 @@ function fullBasis(pl) { const b = basisOf(pl); b.N = new THREE.Vector3().crossV
 const toWorld = (b, u, v) => b.O.clone().addScaledVector(b.U, u).addScaledVector(b.V, v);
 function planeLabel(pl) {
   const i = doc.planes.indexOf(pl) + 1;
+  if (doc.solidInk && typeof pl.name === 'string' && pl.kind !== 'fold') return pl.name.slice(0,26);
   if (pl.kind === 'fold') return `Layer ${i} · ${Math.round(pl.angle)}°`;
   if (pl.kind === 'card') return `Card ${i}`;
   if (pl.kind === 'axis') return `${AX[pl.axis].name} ${i}`;
@@ -62,7 +73,95 @@ function descendants(id) { const out = []; for (const p of doc.planes) if (p.kin
 
 // ---------- three.js scene ----------
 const canvas = $('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
+// Lightweight projection of the same scene for browsers without a WebGL2 context.
+// Ink, picking, orbit and export keep the same camera and document coordinates.
+function sheetDepth(pl,camera) {
+  const o=objs.get(pl.id), ctr=o.paper.position.clone().applyMatrix4(o.group.matrix);
+  const z=ctr.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  const normal=new THREE.Vector3().setFromMatrixColumn(o.group.matrix,2);
+  const facing=normal.dot(camera.position.clone().sub(ctr))>0;
+  if (pl.group===0) return 5;
+  if (pl.group===2) return (facing?100:70)+z*.1;
+  if (pl.group===3) return (facing?110:60)+z*.1;
+  const pos=camera.position;
+  const far=(pl.O[2]>0 && pos.z<0) || (pl.O[0]>=3 && pl.O[2]<=0 && pos.x<3);
+  return (far?30:130)+(pl.group||0)+z*.08;
+}
+function canvasRenderer(canvas) {
+  const ctx = canvas.getContext('2d'), bg = new THREE.Color(), pv = new THREE.Matrix4();
+  if (!ctx) throw Error('No drawing context');
+  let ratio = 1, alpha = 0;
+  function paint(obj) {
+    const g = obj.geometry, m = obj.material, a = g.attributes.position;
+    const matrix = new THREE.Matrix4().multiplyMatrices(pv, obj.matrixWorld);
+    const v = new THREE.Vector3(), pts = [];
+    for (let i=0; i<a.count; i++) {
+      v.fromBufferAttribute(a,i).applyMatrix4(matrix);
+      pts.push(v.z >= -1 && v.z <= 1 ? [(1+v.x)*canvas.width/2,(1-v.y)*canvas.height/2] : null);
+    }
+    ctx.save();
+    ctx.globalAlpha = m.uniforms?.op?.value ?? m.opacity;
+    const color = m.uniforms?.col?.value || m.uniforms?.c1?.value || m.color;
+    ctx.fillStyle = ctx.strokeStyle = color?.getStyle() || '#80766d';
+    ctx.beginPath();
+    if (obj.isLine) {
+      ctx.lineWidth = ratio;
+      if (m.isLineDashedMaterial) ctx.setLineDash([6*ratio,4*ratio]);
+      for (let i=0; i<pts.length; i++) {
+        if (!pts[i]) continue;
+        if (!pts[i-1] || (obj.isLineSegments && i%2===0)) ctx.moveTo(...pts[i]);
+        else ctx.lineTo(...pts[i]);
+      }
+      if(obj.isLineLoop) ctx.closePath();
+      ctx.stroke();
+    } else if (obj.userData.photo && m.map?.image && pts.every(Boolean)) {
+      const [a,b,c,d] = pts;
+      function half(p,q,r,flip) {
+        ctx.save(); ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.lineTo(...r); ctx.closePath(); ctx.clip();
+        ctx.transform(q[0]-p[0],q[1]-p[1],r[0]-p[0],r[1]-p[1],...p);
+        if(flip) ctx.transform(-1,0,0,-1,1,1);
+        ctx.drawImage(m.map.image,0,0,1,1); ctx.restore();
+      }
+      half(a,b,c,false); half(d,c,b,true);
+    } else {
+      const ix = g.index?.array;
+      for (let i=0; i+2<(ix?.length ?? pts.length); i+=3) {
+        const a=pts[ix ? ix[i] : i], b=pts[ix ? ix[i+1] : i+1], c=pts[ix ? ix[i+2] : i+2];
+        if (!a || !b || !c) continue;
+        ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.closePath();
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  canvas.dataset.renderer = 'canvas';
+  return {
+    setPixelRatio(r){ ratio=Math.min(r,2); },
+    setSize(w,h){ canvas.width=w*ratio; canvas.height=h*ratio; },
+    setClearColor(c,a){ bg.set(c); alpha=a; },
+    getClearAlpha(){ return alpha; }, getClearColor(c){ return c.copy(bg); },
+    render(scene,camera) {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      if(alpha){ ctx.fillStyle=bg.getStyle(); ctx.fillRect(0,0,canvas.width,canvas.height); }
+      scene.updateMatrixWorld(); camera.updateMatrixWorld();
+      pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      const items=[], ranks=new Map();
+      scene.traverseVisible(obj=>{
+        if (!(obj.isMesh || obj.isLine) || !obj.material.visible) return;
+        if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+        const z = obj.geometry.boundingSphere.center.clone().applyMatrix4(obj.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+        const sheet = obj.parent?.userData.sheet;
+        if (sheet && doc.solidInk && !ranks.has(sheet)) ranks.set(sheet,sheetDepth(sheet,camera));
+        const rank = ranks.get(sheet);
+        items.push({obj,z,rank});
+      });
+      items.sort((a,b)=>(a.rank ?? a.obj.renderOrder*1000)-(b.rank ?? b.obj.renderOrder*1000) || a.obj.renderOrder-b.obj.renderOrder || a.z-b.z);
+      for(const item of items) paint(item.obj);
+    }
+  };
+}
+const gl = canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true,alpha:true});
+const renderer = gl ? new THREE.WebGLRenderer({canvas,context:gl,antialias:true,preserveDrawingBuffer:true,alpha:true}) : canvasRenderer(canvas);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.setClearColor(0xf6f1e7, 0);
 const scene = new THREE.Scene();
@@ -166,6 +265,21 @@ function stripeMat(c1, c2, period, op) {
 }
 function disposeObj(o) { o?.parent?.remove(o); o?.traverse?.((c) => { c.geometry?.dispose(); c.material?.dispose(); }); }
 function strokeMesh(s, order) {
+  const m = flatStrokeMesh(s, order);
+  if (m && doc.solidInk && !s.pat && m.isMesh) {
+    // Native solid ink uses painter order on each surface and depth between surfaces.
+    m.material.transparent = (s.o ?? 100) < 100;
+    m.material.opacity = (s.o ?? 100)/100;
+    m.material.depthWrite = !m.material.transparent;
+    m.material.polygonOffset = false;
+    m.renderOrder = 1 + order/10000;
+    const pos = m.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++) pos.setZ(i,0);
+    m.geometry.computeBoundingSphere();
+  }
+  return m;
+}
+function flatStrokeMesh(s, order) {
   const col = new THREE.Color(doc && doc.dark && s.c === '#2f2b2e' ? '#ece6dc' : s.c), op = (s.o ?? 100) / 100;
   if (s.t === 'fill') {
     if (s.p.length < 3) return null;
@@ -176,7 +290,18 @@ function strokeMesh(s, order) {
     m.renderOrder = 1; return m;
   }
   if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
-  const m = new THREE.Mesh(ribbonGeometry(s.p, 0.004 + order * 1e-6), new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  // A stroke with depth remains legible as its drawing plane turns edge-on.
+  const z=0.004+order*1e-6;
+  let strip=ribbonGeometry(s.p,z);
+  if(s.depth && s.p.length>1 && !doc.solidInk) {
+    const edge=strip.clone(), pos=edge.attributes.position;
+    s.p.forEach(([x,y,w],i)=>{
+      pos.setXYZ(i*2,x,y,z-w*.42);
+      pos.setXYZ(i*2+1,x,y,z+w*.42);
+    });
+    strip=mergeGeos([strip,edge]);
+  }
+  const m = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   m.renderOrder = 2; return m;
 }
 function buildPlane(pl) {
@@ -185,6 +310,7 @@ function buildPlane(pl) {
   const border = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.5, -.5, 0), new THREE.Vector3(.5, -.5, 0), new THREE.Vector3(.5, .5, 0), new THREE.Vector3(-.5, .5, 0)]),
     new THREE.LineBasicMaterial({ color: 0xd9773f, transparent: true, opacity: 0.5 }));
   const strokes = new THREE.Group();
+  strokes.userData.sheet = pl;
   group.add(paper, border, strokes); scene.add(group);
   const o = { group, paper, border, strokes, hinge: null };
   objs.set(pl.id, o);
@@ -229,10 +355,12 @@ function styleActive() {
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue; const on = pl.id === doc.active;
     const sheet = gridOn();
-    o.paper.material.opacity = on ? 0.62 : 0.0; o.paper.visible = on && sheet;
-    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = sheet && (on || (doc.guides && !doc.render));
+    const preview = on && doc.mode === 'pro' && !$('foldbar').hidden && $('foldbar').dataset.plane === String(pl.id);
+    o.paper.material.opacity = sheet ? 0.62 : 0.18;
+    o.paper.visible = on && (sheet || preview);
+    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = preview || (sheet && (on || (doc.guides && !doc.render)));
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
-    if (o.hinge) o.hinge.visible = doc.guides && !doc.render;
+    if (o.hinge) o.hinge.visible = doc.active !== -1 && ((doc.guides && !doc.render) || preview);
   }
   updateGrid(); drawGizmo(); if (typeof updateMirrorPlane === 'function' && doc) updateMirrorPlane();
   dirty = true;
@@ -322,7 +450,8 @@ function brushW(ev) {
   if (b === 'leaves') return doc.size * 0.032;
   if (b === 'bulbs') return doc.size * 0.014;
   if (b === 'glow') return doc.size * 0.012 * pressureFactor(ev);
-  return doc.size * 0.011 * pressureFactor(ev);
+  const w=doc.size*.011*pressureFactor(ev);
+  return doc.mode==='pro' && ev.pointerType!=='pen' ? Math.max(w, unitPerPx()*Math.min(2,doc.size*.48)) : w;
 }
 function brushO() { const b = doc.brush || 'pen'; return b === 'pencil' ? Math.min(doc.opacity, 50) : b === 'marker' ? Math.min(doc.opacity, 55) : doc.opacity; }
 function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (ev.pressure || 0.5) : 1; }
@@ -338,7 +467,22 @@ function wallsOf(pl) {
   const o = objs.get(pl.id); if (!o) return [];
   if (o.walls && o.wallsN === pl.strokes.length && o.wallsV === pl.strokes) return o.walls;
   const walls = [], segs = [], edges = [], nodes = [];
-  const node = (q) => { for (let i = 0; i < nodes.length; i++) if (Math.hypot(nodes[i][0] - q[0], nodes[i][1] - q[1]) < WALL_TOL) return i; nodes.push([q[0], q[1]]); return nodes.length - 1; };
+  // Merge close intersections without scanning every previous corner.
+  const bins = new Map();
+  function node(q) {
+    const x = Math.floor(q[0] / WALL_TOL), y = Math.floor(q[1] / WALL_TOL);
+    for (let i = x-1; i <= x+1; i++) for (let j = y-1; j <= y+1; j++) {
+      const ids = bins.get(i + ':' + j);
+      if (ids) for (const id of ids) {
+        const p = nodes[id];
+        if ((p[0]-q[0])**2 + (p[1]-q[1])**2 < WALL_TOL**2) return id;
+      }
+    }
+    const key = x + ':' + y, id = nodes.push(q) - 1;
+    if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push(id);
+    return id;
+  }
   for (const s of pl.strokes) {
     const p = s.p; if (!p || p.length < 2) continue;
     const a = p[0], b = p[p.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -360,14 +504,38 @@ function wallsOf(pl) {
     if (t < -ga || t > 1 + ga || u < -gc || u > 1 + gc) continue;
     const n = node([a[0] + r[0] * t, a[1] + r[1] * t]); cuts[i].push([t, n]); cuts[j].push([u, n]);
   }
-  cuts.forEach((cs) => { cs.sort((x, y) => x[0] - y[0]); for (let k = 1; k < cs.length; k++) if (cs[k][1] !== cs[k - 1][1]) edges.push([cs[k - 1][1], cs[k][1]]); });
-  // smallest loop through each edge (up to 6 sides) = one wall
-  const adj = nodes.map(() => []); edges.forEach(([i, j], k) => { adj[i].push([j, k]); adj[j].push([i, k]); });
+  // Retracing an edge should not turn the shortest cycle into a two-edge loop.
+  const neighbors = nodes.map(() => new Set());
+  for (const cs of cuts) {
+    cs.sort((a,b) => a[0]-b[0]);
+    for (let k = 1; k < cs.length; k++) {
+      const a = cs[k-1][1], b = cs[k][1];
+      if (a !== b) { neighbors[a].add(b); neighbors[b].add(a); }
+    }
+  }
+  // Trim open branches, then collapse straight subdivisions left by tick marks.
+  const pending = nodes.map((_,i) => i);
+  while (pending.length) {
+    const i = pending.pop(), ns = neighbors[i];
+    if (!ns.size || ns.size > 2) continue;
+    const [a,b] = ns;
+    if (b !== undefined) {
+      const [x,y] = nodes[i], dx = nodes[a][0]-x, dy = nodes[a][1]-y;
+      const ex = nodes[b][0]-x, ey = nodes[b][1]-y;
+      if (dx*ex + dy*ey >= 0 || Math.abs(dx*ey-dy*ex) > 1e-6*Math.hypot(dx,dy)*Math.hypot(ex,ey)) continue;
+      neighbors[a].add(b); neighbors[b].add(a);
+    }
+    for (const n of ns) { neighbors[n].delete(i); pending.push(n); }
+    ns.clear();
+  }
+  neighbors.forEach((ns,i) => { for (const j of ns) if (i < j) edges.push([i,j]); });
+  const adj = nodes.map(() => []);
+  edges.forEach(([i,j],k) => { adj[i].push([j,k]); adj[j].push([i,k]); });
   const seen = new Set();
   edges.forEach(([s0, t0], k0) => {
     const prev = new Map([[s0, -1]]), q = [[s0, 0]];
-    while (q.length) {
-      const [n, d] = q.shift(); if (n === t0 || d >= 5) continue;
+    for (let head = 0; head < q.length && !prev.has(t0); head++) {
+      const [n, d] = q[head]; if (n === t0 || d >= 5) continue;
       for (const [m, k] of adj[n]) if (k !== k0 && !prev.has(m)) { prev.set(m, n); q.push([m, d + 1]); }
     }
     if (!prev.has(t0)) return;
@@ -381,22 +549,18 @@ function inPoly(poly, u, v) {
   let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > v) !== (b[1] > v) && u < (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
   return c;
 }
-function drawnBox(pl) {
-  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-  for (const s of pl.strokes) for (const q of s.p) { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
-  return u0 === Infinity ? null : [u0 - 0.3, u1 + 0.3, v0 - 0.3, v1 + 0.3];
-}
-function onSheet(pl, h) { const e = drawnBox(pl) || pl.ext; return h && !h.grazing && h.u >= e[0] && h.u <= e[1] && h.v >= e[2] && h.v <= e[3]; }
 function pageUnder(cx, cy) {
   const act = activePlane(), hits = [];
   for (const pl of doc.planes) { if (!objs.get(pl.id)) continue; const h = hitPlane(pl, cx, cy); if (h && !h.grazing) hits.push({ pl, h, d: h.P.distanceTo(camera.position) }); }
   hits.sort((a, b) => a.d - b.d);
-  // the page you are on wins where it stands in front of a wall
-  const ah = hits.find((x) => x.pl === act), actOn = ah && onSheet(act, ah.h);
-  for (const x of hits) { if (actOn && x.d >= ah.d) break; for (const w of wallsOf(x.pl)) if (inPoly(w, x.h.u, x.h.v)) return { pl: x.pl, wall: w }; }
-  if (actOn) return { pl: act };
-  const other = hits.find((x) => x.pl !== act && onSheet(x.pl, x.h));
-  return { pl: other ? other.pl : act };
+  // Only real geometry can occlude another wall. A hidden sheet is not ink.
+  for (const x of hits) {
+    for (const wall of wallsOf(x.pl)) if (inPoly(wall, x.h.u, x.h.v)) return { pl: x.pl, wall };
+    const ref = x.pl.ref;
+    if (ref && objs.get(x.pl.id).photo?.visible && ref.o > 0 &&
+        x.h.u >= ref.u && x.h.u <= ref.u+ref.w && x.h.v >= ref.v && x.h.v <= ref.v+ref.h) return { pl: x.pl };
+  }
+  return { pl: act };
 }
 let flashObj = null;
 function flashWall(pl, w) {
@@ -420,8 +584,12 @@ function showTip(pl, u, v) {
   a.array.set([u - k, v, 0.01, u + k, v, 0.01, u, v - k, 0.01, u, v + k, 0.01]); a.needsUpdate = true; tipObj.geometry.computeBoundingSphere(); dirty = true;
 }
 function hideTip() { if (tipObj) { disposeObj(tipObj); tipObj = null; dirty = true; } }
+function autoPickEnabled() {
+  return doc.mode === 'pro' && !doc.surfaceLock && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP);
+}
 function startTool(ev) {
-  if (doc.mode === 'pro' && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP)) {
+  if (doc.mode === 'pro' && !$('foldbar').hidden) showFoldbar(false);
+  if (autoPickEnabled()) {
     const { pl: under, wall } = pageUnder(ev.clientX, ev.clientY);
     if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); toast('Drawing on ' + planeLabel(under)); flashWall(under, wall); }
   }
@@ -441,6 +609,7 @@ function startTool(ev) {
     const w = isFill ? 0.03 : brushW(ev);
     const st = tool === 'pen' ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
     const s = { t: isFill ? 'fill' : 'line', c: doc.color, o: isFill ? doc.opacity : brushO(), p: [[st[0], st[1], w]] };
+    if (doc.mode==='pro' && tool==='pen' && doc.brush==='pen') s.depth=true;
     if (tool === 'stripes') s.pat = { c2: ['#e9d5b5', '#ffffff'].find((c) => c !== doc.color), k: Math.max(0.04, doc.size * 0.07) };
     if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
     showTip(pl, st[0], st[1]);
@@ -549,7 +718,7 @@ function endTool() {
   } else if (L.kind === 'erase') {
     if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); save(); }
   } else if (L.kind === 'fold') {
-    if (L.line) { L.line.parent.remove(L.line); L.line.geometry.dispose(); }
+    if (L.line) disposeObj(L.line);
     dirty = true;
     const len = Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]);
     if (len < unitPerPx() * 30) { toast('Draw a longer fold line'); return; }
@@ -558,19 +727,29 @@ function endTool() {
 }
 function cancelTool() {
   const L = live; live = null; hideTip(); if (!L) return;
-  if (L.kind === 'draw' && L.mesh) disposeObj(L.mesh);
-  if (L.kind === 'curveAB' || L.kind === 'curveBend') { /* keep the pending curve */ }
-  if (L.kind === 'fold' && L.line) L.line.parent.remove(L.line);
+  if (L.kind === 'draw') { clearTimeout(L.holdT); if (L.mesh) disposeObj(L.mesh); }
+  if (L.kind === 'curveAB') clearCurve();
+  if (L.kind === 'fold' && L.line) disposeObj(L.line);
   if (L.kind === 'lasso') clearLasso();
   if (L.kind === 'erase' && L.changed) { doc = JSON.parse(L.saved); rebuildAll(); }
   dirty = true;
 }
 
+function strokeNear(points, x, y, r) {
+  for (let i = 0; i < points.length; i++) {
+    const a = points[Math.max(0,i-1)], b = points[i];
+    const dx = b[0]-a[0], dy = b[1]-a[1];
+    const t = Math.max(0, Math.min(1, ((x-a[0])*dx + (y-a[1])*dy) / (dx*dx+dy*dy || 1)));
+    const w = (a[2] || 0)*(1-t) + (b[2] || 0)*t;
+    if ((x-a[0]-t*dx)**2 + (y-a[1]-t*dy)**2 <= (r+w)**2) return true;
+  }
+  return false;
+}
 function eraseAt(pl, h) {
   const r = unitPerPx() * 14, before = pl.strokes.length;
   pl.strokes = pl.strokes.filter((s) => {
     if (s.t === 'fill') return !pointInPoly(h.u, h.v, s.p);
-    return !s.p.some((q) => Math.hypot(q[0] - h.u, q[1] - h.v) < r + q[2]);
+    return !strokeNear(s.p, h.u, h.v, r);
   });
   if (pl.strokes.length !== before) { live.changed = true; rebuildStrokes(pl); }
 }
@@ -598,12 +777,45 @@ function snapFold(pl, a, b) {
 }
 function drawFoldPreview() {
   const L = live, o = objs.get(L.pl.id);
-  if (L.line) { o.group.remove(L.line); L.line.geometry.dispose(); }
+  if (L.line) disposeObj(L.line);
   const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(L.a[0], L.a[1], 0.008), new THREE.Vector3(L.b[0], L.b[1], 0.008)]);
   L.line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xd9773f, dashSize: 0.12, gapSize: 0.09 }));
   L.line.computeLineDistances(); L.line.renderOrder = 4; o.group.add(L.line); dirty = true;
 }
 
+// Reuse the original edge as a hinge without modifying the artist's stroke.
+function hingeFromLine(stroke, minLength) {
+  if (stroke?.t !== 'line' || !stroke.p || stroke.p.length < 2) return null;
+  const p = stroke.p, a = p[0], b = p[p.length-1];
+  const dx = b[0]-a[0], dy = b[1]-a[1], len = Math.hypot(dx,dy);
+  if (!Number.isFinite(len) || len < Math.max(1e-6,minLength)) return null;
+  let travel = 0;
+  for (let i=1; i<p.length; i++) {
+    const [x,y] = p[i];
+    travel += Math.hypot(x-p[i-1][0], y-p[i-1][1]);
+    if (Math.abs(dx*(y-a[1])-dy*(x-a[0])) > .06*len*len) return null;
+  }
+  return travel <= 1.35*len ? [a.slice(0,2), b.slice(0,2)] : null;
+}
+$('guide-quick').onclick = () => {
+  closePops();
+  if (!$('foldbar').hidden) showFoldbar(false);
+  setTool(tool === 'fold' ? 'pen' : 'fold');
+};
+$('unlock-now').onclick = () => { showFoldbar(false); $('lock-plane').click(); };
+$('from-line').onclick = () => {
+  closePops();
+  if (curveP || live || doc.mirror) return toast('Finish the stroke and turn off Mirror first');
+  const pl = activePlane(), edge = hingeFromLine(pl.strokes[pl.strokes.length-1], unitPerPx()*30);
+  if (!edge) return toast('Draw one long, nearly straight line first');
+  setTool('pen');
+  makeFold(pl, ...edge);
+};
+$('lock-plane').onclick = () => {
+  doc.surfaceLock = !doc.surfaceLock;
+  closePops(); updateStatus(); save();
+  toast(doc.surfaceLock ? 'Locked to the selected surface' : 'Auto · nearest wall under the pen');
+};
 function makeFold(par, a, b) {
   snapshot();
   // the new page grows on the side away from what is already drawn
@@ -616,6 +828,7 @@ function makeFold(par, a, b) {
   const toward = B.N.dot(camera.position.clone().sub(A)) >= 0 ? 1 : -1;
   const pl = { id: doc.next++, kind: 'fold', parent: par.id, h0: a, h1: b, side, toward, angle: 90, ext: [-0.4, L + 0.4, 0, Math.max(2.5, L * 0.7)], strokes: [] };
   doc.planes.push(pl); doc.active = pl.id;
+  if (doc.mode === 'pro') { doc.surfaceLock = true; setTool('pen'); }
   buildPlane(pl); buildHinge(pl); placeAll(); styleActive(); updateUI(); save();
   showFoldbar(true);
   // turn the view so the fold is visible
@@ -655,14 +868,23 @@ const pointers = new Map();
 let gesture = null, penSeen = false;
 canvas.addEventListener('pointerdown', (ev) => {
   closePops(); canvas.setPointerCapture(ev.pointerId);
+  if (ev.pointerType === 'pen') {
+    if (live) cancelTool();
+    for (const [id,p] of pointers) if (p.type === 'touch') pointers.delete(id);
+    gesture = null; pinch = null;
+  }
   pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, type: ev.pointerType });
   if (ev.pointerType === 'pen' && !penSeen) { penSeen = true; setTool(tool); }
   stopAnim();
+  if (document.body.classList.contains('showcase')) { gesture={mode:ev.pointerType==='touch'?'touch':'orbit'};resetPinch();return; }
   if (ev.pointerType === 'mouse' && (ev.button === 2 || ev.button === 1 || ev.shiftKey || ev.altKey)) { gesture = { mode: ev.button === 1 || ev.shiftKey ? 'pan' : 'orbit' }; return; }
+  if (ev.pointerType === 'touch' && [...pointers.values()].some(p => p.type === 'pen')) {
+    pointers.delete(ev.pointerId); return;
+  }
   const touches = [...pointers.values()].filter((p) => p.type === 'touch');
   if (ev.pointerType === 'touch' && (touches.length >= 2 || penSeen)) {
     if (live) cancelTool();
-    gesture = { mode: 'touch' }; resetPinch(); return;
+    gesture = { mode: 'touch', multi: touches.length >= 2 }; resetPinch(); return;
   }
   if (!gesture) startTool(ev);
 });
@@ -683,9 +905,9 @@ function endPointer(ev) {
   endTool();
 }
 canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', (ev) => { pointers.delete(ev.pointerId); if (!gesture) cancelTool(); if (!pointers.size) gesture = null; });
+canvas.addEventListener('pointercancel', (ev) => { if (!pointers.delete(ev.pointerId)) return; if (!gesture) cancelTool(); if (!pointers.size) gesture = null; else resetPinch(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); stopAnim(); if (e.ctrlKey) zoom(Math.exp(e.deltaY * 0.01)); else zoom(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); stopAnim(); if (e.ctrlKey) zoom(Math.exp(e.deltaY * 0.01), e.clientX, e.clientY); else zoom(Math.exp(e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
 
 let pinch = null;
 function touchPts() { return [...pointers.values()].filter((p) => p.type === 'touch'); }
@@ -697,8 +919,9 @@ function mid(t) {
 function touchGesture() {
   const t = touchPts(), m = mid(t); if (!m || !pinch || m.n !== pinch.n) { pinch = m; return; }
   const dx = m.x - pinch.x, dy = m.y - pinch.y;
+  if (m.n < 2 && gesture?.multi) { pinch = m; return; }
   if (m.n >= 3) pan(dx, dy); else orbit(dx, dy);
-  if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d);
+  if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d, m.x, m.y);
   pinch = m;
 }
 function orbit(dx, dy) { cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
@@ -706,7 +929,18 @@ function pan(dx, dy) {
   const k = unitPerPx(), right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
   cam.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); applyCamera();
 }
-function zoom(f) { cam.r = THREE.MathUtils.clamp(cam.r * f, 1.5, 120); applyCamera(); }
+function zoom(f, x = innerWidth/2, y = innerHeight/2) {
+  const pro = doc.mode === 'pro';
+  const r = THREE.MathUtils.clamp(cam.r * f, pro ? 0.18 : 1.5, 120);
+  if (pro) {
+    // Scale about the point under the cursor, including on an oblique plane.
+    const h = hitPlane(activePlane(), x, y);
+    const anchor = h?.P && h.P.distanceTo(camera.position) < 5*cam.r
+      ? h.P : ray.ray.at(cam.r / Math.max(.1, -ray.ray.direction.dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2))), new THREE.Vector3());
+    cam.target.lerp(anchor, 1 - r/cam.r);
+  }
+  cam.r = r; applyCamera();
+}
 
 // animated camera moves
 let anim = null;
@@ -749,8 +983,12 @@ function boxOf(planes) {
   for (const pl of planes) {
     const b = basisOf(pl); let [u0, u1, v0, v1] = pl.ext;
     // frame the drawing, not the whole sheet, when there is drawing
-    let su = [], sv = []; for (const s of pl.strokes) for (const q of s.p) { su.push(q[0]); sv.push(q[1]); }
-    if (su.length > 4) { u0 = Math.min(...su); u1 = Math.max(...su); v0 = Math.min(...sv); v1 = Math.max(...sv); }
+    let n = 0;
+    for (const s of pl.strokes) for (const q of s.p) {
+      if (!n++) { u0 = u1 = q[0]; v0 = v1 = q[1]; }
+      u0 = Math.min(u0,q[0]); u1 = Math.max(u1,q[0]); v0 = Math.min(v0,q[1]); v1 = Math.max(v1,q[1]);
+    }
+    if (n <= 4) [u0,u1,v0,v1] = pl.ext;
     for (const [u, v] of [[u0, v0], [u1, v0], [u0, v1], [u1, v1]]) box.expandByPoint(toWorld(b, u, v));
   }
   return box;
@@ -778,14 +1016,19 @@ function view3D() {
 
 // ---------- UI ----------
 function updateUI() {
-  const pl = activePlane(); $('layer-name').textContent = planeLabel(pl);
+  const pl = activePlane();
   if (typeof updateStatus === 'function') { updateStatus(); markQuick(); drawGizmo(); }
   $('swatch').style.background = doc.color;
-  if (pl.kind !== 'fold') showFoldbar(false);
+  if (!$('foldbar').hidden) {
+    if (pl.kind !== 'fold' || $('foldbar').dataset.plane !== String(pl.id)) showFoldbar(false);
+    else { $('angle').value = pl.angle; $('angle-out').textContent = Math.round(pl.angle) + '°'; }
+  }
   if (typeof syncRefBar === 'function' && $('ref') && !$('ref').hidden) syncRefBar();
 }
 function showFoldbar(on) {
   const pl = activePlane(); $('foldbar').hidden = !(on && pl.kind === 'fold');
+  $('foldbar').dataset.plane = on ? String(pl.id) : '';
+  if (objs.size) styleActive();
   if (on && pl.kind === 'fold') { $('angle').value = pl.angle; $('angle-out').textContent = Math.round(pl.angle) + '°'; }
 }
 let angleSnapTaken = false;
@@ -798,7 +1041,7 @@ $('angle').addEventListener('input', (e) => {
 });
 $('angle').addEventListener('change', () => { angleSnapTaken = false; });
 $('flip').onclick = () => { const pl = activePlane(); if (pl.kind !== 'fold') return; snapshot(); pl.toward *= -1; placeAll(); save(); };
-$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast('Draw on the new page — the square button faces it flat'); };
+$('fold-done').onclick = () => { showFoldbar(false); setTool('pen'); toast(doc.surfaceLock ? 'Surface locked · Plane tools → Unlock for auto' : 'Draw on the new surface'); };
 
 document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => { if (!b.closest('#brush-pop')) closePops(); setTool(b.dataset.tool, b.dataset.brush); save(); }));
 $('undo').onclick = undo; $('redo').onclick = redo;
@@ -819,7 +1062,7 @@ function fillLayerMenu() {
   const list = $('layer-list'); list.innerHTML = '';
   for (const pl of doc.planes) {
     const b = document.createElement('button'); b.className = pl.id === doc.active ? 'cur' : '';
-    b.innerHTML = `<span>${planeLabel(pl)}${pl.strokes.length ? '' : ' <small style="color:#a59b90">· empty</small>'}</span>`;
+    b.textContent = planeLabel(pl) + (pl.strokes.length ? "" : " · empty");
     if (pl.kind !== 'root') { const x = document.createElement('span'); x.className = 'del'; x.textContent = '×'; x.title = 'Delete'; x.onclick = (ev) => { ev.stopPropagation(); deletePlane(pl.id); fillLayerMenu(); }; b.appendChild(x); }
     b.onclick = () => { selectPlane(pl.id); closePops(); };
     list.appendChild(b);
@@ -843,6 +1086,7 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'png') { closePops(); savePng(); }
   if (act === 'render') { doc.render = !doc.render; applyLook(); save(); fillLayerMenu(); toast(doc.render ? 'Render mode: depth haze and shadows, guides hidden' : 'Render mode off'); }
   if (act === 'vp') { doc.vp = !doc.vp; drawVP(); save(); fillLayerMenu(); }
+  if (act === 'cafe') {flushDrawing();location.assign('?cafe');}
   if (act === 'lesson') { closePops(); startLesson(); }
   if (act === 'theme') { doc.dark = !doc.dark; if (doc.dark && doc.color === '#2f2b2e') doc.color = '#ffffff'; if (!doc.dark && doc.color === '#ffffff') doc.color = '#2f2b2e'; applyLook(); updateUI(); save(); fillLayerMenu(); }
   if (act === 'bg') { const L = doc.dark ? BG_DARK : BG_LIGHT; doc.bg = L[(L.indexOf(doc.bg) + 1) % L.length]; applyLook(); save(); }
@@ -852,7 +1096,7 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'savefile') { closePops(); download(new Blob([JSON.stringify({ app: 'perspective-sketch-surface', v: 2, doc, ref: refData || null })], { type: 'application/json' }), 'drawing.surface.json'); }
   if (act === 'openfile') { closePops(); $('proj-file').click(); }
   if (act === 'orbit1f') { $('st-orbit').click(); fillLayerMenu(); }
-  if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); doc = newDoc(); rebuildAll(); updateUI(); save(); faceActive(); } }
+  if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); const mode = doc.mode; doc = newDoc(); doc.mode = mode; rebuildAll(); setMode(mode); setTool('pen','pen'); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
   cleanRender(() => { const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click(); });
@@ -1086,7 +1330,20 @@ function drawGizmo() {
     let off = gd.start + d; const snap = Math.round(off * 4) / 4; if (Math.abs(snap - off) < 0.06) off = snap;
     setGuide(gd.k, off, true); showPlaneTag();
   });
-  const end = () => { if (gd && !gd.moved) { const pl = activePlane(); setGuide(gd.k, axisOf(pl) === gd.k ? offOf(pl) : gd.start); showPlaneTag(); } gd = null; };
+  const end = () => {
+    if (gd && !gd.moved) {
+      const pl=activePlane(), last=pl.strokes.at(-1)?.p?.at(-1);
+      const attach = doc.mode==='pro' && last && axisOf(pl)!==gd.k;
+      const offset = attach ? toWorld(basisOf(pl),last[0],last[1]).dot(v3(AX[gd.k].n)) : gd.start;
+      const next=setGuide(gd.k,axisOf(pl)===gd.k ? offOf(pl) : offset);
+      if (doc.mode==='pro' && next!==pl && attach) {
+        doc.surfaceLock=true; updateUI(); save();
+        if(Math.abs(fullBasis(next).N.dot(camera.getWorldDirection(new THREE.Vector3())))<.3) showBoth(pl,next);
+      }
+      showPlaneTag();
+    }
+    gd=null;
+  };
   $('gizmo').addEventListener('pointerup', end); $('gizmo').addEventListener('pointercancel', () => (gd = null));
 }
 function showPlaneTag() { const pl = activePlane(); if (pl.kind === 'axis' || pl.kind === 'root') toast(`${planeLabel(pl)} · ${AX[axisOf(pl)].name} plane at ${offOf(pl).toFixed(2)}`); }
@@ -1125,7 +1382,15 @@ function updateStatus() {
   if (!doc) return;
   $('st-brush').textContent = (BRUSH[doc.brush || 'pen']) + (doc.ruler ? ' · Ruler' : '');
   $('st-orbit').classList.toggle('on', !!doc.orbit1F);
-  $('st-plane').textContent = planeLabel(activePlane());
+  const locked = doc.mode === 'pro' && !!doc.surfaceLock;
+  $('layer-name').textContent = planeLabel(activePlane());
+  $('unlock-now').hidden = !locked;
+  $('guide-quick').classList.toggle('on', tool === 'fold');
+  $('guide-quick').setAttribute('aria-pressed', String(tool === 'fold'));
+  $('lock-plane').classList.toggle('on', locked);
+  $('lock-plane').setAttribute('aria-pressed', String(locked));
+  $('lock-plane').querySelector('span').textContent = locked ? 'Unlock' : 'Lock';
+  $('st-plane').textContent = planeLabel(activePlane()) + (locked ? ' · Locked' : '');
   const ax = axisOf(activePlane()); $('plane-dot').style.background = ax ? AX[ax].col : '#8a8178';
   $('mirror-pill').hidden = !doc.mirror;
   document.querySelectorAll('[data-learn-axis]').forEach((b) => b.classList.toggle('on', b.dataset.learnAxis === ax));
@@ -1340,7 +1605,7 @@ $('selbar').addEventListener('click', (e) => { const op = e.target.closest('[dat
 
 // ---------- Learn / Pro interface ----------
 function setMode(m) {
-  doc.mode = m; document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
+  doc.mode = m; if (m === 'learn') showFoldbar(false); updateStatus(); document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
   $('mode-learn').classList.toggle('on', m === 'learn'); $('mode-pro').classList.toggle('on', m === 'pro');
   closePops(); if (m === 'learn' && !['pen', 'erase'].includes(tool)) setTool('pen');
   $('grid-btn').classList.toggle('on', gridOn()); if (objs.size) styleActive(); save();
@@ -1377,7 +1642,7 @@ window.__closeFlyouts = () => document.querySelectorAll('.flyout').forEach((f) =
 window.__reveal = (sel) => { const el = document.querySelector(sel); if (!el) return false; if (el.closest('.pro-only, .flyout, .rail') && !document.body.classList.contains('mode-pro')) setMode('pro'); const f = el.closest('.flyout'); if (f && f.hidden) { closePops(); f.hidden = false; } return true; };
 
 // ---------- my drawings: several drawings kept on this device ----------
-const GAL = 'ps-surface-gallery';
+const GAL = cafeMode ? 'ps-cafe-moda-gallery' : 'ps-surface-gallery';
 const galList = () => { try { return JSON.parse(localStorage.getItem(GAL) || '[]'); } catch (e) { return []; } };
 function thumb() {
   let url = ''; cleanRender(() => {
@@ -1390,10 +1655,10 @@ function storeCurrent() {
   if (!doc.id) doc.id = 'd' + Date.now().toString(36);
   const has = doc.planes.some((p) => p.strokes.length);
   let list = galList().filter((e) => e.id !== doc.id);
-  if (!has) { try { localStorage.setItem(GAL, JSON.stringify(list)); localStorage.removeItem('ps-surface-doc-' + doc.id); } catch (e) {} return; }
+  if (!has) { try { localStorage.setItem(GAL, JSON.stringify(list)); localStorage.removeItem((cafeMode ? 'ps-cafe-doc-' : 'ps-surface-doc-') + doc.id); } catch (e) {} return; }
   const entry = { id: doc.id, name: doc.name || 'Drawing', thumb: thumb(), t: Date.now() };
   list.unshift(entry);
-  try { localStorage.setItem('ps-surface-doc-' + doc.id, JSON.stringify(doc)); localStorage.setItem(GAL, JSON.stringify(list.slice(0, 40))); }
+  try { localStorage.setItem((cafeMode ? 'ps-cafe-doc-' : 'ps-surface-doc-') + doc.id, JSON.stringify(doc)); localStorage.setItem(GAL, JSON.stringify(list.slice(0, 40))); }
   catch (e) { toast('Phone storage is full — save the drawing as a file from the menu'); }
 }
 function openDoc(nd) {
@@ -1415,9 +1680,9 @@ function fillGallery() {
   for (const e of list) {
     const b = document.createElement('div'); b.className = 'gi';
     const open = document.createElement('button'); open.title = 'Open'; open.innerHTML = (e.thumb ? `<img alt="" src="${e.thumb}">` : '<span class="ph"></span>') + `<span>${new Date(e.t).toLocaleDateString()}</span>`;
-    open.onclick = () => { try { const nd = JSON.parse(localStorage.getItem('ps-surface-doc-' + e.id)); if (!nd) throw 0; storeCurrent(); openDoc(nd); closePops(); toast('Drawing opened'); } catch (_) { toast('That drawing could not be opened'); } };
+    open.onclick = () => { try { const nd = JSON.parse(localStorage.getItem((cafeMode ? 'ps-cafe-doc-' : 'ps-surface-doc-') + e.id)); if (!nd) throw 0; storeCurrent(); openDoc(nd); closePops(); toast('Drawing opened'); } catch (_) { toast('That drawing could not be opened'); } };
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Delete';
-    x.onclick = (ev) => { ev.stopPropagation(); if (!confirm('Delete this drawing?')) return; try { localStorage.removeItem('ps-surface-doc-' + e.id); localStorage.setItem(GAL, JSON.stringify(galList().filter((q) => q.id !== e.id))); } catch (_) {} fillGallery(); };
+    x.onclick = (ev) => { ev.stopPropagation(); if (!confirm('Delete this drawing?')) return; try { localStorage.removeItem((cafeMode ? 'ps-cafe-doc-' : 'ps-surface-doc-') + e.id); localStorage.setItem(GAL, JSON.stringify(galList().filter((q) => q.id !== e.id))); } catch (_) {} fillGallery(); };
     b.append(open, x); g.appendChild(b);
   }
 }
@@ -1497,6 +1762,23 @@ $('ref-opacity').oninput = (e) => {
 
 // ---------- start ----------
 doc = load();
+function cafeView() {
+  stopAnim();
+  cam.theta=.575; cam.phi=1.282;
+  cam.target.set(.32,2.05,-.85);
+  cam.r=Math.max(16.45,17.9/camera.aspect);
+  applyCamera();
+}
+if (cafeMode) {
+  document.body.classList.add('cafe','showcase');
+  $('cafe-edit').onclick=()=>{
+    const view=document.body.classList.toggle('showcase');
+    $('cafe-edit').textContent=view?'Edit sketch':'View';
+    closePops(); if(!view){setMode('pro');setTool('pen');}
+  };
+  $('cafe-home').onclick=cafeView;
+  addEventListener('resize',()=>{ if(document.body.classList.contains('showcase'))requestAnimationFrame(cafeView); });
+}
 resize(); addEventListener('resize', () => { resize(); });
 doc.orbit1F = false;
 rebuildAll(); setMode(doc.mode || 'learn'); updateUI(); updateUndo(); setTool('pen', doc.brush || 'pen'); $('ruler').classList.toggle('on', !!doc.ruler); $('grid-btn').classList.toggle('on', gridOn()); markQuick(); drawGizmo(); applyLook(); $('mirror-btn').classList.toggle('on', !!doc.mirror); $('circle-btn').classList.toggle('on', !!doc.circleMode); drawVP();
@@ -1509,6 +1791,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   railShift(cam.target, cam.r, cam.theta);
   applyCamera(); $('face').classList.add('on');
 }
+if(cafeMode) cafeView();
 function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
