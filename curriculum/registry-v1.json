@@ -8,7 +8,7 @@
   "op.road": "road and pavement",
   "op.volume": "plain block",
   "op.windows-doors": "door and windows on the block",
-  "op.first-house": "finished house, visible to others + badge u1"
+  "op.first-house": "Private house + One-point Foundations (u1). Optional sharing for adults only."
  },
  "lessons": [
   {
@@ -32,11 +32,11 @@
     ]
    },
    "missing": [
-    "animation",
-    "3 voice clips",
-    "horizon.pdf",
-    "book spread 1"
-   ]
+    "recorded narration",
+    "production integrations",
+    "photo exercises"
+   ],
+   "preview": "preview/horizon/"
   },
   {
    "id": "op.road",
@@ -201,6 +201,9 @@
    "status": "existing",
    "old": [
     "app:bedroom"
+   ],
+   "missing": [
+    "pdf"
    ]
   },
   {
@@ -279,7 +282,9 @@
    "status": "existing",
    "old": [
     "play/level-8/"
-   ]
+   ],
+   "topic": "Sloping roof lines with a vertical offset vanishing point",
+   "id_note": "Retain original key. Extension study, not an example of two horizontal vanishing points."
   },
   {
    "id": "tp.cafe",
@@ -473,6 +478,9 @@
    "status": "existing",
    "old": [
     "app-library:fishcity"
+   ],
+   "missing": [
+    "pdf"
    ]
   },
   {
@@ -504,6 +512,9 @@
    "status": "existing",
    "old": [
     "app-library:cat"
+   ],
+   "missing": [
+    "pdf"
    ]
   },
   {
@@ -514,6 +525,9 @@
    "status": "existing",
    "old": [
     "app-library:dog"
+   ],
+   "missing": [
+    "pdf"
    ]
   },
   {
@@ -554,6 +568,9 @@
    "status": "existing",
    "old": [
     "app-library:face"
+   ],
+   "missing": [
+    "pdf"
    ]
   },
   {
@@ -564,7 +581,56 @@
    "status": "existing",
    "old": [
     "app-library:tree"
+   ],
+   "missing": [
+    "pdf"
    ]
   }
- ]
+ ],
+ "kids": [
+  {
+   "id": "kd.horizon",
+   "parent": "op.horizon",
+   "unit": 1,
+   "no": "1.1",
+   "free": true,
+   "status": "preview"
+  },
+  {
+   "id": "kd.road",
+   "parent": "op.road",
+   "unit": 1,
+   "no": "1.2",
+   "free": true,
+   "status": "planned"
+  },
+  {
+   "id": "kd.volume",
+   "parent": "op.volume",
+   "unit": 1,
+   "no": "1.3",
+   "free": true,
+   "status": "planned"
+  },
+  {
+   "id": "kd.windows-doors",
+   "parent": "op.windows-doors",
+   "unit": 1,
+   "no": "1.4",
+   "free": true,
+   "status": "planned"
+  },
+  {
+   "id": "kd.first-house",
+   "parent": "op.first-house",
+   "unit": 1,
+   "no": "1.5",
+   "free": true,
+   "status": "planned"
+  }
+ ],
+ "migration": {
+  "enabled": false,
+  "policy": "old identifies sources only. Require verified step coverage before awarding credit. Preserve all legacy data."
+ }
 }
