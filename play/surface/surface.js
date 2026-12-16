@@ -2,6 +2,7 @@
 // Four parts only: pages (planes) you draw on, artist-drawn folds, a gesture camera, standing cards.
 import * as THREE from '../vendor/three.module.min.js';
 
+import { installPerspective } from './perspective.mjs';
 const $ = (id) => document.getElementById(id);
 const STORE = 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
@@ -831,7 +832,14 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   railShift(cam.target, cam.r, cam.theta);
   applyCamera(); $('face').classList.add('on');
 }
-function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); dirty = false; } requestAnimationFrame(frame); }
+const drawPerspective = installPerspective({
+  camera, basisOf, documentModel: () => doc, notify: toast,
+  setView(index) {
+    animateTo({theta:index===0?0:Math.PI/4, phi:Math.PI/2-(index===2?.19:0)});
+    $('orbit-view').classList.add('on'); $('face').classList.remove('on');
+  }
+});
+function frame(now) { stepAnim(now); if (dirty) { renderer.render(scene, camera); drawGizmo(); drawPerspective(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D, render: () => renderer.render(scene, camera) };
