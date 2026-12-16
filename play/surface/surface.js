@@ -706,6 +706,7 @@ $('opacity').oninput = (e) => { doc.opacity = +e.target.value; save(); };
 // layer menu
 $('layer-chip').onclick = (e) => { e.stopPropagation(); const m = $('layer-menu'); const was = m.hidden; closePops(); if (was) { fillLayerMenu(); m.hidden = false; } };
 function fillLayerMenu() {
+  fillGallery();
   const list = $('layer-list'); list.innerHTML = '';
   for (const pl of doc.planes) {
     const b = document.createElement('button'); b.className = pl.id === doc.active ? 'cur' : '';
@@ -1264,6 +1265,53 @@ document.querySelectorAll('#shape-pop .tool, #plane-pop .tool').forEach((b) => b
 // tests and help: show the control that holds an element
 window.__closeFlyouts = () => document.querySelectorAll('.flyout').forEach((f) => (f.hidden = true));
 window.__reveal = (sel) => { const el = document.querySelector(sel); if (!el) return false; if (el.closest('.pro-only, .flyout, .rail') && !document.body.classList.contains('mode-pro')) setMode('pro'); const f = el.closest('.flyout'); if (f && f.hidden) { closePops(); f.hidden = false; } return true; };
+
+// ---------- my drawings: several drawings kept on this device ----------
+const GAL = 'ps-surface-gallery';
+const galList = () => { try { return JSON.parse(localStorage.getItem(GAL) || '[]'); } catch (e) { return []; } };
+function thumb() {
+  let url = ''; cleanRender(() => {
+    const c = document.createElement('canvas'), k = 240 / Math.max(canvas.width, canvas.height); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+    const g = c.getContext('2d'); g.fillStyle = doc.bg || '#f6f1e7'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0, c.width, c.height); url = c.toDataURL('image/jpeg', 0.7);
+  });
+  return url;
+}
+function storeCurrent() {
+  if (!doc.id) doc.id = 'd' + Date.now().toString(36);
+  const has = doc.planes.some((p) => p.strokes.length);
+  let list = galList().filter((e) => e.id !== doc.id);
+  if (!has) { try { localStorage.setItem(GAL, JSON.stringify(list)); localStorage.removeItem('ps-surface-doc-' + doc.id); } catch (e) {} return; }
+  const entry = { id: doc.id, name: doc.name || 'Drawing', thumb: thumb(), t: Date.now() };
+  list.unshift(entry);
+  try { localStorage.setItem('ps-surface-doc-' + doc.id, JSON.stringify(doc)); localStorage.setItem(GAL, JSON.stringify(list.slice(0, 40))); }
+  catch (e) { toast('Phone storage is full — save the drawing as a file from the menu'); }
+}
+function openDoc(nd) {
+  const keep = { mode: doc.mode, dark: doc.dark, bg: doc.bg };
+  doc = nd; Object.assign(doc, { mode: keep.mode }); undoStack.length = 0; redoStack.length = 0; updateUndo();
+  if (sel) clearSel(); rebuildAll(); applyLook(); setMode(doc.mode || 'learn'); updateUI(); save(); faceActive(); fillGallery();
+}
+function newDrawing() {
+  storeCurrent();
+  const keep = { dark: doc.dark, bg: doc.bg, color: doc.color, size: doc.size, brush: doc.brush, mode: doc.mode };
+  const nd = newDoc(); Object.assign(nd, keep, { id: 'd' + Date.now().toString(36) });
+  if (nd.dark && nd.color === '#2f2b2e') nd.color = '#ffffff';
+  openDoc(nd); closePops(); toast('New drawing — your last one is saved in My drawings');
+}
+function fillGallery() {
+  const g = $('gallery'); if (!g) return; g.innerHTML = '';
+  const list = galList().filter((e) => e.id !== doc.id);
+  if (!list.length) { g.innerHTML = '<span class="empty">Your drawings appear here when you start a new one.</span>'; return; }
+  for (const e of list) {
+    const b = document.createElement('div'); b.className = 'gi';
+    const open = document.createElement('button'); open.title = 'Open'; open.innerHTML = (e.thumb ? `<img alt="" src="${e.thumb}">` : '<span class="ph"></span>') + `<span>${new Date(e.t).toLocaleDateString()}</span>`;
+    open.onclick = () => { try { const nd = JSON.parse(localStorage.getItem('ps-surface-doc-' + e.id)); if (!nd) throw 0; storeCurrent(); openDoc(nd); closePops(); toast('Drawing opened'); } catch (_) { toast('That drawing could not be opened'); } };
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Delete';
+    x.onclick = (ev) => { ev.stopPropagation(); if (!confirm('Delete this drawing?')) return; try { localStorage.removeItem('ps-surface-doc-' + e.id); localStorage.setItem(GAL, JSON.stringify(galList().filter((q) => q.id !== e.id))); } catch (_) {} fillGallery(); };
+    b.append(open, x); g.appendChild(b);
+  }
+}
+$('new-drawing').onclick = (e) => { e.stopPropagation(); newDrawing(); };
 
 // ---------- reference photo ----------
 const REF_KEY = STORE + '-ref';

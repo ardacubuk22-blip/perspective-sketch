@@ -63,6 +63,15 @@ def run(width, height, tag):
         tap('#mirror-btn'); assert pg.is_visible('#mirror-pill'); tap('#mirror-btn')
         ev('__surface.view3D()'); pg.wait_for_timeout(150); pg.screenshot(path=f'/tmp/art-{tag}-pro.png')
         pg.reload(); pg.wait_for_function('window.__surface'); assert ev("document.body.classList.contains('mode-pro')"), 'mode is remembered'
+        # My drawings: start a new one, the old one waits in the gallery and opens again
+        total = lambda: ev('__surface.doc.planes.reduce((n,p)=>n+p.strokes.length,0)')
+        before = total(); assert before > 10
+        pg.click('#menu-btn'); pg.click('#new-drawing'); pg.wait_for_timeout(200)
+        assert total() == 0, 'new drawing is empty'
+        pg.click('#menu-btn'); assert pg.locator('#gallery .gi').count() == 1, 'old drawing in the gallery'
+        pg.screenshot(path=f'/tmp/art-{tag}-gallery.png')
+        pg.click('#gallery .gi button[title=Open]'); pg.wait_for_timeout(200)
+        assert total() == before, ('old drawing back', total(), before)
         b.close()
         assert not errors, errors
         print(tag, 'ok')
