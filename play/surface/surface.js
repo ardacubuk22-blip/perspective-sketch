@@ -261,6 +261,12 @@ function updateGrid() {
   }
   o.group.add(gridObj);
 }
+// adding one stroke only builds that stroke's mesh (rebuilding the whole page made every new line slower as the page filled up)
+function appendStrokes(pl, list) {
+  const o = objs.get(pl.id); if (!o) return; o.walls = null;
+  const n = pl.strokes.length - list.length;
+  list.forEach((s, i) => { const m = strokeMesh(s, n + i); if (m) o.strokes.add(m); }); dirty = true;
+}
 function rebuildStrokes(pl) {
   const o = objs.get(pl.id); if (!o) return; o.walls = null;
   for (const c of [...o.strokes.children]) disposeObj(c);
@@ -540,7 +546,7 @@ function endTool() {
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
     snapshot(); L.pl.strokes.push(L.s);
     for (const q of L.s.p) extend(L.pl, q[0], q[1]);
-    rebuildStrokes(L.pl); if (doc.mirror) mirrorStroke(L.pl, L.s); save();
+    appendStrokes(L.pl, [L.s]); if (doc.mirror) mirrorStroke(L.pl, L.s); save();
   } else if (L.kind === 'lasso') {
     clearLasso(); selectInLasso(L.pl, L.pts);
   } else if (L.kind === 'move') {
@@ -900,7 +906,7 @@ function commitCurve() {
 $('curve-done').onclick = () => commitCurve();
 function commitStroke(pl, s, noMirror) {
   snapshot(); pl.strokes.push(s); for (const q of s.p) extend(pl, q[0], q[1]);
-  rebuildStrokes(pl); if (doc.mirror && !noMirror) mirrorStroke(pl, s); save();
+  appendStrokes(pl, [s]); if (doc.mirror && !noMirror) mirrorStroke(pl, s); save();
 }
 
 // ---------- text tool: a simple stroke font, written on the page ----------
@@ -934,7 +940,7 @@ function placeText(pl, ev) {
     x += 5.2 * k;
   }
   snapshot(); for (const s of strokes) { pl.strokes.push(s); for (const q of s.p) extend(pl, q[0], q[1]); }
-  rebuildStrokes(pl); save(); if (skipped) toast('Only Latin letters and numbers for now');
+  appendStrokes(pl, strokes); save(); if (skipped) toast('Only Latin letters and numbers for now');
 }
 
 // ---------- mirror (symmetry across x = 0) ----------
@@ -955,7 +961,7 @@ function mirrorStroke(pl, s) {
   const p2 = s.p.map((q) => { const P = reflect(toWorld(b, q[0], q[1])).sub(t.O); const r = [P.dot(t.U), P.dot(t.V), q[2]]; maxd = Math.max(maxd, Math.hypot(r[0] - q[0], r[1] - q[1])); return r.map((x) => Math.round(x * 1e4) / 1e4); });
   if (same && maxd < 1e-3) return; // drawn on the mirror plane itself
   const s2 = { ...s, p: p2 }; tgt.strokes.push(s2); for (const q of p2) extend(tgt, q[0], q[1]);
-  rebuildStrokes(tgt); styleActive();
+  appendStrokes(tgt, [s2]); styleActive();
 }
 let mirrorObj = null;
 function updateMirrorPlane() {

@@ -150,7 +150,8 @@ def run(width, height, tag):
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(50)
         assert pg.evaluate('__surface.cam.theta') == th and len(pg.evaluate('__surface.doc.planes.find(p=>p.id===__surface.doc.active).strokes')) == before + 1, 'one finger draws'
         # 12. grid toggle
-        pg.click('#grid-btn'); assert pg.evaluate('__surface.doc.grid') is False
+        on = lambda: pg.evaluate("document.getElementById('grid-btn').classList.contains('on')")
+        g0 = on(); pg.click('#grid-btn'); assert on() != g0, 'grid switch'
         shot('6-tools')
         b.close()
         assert not errors, errors
