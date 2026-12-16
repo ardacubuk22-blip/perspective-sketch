@@ -26,3 +26,9 @@ Before release, test these steps in a real browser on Android and iPad.
 3. Create another surface on the child. Undo and redo. Reload and check both hinges, lock state and stroke locations.
 4. Unlock. Test overlapping walls from both sides. Retrace four edges, then add three short ticks to the top edge. Check the enclosed area still selects the correct plane.
 5. Check the plane menu in landscape, test finger and pen input, then return to Learn. Verify grid settings, project export, reference photos and saved gallery entries.
+
+## v13
+
+The Guide shortcut arms a single hinge drag. A temporary translucent plane shows the result while adjusting the angle. Done hides the sheet when Grid is off. The lock icon beside Guide returns to automatic picking. A pinch or wheel zoom keeps the point under the gesture fixed, and the eraser checks the segments between samples.
+
+The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.js geometry through Canvas 2D with approximate depth sorting, simplified materials and no shader effects. Verify transparent overlaps and artistic brushes separately on a WebGL device.
