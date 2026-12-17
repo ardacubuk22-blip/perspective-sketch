@@ -46,6 +46,42 @@ dialog button.close{float:right}
 #panel.home-door .close{min-height:44px}
 #panel.home-door #sectionName{font:normal 34px Georgia;margin:8px 0}
 #panel.home-door #shelf a:focus-visible,#panel.home-door .door-tabs a:focus-visible{outline:3px solid #a9652b;outline-offset:2px}
+
+#shelf .learn-continue{background:linear-gradient(90deg,#103932f0,#10393299),url(istanbul.jpg) center 58%/cover;color:#fff9eb;border-radius:16px;padding:20px}
+#shelf .learn-continue small{display:block;margin:0;color:#ffdfac;letter-spacing:.04em;font:700 12px system-ui}
+#shelf .learn-continue h3{font:normal clamp(27px,5vw,39px)/1.1 Georgia,'Times New Roman',serif;margin:8px 0;color:white}
+#shelf .learn-continue p{font-size:15px;margin:8px 0 14px}
+#shelf .learn-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0;border:0}
+#shelf .learn-actions a{display:grid;place-items:center;text-align:center;padding:12px 8px;border-radius:10px;min-height:48px;line-height:1.2}
+#shelf .learn-screen{background:#f2cf8b;border-color:#f2cf8b;color:#153c35}
+#shelf .learn-paper{background:#fff9e7;color:#153c35;border-color:#fff9e7}
+#shelf .learn-heading{font:normal 23px Georgia,'Times New Roman',serif;margin:24px 0 12px}
+#shelf .learn-unit{border:1px solid #d8d6c8;border-radius:14px;background:#fffaf0;padding:6px 12px}
+#shelf .learn-unit[open]{border-color:#a3b9a7}
+#shelf .learn-unit summary{display:flex;align-items:center;gap:10px;list-style:none;padding:10px 0;min-height:58px;color:#183f3c}
+#shelf .learn-unit summary::-webkit-details-marker{display:none}
+#shelf .learn-unit summary::after{content:'+';font:20px system-ui;margin-left:2px}
+#shelf .learn-unit[open] summary::after{content:'−'}
+#shelf .learn-no{display:grid;place-items:center;flex:none;border-radius:9px;background:#e7eadc;width:35px;height:35px;font-weight:700}
+#shelf .learn-unit-title{flex:1;font-weight:700;min-width:0}
+#shelf .learn-unit-title small{display:block;font:12px system-ui;color:#526960;margin:4px 0 0;letter-spacing:0}
+#shelf .learn-unit-count{color:#4b6559;font:600 13px system-ui;white-space:nowrap}
+#shelf .learn-unit .stage{border-top:1px solid #e9e5d8;border-radius:10px;margin:3px 0;padding:8px 4px;min-height:57px}
+#shelf .learn-unit .stage strong{width:37px;height:37px;flex:none;font-size:13px}
+#shelf .learn-unit .stage span{font-size:14px;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+#shelf .learn-unit .stage sub{font-size:12px}
+#shelf .learn-unit .stage .learn-status{color:#356454;flex:none;max-width:90px;text-align:right;font:600 11px system-ui}
+#shelf .learn-lesson-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:0;border:0}
+#shelf .learn-lesson-row .learn-row-paper{padding:9px 6px;min-height:44px;display:grid;place-items:center;font-size:12px;text-align:center;white-space:nowrap}
+#shelf .learn-locked{display:flex;color:#69756e;background:transparent}
+#shelf .learn-locked strong{background:#e5e2da;color:#65716a}
+#shelf .learn-prereq{font:13px system-ui;color:#5b645c;margin:6px 0 12px}
+#shelf .learn-extra{border:1px solid #d8d6c8;border-radius:14px;padding:15px;margin:18px 0;background:#fffaf0}
+#shelf .learn-extra h3{font:normal 22px Georgia,'Times New Roman',serif;margin:0}
+#shelf .learn-extra p{font-size:14px;margin:8px 0}
+#shelf .learn-extra a{display:block;padding:10px 12px;text-align:left;margin:8px 0}
+#shelf .learn-future{margin:12px 0}
+@media(max-width:360px){#shelf .learn-continue{padding:14px}#shelf .learn-unit{padding:6px 8px}#shelf .learn-unit .stage .learn-status{max-width:68px}#shelf .learn-unit .stage span{font-size:13px}}
 @media(max-width:600px){#panel.home-door,#panel.home-door:has(.roadmap){width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:0;border-radius:0;padding:16px}}
 </style>
 <dialog id="panel" aria-labelledby="sectionName"><button class="close" onclick="this.parentElement.close()">Close</button><h2 id="sectionName"></h2><nav class="door-tabs" aria-label="Explore Perspective Sketch" hidden><a href="?from=home#learn">Learn</a><a href="?from=home#studio">Studio</a><a href="?from=home#library">Library</a><a href="?from=home#city">City</a></nav><section id="shelf"></section></dialog>
@@ -310,13 +346,47 @@ function openDoor(name){
 
  const showThird=count===5&&streetStudy.spaces(kids()).every(s=>s.done);
  if(name==='Learn'){
- const first=active?rows.indexOf(active):-1;
- shelf.innerHTML='<section class="roadmap">My first street<span>Chapter 1 · One-point perspective</span><span>'+count+' of 5 complete'+(count===5?' · One-point Foundations ✓':'')+'</span></section>'+
- (count===5?streetStudy.onward(kids(),true)+'<small>CHAPTER 1 · REVIEW</small>':'')+
- rows.map(({key,name,reward,total,done,at},i)=>'<a class="stage '+(done?'finished':i===first?'current':'')+'" '+(i?'href="chapter.html#'+key+'"':'id="resume" href="#lesson"')+'><strong>'+(done?'✓':'1.'+(i+1))+'</strong><span>'+name+'<sub>'+reward+(at&&!done?' · '+at+'/'+total:'')+'</sub></span>'+(done?'Review':at?'Resume':'Start')+' →</a>').join('')+
- (phase?'<a href="#" id="restart">Restart The Horizon</a>':'')+
- '<details><summary>Explore the curriculum</summary><p>Upcoming chapters</p>'+['One-point spaces','Two-point perspective','Three-point and slopes','Circles and cylinders','Light and reflection','People and scale','Surface drawing','Four- and five-point perspective'].slice(showThird?2:count===5?1:0).map((t,i)=>'<div>'+ (i+(showThird?4:count===5?3:2))+' · '+t+'</div>').join('')+'</details>'+
- (!kids()?'<details id="classic-learning"><summary>Original lessons &amp; guided practice</summary><p>Draw on screen or use the matching paper version. These are the original courses, with their existing progress.</p><a href="../../?legacy-home=1">Original guided lessons →</a><a href="../../play/">20 perspective practice levels →</a></details>':'');
+ // All active lesson entries retain the same routes, keys and access rules.
+ const first=rows.map((r,i)=>({...r,number:'1.'+(i+1),title:r.name,goal:r.reward,
+    href:i?'chapter.html#'+r.key:'./',pdf:'Lesson-1-'+(i+1)+'.pdf',locked:false,
+    action:r.done?'Review':r.at?'Resume':'Start'}));
+ const later=(list)=>list.map(s=>({...s,number:s.title.split(' · ')[0],title:s.title.split(' · ').slice(1).join(' · '),
+    action:s.done?'Review':s.action,paper:s.pdf||'spaces.html?lesson='+s.key+'&paper=1'}));
+ const second=later(streetStudy.spaces(kids())),third=later(streetStudy.corners(kids()));
+ const units=[
+    {name:'My first street',topic:'One-point foundations',lessons:first,unlocked:true},
+    {name:'One-point spaces',topic:'Rooms, streets and objects',lessons:second,unlocked:count===5},
+    {name:'Two-point perspective',topic:'Corners and buildings',lessons:third,unlocked:showThird}
+ ];
+ units.forEach((u,i)=>{
+    u.number=i+1;u.available=u.lessons.filter(l=>!l.locked);u.done=u.available.filter(l=>l.done).length;
+ });
+ const currentUnit=units.find(u=>u.unlocked&&u.done<u.available.length)||units[2];
+ const current=currentUnit.available.find(l=>!l.done&&l.key===last&&l.action==='Resume')||
+    currentUnit.available.find(l=>!l.done&&l.action==='Resume')||currentUnit.available.find(l=>!l.done);
+ const paper=(l,cls='',short=false)=>'<a class="'+cls+'" '+(l.pdf?'download ':'')+(short?'aria-label="Paper practice: '+l.title+'" ':'')+'href="'+(l.pdf||l.paper)+'">'+(short?'Paper':l.pdf?'Paper · PDF ↓':'Paper · Print / Save PDF')+'</a>';
+ const lessonRow=(u,l)=>{
+    const label=l.locked?'Pro':!u.unlocked?'Complete previous chapter':l.done?'Review':l.action;
+    const content='<strong>'+ (l.done?'✓':l.number)+'</strong><span>'+l.title+'<sub>'+l.goal+'</sub></span><span class="learn-status">'+label+(u.unlocked&&!l.locked?' →':'')+'</span>';
+    const cls='stage '+(l.done?'finished ':l===current?'current ':'')+(u.unlocked&&!l.locked?'':'learn-locked');
+    return u.unlocked&&!l.locked?'<div class="learn-lesson-row"><a class="'+cls+'" data-study="'+l.key+'" '+(l===current?'aria-current="step" ':'')+
+        (l.key==='horizon'?'id="resume" href="#lesson"':'href="'+l.href+'"')+'>'+content+'</a>'+paper(l,'learn-row-paper',true)+'</div>':
+        '<div class="'+cls+'" data-study="'+l.key+'" aria-disabled="true">'+content+'</div>';
+ };
+ shelf.innerHTML=(current?'<section class="learn-continue" data-current="'+current.key+'" data-chapter="'+currentUnit.number+'">'+
+    '<small>CHAPTER '+currentUnit.number+' · '+current.number+'</small><h3>'+current.title+'</h3><p>'+current.goal+'</p>'+
+    '<div class="learn-actions"><a class="learn-screen" href="'+current.href+'">'+(current.action==='Resume'?'Resume on screen':'Draw on screen')+' →</a>'+paper(current,'learn-paper')+'</div></section>':
+    '<section class="learn-continue" data-chapter="3"><h3>Your available course is complete</h3><p>Review a study or visit your street.</p><a href="./?from=home#city">See my street →</a></section>')+
+    '<h3 class="learn-heading">Your course</h3>'+
+    units.map(u=>'<details class="learn-unit" data-unit="'+u.number+'" '+(u===currentUnit?'open':'')+'>'+
+        '<summary><span class="learn-no">'+u.number+'</span><span class="learn-unit-title">'+u.name+'<small>'+u.topic+'</small></span><span class="learn-unit-count">'+
+        (u.unlocked?u.done+' / '+u.available.length: 'Later')+'</span></summary>'+
+        (u.unlocked?'':'<p class="learn-prereq">Finish the preceding chapter to start this one.</p>')+
+        u.lessons.map(l=>lessonRow(u,l)).join('')+'</details>').join('')+
+    (!kids()?'<section id="classic-learning" class="learn-extra"><h3>Original guided courses</h3><p>Keep your existing progress. Choose the on-screen or paper version in the original course.</p><a href="../../?legacy-home=1">Open original lessons →</a><a href="../../play/">20 practice levels →</a></section>':'')+
+    '<details class="learn-future"><summary>Planned curriculum · Chapters 4–9</summary><p>These chapters are not yet integrated into this path.</p>'+
+    ['Three-point and slopes','Circles and cylinders','Light and reflection','People and scale','Surface drawing','Four- and five-point perspective'].map((t,i)=>'<div>'+ (i+4)+' · '+t+'</div>').join('')+'</details>'+
+    (phase?'<details class="learn-future"><summary>Lesson settings</summary><a href="#" id="restart">Restart The Horizon</a></details>':'');
  }else if(name==='Library'){
  const topic=active||rows[0];
  shelf.innerHTML=(showThird?'<small>CHAPTER 3 · PRACTICE</small>'+streetStudy.corners(kids()).filter(s=>!s.locked).map(s=>s.pdf?'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>':'<a href="spaces.html?lesson='+s.key+'&amp;paper=1">'+s.title+' · Print / Save PDF</a>').join(''):'')+(count===5?'<small>CHAPTER 2 · PRACTICE</small>'+streetStudy.spaces(kids()).map(s=>s.pdf?'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>':'<a href="'+s.href+'&amp;paper=1">'+s.title+' · Print / Save PDF</a>').join('')+'<a href="./?from=home#learn">Return to lessons →</a>':'')+'<small>MY FIRST STREET · 1.'+lessonNo+'</small><h3>'+topic.name+'</h3>'+
