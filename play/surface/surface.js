@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
+import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
@@ -412,7 +413,7 @@ function flatStrokeMesh(s, order) {
     const g = new THREE.ShapeGeometry(shape); g.translate(0, 0, 0.002);
     if (s.pat) { const m = new THREE.Mesh(g, stripeMat(col, new THREE.Color(s.pat.c2), s.pat.k, 0.92 * op)); m.renderOrder = 1; return m; }
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.88 * op, side: THREE.DoubleSide, depthWrite: false }));
-    m.renderOrder = 1; return m;
+    m.userData.base = col.clone(); m.renderOrder = 1 + order / 100000; return m;
   }
   if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
   // A stroke with depth remains legible as its drawing plane turns edge-on.
@@ -495,8 +496,19 @@ function styleActive() {
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
     if (o.hinge) o.hinge.visible = doc.active !== -1 && ((doc.guides && !doc.render) || preview);
   }
-  updateGrid(); drawGizmo(); if (typeof updateMirrorPlane === 'function' && doc) updateMirrorPlane();
+  shadeFills(); updateGrid(); drawGizmo(); if (typeof updateMirrorPlane === 'function' && doc) updateMirrorPlane();
   dirty = true;
+}
+// Render mode lights painted areas from one sun: walls facing it stay bright, walls turned away darken,
+// so a box drawn as three flat fills reads as a solid (Feather's light, without leaving the sketch look)
+const SUN = new THREE.Vector3(0.75, 0.55, 0.35).normalize();
+function shadeFills() {
+  for (const pl of doc.planes) {
+    const o = objs.get(pl.id); if (!o) continue;
+    let k = 1;
+    if (doc.render && !isCurved(pl)) { const N = fullBasis(pl).N; k = 0.55 + 0.45 * Math.abs(N.dot(SUN)); }
+    o.strokes.traverse((c) => { const b = c.userData && c.userData.base; if (b && c.material && c.material.color) c.material.color.copy(b).multiplyScalar(k); });
+  }
 }
 let gridObj = null;
 // Pro: the sheet and grid are a helper you switch on, not where drawing has to happen
@@ -525,7 +537,7 @@ function updateGrid() {
 function rebuildStrokes(pl) {
   const o = objs.get(pl.id); if (!o) return; o.walls = null;
   for (const c of [...o.strokes.children]) disposeObj(c);
-  pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) o.strokes.add(m); }); dirty = true;
+  pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) o.strokes.add(m); }); if (doc.render) shadeFills(); dirty = true;
 }
 
 // ---------- picking ----------
@@ -560,7 +572,7 @@ const HINTS = {
   curve: 'Drag from one end to the other, then drag again to bend it',
   stripes: 'Draw a shape to fill it with stripes',
   text: 'Tap where the text should start',
-  fill: 'Draw a closed shape to fill it with colour',
+  fill: 'Tap inside a closed shape to fill it · or draw a shape to paint it',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
   bend: 'Draw a line — the page bends smoothly along it',
@@ -817,7 +829,12 @@ function addPoint(h, e) {
   L.sm[0] += (h.u - L.sm[0]) * k; L.sm[1] += (h.v - L.sm[1]) * k;
   const last = L.s.p[L.s.p.length - 1], minD = unitPerPx() * 1.6;
   if (Math.hypot(L.sm[0] - last[0], L.sm[1] - last[1]) < minD || L.s.p.length > 5000) return;
-  const w = L.s.t === 'fill' ? 0.03 : brushW(e);
+  let w = L.s.t === 'fill' ? 0.03 : brushW(e);
+  if (L.s.t === 'line' && !L.pen && (!L.s.b || L.s.b === 'pencil')) {
+    const t = e.timeStamp || performance.now(), px = Math.hypot(e.clientX - (L.lx ?? e.clientX), e.clientY - (L.ly ?? e.clientY)), dt = Math.max(1, t - (L.lt ?? t - 16));
+    const f = THREE.MathUtils.clamp(1.25 - 0.3 * (px / dt), 0.6, 1.2); L.vf = L.vf == null ? f : L.vf + (f - L.vf) * 0.25;
+    L.lx = e.clientX; L.ly = e.clientY; L.lt = t; w *= L.vf;
+  }
   L.s.p.push([L.sm[0], L.sm[1], w]);
 }
 function stabLevel() { return THREE.MathUtils.clamp((doc.stab ?? 35) / 100, 0, 1); }
@@ -852,6 +869,7 @@ function endTool() {
     else if (L.straight) { const b = straightEnd(L); if (Math.hypot(b[0] - L.a[0], b[1] - L.a[1]) < unitPerPx() * 3) { if (L.mesh) { objs.get(L.pl.id).strokes.remove(L.mesh); } dirty = true; return; } L.s.p = [[L.a[0], L.a[1], L.w], [b[0], b[1], L.w]]; }
     else if (L.raw) { const last = L.s.p[L.s.p.length - 1], [u, v] = L.raw; const end = L.s.t === 'line' ? snapEndpoint(L.pl, [u, v]) : [u, v]; if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 1e-4) L.s.p.push([end[0], end[1], last[2]]); }
     const o = objs.get(L.pl.id); if (L.mesh) disposeObj(L.mesh);
+    if (L.s.t === 'fill' && isTap(L)) { if (L.mesh) disposeObj(L.mesh); bucketAt(L.pl, L.a, L.s); dirty = true; return; }
     if (L.s.t === 'fill' && L.s.p.length < 3) { dirty = true; return; }
     if (L.s.t === 'line' && !L.straight && !L.shape) L.s.p = taper(smoothPts(L.s.p, stabLevel()), L.pen, L.s.b);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
@@ -877,6 +895,17 @@ function endTool() {
     if (len < unitPerPx() * 30) { toast(L.bend ? 'Draw a longer bend line' : 'Draw a longer fold line'); return; }
     makeFold(L.pl, L.a, L.b, L.bend);
   }
+}
+// a fill stroke that hardly moved is a tap: fill the closed area under it
+function isTap(L) { let d = 0; const p = L.s.p; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]); return d < unitPerPx() * 10; }
+function bucketAt(pl, at, s) {
+  const r = bucketRegion(pl.strokes, at, { gap: unitPerPx() * 6 });
+  if (!r) { toast('Close the shape first — draw around it, then tap inside'); return false; }
+  snapshot(); const f = { ...s, p: r.poly.map((q) => [Math.round(q[0] * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4, 0.03]) };
+  // the fill sits under the ink already on the page
+  // later fills sit over earlier fills, and every fill stays under the ink
+  let at2 = pl.strokes.findIndex((q) => q.t !== 'fill'); if (at2 < 0) at2 = pl.strokes.length;
+  pl.strokes.splice(at2, 0, f); rebuildStrokes(pl); save(); return true;
 }
 function cancelTool() {
   const L = live; live = null; hideTip(); if (!L) return;
@@ -1303,6 +1332,7 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'video') { closePops(); recordTurntable(); }
   if (act === 'sheet') { closePops(); practiceSheet(); }
   if (act === 'obj') { closePops(); exportOBJ(); }
+  if (act === 'glb') { closePops(); exportGLB(); }
   if (act === 'savefile') { closePops(); download(new Blob([JSON.stringify({ app: 'perspective-sketch-surface', v: 2, doc, ref: refData || null })], { type: 'application/json' }), 'drawing.surface.json'); }
   if (act === 'openfile') { closePops(); $('proj-file').click(); }
   if (act === 'orbit1f') { $('st-orbit').click(); fillLayerMenu(); }
@@ -1783,6 +1813,19 @@ function exportOBJ() {
   if (!n) { toast('Draw something first'); return; }
   const blob = new Blob([lines.join('\n')], { type: 'text/plain' }); window.__lastObj = blob.size; download(blob, 'surface-sketch.obj'); toast('3D file saved (.obj)');
 }
+function exportGLB() {
+  const meshes = [];
+  for (const pl of doc.planes) { const o = objs.get(pl.id); if (!o) continue; o.group.updateMatrixWorld(true);
+    o.strokes.traverse((c) => { if (!c.isMesh || !c.geometry.attributes.position) return;
+      const g = c.geometry, p = g.attributes.position, pos = [], v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(c.matrixWorld); pos.push(+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)); }
+      const ca = g.attributes.color, col = ca ? Array.from({ length: p.count * 3 }, (_, i) => ca.array[i]) : null;
+      const m = c.material, cl = m.color ? m.color.clone().convertLinearToSRGB() : new THREE.Color(1, 1, 1);
+      meshes.push({ name: 'surface' + pl.id + '_' + meshes.length, positions: pos, indices: g.index ? Array.from(g.index.array) : null, colors: col, color: [m.color ? m.color.r : 1, m.color ? m.color.g : 1, m.color ? m.color.b : 1], opacity: m.transparent ? m.opacity : 1 });
+    }); }
+  const glb = buildGLB(meshes); if (!glb) { toast('Draw something first'); return; }
+  window.__lastGlb = glb.length; download(new Blob([glb], { type: 'model/gltf-binary' }), 'surface-sketch.glb'); toast('3D model saved (.glb) · opens in Blender, Windows 3D Viewer, web');
+}
 $('proj-file').onchange = (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   f.text().then((t) => { try { const d = JSON.parse(t), nd = d.doc || d; if (!nd.planes || !nd.planes.length) throw 0; snapshot(); doc = nd; rebuildAll(); applyLook(); setMode(doc.mode || 'learn'); updateUI(); save(); if (d.ref) { setRefImage(d.ref, true); } view3D(); toast('Project opened'); } catch (_) { toast('That is not a Surface project file'); } });
@@ -2008,7 +2051,7 @@ if(cafeMode) cafeView();
 function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;
