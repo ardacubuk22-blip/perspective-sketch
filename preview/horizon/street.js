@@ -204,13 +204,22 @@ function mount(host,kid,base='',lesson=-1){
  return d
 }
 // The wall reads the same freehand marks that appear on the learner's street.
-function collection(host,kid,source){
- const d=report(kid);
+function drawings(kid,d=report(kid)){
  const works=d.rows.filter(r=>r.done&&r.strokes.some(s=>s.some(p=>Math.hypot(p[0]-s[0][0],p[1]-s[0][1])>1)));
  const box=read('ps.preview.'+(kid?'kd':'op')+'.box');
  if(box.completed&&Array.isArray(box.ink)&&box.ink.length&&box.ink.every(s=>Array.isArray(s)&&s.length>1&&s.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))){
   works.push({key:'box',name:'Two-point box · guided drawing',strokes:box.ink})
  }
+ return works
+}
+function drawStudy(paper,r){
+   const g=paper.getContext('2d');
+   g.setTransform(paper.width/520,0,0,paper.height/390,0,0);g.fillStyle='#fbf5e7';g.fillRect(0,0,520,390);
+   g.strokeStyle='#314d48';g.lineWidth=1.8;g.lineCap='round';g.lineJoin='round';
+   for(const stroke of r.strokes){g.beginPath();for(const p of stroke)g.lineTo(...p);g.stroke()}
+}
+function collection(host,kid,source){
+ const d=report(kid),works=drawings(kid,d);
  const preferred=works.findIndex(r=>r.key===source);
  let current=preferred<0?works.length-1:preferred;
  const aliasKey='ps.preview.op.artist';
@@ -226,7 +235,7 @@ function collection(host,kid,source){
  };
  node('small','PRIVATE · ON THIS DEVICE');
  const signature=node('h3',alias||'My first street');
- node('p',d.count+' of 5 lessons complete · '+works.length+(box.ink?(works.length===1?' drawing':' drawings'):works.length===1?' free sketch':' free sketches'));
+ node('p',d.count+' of 5 lessons complete · '+works.length+(works.some(r=>r.key==='box')?(works.length===1?' drawing':' drawings'):works.length===1?' free sketch':' free sketches'));
  const lesson=d.rows[d.next];
  const ready=d.rows.slice(1).find(r=>r.done);
  const nextStep=()=>{
@@ -254,17 +263,25 @@ function collection(host,kid,source){
   const prev=node('button','← Previous',controls),next=node('button','Next →',controls);
   if(works.length===1)controls.hidden=true;
   nextStep();
+  const sharing=node('div');
   if(!kid){
-   const copy=node('button','Save a copy ↓');
+   const share=node('button','Preview in Artist Network →',sharing);
+   share.id='share-study';
+   share.onclick=()=>{
+    try{
+     const choice={key:works[current].key,at:Date.now()};
+     sessionStorage.setItem('ps.share.study',JSON.stringify(choice));
+     location.assign('../../community/#share')
+    }catch{share.textContent='Save a copy and choose it in Artist Network.'}
+   };
+   const copy=node('button','Save a copy ↓',sharing);
    copy.onclick=()=>{const a=document.createElement('a');a.download='study-'+works[current].key+'.png';a.href=paper.toDataURL();a.click()}
   }
   const show=node('button','Show exhibition');
   const edit=node('a','');
   const render=()=>{
-   const r=works[current],g=paper.getContext('2d');
-   g.setTransform(2,0,0,2,0,0);g.fillStyle='#fbf5e7';g.fillRect(0,0,520,390);
-   g.strokeStyle='#314d48';g.lineWidth=1.8;g.lineCap='round';g.lineJoin='round';
-   for(const stroke of r.strokes){g.beginPath();for(const p of stroke)g.lineTo(...p);g.stroke()}
+   const r=works[current];
+   drawStudy(paper,r);
    label.textContent=(current+1)+' / '+works.length+'  ·  '+r.name;
    paper.setAttribute('aria-label','Free drawing for '+r.name);
    edit.textContent='Keep drawing · '+r.name+' →';
@@ -275,6 +292,7 @@ function collection(host,kid,source){
   next.onclick=()=>{current=(current+1)%works.length;render()};
   show.onclick=()=>{
    const active=host.classList.toggle('presenting');
+   sharing.hidden=active;
    show.textContent=active?'End exhibition':'Show exhibition';
    show.setAttribute('aria-pressed',String(active));
    host.closest('dialog').scrollTop=0
@@ -307,7 +325,7 @@ function collection(host,kid,source){
  }
  if(!kid){
   const network=node('a','Artist Network →');network.href='../../community/';
-  node('span','Follow adult artists or submit a saved copy for review.',network);
+  node('span','Follow adult artists or share one study after you review it.',network);
   const sign=node('details');node('summary','Artist name',sign);
   const input=node('input','',sign);input.maxLength=40;input.value=alias;input.placeholder='Choose a display name';input.setAttribute('aria-label','Artist name');
   const save=node('button','Save on this device',sign);
@@ -320,5 +338,5 @@ function collection(host,kid,source){
  }
 }
 
-return {report,paint,mount,collection,spaces,corners,onward,premium}
+return {report,paint,mount,collection,spaces,corners,onward,premium,drawings,drawStudy}
 })();

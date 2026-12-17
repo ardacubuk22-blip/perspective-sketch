@@ -34,6 +34,17 @@ async function run(fn){
 }
 function node(parent,tag,text,cls){const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;parent.append(el);return el}
 function button(parent,text,fn,cls){const b=node(parent,'button',text,cls);b.type='button';b.onclick=()=>run(fn);return b}
+function pending(){
+ if(kid()||location.hash!=='#share')return null;
+ try{
+  const study=JSON.parse(sessionStorage.getItem('ps.share.study'));
+  return study&&Date.now()-study.at>=0&&Date.now()-study.at<1800000?study.key:null
+ }catch{return null}
+}
+function clearChoice(){
+ try{sessionStorage.removeItem('ps.share.study')}catch{}
+ if(location.hash==='#share')history.replaceState(null,'',location.pathname)
+}
 function login(){
  app.innerHTML=`<form><h2>Meet artists through their work</h2><p>Explore reviewed drawings, follow artists and share a study. Only signed-in adult members can see the exhibition.</p>
  <label>Email<input required type="email" name="email" autocomplete="email"></label>
@@ -42,6 +53,10 @@ function login(){
  <div class="row"><button class="primary">Sign in</button><button value="signup">Create account</button></div>
  <p>New account? Use at least 12 characters. Confirm your email, then return here to sign in.</p><p>Your private drawings stay on this device. Leaving this page signs you out of this view.</p></form>`;
  const form=app.querySelector('form');
+ if(pending()){
+  form.querySelector('h2').textContent='Preview your study';
+  form.querySelector('p').textContent='Sign in to preview your drawing. It stays on this device until you submit it for review.';
+ }
  form.onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';
  run(async()=>{
   const email=form.elements.email.value.trim(),password=form.elements.password.value;
@@ -52,11 +67,11 @@ function login(){
   if(signup){note('Check your inbox for a confirmation link. If already registered, sign in.');return}
   if(!auth?.access_token||!auth.user?.email_confirmed_at||auth.user.is_anonymous)throw Error('Confirm your email first.');
   token=auth.access_token;profile=await rpc('self');
-  if(profile.handle)await view();else join()
+  if(profile.handle)await view(pending()?'share':'feed');else join()
  })};
 }
 async function logout(){
- try{if(token)await request('/auth/v1/logout?scope=local',{})}finally{reset();login()}
+ try{if(token)await request('/auth/v1/logout?scope=local',{})}finally{clearChoice();reset();login()}
 }
 function join(){
  app.innerHTML=`<form><h2>Choose an artist name</h2><p>Members see this name beside approved work. Your email stays private.</p>
@@ -65,7 +80,7 @@ function join(){
  <label><input type="checkbox" required> I am 18 or older and agree to share only my own work, without contact details or abusive content.</label>
  <button class="primary">Join the exhibition</button></form>`;
  button(app,'Sign out',logout);
- const f=app.querySelector('form');f.onsubmit=e=>{e.preventDefault();run(async()=>{profile=await rpc('join',{handle:f.elements.alias.value,adult:true});await view()})}
+ const f=app.querySelector('form');f.onsubmit=e=>{e.preventDefault();run(async()=>{profile=await rpc('join',{handle:f.elements.alias.value,adult:true});await view(pending()?'share':'feed')})}
 }
 function shell(tab){
  app.replaceChildren();
@@ -119,34 +134,68 @@ async function view(tab='feed',handle='',offset=0){
 function share(){
  shell('share');
  const form=node(app,'form');
- form.innerHTML=`<h2>Share one drawing</h2><p>Choose a drawing from your device. Reviewers see a resized copy, title and artist name. Once approved, all adult members can view and copy it.</p>
- <label>Drawing<input type="file" required accept="image/jpeg,image/png,image/webp"></label>
+ form.innerHTML=`<h2>Share one drawing</h2><p>Choose a private study or a file. Reviewers see a resized copy, title and artist name. Once approved, all adult members can view and copy it.</p>
+ <div id="studies"></div>
+ <label>From a file<input type="file" accept="image/jpeg,image/png,image/webp"></label>
  <img alt="Selected drawing" hidden>
  <label>Title<input required name="titleText" maxlength="64"></label>
- <label><input type="checkbox" required> This is my work. I agree to share this copy with members after review.</label>
- <button class="primary">Submit for review</button>`;
- const file=form.querySelector('input'),preview=form.querySelector('img'),send=form.querySelector('button');send.disabled=true;
+ <label><input type="checkbox" required disabled> This is my work. I agree to share this copy with members after review.</label>
+ <button class="primary">Submit for review</button></form>`;
+ const file=form.querySelector('input'),preview=form.querySelector('img'),send=form.querySelector('button'),consent=form.querySelector('[type=checkbox]');
+ const title=form.elements.titleText,grid=form.querySelector('#studies');
+ const works=window.streetStudy?.drawings(false)||[];
+ title.oninput=()=>{consent.checked=false};
  let version=0;
+ function clear(){
+  version++;preview.hidden=true;preview.removeAttribute('src');send.disabled=true;
+  consent.checked=false;consent.disabled=true;title.value='';
+  for(const b of grid.children)b.setAttribute('aria-pressed','false');
+ }
+ function show(c){
+  for(const q of [.86,.72,.55,.38]){
+   const url=c.toDataURL('image/jpeg',q);
+   if(url.startsWith('data:image/jpeg;base64,')&&url.length<360000){
+    preview.src=url;preview.hidden=false;send.disabled=false;consent.disabled=false;note('');return
+   }
+  }
+  throw Error('Choose a smaller drawing.')
+ }
+ function select(work,b){
+  clear();file.value='';
+  const c=document.createElement('canvas');c.width=960;c.height=720;
+  streetStudy.drawStudy(c,work);show(c);title.value=work.name;
+  b.setAttribute('aria-pressed','true');
+  preview.scrollIntoView({block:'nearest'})
+ }
+ clear();
+ const selected=pending();clearChoice();
+ for(const work of works){
+  const b=button(grid,work.name,()=>select(work,b));
+  const thumb=document.createElement('canvas');thumb.width=240;thumb.height=180;
+  b.prepend(thumb);streetStudy.drawStudy(thumb,work);
+  if(work.key===selected)select(work,b)
+ }
+ if(selected&&preview.hidden)note('This drawing is no longer available. Choose another study.',true);
  file.onchange=async()=>{
-  const item=file.files[0],v=++version;preview.hidden=true;preview.removeAttribute('src');send.disabled=true;
+  clear();const item=file.files[0],v=version;
   if(!item)return;
   try{
    if(item.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(item.type))throw Error();
    const bitmap=await createImageBitmap(item);const c=document.createElement('canvas');
    const scale=Math.min(1,960/Math.max(bitmap.width,bitmap.height));c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));
    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
-   let url;for(const q of [.86,.72,.55,.38]){url=c.toDataURL('image/jpeg',q);if(url.length<360000)break}
-   if(url.length>=360000)throw Error();
-   if(v!==version||!form.isConnected)return;
-   preview.src=url;preview.hidden=false;send.disabled=false;note('')
-  }catch{if(v===version)note('Select a smaller JPEG, PNG or WebP up to 8 MB.',true)}
+   if(v===version&&form.isConnected)show(c)
+  }catch{if(v===version&&form.isConnected)note('Select a smaller JPEG, PNG or WebP up to 8 MB.',true)}
  };
  form.onsubmit=e=>{e.preventDefault();run(async()=>{
-  const title=form.elements.titleText.value.trim();if(!title||preview.hidden||send.disabled)throw Error('Choose a drawing and title.');
-  await rpc('submit',{title,jpeg:preview.src.split(',')[1],consent:true});await view('mine');note('Submitted. Your work stays out of the exhibition until approved.')
+  const name=title.value.trim();if(!name||preview.hidden||send.disabled||!consent.checked)throw Error('Choose a drawing, enter a title and confirm sharing.');
+  await rpc('submit',{title:name,jpeg:preview.src.split(',')[1],consent:true});
+  clear();file.value='';
+  try{await view('mine');note('Submitted. Your work stays out of the exhibition until approved.')}
+  catch{note('Submitted for review. Open My work to check its status.')}
  })};
 }
-function start(){reset();if(kid()){node(app,'p','This area is for adult artists. Return to your lessons.');return}login()}
+function start(){reset();if(kid()){clearChoice();node(app,'p','This area is for adult artists. Return to your lessons.');return}login()}
 addEventListener('pagehide',reset);addEventListener('pageshow',e=>{if(e.persisted)start()});
 addEventListener('storage',()=>{if(kid())start()});start()
 })();

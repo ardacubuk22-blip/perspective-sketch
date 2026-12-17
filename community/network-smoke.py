@@ -35,6 +35,27 @@ with sync_playwright() as pw:
  p.wait_for_selector('article')
  assert 'pending' in p.inner_text('article') and calls.count('submit')==1
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ p.goto(root+'preview/horizon/?from=home#gallery')
+ p.evaluate("""()=>{for(const key of ['road','volume'])localStorage.setItem('ps.preview.op.'+key,JSON.stringify({done:true,art:[[[20,40],[150,key==='road'?100:240]]]}))}""")
+ p.reload()
+ p.get_by_text('← Previous',exact=True).click()
+ p.click('#share-study')
+ p.fill('[name=email]','artist@example.invalid');p.fill('[name=password]','example-only!')
+ p.check('input[type=checkbox]');p.click('button.primary')
+ p.fill('[name=alias]','artistone');p.check('input[type=checkbox]');p.click('button.primary')
+ p.wait_for_selector('form img')
+ assert p.input_value('[name=titleText]')=='The Road'
+ first=p.get_attribute('form img','src')
+ p.check('input[type=checkbox]')
+ p.click('#studies button:last-child')
+ assert not p.is_checked('input[type=checkbox]')
+ assert p.get_attribute('form img','src')!=first
+ assert p.input_value('[name=titleText]')=='The First Volume'
+ assert calls.count('submit')==1
+ p.check('input[type=checkbox]');p.click('form button.primary')
+ p.wait_for_selector('article')
+ assert calls.count('submit')==2
+ assert p.evaluate("JSON.parse(localStorage.getItem('ps.preview.op.road')).art[0][1][1]")==100
  p.evaluate("sessionStorage.setItem('ps.horizon.kids','1')")
  p.reload()
  assert not p.locator('form').count()
