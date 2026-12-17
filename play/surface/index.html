@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=14">
+<link rel="stylesheet" href="./surface.css?v=15">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -99,6 +99,8 @@
   <div class="chips">
     <button class="chipb tool" data-tool="anchor"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Move to</span></button>
     <button class="chipb tool" data-tool="fold"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3"/><path d="M12 3v18" class="dash"/></svg><span>Fold</span></button>
+    <button class="chipb tool pro-only" data-tool="bend" title="Bend: draw a line, the page curves smoothly off it"><svg viewBox="0 0 24 24"><path d="M3 19h8"/><path d="M11 19c5 0 8-4 8-12" /><path d="M11 21v-4" class="dash"/></svg><span>Bend</span></button>
+    <button class="chipb tool pro-only" data-tool="loft" title="Loft: draw two edges, a surface is stretched between them"><svg viewBox="0 0 24 24"><path d="M3 7c4-3 8 1 12-2"/><path d="M8 19c4-3 8 1 12-2"/><path d="M3 7l5 12M15 5l5 12M9 6.3l4.6 11.4" stroke-opacity=".45"/></svg><span>Loft</span></button>
     <button class="chipb tool" data-tool="card"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg><span>Stand up</span></button>
     <button class="chipb" id="from-line" title="Make a new surface from the last straight stroke"><svg viewBox="0 0 24 24"><path d="M4 19V5l12-3v14zM4 19l16 3M4 5l16 3" /></svg><span>From line</span></button>
     <button class="chipb" id="lock-plane" aria-pressed="false" title="Keep drawing on the selected surface"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Lock</span></button>
@@ -172,10 +174,11 @@
 </div>
 
 <div class="foldbar" id="foldbar" hidden>
-  <span class="lbl">Fold</span>
+  <span class="lbl" id="fold-lbl">Fold</span>
   <input type="range" id="angle" aria-label="Guide angle" min="0" max="180" step="1" value="90">
   <output id="angle-out">90°</output>
   <button id="flip" aria-label="Flip surface" title="Fold the other way">⇅</button>
+  <button id="bend-toggle" title="Make it a smooth bend">⌒</button>
   <button id="fold-done" class="ok">Done</button>
 </div>
 <div class="foldbar" id="curvebar" hidden><span class="lbl">Now drag to bend the curve</span><button id="curve-done" class="ok">Done</button></div>
@@ -199,6 +202,6 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=14"></script>
+<script type="module" src="./surface.js?v=15"></script>
 </body>
 </html>

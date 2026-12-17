@@ -87,6 +87,7 @@ body.mode-pro .pop{left:76px;transform:none;bottom:auto;top:calc(var(--st) + 112
 .foldbar .lbl{font-weight:600;flex:1}.foldbar input{flex:3;accent-color:var(--accent);min-width:60px}
 .foldbar output{width:38px;text-align:right;font-variant-numeric:tabular-nums}
 .foldbar button{height:38px;min-width:38px;border-radius:19px;padding:0 10px;background:var(--soft)}.foldbar .ok{background:var(--ink);color:var(--ui);padding:0 16px}
+.foldbar #bend-toggle.on{background:var(--accent);color:#fff}
 .vp-layer{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .vp-layer text{stroke:none}.vp-layer line{fill:none}
 .lesson{position:fixed;left:12px;right:12px;margin:0 auto;max-width:420px;top:calc(var(--st) + 66px);background:var(--ink);color:var(--ui);border-radius:18px;padding:14px 16px;z-index:5;box-shadow:var(--shadow)}

@@ -19,6 +19,7 @@ const model = Function('THREE',[
   part('const planeById','function updateUndo'),
   part('const v3 =','function planeLabel'),
   part('const ray =','function toClient'),
+  part('const HINGED','function hitMesh'),
   part('const DRAW_TOOLS','let flashObj'),
   part('function strokeNear','function eraseAt'),
   part('function zoom(f','// animated camera moves'),

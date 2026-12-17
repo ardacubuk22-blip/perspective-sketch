@@ -21,6 +21,7 @@ jobs:
           python play/surface/surface-browser-test.py
           python play/surface/surface-features-test.py
           python play/surface/surface-art-test.py
+          python play/surface/surface-loft-bend-test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
