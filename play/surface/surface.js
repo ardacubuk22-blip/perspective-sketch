@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
+import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
@@ -393,6 +394,27 @@ function chainMesh(s, col, op, z) {
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, side: THREE.DoubleSide, depthWrite: op >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   m.renderOrder = 2.2; return m;
 }
+// stamp brushes: one atlas texture holds every stamp picture, each copy is a turned, tinted quad
+let stampAtlas = null;
+function stampTex() {
+  if (stampAtlas) return stampAtlas;
+  const c = document.createElement('canvas'); c.width = CELL * STAMPS.length; c.height = CELL; const g = c.getContext('2d');
+  STAMPS.forEach((st, i) => drawStamp(g, st.id, i * CELL, 0));
+  stampAtlas = new THREE.CanvasTexture(c); stampAtlas.colorSpace = THREE.SRGBColorSpace; stampAtlas.anisotropy = 4; return stampAtlas;
+}
+function stampMesh(s, col, op, z) {
+  const L = stampLayout(s.p, s.k || 'lace', s.p[0][2]); if (!L.length) return null;
+  const pos = new Float32Array(L.length * 12), uv = new Float32Array(L.length * 8), idx = [], n = STAMPS.length;
+  L.forEach((q, i) => {
+    const c = Math.cos(q.a) * q.s / 2, sn = Math.sin(q.a) * q.s / 2;
+    pos.set([q.u - c + sn, q.v - sn - c, z, q.u + c + sn, q.v + sn - c, z, q.u + c - sn, q.v + sn + c, z, q.u - c - sn, q.v - sn + c, z], i * 12);
+    const u0 = q.k / n + 0.5 / (CELL * n), u1 = (q.k + 1) / n - 0.5 / (CELL * n);
+    uv.set([u0, 0, u1, 0, u1, 1, u0, 1], i * 8); const k = i * 4; idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, map: stampTex(), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
+  m.renderOrder = 2.3; return m;
+}
 // stripes fill: two colours alternating across the page
 function stripeMat(c1, c2, period, op) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c1: { value: c1 }, c2: { value: c2 }, per: { value: period }, op: { value: op } },
@@ -427,6 +449,7 @@ function flatStrokeMesh(s, order) {
   }
   if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'chain') return chainMesh(s, col, op, 0.004 + order * 1e-6);
+  if (s.b === 'stamp') return stampMesh(s, col, op, 0.004 + order * 1e-6);
   // A stroke with depth remains legible as its drawing plane turns edge-on.
   const z=0.004+order*1e-6;
   let strip=ribbonGeometry(s.p,z);
@@ -589,6 +612,7 @@ const HINTS = {
   stripes: 'Draw a shape to fill it with stripes',
   text: 'Tap where the text should start',
   fill: 'Tap inside a closed shape to fill it · or draw a shape to paint it',
+  liquify: 'Drag through your lines to push and bend them · Size changes the circle',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
   bend: 'Draw a line — the page bends smoothly along it',
@@ -601,6 +625,7 @@ function setTool(t, brush) {
   if (t !== 'select' && typeof clearSel === 'function' && sel) clearSel();
   tool = t; if (brush) doc.brush = brush;
   document.body.classList.toggle('brush-chain', t === 'pen' && !!doc && doc.brush === 'chain');
+  document.body.classList.toggle('brush-stamp', t === 'pen' && !!doc && doc.brush === 'stamp');
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t && (!b.dataset.brush || b.dataset.brush === (doc.brush || 'pen'))));
   $('hint').textContent = HINTS[t] || ''; if (t !== 'pen' && HINTS[t] && doc) toast(HINTS[t]);
   updateStatus();
@@ -613,7 +638,7 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
-const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', bulbs: 'Bulbs', chain: 'Chain' };
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp' };
 function brushW(ev) {
   const b = doc.brush || 'pen';
   if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
@@ -621,6 +646,7 @@ function brushW(ev) {
   if (b === 'leaves') return doc.size * 0.032;
   if (b === 'bulbs') return doc.size * 0.014;
   if (b === 'chain') return doc.size * 0.03;
+  if (b === 'stamp') return doc.size * 0.1 * (ev.pointerType === 'pen' ? 0.55 + 0.7 * (ev.pressure || 0.5) : 1);
   if (b === 'glow') return doc.size * 0.012 * pressureFactor(ev);
   const w=doc.size*.011*pressureFactor(ev);
   return doc.mode==='pro' && ev.pointerType!=='pen' ? Math.max(w, unitPerPx()*Math.min(2,doc.size*.48)) : w;
@@ -631,7 +657,7 @@ function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (e
 // Feather-style: a page has no edge. Draw wherever you zoom — if the finger lands on another
 // page (a wall you already drew on) that page becomes the one you draw on; otherwise the
 // active page simply continues past its sheet.
-const DRAW_TOOLS = new Set(['pen', 'fill', 'stripes', 'erase', 'curve', 'text', 'loft']);
+const DRAW_TOOLS = new Set(['pen', 'fill', 'stripes', 'erase', 'curve', 'text', 'loft', 'liquify']);
 // a closed shape the artist drew (a loop, a filled area, or straight lines that meet) is a wall:
 // touching inside it later draws on that wall's page
 const WALL_TOL = 0.15;
@@ -785,6 +811,7 @@ function startTool(ev) {
     if (trOk) s.tr = 1;
     else if (doc.mode==='pro' && tool==='pen' && doc.brush==='pen') s.depth=true;
     if (tool === 'pen' && doc.brush === 'chain') s.k = doc.chain || 'balls';
+    if (tool === 'pen' && doc.brush === 'stamp') s.k = doc.stamp || 'lace';
     if (tool === 'stripes') s.pat = { c2: ['#e9d5b5', '#ffffff'].find((c) => c !== doc.color), k: Math.max(0.04, doc.size * 0.07) };
     if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
     showTip(pl, st[0], st[1]);
@@ -793,6 +820,8 @@ function startTool(ev) {
     redrawLive();
   } else if (tool === 'erase') {
     live = { kind: 'erase', pl, saved: JSON.stringify(doc), changed: false }; eraseAt(pl, h);
+  } else if (tool === 'liquify') {
+    live = { kind: 'liquify', pl, saved: JSON.stringify(doc), changed: false, last: [h.u, h.v] }; showLiquifyRing(pl, h.u, h.v);
   } else if (tool === 'fold' || tool === 'bend') {
     if (isCurved(pl)) { toast('Fold and Bend start from a flat page — pick one in Layers'); return; }
     const a = snapEndpoint(pl, [h.u, h.v]);
@@ -812,6 +841,7 @@ function moveTool(ev) {
     else if (live.kind === 'curveAB') { live.b = snapFold(live.pl, live.a, [h.u, h.v]); drawCurvePreview(live.a, live.b, null); }
     else if (live.kind === 'curveBend') { const c = curveP; c.through = [h.u, h.v]; drawCurvePreview(c.a, c.b, c.through); }
     else if (live.kind === 'erase') eraseAt(live.pl, h);
+    else if (live.kind === 'liquify') liquifyAt(live, h);
     else if (live.kind === 'fold') live.b = snapFold(live.pl, live.a, [h.u, h.v]);
   }
   if (live.kind === 'draw') redrawLive(); else if (live.kind === 'fold') drawFoldPreview(); else if (live.kind === 'lasso') drawLasso();
@@ -909,6 +939,8 @@ function endTool() {
     commitCurve();
   } else if (L.kind === 'erase') {
     if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); save(); }
+  } else if (L.kind === 'liquify') {
+    hideLiquifyRing(); if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); for (const s of L.pl.strokes) for (const q of s.p || []) extend(L.pl, q[0], q[1]); save(); }
   } else if (L.kind === 'fold') {
     if (L.line) disposeObj(L.line);
     dirty = true;
@@ -928,6 +960,25 @@ function bucketAt(pl, at, s) {
   let at2 = pl.strokes.findIndex((q) => q.t !== 'fill'); if (at2 < 0) at2 = pl.strokes.length;
   pl.strokes.splice(at2, 0, f); rebuildStrokes(pl); save(); return true;
 }
+// Liquify (push): drag through lines and fills to bend them, like Feather's Liquify and Procreate's Push
+const liquifyR = () => unitPerPx() * 34 * Math.sqrt((doc.size || 3) / 3);
+function liquifyAt(L, h) {
+  const du = h.u - L.last[0], dv = h.v - L.last[1]; if (Math.hypot(du, dv) < unitPerPx() * 0.8) return;
+  const r = liquifyR(); let any = false;
+  for (const s of L.pl.strokes) {
+    if ((s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
+    const out = liquifyPush(s.p, L.last[0], L.last[1], du, dv, r); if (out) { s.p = out.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4)); any = true; }
+  }
+  L.last = [h.u, h.v]; showLiquifyRing(L.pl, h.u, h.v);
+  if (any) { L.changed = true; rebuildStrokes(L.pl); }
+}
+let liqRing = null;
+function showLiquifyRing(pl, u, v) {
+  hideLiquifyRing(); const o = objs.get(pl.id); if (!o) return; const r = liquifyR(), pts = [];
+  for (let k = 0; k <= 48; k++) { const a = k / 48 * Math.PI * 2; pts.push(new THREE.Vector3(u + Math.cos(a) * r, v + Math.sin(a) * r, 0.01)); }
+  liqRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xd9773f, transparent: true, opacity: 0.8, depthTest: false })); liqRing.renderOrder = 6; o.group.add(liqRing); dirty = true;
+}
+function hideLiquifyRing() { if (liqRing) { disposeObj(liqRing); liqRing = null; dirty = true; } }
 function cancelTool() {
   const L = live; live = null; hideTip(); if (!L) return;
   if (L.kind === 'draw') { clearTimeout(L.holdT); if (L.mesh) disposeObj(L.mesh); }
@@ -1331,6 +1382,18 @@ function fillChainLib() {
     b.append(sp, cv); drawChainPreview(cv, ch.id);
     b.onclick = () => { doc.chain = ch.id; setTool('pen', 'chain'); fillChainLib(); save(); };
     box.appendChild(b);
+  }
+}
+function fillStampLib() {
+  const box = $('stamp-lib'); box.innerHTML = ''; const c = new THREE.Color(doc.color || '#2f2b2e').convertLinearToSRGB(), tint = '#' + c.getHexString();
+  const atlas = document.createElement('canvas'); atlas.width = CELL; atlas.height = CELL; const ag = atlas.getContext('2d');
+  for (const st of STAMPS) {
+    const b = document.createElement('button'); b.className = 'chainb' + ((doc.stamp || 'lace') === st.id ? ' on' : ''); b.title = st.name;
+    const cv = document.createElement('canvas'); cv.width = 260; cv.height = 50; const g = cv.getContext('2d'), sp = document.createElement('span'); sp.textContent = st.name;
+    ag.clearRect(0, 0, CELL, CELL); drawStamp(ag, st.id); ag.globalCompositeOperation = 'source-in'; ag.fillStyle = tint; ag.fillRect(0, 0, CELL, CELL); ag.globalCompositeOperation = 'source-over';
+    const pts = []; for (let x = 18; x <= 242; x += 2) pts.push([x, 25 + Math.sin(x / 260 * Math.PI * 2) * 5, 26]);
+    for (const q of stampLayout(pts, st.id, 26)) { g.save(); g.translate(q.u, q.v); g.rotate(q.a); g.drawImage(atlas, -q.s / 2, -q.s / 2, q.s, q.s); g.restore(); }
+    b.append(sp, cv); b.onclick = () => { doc.stamp = st.id; setTool('pen', 'stamp'); fillStampLib(); save(); }; box.appendChild(b);
   }
 }
 $('transfer-btn').onclick = () => { doc.transfer = !doc.transfer; $('transfer-btn').classList.toggle('on', !!doc.transfer); toast(doc.transfer ? 'Pressure → opacity on · press lightly for soft, faint lines' : 'Pressure → opacity off'); save(); };
@@ -1931,7 +1994,7 @@ $('learn-turn').onclick = () => view3D(); $('learn-flat').onclick = () => faceAc
 // Pro rail flyouts
 document.querySelectorAll('.rb[data-pop]').forEach((b) => (b.onclick = (e) => {
   e.stopPropagation(); const f = $(b.dataset.pop), was = f.hidden; closePops(); f.hidden = !was;
-  if (b.id === 'rb-brush') { if (tool !== 'pen') setTool('pen'); if (doc.ruler) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); $('size').value = doc.size; $('opacity').value = doc.opacity; $('stab').value = doc.stab ?? 35; $('transfer-btn').classList.toggle('on', !!doc.transfer); fillChainLib(); markQuick(); }
+  if (b.id === 'rb-brush') { if (tool !== 'pen') setTool('pen'); if (doc.ruler) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); $('size').value = doc.size; $('opacity').value = doc.opacity; $('stab').value = doc.stab ?? 35; $('transfer-btn').classList.toggle('on', !!doc.transfer); fillChainLib(); fillStampLib(); markQuick(); }
   if (b.id === 'rb-plane') $('guide-op').value = doc.guideOp ?? 24;
 }));
 document.querySelectorAll('#shape-pop .tool, #plane-pop .tool').forEach((b) => b.addEventListener('click', () => closePops()));
@@ -2094,7 +2157,7 @@ if(cafeMode) cafeView();
 function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, CHAINS, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;

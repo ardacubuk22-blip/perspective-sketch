@@ -171,3 +171,5 @@ body.brush-chain .chain-lib{display:flex}
 .chainb canvas{width:100%;height:auto;max-width:260px}
 .chainb.on{background:var(--soft);border-color:var(--line);color:var(--ink)}
 #transfer-btn.on{background:var(--ink);color:var(--ui)}
+
+body.brush-stamp .stamp-lib{display:flex}
