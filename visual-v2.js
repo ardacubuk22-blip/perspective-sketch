@@ -112,17 +112,22 @@
       done:read(key).completed===true,resume:read(key+'.draft').i>0,title:'2.'+(i+1)+' · '+name,goal,
       href:level?'play/level-'+level+'/?from=street':base+'spaces.html?lesson='+key}));
     const total2=spaces.filter(s=>s.done).length;
+    let premium=false;
+    try{const state=JSON.parse(localStorage.getItem('ps-proto-v1'));premium=!!state?.pro||Date.now()<state?.trialEnd}catch{}
     const third=[["box","Box in two-point",0,"Draw one corner and follow two vanishing points."],
  ["atelier","The Corner Atelier",2,"Turn your box into a corner café."],
- ["kiosk","The Corner Kiosk",14,"Build a kiosk from two sets of receding edges."]].map(([key,name,level,goal],i)=>({
+ ["kiosk","The Corner Kiosk",14,"Build a kiosk from two sets of receding edges."],
+ ["house","A simple house",0,"Find a wall’s centre and raise a roof.",true],
+ ["gables","Gable Lane",8,"Study sloping roof edges and their elevated vanishing point."],
+ ["cafe","Corner café",0,"Add a projecting awning to your shopfront.",true]].map(([key,name,level,goal,paid],i)=>({locked:paid&&!premium,
       done:read(key).completed===true,resume:read(key+'.draft').i>0,title:'3.'+(i+1)+' · '+name,goal,
       href:level?'play/level-'+level+'/?from=street':base+'spaces.html?lesson='+key}));
     const chapter3=next<0&&total2===7;
-    const group=chapter3?third:spaces;
+    const group=chapter3?third.filter(s=>!s.locked):spaces;
     const more=next<0&&(group.find(s=>s.resume)||group.find(s=>!s.done));
     const target=more?more.href:next<0?doors+'#city':link(next);
     const action=more?(more.resume?'Resume · ':'Start · ')+more.title:next<0?'View my street':(started?'Resume':count?'Next':'Start')+' · '+names[next];
-    const position=chapter3?(more?'Chapter 3 · '+more.title.slice(0,3):'3.1–3.3 complete'):more?'Chapter 2 · '+total2+' / 7':next<0?'Chapters 1 and 2 complete':'Lesson '+(next+1)+' of 5';
+    const position=chapter3?(more?'Chapter 3 · '+more.title.slice(0,3):'Chapter 3 · '+group.length+' / '+group.length):more?'Chapter 2 · '+total2+' / 7':next<0?'Chapters 1 and 2 complete':'Lesson '+(next+1)+' of 5';
     const outcome=more?more.goal:next<0?'Visit your house and collect your free sketches in your gallery.':'Draw your first house. Watch your street grow with each lesson.';
     const h=document.createElement('section');
     h.id='street-home';
@@ -167,7 +172,7 @@
     <dialog aria-labelledby="my-path-title"><button type="button">Close</button><h2 id="my-path-title">My first street</h2>
     <p>${count} of 5 complete · ${kids?'Kids':'Adult'}</p><progress value="${count}" max="5" aria-label="Chapter progress"></progress>
     ${next<0?'<p>One-point spaces · '+total2+' of 7 complete</p><progress value="'+total2+'" max="7" aria-label="Chapter 2"></progress>':''}
-     ${chapter3?'<p>Two-point perspective · '+third.filter(s=>s.done).length+' of 3 available lessons complete</p>':''}
+     ${chapter3?'<p>Two-point perspective · '+group.filter(s=>s.done).length+' of '+group.length+' available lessons complete</p>':''}
     <p id="artist-name"></p><p>Each lesson adds to your street. Show your free sketches in a private exhibition on this device.</p>
     <a href="${target}">${action} →</a>
     ${next<0&&!more?'':'<a href="'+doors+'#city">See my street →</a>'}

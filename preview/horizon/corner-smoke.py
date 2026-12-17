@@ -47,7 +47,40 @@ for i in range(24):
   for j in range(3):p.mouse.click(10,200)
   p.click('#assist')
 p.click('#result .row a')
-assert 'kiosk complete' in p.inner_text('#cityReport')
+assert '/level-8/' in p.url
+p.click('#go')
+for i in range(24):
+ if p.evaluate("!document.querySelector('#result').inert"):break
+ if p.is_visible('#cont'):p.click('#cont')
+ else:
+  for j in range(3):p.mouse.click(10,200)
+  p.click('#assist')
+p.click('#result .row a')
+assert '4 / 4' in p.inner_text('#cityReport')
+p.goto(root+'preview/horizon/spaces.html?lesson=house')
+p.wait_for_url(home+'#learn')
+assert not p.locator('a[href*="lesson=house"]').count()
+p.evaluate("localStorage.setItem('ps-proto-v1',JSON.stringify({mode:'adult',pro:true}))")
+p.reload()
+p.click('#shelf a[href*="lesson=house"]')
+for name in ['house','cafe']:
+ assert p.url.endswith('lesson='+name)
+ p.click('#printLink')
+ p.wait_for_selector('#model')
+ p.pdf(path='/tmp/'+name+'.pdf',prefer_css_page_size=True)
+ p.click('#back')
+ for i in range(15):
+  if p.is_visible('#next'):break
+  if p.is_visible('#advance'):p.click('#advance')
+  else:
+   a,b=p.evaluate('''()=>{let r=pad.getBoundingClientRect(),s=target(n);return [s.a,s.b].map(([x,y])=>[r.x+(x+12)*r.width/424,r.y+(y+9)*r.height/318])}''')
+   p.mouse.move(*a);p.mouse.down();p.mouse.move(*b,steps=4);p.mouse.up()
+ p.click('#next')
+ if name=='house':
+  assert '/level-8/' in p.url
+  p.goto(home+'#city')
+  p.click('#cityReport a[href*="lesson=cafe"]')
+assert '6 / 6' in p.inner_text('#cityReport')
 p.evaluate("sessionStorage.setItem('ps.horizon.kids','1')")
 p.goto(home+'#gallery')
 p.reload()

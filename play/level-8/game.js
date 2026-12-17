@@ -1,7 +1,7 @@
-import {runLesson,THREE} from '../lessons/kit.mjs';
+import {start,THREE} from '../lessons/street-path.mjs?v=corner2';
 const X=-2.2,H=3,F=-9,B=-17,C=-13,AP=4.5;
 const top=z=>[X,H,z],foot=z=>[X,0,z],VP={vp:[0,0,-1]},apex=[X,AP,C],roofDir=[0,AP-H,C-F];
-runLesson({
+start({
  key:'ps-play-l8',voice:'./voice/',voiceV:1,practice:'l8',worksheet:'../../worksheets/play-level-8.pdf',kicker:'Level 8 · Roofs in perspective',title:'Gable Lane',
  lead:'A roof slope that runs away from you has its own vanishing point, straight above the first one. Build a gable roof and find it.',
  learn:['True middle','Carry the roof height','Roof VP above the VP'],

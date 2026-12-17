@@ -10,26 +10,30 @@ const unitTwo=[["depth-steps", "Equal steps into depth", 4, "Space the poles alo
  ["window-rhythm", "Window rhythm", 13, "Space a row of windows in depth."]];
 const unitThree=[["box","Box in two-point",0,"Draw one corner and follow two vanishing points."],
  ["atelier","The Corner Atelier",2,"Turn your box into a corner café."],
- ["kiosk","The Corner Kiosk",14,"Build a kiosk from two sets of receding edges."]];
+ ["kiosk","The Corner Kiosk",14,"Build a kiosk from two sets of receding edges."],
+ ["house","A simple house",0,"Find a wall’s centre and raise a roof.",true],
+ ["gables","Gable Lane",8,"Study sloping roof edges and their elevated vanishing point."],
+ ["cafe","Corner café",0,"Add a projecting awning to your shopfront.",true]];
+function premium(){const state=read('ps-proto-v1');return !!state.pro||Date.now()<state.trialEnd}
 function corners(kid){return spaces(kid,unitThree)}
 function spaces(kid,unit=unitTwo){
  const prefix='ps.preview.'+(kid?'kd':'op')+'.';
- return unit.map(([key,name,level,goal],i)=>{
+ return unit.map(([key,name,level,goal,paid],i)=>{
   const id=prefix+key,done=read(id).completed===true,step=read(id+'.draft').i;
   const href=level?'../../play/level-'+level+'/?from=street':'spaces.html?lesson='+key;
-  return {key,done,goal,title:(unit===unitTwo?'2.':'3.')+(i+1)+' · '+name,
+  return {key,done,goal,locked:paid&&!premium(),title:(unit===unitTwo?'2.':'3.')+(i+1)+' · '+name,
    action:Number.isInteger(step)&&step>0?'Resume':done?'Review':'Start',
    href,pdf:level&&level!==2?'../../worksheets/play-level-'+level+'.pdf':null}
  });
 }
 function onward(kid,all=false){
  const list=spaces(kid),next=list.find(s=>s.action==='Resume')||list.find(s=>!s.done);
- const third=corners(kid),follow=third.find(s=>s.action==='Resume')||third.find(s=>!s.done);
- const link=s=>'<a class="tool-choice" href="'+s.href+'">'+(s.done?'✓ ':'')+s.action+' · '+s.title+' →<span>'+s.goal+'</span></a>';
+ const third=corners(kid),available=third.filter(s=>!s.locked),follow=available.find(s=>s.action==='Resume')||available.find(s=>!s.done);
+ const link=s=>s.locked?'<p>'+s.title+' · Pro</p>':'<a class="tool-choice" href="'+s.href+'">'+(s.done?'✓ ':'')+s.action+' · '+s.title+' →<span>'+s.goal+'</span></a>';
  return '<small>CHAPTER 2 · ONE-POINT SPACES · '+list.filter(s=>s.done).length+' / 7</small>'+
- (next?link(next):'<p>✓ Chapter complete</p><small>CHAPTER 3 · TWO-POINT PERSPECTIVE</small>'+
- (follow?link(follow):'<p>✓ Box, atelier and kiosk complete</p>')+
- (all?'<details><summary>Review 3.1–3.3</summary>'+third.map(link).join('')+'</details>':''))+
+ (next?link(next):'<p>✓ Chapter complete</p><small>CHAPTER 3 · TWO-POINT PERSPECTIVE · '+available.filter(s=>s.done).length+' / '+available.length+'</small>'+
+ (follow?link(follow):'<p>✓ All available studies complete · See your work in My gallery.</p>')+
+ (all?'<details><summary>Chapter 3 · All lessons</summary>'+third.map(link).join('')+'</details>':''))+
  (all?'<details><summary>All seven lessons</summary>'+list.map(link).join('')+'</details>':
  !next?'<a href="./?from=home#learn">Review lessons →</a>':'')
 }
@@ -132,6 +136,11 @@ function paint(canvas,data,night=false){
   }
   if(roof){
    shape('#20534c',548,194,611,179,684,191,620,207);
+   if(data.corners[4]?.done){
+    shape('#edbd78',548,194,580,155,620,207);
+    shape('#ae5038',580,155,639,145,684,191,620,207);
+    dot(581,181,7,night?'#ffda86':'#245550')
+   }
    for(let i=0;i<8;i++){
     const x=548+9*i,y=194+13*i/8,c=i%2?'#f8e3af':'#c44f35';
     shape(c,x,y,x+9,y+1.625,x+9,y+16,x,y+14);
@@ -305,5 +314,5 @@ function collection(host,kid,source){
  }
 }
 
-return {report,paint,mount,collection,spaces,corners,onward}
+return {report,paint,mount,collection,spaces,corners,onward,premium}
 })();

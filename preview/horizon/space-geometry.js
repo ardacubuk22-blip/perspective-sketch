@@ -136,3 +136,43 @@ function atelierPaper(){
  }
  return [...cornerBox(),{shapes:lines}];
 }
+function house(){const {hy,V1,V2,F0,F1,L0,L1,R0,R1}=box2geo();
+  const C=inter(L0,F1,F0,L1),topC=atX(F0,V1,C[0]),Pk=[C[0],topC[1]-58];
+  const Rm=lerp(R0,R1,.5),Cb=inter(C,V2,Rm,V1),P2=inter(Pk,V2,[Cb[0],0],[Cb[0],300]);
+  const dl=C[0]-11,dr=C[0]+11,dlb=atX(F1,V1,dl),drb=atX(F1,V1,dr),drt=[dr,drb[1]-44],dlt=atX(drt,V1,dl);
+  const w0t=[222,168],w0b=[222,196],w1t=atX(w0t,V2,252),w1b=atX(w0b,V2,252);
+  return [
+    {title:'Start with a box',text:'Draw a two-point box, like the last lesson, but leave out the top face.',tip:'the roof will sit on top',shapes:[G([10,hy],[390,hy]),D(V1,'VP1'),D(V2,'VP2'),L(F0,F1),L(L0,L1),L(R0,R1),L(F0,L0),L(F1,L1),L(F0,R0),L(F1,R1)]},
+    {title:'Find the centre',text:'Draw an X from corner to corner on the left face. Where the lines cross is the centre in perspective.',tip:'never measure the middle by eye',shapes:[G(L0,F1),G(F0,L1),D(C,'')]},
+    {title:'Raise the peak',text:'Draw a vertical line up through the centre and mark the top of the roof on it.',tip:'taller peak = steeper roof',shapes:[G([C[0],L1[1]-4],[C[0],Pk[1]-14]),D(Pk,'')]},
+    {title:'Draw the gable',text:'Connect the peak to the two top corners of the left face. That triangle is the end of the roof.',tip:'',shapes:[L(Pk,L0),L(Pk,F0)]},
+    {title:'Run the ridge',text:'Draw the ridge from the peak toward VP2. Bring the back roof edge down to the far corner of the box.',tip:'the ridge points to VP2',shapes:[G(P2,V2),L(Pk,P2),L(P2,R0)]},
+    {title:'The door',text:'Draw the right side of the door. From VP1, draw a light line to its top. Draw the left side up to that line, then the top of the door.',tip:'door edges point to VP1',shapes:[L(drb,drt),G(V1,drt),L(dlb,dlt),L(dlt,drt)]},
+    {title:'The window',text:'Draw the left side of the window. From VP2, draw light lines to its top and its bottom. Draw the right side between them, then the top and the bottom.',tip:'window edges point to VP2',shapes:[L(w0b,w0t),G(V2,w0t),G(V2,w0b),L(w1b,w1t),L(w0t,w1t),L(w0b,w1b)]},
+    {title:'Shade and finish',text:'Tone the roof lightly and shade the long wall. Your house is finished.',tip:'',shapes:[P([Pk,F0,R0,P2],'shadeLight'),P([F0,R0,R1,F1])]}
+  ]}
+const away=(V,p,s)=>[p[0]+(p[0]-V[0])*s,p[1]+(p[1]-V[1])*s];
+function cafe(){const hy=205,V1=[2,hy],V2=[398,hy],F0=[140,70],F1=[140,262];
+  const L0=atX(F0,V1,70),L1=atX(F1,V1,70),R0=atX(F0,V2,322),R1=atX(F1,V2,322);
+  const at=(p,x)=>atX(p,V2,x),cH=y=>[140,y];
+  const dt=cH(165),dtt=at(dt,158),db=at(F1,158),dtr=at(dt,186),dbr=at(F1,186);
+  const wt=cH(165),wbb=cH(232),wtl=at(wt,202),wbl=at(wbb,202),wtr=at(wt,300),wbr=at(wbb,300);
+  const a1=cH(120),c1=cH(154),a2=at(a1,306),c2=at(c1,306);
+  const b1=away(V1,c1,.15),b2=inter(b1,V2,c2,away(V1,c2,1));
+  const stripes=[.2,.4,.6,.8].map(s=>Th(lerp(a1,a2,s),lerp(b1,b2,s)));
+  const s1=cH(82),s2=cH(108),sa=at(s1,172),sb=at(s2,172),sc=at(s1,300),sd=at(s2,300);
+  const lw0=cH(118),lw1=cH(190),lx0=atX(lw0,V1,122),lx1=atX(lw1,V1,122),lx2=atX(lw0,V1,92),lx3=atX(lw1,V1,92);
+  return [
+    {title:'Eye level and two VPs',text:'Draw the horizon low, at the height of your eyes when you stand in the street. Put VP1 and VP2 near the ends.',tip:'',shapes:[G([4,hy],[396,hy]),D(V1,'VP1'),D(V2,'VP2')]},
+    {title:'The corner of the building',text:'Draw one tall vertical line on the left part of the page. This is the corner of the café.',tip:'',shapes:[L(F0,F1)]},
+    {title:'Top and bottom edges',text:'Put your ruler on VP1 and draw light lines to the top and bottom of the corner. Do the same from VP2.',tip:'start every guide at a VP',shapes:[G(V1,F0),G(V1,F1),G(V2,F0),G(V2,F1)]},
+    {title:'Close the walls',text:'Draw a vertical line for the end of each wall. Ink the top and the bottom edges.',tip:'',shapes:[L(L0,L1),L(R0,R1),L(F0,L0),L(F1,L1),L(F0,R0),L(F1,R1)]},
+    {title:'The door',text:'Mark the door height on the corner and draw a light line from VP2 to it. Draw the two sides of the door up to that line, then the top.',tip:'door tops point to VP2',shapes:[G(V2,dt),L(db,dtt),L(dbr,dtr),L(dtt,dtr)]},
+    {title:'The shop window',text:'Mark the bottom of the window on the corner and draw a light line from VP2. Draw the two sides of the window, then the top and the bottom.',tip:'',shapes:[G(V2,wbb),L(wbl,wtl),L(wbr,wtr),L(wtl,wtr),L(wbl,wbr)]},
+    {title:'Awning: the wall line',text:'Above the door and window, mark a point on the corner and draw a line toward VP2. This is where the awning is fixed to the wall.',tip:'',shapes:[L(a1,a2)]},
+    {title:'Awning: the front edge',text:'The awning sticks out over the street. Draw a light line from VP1 through a point a little lower on the corner, and keep going past it. Do the same at the far end.',tip:'out from the wall = away from VP1',shapes:[G(V1,b1),G(V1,b2),D(b1,''),D(b2,'')]},
+    {title:'Ink the awning',text:'Connect the two points with a line toward VP2. Close the sides and add stripes from the wall to the front edge.',tip:'',shapes:[L(b1,b2),L(a1,b1),L(a2,b2),...stripes]},
+    {title:'Sign and side window',text:'Draw the sign board above the awning with edges toward VP2. On the short wall, add a window with edges toward VP1.',tip:'each wall uses its own VP',shapes:[L(sa,sc),L(sb,sd),L(sa,sb),L(sc,sd),L(lx0,lx1),L(lx2,lx3),L(lx0,lx2),L(lx1,lx3)]},
+    {title:'Shade and finish',text:'Shade the short wall and tone the awning. Your café is open!',tip:'',shapes:[P([F0,L0,L1,F1]),P([a1,a2,b2,b1],'shadeLight')]}
+  ]}
+
