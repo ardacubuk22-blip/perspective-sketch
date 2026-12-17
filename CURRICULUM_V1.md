@@ -86,6 +86,8 @@ Every lesson has the same seven parts. The **quality bar** (from the master plan
 | Book | Matching spread in Book 1 (same picture, same words) |
 | City | A visible piece added to the student's street |
 
+**Teaching supplement for 1.1–1.5** · [Field studies, sources and print checks](curriculum/field-studies.md). Pair each guided drawing with a real object, a prediction and an independent sketch. These optional studies do not change lesson IDs or rewards.
+
 ### 1.1 The Horizon — `op.horizon` · 5 min · free
 - **Idea:** the horizon is your eye height. The parallel edges of a straight, level road appear to meet at one point on it, the vanishing point (VP).
 - **Steps:**

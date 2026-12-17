@@ -7,6 +7,7 @@ Keep each study optional. Ask learners to observe something in their surrounding
 ## Reading used in lesson design
 
 - [Kristen Kennedy, Drawing Perspectives II, 4.4, Lemoore College](https://human.libretexts.org/Bookshelves/Art/Studio_Arts/Drawing_Perspectives_II_%28Kennedy%29/04%3A_Linear_Perspective/4.04%3A_One-Point_Perspective) — establish eye level and a vanishing point, construct a frontal shape and project its depth edges.
+- Н. Г. Ли, Рисунок. Основы учебного академического рисунка (2007), observational perspective discussion near figure 9 — compare the visible area of a book cover at different viewing heights. In 1.1 the learner moves the level book while keeping their head still. Revisit this idea in 1.3 by replacing the cover with a solid box.
 - [Russian federal fine arts programme, grades 5–7](https://edsoo.ru/wp-content/uploads/2023/09/27_frp_izo_5-7-klassy.pdf) — relate viewpoint, horizon, convergence and foreshortening. Analyse complex shapes through simple solids.
 - [North Caucasus Federal University, practical drawing guide, exercise 1](https://sveden.pf.ncfu.ru/sveden/files/metod_PZ_070303_R_2021.pdf#page=6) — study a cube in relation to the horizon, compare observed objects with geometric solids and reflect on the construction.
 
