@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=21">
+<link rel="stylesheet" href="./surface.css?v=22">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -170,6 +170,11 @@
     <label class="slider" title="Light around glowing strokes: Glow brush, Bulbs, Sparkles, or every line with Neon ink">Glow <input type="range" id="glow-amt" min="0" max="100" value="60"></label>
     <label class="slider" title="Lines nearer or farther than the centre of the view soften like a camera lens">Depth blur <input type="range" id="dof-amt" min="0" max="100" value="0"></label>
     <button id="neon-btn" class="chipb" title="Every line glows in Render">Neon ink</button>
+    <p class="sub">Light</p>
+    <label class="slider" title="Which way the sun shines from (turn it round the scene)">Sun <input type="range" id="sun-az" min="0" max="360" value="65"></label>
+    <label class="slider" title="How high the sun is: low gives long shadows, high gives short ones">Height <input type="range" id="sun-el" min="8" max="85" value="33"></label>
+    <label class="slider" title="How strong light and shadow are on painted areas">Strength <input type="range" id="sun-str" min="0" max="100" value="70"></label>
+    <div class="light-cols" id="light-cols"></div>
   </div>
   <h2>Share your sketch</h2>
   <div class="cards">
@@ -233,7 +238,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=21"></script>
+<script type="module" src="./surface.js?v=22"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');

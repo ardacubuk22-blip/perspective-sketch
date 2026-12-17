@@ -93,7 +93,7 @@ def run(width, height, tag):
         # 5. 3D view
         pg.evaluate('__surface.view3D()'); shot('4-3d')
 
-        # 6. two-finger touch turns the view and draws nothing
+        # 6. two-finger touch moves the view (turns it in Learn) and draws nothing
         before = pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))'); th = pg.evaluate('__surface.cam.theta')
         cdp = ctx.new_cdp_session(pg); cx, cy = width / 2, height * 0.6
         tp = lambda dx: [{'x': cx - 60 + dx, 'y': cy, 'id': 1}, {'x': cx + 60 + dx, 'y': cy, 'id': 2}]
@@ -101,7 +101,11 @@ def run(width, height, tag):
         for i in range(1, 12): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': tp(-i * 12)})
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
         pg.wait_for_timeout(60)
-        assert pg.evaluate('__surface.cam.theta') != th, 'two fingers should orbit'
+        # Learn: two fingers turn the view. Pro (v22, Feather's gestures): two fingers move and pinch-zoom instead.
+        if pg.evaluate('__surface.doc.mode') == 'pro':
+            assert pg.evaluate('__surface.cam.theta') == th, 'in Pro two fingers move the view, they do not turn it'
+        else:
+            assert pg.evaluate('__surface.cam.theta') != th, 'two fingers should orbit'
         assert pg.evaluate('JSON.stringify(__surface.doc.planes.map(p=>p.strokes.length))') == before, 'two fingers must not draw'
         shot('5-orbit')
 
