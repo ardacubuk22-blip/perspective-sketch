@@ -40,6 +40,7 @@ export function runLesson(cfg){
 
  const canvas=$('ink'),g=canvas.getContext('2d'),steps=cfg.steps;
  const st={i:0,misses:0,hints:0,assisted:0,grades:[],drag:null,showHint:false,hinted:false,paper:0,done:false,stepT:0,started:false};
+ cfg.prepare?.(st);
  let renderer,scene,camera,W=1,H=1,DPR=1,fov=60,ctx={},noticeT,grain=null,dirty3d=true,revealing=null;
 
  // ---------- 3D ----------
@@ -143,7 +144,7 @@ export function runLesson(cfg){
   $('hint').hidden=s.type==='given';$('cont').hidden=s.type!=='given';$('assist').hidden=st.misses<3||s.type==='given';
  }
  function speak(){if(cfg.voice&&st.started&&!st.done&&steps[st.i])Voice.play(cfg.voice+'s'+st.i+'.mp3?v='+(cfg.voiceV||1))}
- function next(grade){if(grade!=null)st.grades.push(grade);Sound.ok();st.i++;st.misses=0;st.showHint=false;st.hinted=false;st.drag=null;st.stepT=performance.now();if(st.i>=steps.length){finish();return}ui();speak()}
+ function next(grade){if(grade!=null)st.grades.push(grade);Sound.ok();st.i++;if(st.i<steps.length)cfg.checkpoint?.(st);st.misses=0;st.showHint=false;st.hinted=false;st.drag=null;st.stepT=performance.now();if(st.i>=steps.length){finish();return}ui();speak()}
  function miss(msg){st.misses++;Sound.miss();tell(msg);if(st.misses>=2)st.showHint=true;ui()}
  $('hint').onclick=()=>{Sound.init();if(!st.hinted){st.hints++;st.hinted=true}st.showHint=!st.showHint};
  $('pnum').onclick=()=>{Sound.init();speak()};
@@ -191,7 +192,7 @@ export function runLesson(cfg){
   const stars=st.assisted?1:avg>=.78&&st.hints<=1?3:avg>=.5?2:1;
   $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');
   $('sAcc').textContent=Math.round(avg*100)+'%';$('sHint').textContent=st.hints;
-  try{const prev=JSON.parse(localStorage.getItem(cfg.key)||'null');localStorage.setItem(cfg.key,JSON.stringify({completed:true,stars,bestStars:Math.max(stars,prev?.bestStars||0),accuracy:Math.round(avg*100),assisted:st.assisted,at:Date.now()}))}catch(e){}
+  try{const prev=JSON.parse(localStorage.getItem(cfg.key)||'null');localStorage.setItem(cfg.key,JSON.stringify({completed:true,stars,bestStars:Math.max(stars,prev?.bestStars||0),accuracy:Math.round(avg*100),assisted:st.assisted,at:Date.now()}));cfg.checkpoint?.(st)}catch(e){if(cfg.checkpoint)$('summary').textContent+=" Progress could not be saved on this device."}
   const show=()=>{revealing=null;$('skip').hidden=true;document.body.classList.remove('revealing');$('result').classList.remove('hide');$('result').inert=false;if(cfg.reveal?.update){cfg.reveal.update(1,ctx);renderer.render(scene,camera)}};
   canvas.style.transition='opacity 1.4s ease';canvas.style.opacity='0';
   if(!cfg.reveal||matchMedia('(prefers-reduced-motion: reduce)').matches){show();return}

@@ -92,7 +92,7 @@
     const names=['The Horizon','The Road','The First Volume','Windows & Doors','My First House'];
     const rewards=['Find eye level','Draw the pavement','Build a house frame','Add the details','Finish the roof'];
     let kids=false;
-    try{kids=sessionStorage.getItem('ps.horizon.kids')==='1'}catch{}
+    try{kids=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}catch{}
     const read=k=>{try{return JSON.parse(localStorage.getItem('ps.preview.'+(kids?'kd':'op')+'.'+k))||{}}catch{return {}}};
     const records=steps.map(read),count=records.filter(r=>r.done===true).length;
     const unfinished=records.findIndex(r=>r.done!==true);
@@ -102,10 +102,15 @@
     const next=last>=0&&records[last].done!==true&&(last?records[last].n:draft)?last:unfinished;
     const link=i=>base+(i?'chapter.html#'+steps[i]:'');
     const started=next>=0&&(next?records[next].n:draft);
-    const target=next<0?doors+'#city':link(next);
-    const action=next<0?'View my street':(started?'Resume':count?'Next':'Start')+' · '+names[next];
-    const position=next<0?'Chapter complete':'Lesson '+(next+1)+' of 5';
-    const outcome=next<0?'Visit your house and collect your free sketches in your gallery.':'Draw your first house. Watch your street grow with each lesson.';
+    const spaces=['depth-steps','room'].map((key,i)=>({done:read(key).completed===true,resume:read(key+'.draft').i>0,
+      title:i?'2.2 · Your first room':'2.1 · Equal steps into depth',
+      goal:i?'Build a room and carry the window height along its wall.':'Use one diagonal to space the poles along your road.',
+      href:'play/level-'+(4+i)+'/?from=street'}));
+    const more=next<0&&(spaces.find(s=>s.resume)||spaces.find(s=>!s.done));
+    const target=more?more.href:next<0?doors+'#city':link(next);
+    const action=more?(more.resume?'Resume · ':'Start · ')+more.title:next<0?'View my street':(started?'Resume':count?'Next':'Start')+' · '+names[next];
+    const position=more?'Chapter 2':next<0?'Chapter 1 complete':'Lesson '+(next+1)+' of 5';
+    const outcome=more?more.goal:next<0?'Visit your house and collect your free sketches in your gallery.':'Draw your first house. Watch your street grow with each lesson.';
     const h=document.createElement('section');
     h.id='street-home';
     h.innerHTML=`<style>
@@ -150,12 +155,12 @@
     <p>${count} of 5 complete · ${kids?'Kids':'Adult'}</p><progress value="${count}" max="5" aria-label="Chapter progress"></progress>
     <p id="artist-name"></p><p>Each lesson adds to your street. Show your free sketches in a private exhibition on this device.</p>
     <a href="${target}">${action} →</a>
-    ${next<0?'':'<a href="'+doors+'#city">See my street →</a>'}
+    ${next<0&&!more?'':'<a href="'+doors+'#city">See my street →</a>'}
     <a href="${base}?from=home#gallery">My gallery &amp; exhibition →</a>
     ${kids?'':'<button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
     </dialog>
     <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map((n,i)=>'<a data-purpose="'+['Lessons','Draw','PDFs','My street'][i]+'" href="'+doors+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
-    <main><article><small>ONE-POINT &nbsp; / &nbsp; ${position.toUpperCase()}</small><h1>My first street</h1><p>${outcome}</p>
+    <main><article><small>ONE-POINT &nbsp; / &nbsp; ${position.toUpperCase()}</small><h1>${more?'One-point spaces':'My first street'}</h1><p>${outcome}</p>
     <a href="${target}">${action} →</a></article>
     <section><div class="ps-line">Chapter 1<span>${count} of 5 complete</span></div>
     ${names.map((name,i)=>'<a class="ps-row '+(i===next?'current':'')+'" href="'+link(i)+'"><i>'+(records[i].done===true?'✓':'1.'+(i+1))+'</i><span>'+name+'<em>'+(i===next?(started?'Resume · ':'Next · '):'')+rewards[i]+'</em></span>→</a>').join('')}</section></main>

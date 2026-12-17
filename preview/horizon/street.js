@@ -1,6 +1,21 @@
 window.streetStudy=(()=>{
 const keys=['horizon','road','volume','windows-doors','first-house'],names=['The Horizon','The Road','The First Volume','Windows & Doors','My First House'],rewards=['Land','Pavement','Structure','Windows','Roof'],totals=[7,7,7,9,7];
 function read(k){try{let v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:{}}catch{return {}}}
+function spaces(kid){
+ const prefix='ps.preview.'+(kid?'kd':'op')+'.';
+ return ['depth-steps','room'].map((key,i)=>{
+  const id=prefix+key,done=read(id).completed===true,step=read(id+'.draft').i;
+  return {done,title:i?'2.2 · Your first room':'2.1 · Equal steps into depth',
+   action:Number.isInteger(step)&&step>0?'Resume':done?'Review':'Start',
+   href:'../../play/level-'+(4+i)+'/?from=street',pdf:'../../worksheets/play-level-'+(4+i)+'.pdf'}
+ });
+}
+function onward(kid,all=false){
+ const list=spaces(kid),next=list.find(s=>s.action==='Resume')||list.find(s=>!s.done);
+ const links=all?list:next?[next]:[];
+ return '<small>ONE-POINT SPACES · CHAPTER 2</small>'+links.map(s=>'<a class="tool-choice" href="'+s.href+'">'+s.action+' · '+s.title+' →<span>'+(s===list[0]?'Place evenly spaced poles along the road.':'Build the walls and place a window inside your house.')+'</span></a>').join('')+
+ (!next?'<p>✓ 2.1 and 2.2 complete · Your street has new lamps and a furnished room.</p>'+(!all?'<a href="./?from=home#learn">Review my lessons →</a>':''):'')
+}
 function report(kid){
  const pre='ps.preview.'+(kid?'kd':'op')+'.';
  const rows=keys.map((k,j)=>{
@@ -13,7 +28,7 @@ function report(kid){
  try{last=localStorage.getItem(pre+'last')}catch{}
  const started=rows.findIndex(r=>r.key===last&&!r.done&&r.at>0);
  const next=started<0?rows.findIndex(r=>!r.done):started,count=rows.filter(r=>r.done).length;
- return {rows,next,count,art:rows.slice().reverse().find(r=>r.done&&r.strokes.length)}
+ return {rows,next,count,spaces:spaces(kid),art:rows.slice().reverse().find(r=>r.done&&r.strokes.length)}
 }
 function paint(canvas,data,night=false){
  const g=canvas.getContext('2d'),[land,road,box,windows,roof]=data.rows.map(r=>r.done);
@@ -52,7 +67,8 @@ function paint(canvas,data,night=false){
  g.save();g.transform(1,.142,0,1,162,109);
  if(windows){
  rect(20,56,50,98,'#264846');rect(26,62,38,34,night?'#ffd887':'#81adab');dot(61,110,3,'#efb35b');
- for(let x of [95,172]){rect(x,42,47,69,'#764a39');rect(x+4,46,39,61,night?'#ffd27d':'#5e999e');rect(x+22,46,3,62,'#efcd99');rect(x+4,74,40,3,'#f4daad');rect(x-5,110,57,5,'#fff0cb')}
+ for(let x of [95,172]){rect(x,42,47,69,'#764a39');rect(x+4,46,39,61,night?'#ffd27d':'#5e999e');if(data.spaces?.[1].done){rect(x+5,90,36,4,'#623f32');rect(x+8,94,3,13,'#623f32');rect(x+36,94,3,13,'#623f32');rect(x+10,84,9,6,'#ad533c');dot(x+14,81,5,'#375e45')}
+ rect(x+22,46,3,62,'#efcd99');rect(x+4,74,40,3,'#f4daad');rect(x-5,110,57,5,'#fff0cb')}
  }
  g.restore();
  g.save();g.transform(1,-.346,0,1,409,144);
@@ -71,7 +87,7 @@ function paint(canvas,data,night=false){
  }
  }
  if(box)g.restore();
- if(road)for(let x of [84,596]){let y=241+.137*x;rect(x,y-93,4,93,'#283d3b');rect(x-7,y-109,18,23,'#333d34');rect(x-4,y-106,12,17,'#ffde8d');shape('#34413e',x-11,y-109,x+2,y-120,x+15,y-109);if(night)dot(x+2,y-98,26,'#ffbb472b')}
+ if(road)for(let x of (data.spaces?.[0].done?[18,45,84,143,596,695]:[84,596])){let y=241+.137*x;g.save();g.translate(x,y);const scale=data.spaces?.[0].done?(y-207)/100:1;g.scale(scale,scale);g.translate(-x,-y);rect(x,y-93,4,93,'#283d3b');rect(x-7,y-109,18,23,'#333d34');rect(x-4,y-106,12,17,'#ffde8d');shape('#34413e',x-11,y-109,x+2,y-120,x+15,y-109);if(night)dot(x+2,y-98,26,'#ffbb472b');g.restore()}
  for(let j=0;j<4800;j++)rect(random()*720,random()*360,random()*2,1,'#422a1c0c')
 }
 function mount(host,kid,base='',lesson=-1){
@@ -115,6 +131,7 @@ function mount(host,kid,base='',lesson=-1){
  host.querySelector('.light').onclick=e=>{night=!night;redraw();e.currentTarget.textContent=night?'Day view':'Night view'};
  host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':before?'Before-lesson.png':'My-street.png');
  host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next]].join('\n')),'Chapter-1-report.txt');
+ if(next<0&&lesson<0)host.insertAdjacentHTML('beforeend',onward(kid));
  if(next>=0&&lesson<0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
  const extras=host.querySelector('.street-report details');
  extras.querySelector('summary').textContent='Street views & progress';
@@ -230,5 +247,5 @@ function collection(host,kid,source){
  }
 }
 
-return {report,paint,mount,collection}
+return {report,paint,mount,collection,spaces,onward}
 })();

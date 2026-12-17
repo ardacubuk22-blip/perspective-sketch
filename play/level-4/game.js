@@ -1,7 +1,7 @@
-import {runLesson,THREE} from '../lessons/kit.mjs';
+import {start,THREE} from '../lessons/street-path.mjs';
 const X=2.4,H=5,Z=[-10,-17,-24,-31,-38],FRONT=-7;
 const top=z=>[X,H,z],foot=z=>[X,0,z],mid=z=>[X,H/2,z],VP={vp:[0,0,-1]};
-runLesson({
+start({
  key:'ps-play-l4',voice:'./voice/',voiceV:1,practice:'l4',worksheet:'../../worksheets/play-level-4.pdf',kicker:'Level 4 · Equal steps in depth',title:'Telegraph Road',
  lead:'Poles stand at equal distances, but on paper the gaps shrink. Find each next pole with one diagonal — no guessing.',
  learn:['Middle line','Measuring diagonal','Equal spacing'],

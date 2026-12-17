@@ -6,7 +6,7 @@ body{background:#fcf9f1;max-width:1160px;color:#163f40}header{padding:13px 0}hea
 @media(max-width:600px){#cover{height:min(80vw,40svh)}h1{font-size:34px}p{margin:6px 0 12px}#status{min-width:60px;text-align:center}header b{font-size:16px}header{padding:7px 0}button,select,a{padding:9px}header b:before{display:none}footer a{flex:auto;text-align:center}#sound{min-width:58px}}
 @media(max-width:360px) and (max-height:640px){header{gap:3px}header b{font-size:14px}header button,select{padding:5px}#cover{height:33svh}h1{font-size:26px;margin:4px 0}p{font-size:13px;margin:4px 0 7px}small{margin-top:6px}nav{padding:4px 0}#track{margin-top:5px}input{width:73px}label{gap:3px;font-size:12px}#controls{gap:4px}}
 </style>
-<style>.street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js"></script><link rel="stylesheet" href="lesson-film.css"><header><b><a href="../../" style="padding:0;border:0;font:inherit">← Home</a></b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><script src="lesson-film.js"></script><style>
+<style>#panel #cityReport a.tool-choice span{color:#e2f4ed}#panel #cityReport a.tool-choice{background:#14554c;color:white} .street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js?v=spaces2"></script><link rel="stylesheet" href="lesson-film.css"><header><b><a href="../../" style="padding:0;border:0;font:inherit">← Home</a></b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><script src="lesson-film.js"></script><style>
 #doors{display:grid;grid-template-columns:repeat(4,1fr);padding:0;border-bottom:1px solid #d8d6c8;gap:0}
 #doors button{border:0;border-radius:0;padding:11px 0;color:#4a5b56}
 #doors button:first-child{color:#11645c;box-shadow:inset 0 -3px #11645c}
@@ -254,7 +254,7 @@ for(const el of [c,$('go'),$('back')])el.addEventListener('pointerdown',()=>{
  try{localStorage.setItem('ps.preview.'+(kids()?'kd':'op')+'.last','horizon')}catch{}
 });
 $('mode').onchange=()=>{try{sessionStorage.setItem('ps.horizon.kids',kids()?'1':'0')}catch{}restoreLesson()};
-try{if(sessionStorage.getItem('ps.horizon.kids')==='1')$('mode').selectedIndex=1}catch{}
+try{if(sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode))$('mode').selectedIndex=1}catch{}
 restoreLesson();
 
 const sectionPanel=$('panel'),shelf=$('shelf');
@@ -292,12 +292,13 @@ function openDoor(name){
  if(name==='Learn'){
  const first=active?rows.indexOf(active):-1;
  shelf.innerHTML='<section class="roadmap">My first street<span>Chapter 1 · One-point perspective</span><span>'+count+' of 5 complete'+(count===5?' · One-point Foundations ✓':'')+'</span></section>'+
+ (count===5?streetStudy.onward(kids(),true)+'<small>CHAPTER 1 · REVIEW</small>':'')+
  rows.map(({key,name,reward,total,done,at},i)=>'<a class="stage '+(done?'finished':i===first?'current':'')+'" '+(i?'href="chapter.html#'+key+'"':'id="resume" href="#lesson"')+'><strong>'+(done?'✓':'1.'+(i+1))+'</strong><span>'+name+'<sub>'+reward+(at&&!done?' · '+at+'/'+total:'')+'</sub></span>'+(done?'Review':at?'Resume':'Start')+' →</a>').join('')+
  (phase?'<a href="#" id="restart">Restart The Horizon</a>':'')+
- '<details><summary>Explore the curriculum</summary><p>Upcoming chapters</p>'+['One-point spaces','Two-point perspective','Three-point and slopes','Circles and cylinders','Light and reflection','People and scale','Surface drawing','Four- and five-point perspective'].map((t,i)=>'<div>'+ (i+2)+' · '+t+'</div>').join('')+'</details>';
+ '<details><summary>Explore the curriculum</summary><p>Upcoming chapters</p>'+['One-point spaces','Two-point perspective','Three-point and slopes','Circles and cylinders','Light and reflection','People and scale','Surface drawing','Four- and five-point perspective'].slice(count===5?1:0).map((t,i)=>'<div>'+ (i+(count===5?3:2))+' · '+t+'</div>').join('')+'</details>';
  }else if(name==='Library'){
  const topic=active||rows[0];
- shelf.innerHTML='<small>MY FIRST STREET · 1.'+lessonNo+'</small><h3>'+topic.name+'</h3>'+
+ shelf.innerHTML=(count===5?'<small>CHAPTER 2 · PRACTICE</small>'+streetStudy.spaces(kids()).map(s=>'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>').join('')+'<a href="./?from=home#learn">Return to lessons →</a>':'')+'<small>MY FIRST STREET · 1.'+lessonNo+'</small><h3>'+topic.name+'</h3>'+
  '<p>Read the first two pages, then draw on the last two. Print on A4.</p>'+
  '<a class="pack" href="Lesson-1-'+lessonNo+'.pdf" download>Lesson &amp; practice · 4 pages ↓</a>'+
  '<details><summary>Full chapter · 5 lessons</summary><p>'+topic.name+' is on pages '+pages+' in both books.</p>'+
