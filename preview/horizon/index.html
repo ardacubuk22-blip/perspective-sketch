@@ -36,7 +36,15 @@ dialog button.close{float:right}
 <dialog id="panel" aria-labelledby="sectionName"><button class="close" onclick="this.parentElement.close()">Close</button><h2 id="sectionName"></h2><section id="shelf"></section></dialog>
 
 <small id=tag></small><h1 id=title></h1><p id=copy></p><figure><img id=cover src="istanbul.jpg" alt="A watercolor study of a hillside street in Istanbul"><span id=caption>Istanbul · Field sketch</span><canvas id=c aria-label="Street study. Draw across the scene or use the controls below."></canvas></figure><div id=track></div><nav id=controls></nav><div id=hint role=status></div><div class=bar><button id=back>Back</button><span id=status></span><button id=go>Next →</button></div>
-<footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="Horizon-A4.pdf" download>Worksheet ↓</a><a href="Horizon-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
+<style>
+#field-study{margin:12px 0;background:#e9efe6;border-radius:14px;padding:0 16px;color:#173f38;font:15px/1.5 system-ui}
+#field-study summary{cursor:pointer;padding:13px 0;font-weight:650}
+#field-study p{margin:0;padding:0 0 12px}
+#field-study div{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+#field-study button{min-height:44px;background:#fffaf0;color:#17473e;border:1px solid #98aea3;padding:9px 13px;white-space:normal}
+#field-study button:focus-visible{outline:3px solid #884819}
+#field-study p[role=status]{font-weight:600}
+</style><details id="field-study"></details><script src="field-study.js"></script><footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="Horizon-A4.pdf" download>Worksheet ↓</a><a href="Horizon-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
 <script>
 const $=s=>document.getElementById(s),c=$('c'),g=c.getContext('2d'),kids=()=>$('mode').selectedIndex===1;
 let phase=0,w,h,x,y,eye=1.6,tilt=0,seed,anim,ink=[],drag=false,ok=false,tries=0,mark=null;
@@ -122,6 +130,7 @@ function pass(){
 if(phase===5&&tries===2)study={line:ink.map(([a,b])=>[a/w,b/h]),vp:[mark[0]/w,mark[1]/h]};
 ok=true;$('go').disabled=false;$('hint').textContent=['','','That line is at eye level.','Both edges share this point.'][phase]||'Good work. Follow the guides to check your drawing.';scene()}
 function render(){
+ window.fieldStudy?.(0,kids());
  $('streetButton').onclick=()=>openDoor('City');$('streetButton').hidden=$('roadLink').hidden=phase!==6;
 cancelAnimationFrame(anim);quiet();
 c.hidden=!phase;$('cover').hidden=$('caption').hidden=!!phase;
