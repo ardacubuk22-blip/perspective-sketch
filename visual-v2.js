@@ -154,19 +154,19 @@
       #street-home a,#street-home button{color:inherit;text-decoration:none;min-height:44px;font:600 14px system-ui;cursor:pointer}
       #street-home a:focus-visible,#street-home button:focus-visible,#street-home summary:focus-visible{outline:3px solid #aa642c;outline-offset:4px}
       #street-home header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 16px}
-      #street-home .ps-brand{font:bold clamp(19px,3vw,28px)/1.15 Georgia;color:var(--ink);letter-spacing:-.03em}
+      #street-home .ps-brand{font:bold clamp(18px,3vw,28px)/1.15 Georgia,'Times New Roman',serif;color:var(--ink);letter-spacing:-.03em}
       #street-home #my-path{display:flex;gap:7px;align-items:center;border:1px solid var(--line);background:transparent;border-radius:22px;padding:6px 13px;white-space:nowrap}
       #street-home #my-path b{color:#17604d;font-size:13px}
       #street-home main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:'lesson city' 'doors doors';gap:16px}
-      #street-home article{grid-area:lesson;min-height:350px;border-radius:22px;overflow:hidden;position:relative;background:linear-gradient(0deg,#092d29f5 2%,#092d299e 51%,#092d291f 100%),url(preview/horizon/istanbul.jpg) center/cover #16463f;padding:clamp(20px,3.6vw,42px);color:white;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;isolation:isolate}
-      #street-home article h1{font:normal clamp(35px,5.5vw,60px)/1.03 Georgia;color:white;letter-spacing:-.045em;margin:8px 0 10px;text-align:left;text-wrap:balance}
+      #street-home article{grid-area:lesson;min-height:clamp(350px,45svh,440px);border-radius:22px;overflow:hidden;position:relative;background:linear-gradient(0deg,#092d29f5 2%,#092d299e 51%,#092d291f 100%),url(preview/horizon/istanbul.jpg) center/cover #16463f;padding:clamp(20px,3.6vw,42px);color:white;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;isolation:isolate}
+      #street-home article h1{font:normal clamp(35px,5.5vw,60px)/1.03 Georgia,'Times New Roman',serif;color:white;letter-spacing:-.045em;margin:8px 0 10px;text-align:left;text-wrap:balance}
       #street-home .ps-chapter{font:600 13px/1.35 system-ui;color:#ffedcb;letter-spacing:.02em}
       #street-home article p{color:#fff9ed;font-size:15px;margin:0 0 20px;max-width:44ch}
       #street-home article a{display:inline-flex;align-items:center;justify-content:center;gap:18px;background:var(--gold);color:#153c35;border:1px solid transparent;border-radius:14px;padding:12px 22px;min-height:52px;font-size:15px;font-weight:800}
       #street-home article a:hover{background:#ffe6b4}
       #street-home .ps-city{grid-area:city;background:#fffaf0;border:1px solid var(--line);border-radius:22px;overflow:hidden;padding:15px;display:flex;flex-direction:column;gap:12px;min-width:0}
       #street-home .ps-city-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-      #street-home h2{font:normal 24px/1.1 Georgia;color:var(--ink);margin:0}
+      #street-home h2{font:normal 24px/1.1 Georgia,'Times New Roman',serif;color:var(--ink);margin:0}
       #street-home .ps-city-head span{font-size:12px;color:#5d685b}
       #street-home .ps-city-view{background:#e3e4cf;border-radius:13px;overflow:hidden;position:relative;aspect-ratio:2/1}
       #street-home .ps-city-view canvas{display:block;width:100%;height:100%;object-fit:cover}
@@ -194,10 +194,10 @@
       #street-home dialog progress{width:100%;accent-color:#17604d}
       #app:has(>#street-home) .ps-world-entry{display:none!important}
       body[data-screen="learn"]:has(#street-home) #tabs{display:none!important}
-      @media(max-width:700px){
+      @media(max-width:850px){
         #street-home header{padding:8px 0 12px}
         #street-home main{grid-template-columns:minmax(0,1fr);grid-template-areas:'lesson' 'doors' 'city';gap:12px}
-        #street-home article{min-height:clamp(238px,36svh,310px);padding:21px;border-radius:18px}
+        #street-home article{min-height:clamp(238px,36svh,360px);padding:21px;border-radius:18px}
         #street-home article h1{font-size:clamp(33px,8.8vw,46px)}
         #street-home article p{font-size:14px;margin-bottom:14px}
         #street-home article a{min-height:48px}
@@ -207,9 +207,9 @@
         #street-home nav a::after{font-size:11px}
         #street-home .ps-city{border-radius:18px}
       }
-      @media(max-width:355px){#street-home{padding-inline:10px}#street-home #my-path{padding:5px 9px}#street-home nav a{padding-left:40px}#street-home nav a::before{left:5px}}
+      @media(max-width:355px){#street-home{padding-inline:10px}#street-home .ps-brand{font-size:17px}#street-home #my-path{padding:5px 9px}#street-home nav a{padding-left:40px}#street-home nav a::before{left:5px}}
     </style><div>
-      <header><span class="ps-brand">Perspective Sketch</span><button id="my-path" aria-haspopup="dialog">My progress <b>${totalDone}/${totalAvailable}</b></button></header>
+      <header><span class="ps-brand">Perspective Sketch</span><button id="my-path" aria-label="My progress" aria-haspopup="dialog">Progress <b>${totalDone}/${totalAvailable}</b></button></header>
       <main>
         <article>
           <span class="ps-chapter">Chapter ${chapterNo} · ${activeChapter.topic}${current?' · '+current.number:''}</span>
