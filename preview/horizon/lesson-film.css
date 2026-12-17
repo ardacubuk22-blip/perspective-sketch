@@ -1,0 +1,15 @@
+#film{color:#183f3c;background:#fcf9f1;border:0;border-radius:20px;width:min(94vw,650px);max-height:94dvh;padding:clamp(12px,3vw,20px);box-sizing:border-box}
+#film::backdrop{background:#0a292adc}
+#film .film-top{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#film .film-top b{font:normal clamp(18px,4.5vw,26px) Georgia;letter-spacing:-.4px;flex:1}
+#film button,#film-open{min-height:44px;padding:9px 12px;font:600 14px system-ui;border-radius:24px;border:1px solid #bacbc1;color:#163f39;background:#fffdf5;cursor:pointer}
+#film #film-next,#film-open,#watch{background:#16584f;color:white;border-color:#16584f}
+#film canvas{display:block;aspect-ratio:4/3;width:min(100%,60dvh);height:auto;max-height:none;max-width:none;border-radius:11px;margin:12px auto;touch-action:pan-y;cursor:default}
+#film .film-track{height:4px;background:#d9e3d9;border-radius:2px;overflow:hidden}
+#film .film-track div{height:100%;background:#b9532d}
+#film .film-count{margin-top:12px;font:700 11px system-ui;color:#964425;letter-spacing:1.2px}
+#film-caption{font:normal 17px/1.35 system-ui;min-height:4.05em;margin:5px 0 14px}
+#film button:disabled{opacity:.5}
+#plot-result[hidden]{display:none}
+#growth canvas,#plot-result canvas{max-height:none;max-width:none;touch-action:pan-y}
+@media(max-width:430px){#film button{padding:8px;font-size:12px}#film .film-top{gap:4px}#film-caption{font-size:15px}.actions{gap:5px}.actions button,.actions #film-open{padding:9px;font-size:13px;min-height:44px}}

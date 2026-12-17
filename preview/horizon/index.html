@@ -6,7 +6,7 @@ body{background:#fcf9f1;max-width:1160px;color:#163f40}header{padding:13px 0}hea
 @media(max-width:600px){#cover{height:min(80vw,40svh)}h1{font-size:34px}p{margin:6px 0 12px}#status{min-width:60px;text-align:center}header b{font-size:16px}header{padding:7px 0}button,select,a{padding:9px}header b:before{display:none}footer a{flex:auto;text-align:center}#sound{min-width:58px}}
 @media(max-width:360px) and (max-height:640px){header{gap:3px}header b{font-size:14px}header button,select{padding:5px}#cover{height:33svh}h1{font-size:26px;margin:4px 0}p{font-size:13px;margin:4px 0 7px}small{margin-top:6px}nav{padding:4px 0}#track{margin-top:5px}input{width:73px}label{gap:3px;font-size:12px}#controls{gap:4px}}
 </style>
-<style>.street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js"></script><header><b><a href="../../" style="padding:0;border:0;font:inherit">Perspective Sketch</a></b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><style>
+<style>.street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js"></script><link rel="stylesheet" href="lesson-film.css"><header><b><a href="../../" style="padding:0;border:0;font:inherit">Perspective Sketch</a></b><select id=mode aria-label="Lesson version"><option>Adult</option><option>Kids</option></select><button id=sound>Listen</button></header><script src="lesson-film.js"></script><style>
 #doors{display:grid;grid-template-columns:repeat(4,1fr);padding:0;border-bottom:1px solid #d8d6c8;gap:0}
 #doors button{border:0;border-radius:0;padding:11px 0;color:#4a5b56}
 #doors button:first-child{color:#11645c;box-shadow:inset 0 -3px #11645c}
@@ -44,7 +44,7 @@ dialog button.close{float:right}
 #field-study button{min-height:44px;background:#fffaf0;color:#17473e;border:1px solid #98aea3;padding:9px 13px;white-space:normal}
 #field-study button:focus-visible{outline:3px solid #884819}
 #field-study p[role=status]{font-weight:600}
-</style><details id="field-study"></details><script src="field-study.js"></script><footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="My-First-Street-Workbook.pdf" download>Workbook ↓</a><a href="My-First-Street-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
+</style><section hidden id="plot-result"></section><details id="field-study"></details><script src="field-study.js"></script><footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="My-First-Street-Workbook.pdf" download>Workbook ↓</a><a href="My-First-Street-Book.pdf" download>Book ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
 <script>
 const $=s=>document.getElementById(s),c=$('c'),g=c.getContext('2d'),kids=()=>$('mode').selectedIndex===1;
 let phase=0,w,h,x,y,eye=1.6,tilt=0,seed,anim,ink=[],drag=false,ok=false,tries=0,mark=null;
@@ -76,10 +76,10 @@ function pencil(points){
  g.lineTo(...points.at(-1));g.strokeStyle=['#fff6deaa','#173938d9','#33292177'][j];g.lineWidth=[4,1.65,.6][j];g.stroke()}
  g.restore()
 }
-function scene(t=1){
+function scene(t=1,road=t,film=false){
 if(c.hidden)return;
 
-seed=137+(phase===5?tries*543:0);w=c.clientWidth;h=Math.min(440,w<580?Math.min(w*.94,innerHeight*(w<340?.34:.46)):w*.48);let d=Math.min(devicePixelRatio,2);c.style.height=h+'px';if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}g.setTransform(d,0,0,d,0,0);
+seed=137+(phase===5?tries*543:0);w=c.clientWidth;h=Math.min(440,w<580?Math.min(w*.94,innerHeight*(w<340?.34:.46)):w*.48);if(film){w=520;h=390}let d=film?2:Math.min(devicePixelRatio,2);c.style.height=h+'px';if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}g.setTransform(d,0,0,d,0,0);
 x=w*(phase==5?[.39,.62,.47][tries]:.52);y=h*(phase==5?[.56,.38,.65][tries]:.5+tilt);let f=w*.365,k=h*.48/1.6;
 let sky=g.createLinearGradient(0,0,0,y);sky.addColorStop(0,'#69abbd');sky.addColorStop(1,'#ffebc8');g.fillStyle=sky;g.fillRect(0,0,w,h);dot(w*.67,y-h*.23,h*.085,'#fff2c9');
 for(let j=0;j<3;j++)for(let a=0;a<w;a+=2){let b=y-h*(.11-.034*j+.027*Math.sin(a/53+j)+.021*Math.cos(a/27)+rnd()*.012);g.fillStyle=['#b3bdb0','#93aba4','#6b938c'][j];g.fillRect(a,b,2,y-b+1)}
@@ -120,9 +120,9 @@ patch('#43564d',a+.15*s,0,z,a+.39*s,H*.62,z);patch('#5c7167',a+.57*s,H*.42,z,a+.
 for(let i=0;i<2400;i++)g.fillStyle=i%2?'#fff8e333':'#603c2417',g.fillRect(rnd()*w,rnd()*h,rnd()*2,.85);
 if(phase==6){ground("#17876b99",-1.85,-1.17,1.65,2.75);line('#fffbe1',2,...pt(-1.85,0,1.65),...pt(-1.17,0,1.65),...pt(-1.17,0,2.75),...pt(-1.85,0,2.75),...pt(-1.85,0,1.65))}
 if(phase==0||phase==1||phase==3||phase==4||ok||mark){
-if(phase!=1||ok){line('#fffce4',4,0,y,w*t,y);line('#087568',2,0,y,w*t,y);if(t<1){let u=w*t;poly('#eeb657',u,y,u+17,y-40,u+24,y-36);poly('#263636',u,y,u+4,y-11,u+7,y-9)}}
-if(phase<=1||ok||phase==4)for(let s of [-1,1]){let [u,v]=pt(s,0,k*eye/(h-y));g.setLineDash([7,5]);line('#fffae7',2,u,v,u+(x-u)*t,v+(y-v)*t);g.setLineDash([])}
-if((phase==0&&t>.92)||phase==4||ok||phase==6){dot(x,y,8,'white');dot(x,y,5.5,'#df5725')}
+if((phase!=1||ok)&&t>0){line('#fffce4',4,0,y,w*t,y);line('#087568',2,0,y,w*t,y);if(t<1){let u=w*t;poly('#eeb657',u,y,u+17,y-40,u+24,y-36);poly('#263636',u,y,u+4,y-11,u+7,y-9)}}
+if(phase<=1||ok||phase==4)for(let s of [-1,1]){let [u,v]=pt(s,0,k*eye/(h-y));g.setLineDash([7,5]);line('#fffae7',2,u,v,u+(x-u)*road,v+(y-v)*road);g.setLineDash([])}
+if((phase==0&&road>.92)||phase==4||ok||phase==6){dot(x,y,8,'white');dot(x,y,5.5,'#df5725')}
 }
 pencil(ink);if(mark&&!ok)dot(...mark,5,'#fd692f')
 }
@@ -142,10 +142,17 @@ $('status').textContent=phase==5?'View '+(tries+1)+' of 3':(phase+1)+' / 7';$('g
 $('hint').textContent='';$('controls').innerHTML=phase==0?'<button id=watch>▶  Watch a level road</button>':phase==4?'<label>Height <input id=height type=range min=0.7 max=3 step=.1 value=1.6></label><label>Look up <input id=tilt type=range min=-.19 max=.19 step=.01 value=0></label><button id=reset>Reset</button>':phase==6?'':'<button id=reset>Try again</button>';
 if($('reset'))$('reset').onclick=render;
 if(phase==4){$('height').oninput=$('tilt').oninput=()=>{eye=+$('height').value;tilt=+$('tilt').value;$('hint').textContent=tilt?'Changing the viewing angle shifts the horizon in the frame.':'With a level view the horizon stays in the middle.';scene()}}
-if(!phase)$('watch').onclick=()=>{cancelAnimationFrame(anim);c.hidden=false;$('cover').hidden=$('caption').hidden=true;
-if(reduced.matches){scene();return}
-let start=performance.now();function play(q){let t=Math.min(1,(q-start)/6000);eye=1.6-.8*Math.sin(2*Math.PI*t);let p=Math.min(1,t*2.2);scene(p*p*(3-2*p));if(t<1)anim=requestAnimationFrame(play)}play(start)};
+if(!phase)$('watch').onclick=()=>{
+ quiet();cancelAnimationFrame(anim);c.hidden=false;$('cover').hidden=$('caption').hidden=true;
+ lessonFilm(0,titles[0],kids(),(ctx,step,t)=>{
+  eye=step===2?1.6+1.1*t:1.6;
+  scene(step===0?0:step===1?t:1,step===0?t:1,true);
+  ctx.drawImage(c,0,0)
+ },()=>{eye=1.6;c.hidden=true;$('cover').hidden=$('caption').hidden=false})
+};
+$('plot-result').hidden=phase!==6;
 if(phase==6)try{localStorage.setItem('ps.preview.'+(kids()?'kd':'op')+'.horizon',JSON.stringify({done:true,plot:1,study}));$('hint').textContent='Plot saved privately on this device.'}catch{$('hint').textContent='Storage unavailable. This plot is temporary.'}
+if(phase===6)streetStudy.mount($('plot-result'),kids(),'',0);
 if(!phase)try{
 const prior=JSON.parse(localStorage.getItem('ps.preview.'+(kids()?'kd':'op')+'.horizon'));
 if(prior?.done){$('streetButton').hidden=$('roadLink').hidden=false;

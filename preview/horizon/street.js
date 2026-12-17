@@ -71,20 +71,46 @@ function paint(canvas,data,night=false){
  if(road)for(let x of [84,596]){let y=241+.137*x;rect(x,y-93,4,93,'#283d3b');rect(x-7,y-109,18,23,'#333d34');rect(x-4,y-106,12,17,'#ffde8d');shape('#34413e',x-11,y-109,x+2,y-120,x+15,y-109);if(night)dot(x+2,y-98,26,'#ffbb472b')}
  for(let j=0;j<4800;j++)rect(random()*720,random()*360,random()*2,1,'#422a1c0c')
 }
-function mount(host,kid,base=''){
+function mount(host,kid,base='',lesson=-1){
  const d=report(kid),next=d.next;
  host.innerHTML='<section class="street-report"><canvas aria-label="Your street grows from the lessons you complete" style="width:100%;aspect-ratio:2;display:block;cursor:auto"></canvas><p><strong>'+d.count+' / 5 complete</strong> · '+(next<0?'One-point Foundations':'Next · '+names[next])+'</p><button type="button" class="light">Night view</button> <button type="button" class="photo">Save street ↓</button><details><summary>Progress report</summary>'+d.rows.map(r=>'<p>'+ (r.done?'✓ ':'')+r.name+' · '+r.at+'/'+r.total+' · '+r.strokes.length+' free strokes</p>').join('')+'<button class="download">Download report ↓</button></details></section>';
  const canvas=host.querySelector('canvas');let night=false,preview=false;
  const future={...d,rows:d.rows.map(r=>({...r,done:true}))};
- const redraw=()=>paint(canvas,preview?future:d,night);redraw();
+ let before=false;
+ const prior={...d,rows:d.rows.map((r,j)=>j===lesson?{...r,done:false}:r)};
+ prior.art=prior.rows.slice().reverse().find(r=>r.done&&r.strokes.length);
+ let compare;
+ const redraw=()=>{
+  paint(canvas,preview?future:before?prior:d,night);
+  if(compare){
+   compare.hidden=preview;
+   compare.textContent=before?'Show '+rewards[lesson].toLowerCase()+' →':'Before this lesson';
+   compare.setAttribute('aria-pressed',String(before))
+  }
+ };
+ if(d.rows[lesson]?.done){
+  const heading=document.createElement('h3');
+  heading.textContent='My street · '+rewards[lesson];
+  heading.style.cssText='font:25px Georgia;margin:2px 0 12px';
+  canvas.before(heading);
+  compare=document.createElement('button');
+  compare.type='button';
+  compare.onclick=()=>{before=!before;redraw()};
+  host.querySelector('.light').before(compare,document.createTextNode(' '));
+  if(lesson>=3&&!d.rows[2].done){
+    compare.remove();compare=null;
+    heading.textContent+=' · Finish The First Volume to see it on your house.'
+  }
+ }
+ redraw();
  if(next>=0){
  const show=document.createElement('button');show.textContent='Preview finished house';
- show.onclick=()=>{preview=!preview;show.textContent=preview?'Preview · Back to my progress':'Preview finished house';redraw()};
+ show.onclick=()=>{before=false;preview=!preview;show.textContent=preview?'Preview · Back to my progress':'Preview finished house';redraw()};
  host.querySelector('.photo').after(show)
  }
  const save=(url,name)=>{const a=document.createElement('a');a.href=url;a.download=name;a.click()};
  host.querySelector('.light').onclick=e=>{night=!night;redraw();e.currentTarget.textContent=night?'Day view':'Night view'};
- host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':'My-street.png');
+ host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':before?'Before-lesson.png':'My-street.png');
  host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next]].join('\n')),'Chapter-1-report.txt');
  if(next>=0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
  return d

@@ -2,12 +2,12 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:900px;background:#fbf8ef;color:#183f3c;padding:0 4vw 32px;font:16px/1.4 system-ui}header,nav,.actions,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{padding:16px 0;border-bottom:1px solid #d5d3c8}b{font: bold 20px Georgia;margin-right:auto}a,button{color:inherit;font:600 14px system-ui;background:none;border:1px solid #c6cfc6;border-radius:24px;text-decoration:none;padding:12px 15px;cursor:pointer}button:hover,a:hover{background:#e7ede4}small{display:block;color:#a74726;letter-spacing:2px;font:bold 11px system-ui;margin-top:18px}h1{font:normal clamp(32px,5vw,48px) Georgia;margin:6px 0}p{margin:9px 0 14px}canvas{display:block;width:100%;aspect-ratio:520/390;touch-action:none;cursor:crosshair;max-height:54vh;max-width:72vh;margin:auto}figure{margin:0;background:#f4ecda;border:1px solid #e4dbc8;border-radius:18px;overflow:hidden}nav{padding:14px 0;justify-content:space-between;position:relative}nav:before{content:'';position:absolute;inset:49% 20px auto;border-bottom:2px dashed #bab69d;z-index:-1}nav button,nav a{background:#fbf8ef;padding:11px;border:2px solid #bfc8bb;min-width:46px;text-align:center}nav .done{background:#dbebdf;border-color:#90b5a4}nav .active,#next{background:#164d45;color:white;border-color:#164d45}#next{margin-left:auto}button:disabled{opacity:.45;cursor:default}#feedback{min-height:24px;margin:7px 0;color:#954525;font-size:14px}footer{margin-top:18px;padding-top:12px;border-top:1px solid #d5d3c8}#save{font-size:12px}#warning{color:#ad3822}progress{width:100%;accent-color:#147266;height:9px} [hidden]{display:none!important}@media(max-width:450px){button,a{padding:10px;font-size:13px}body{font-size:15px}header{padding:10px 0}b{font-size:17px}small{margin:6px 0}nav{padding:10px 0}}
 </style>
-<style>.street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js"></script><header><b><a href="../../" style="padding:0;border:0;font:inherit">My first street</a></b><a href="./#learn">← Learn</a><span id="save"></span></header>
+<style>.street-report{margin:12px 0;background:#faf5e9;padding:12px;border-radius:18px;color:#17483e;text-align:left;font:15px/1.4 system-ui}.street-report canvas{border-radius:12px;max-width:none;max-height:none;touch-action:pan-y}.street-report button,.street-return{border:1px solid #b1c2b8;border-radius:20px;background:#fffaf0;color:#17483e;padding:10px 14px;font:600 13px system-ui;cursor:pointer}.street-report summary{cursor:pointer;padding:12px 0}.street-report p{margin:9px 0}.street-report+ a{display:inline-block;background:#14554c;color:white;padding:12px;border-radius:22px;font:600 14px system-ui;text-decoration:none}#reportDialog{width:min(94vw,640px);max-height:88dvh;overflow:auto;background:#faf5e9;border:0;border-radius:20px;padding:14px}#reportDialog::backdrop{background:#142e2bd9}#reportDialog .street-return{float:right}#reportDialog h2{margin:5px;color:#17483e;font:26px Georgia}</style><script src="street.js"></script><link rel="stylesheet" href="lesson-film.css"><header><b><a href="../../" style="padding:0;border:0;font:inherit">My first street</a></b><a href="./#learn">← Learn</a><span id="save"></span></header><script src="lesson-film.js"></script>
 <nav id="trail" aria-label="Chapter one"></nav><small id="label"></small><h1 id="title"></h1><p id="prompt"></p>
 <figure><canvas width="1040" height="780" id="paper" aria-label="Trace the orange guide between its two ends"></canvas></figure>
 <progress id="bar" value="0" max="1"></progress>
 <div id="feedback" role=status></div><div id="warning"></div>
-<div class="actions"><button id="listen">Listen</button><button id="show">Show me</button><button id="undo">Undo</button><button id="next">Next</button></div>
+<div class="actions"><button id="film-open">▶ Watch</button><button id="listen">Listen</button><button id="show">Show me</button><button id="undo">Undo</button><button id="next">Next</button></div>
 <section id="growth" hidden></section><style>
 #field-study{margin:12px 0;background:#e9efe6;border-radius:14px;padding:0 16px;color:#173f38;font:15px/1.5 system-ui}
 #field-study summary{cursor:pointer;padding:13px 0;font-weight:650}
@@ -38,6 +38,11 @@ function select(id){
  art=Array.isArray(state.art)&&state.art.every(s=>Array.isArray(s)&&s.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))?state.art:[];
  $('city').href='../../world/?view=city&lesson=op.horizon&lessonKey='+lessons[i].key;history.replaceState(null,'','#'+lessons[i].key);update()
 }
+function draw(t=1,step=n,ctx=g){
+ const demo=ctx!==g;
+ renderScene(t,step,ctx,demo?false:free,demo)
+}
+function renderScene(t,n,g,free,demo){
 function stroke(points,color,width,dash=[]){
  if(!points.length)return;
  g.beginPath();g.setLineDash(dash);g.strokeStyle=color;g.lineWidth=width;
@@ -45,7 +50,7 @@ function stroke(points,color,width,dash=[]){
 }
 function fill(color,...points){g.beginPath();for(let p of points)g.lineTo(...p);g.fillStyle=color;g.fill()}
 function circle(p,r,color){g.fillStyle=color;g.beginPath();g.arc(...p,r,0,Math.PI*2);g.fill()}
-function draw(t=1){
+ if(demo&&t===1)n++;
  g.setTransform(2,0,0,2,0,0);g.lineCap='round';g.lineJoin='round';
  g.fillStyle='#fbf5e7';g.fillRect(0,0,520,390);
  if(!free){
@@ -63,9 +68,22 @@ function draw(t=1){
  stroke([a,b],helper?'#33847d':j===0&&k>3?'#fff4d0':'#3b504d',helper?1:1.8,helper?[5,4]:[])
  });
  circle(v,4,'#bc562f');
- if(!end){let [a,b]=l.steps[n],p=a.map((u,k)=>u+t*(b[k]-u));stroke([a,b],'#fff8dc',5);stroke([a,p],'#c64c24',2.5,t===1?[6,5]:[]);circle(a,6,'#bd4828');circle(b,6,'white');circle(b,4,'#bd4828');circle(b,2.5,'white');if(i===0&&n===0){circle(v,6,"#fff9e6");circle(v,4,"#be4b25")}}
+ if(demo&&!end&&t!==1){
+ const [a,b]=l.steps[n],p=a.map((v,k)=>v+t*(b[k]-v));
+ stroke([a,b],'#fff6de',3.8,[3,5]);
+ stroke([a,p],'#af3b1c',2.8);
+ g.save();g.translate(...p);
+ if(p[0]>448)g.scale(-1,1);
+ g.rotate(.56);
+ fill('#ecad47',[-5,-67],[5,-67],[5,-15],[0,0],[-5,-15]);
+ fill('#f8dba9',[-5,-15],[5,-15],[0,0]);
+ fill('#193d3a',[-2,-6],[2,-6],[0,0]);
+ stroke([[3,-66],[3,-16]],'#b46726',2);
+ g.restore()
+ }
+ if(!demo&&!end){let [a,b]=l.steps[n],p=a.map((u,k)=>u+t*(b[k]-u));stroke([a,b],'#fff8dc',5);stroke([a,p],'#c64c24',2.5,t===1?[6,5]:[]);circle(a,6,'#bd4828');circle(b,6,'white');circle(b,4,'#bd4828');circle(b,2.5,'white');if(i===0&&n===0){circle(v,6,"#fff9e6");circle(v,4,"#be4b25")}}
  }else for(let s of art)stroke(s,'#314d48',1.8);
- stroke(path,'#176967',2.5)
+ if(!demo)stroke(path,'#176967',2.5)
 }
 function update(message=''){
  window.fieldStudy?.(i+1,kid);
@@ -80,7 +98,7 @@ function update(message=''){
  $('show').hidden=free;$('show').textContent=end?'Draw freely':'Show me';
  $('undo').disabled=free?!art.length:!n;
  $('growth').hidden=!end||free;
- if(end&&!free){$('growth').innerHTML='';streetStudy.mount($('growth'),kid)}
+ if(end&&!free){$('growth').innerHTML='';streetStudy.mount($('growth'),kid,'',i+1)}
  $('next').hidden=!end;$('next').textContent=free?'Return to study':i<3?'Next lesson →':'Chapter results →';
  $('feedback').textContent=message||(free?'Draw anywhere. Your sketch stays on this device.':end?'Study complete · '+l.reward:kid?'Join the two orange dots.':'Trace the orange guide in either direction.');
  draw()
@@ -92,7 +110,7 @@ function fits(s,[a,b]){
  return s.every(p=>{let t=Math.max(0,Math.min(1,((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/len**2));return dist(p,a.map((v,k)=>v+t*(b[k]-v)))<=edge})
 }
 function pos(e){let r=paper.getBoundingClientRect();return [(e.clientX-r.left)*520/r.width,(e.clientY-r.top)*390/r.height]}
-paper.onpointerdown=e=>{if(!e.isPrimary||!free&&!lessons[i].steps[n])return;cancelAnimationFrame(anim);pointer=e.pointerId;paper.setPointerCapture(pointer);path=[pos(e)]};
+paper.onpointerdown=e=>{window.speechSynthesis?.cancel();if(!e.isPrimary||!free&&!lessons[i].steps[n])return;cancelAnimationFrame(anim);pointer=e.pointerId;paper.setPointerCapture(pointer);path=[pos(e)]};
 paper.onpointermove=e=>{if(pointer===e.pointerId){path.push(pos(e));draw()}};
 paper.onpointercancel=()=>{pointer=null;path=[];draw()};
 paper.onpointerup=e=>{
@@ -102,13 +120,23 @@ paper.onpointerup=e=>{
  else{path=[];update('Try again. Start on one dot and finish on the other.');return}
  path=[];save();update()
 };
+$('film-open').onclick=()=>{
+ cancelAnimationFrame(anim);window.speechSynthesis?.cancel();draw();
+ const l=lessons[i];
+ lessonFilm(i+1,l.title,kid,(ctx,step,t)=>draw(t,step,ctx))
+};
 $('show').onclick=()=>{if(n===lessons[i].steps.length){free=true;save();update();return}
- cancelAnimationFrame(anim);let start=performance.now();function frame(now){let t=Math.min(1,Math.max(0,(now-start)/1400));draw(t);if(t<1)anim=requestAnimationFrame(frame)}anim=requestAnimationFrame(frame)};
-$('next').onclick=()=>{if(free){free=false;save();update()}else if(i<3)select(i+1);else location.href='./#learn'};
+ cancelAnimationFrame(anim);if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw();return}let start=performance.now();function frame(now){let t=Math.min(1,Math.max(0,(now-start)/1400));draw(t);if(t<1)anim=requestAnimationFrame(frame)}anim=requestAnimationFrame(frame)};
+$('next').onclick=()=>{if(free){free=false;save();update()}else if(i<3)select(i+1);else location.href='./#street'};
 $('undo').onclick=()=>{cancelAnimationFrame(anim);if(free)art.pop();else n=Math.max(0,n-1);save();update()};
 $('listen').onclick=()=>{if(!window.speechSynthesis){$('feedback').textContent='Read the prompt above. Voice is unavailable.';return}speechSynthesis.cancel();let m=new SpeechSynthesisUtterance($('prompt').textContent);m.lang='en-US';m.rate=kid?.8:.93;speechSynthesis.speak(m)};
 $('export').onclick=()=>{let a=document.createElement('a');a.href=paper.toDataURL();a.download=lessons[i].key+'.png';a.click()};
-select(Math.max(0,lessons.findIndex(l=>l.key===location.hash.slice(1))))
+function loadLesson(){
+ if($('film')?.open)$('film').close();
+ select(Math.max(0,lessons.findIndex(l=>l.key===location.hash.slice(1))))
+}
+window.addEventListener('hashchange',loadLesson);
+loadLesson();
 
 $('studio').hidden=kid;
 $('studio').onclick=async()=>{
