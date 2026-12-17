@@ -83,11 +83,68 @@
     wrapped.__v2=true;window.v3open=wrapped;
   }
 
+  function streetHome(app){
+    const old=app.querySelector('.cu-world');
+    if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
+    const base='./preview/horizon/';
+    const steps=['horizon','road','volume','windows-doors','first-house'];
+    const names=['The Horizon','The Road','The First Volume','Windows & Doors','My First House'];
+    const rewards=['Find eye level','Draw the pavement','Build a house frame','Add the details','Finish the roof'];
+    let kids=false;
+    try{kids=sessionStorage.getItem('ps.horizon.kids')==='1'}catch{}
+    const read=k=>{try{return JSON.parse(localStorage.getItem('ps.preview.'+(kids?'kd':'op')+'.'+k))||{}}catch{return {}}};
+    const records=steps.map(read),count=records.filter(r=>r.done===true).length;
+    const next=records.findIndex(r=>r.done!==true);
+    const link=i=>base+(i?'chapter.html#'+steps[i]:'');
+    const started=count||read('horizon.draft.v1').phase||records.some(r=>r.n);
+    const h=document.createElement('section');
+    h.id='street-home';
+    h.innerHTML=`<style>
+    #street-home{background:#faf7ee;color:#193f39;min-height:100svh;font:16px/1.45 system-ui;text-align:left;padding:0 5vw 36px}
+    #street-home *{box-sizing:border-box}
+    #street-home>div{max-width:980px;margin:auto}
+    #street-home a,#street-home button{color:inherit;text-decoration:none;min-height:44px;display:flex;align-items:center;justify-content:center;font:600 14px system-ui;background:none;border:0;padding:0;cursor:pointer}
+    #street-home header,#street-home nav,#street-home footer,.ps-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    #street-home header{padding:10px 0;font:bold clamp(18px,4vw,25px) Georgia}
+    #street-home nav{border-block:1px solid #dad9c9;margin-bottom:18px}
+    #street-home nav a{flex:1;min-height:48px}
+    #street-home nav a:first-child{box-shadow:inset 0 -3px #156259}
+    #street-home a:hover,#street-home button:hover{text-decoration:underline}
+    #street-home article{padding:clamp(20px,4vw,46px);background:linear-gradient(0deg,#062b29f5,transparent 95%),url(preview/horizon/istanbul.jpg) center 57%/cover #18463f;border-radius:21px;color:white;min-height:clamp(280px,42svh,435px);display:flex;flex-direction:column;justify-content:end;align-items:start}
+    #street-home h1{color:white;letter-spacing:-.04em;font:normal clamp(34px,7vw,72px)/1 Georgia;margin:8px 0 18px;text-align:left}
+    #street-home small{font:700 11px system-ui;letter-spacing:.12em}
+    #street-home article a{padding:13px 20px;background:#ffdda2;color:#153932;border-radius:28px;min-height:48px}
+    #street-home .ps-line{margin:24px 0 10px;font:24px Georgia}
+    #street-home .ps-line span{font:600 13px system-ui}
+    #street-home .ps-row{display:grid;grid-template-columns:44px 1fr 24px;padding:10px 8px;gap:10px;border-bottom:1px solid #e4e1d5;min-height:68px}
+    #street-home .ps-row i{font:700 14px system-ui;background:#f2e4ce;color:#78462f;border-radius:50%;display:grid;place-items:center;height:42px}
+    #street-home .ps-row em{display:block;font:13px system-ui;color:#51655e;margin-top:3px}
+    #street-home .ps-row.current{background:#e0ede5;border-radius:14px}
+    #street-home footer{flex-wrap:wrap;margin-top:14px}
+    @media(min-width:850px){#street-home main{display:grid;grid-template-columns:1.2fr 1fr;gap:35px}#street-home .ps-line{margin-top:5px}#street-home h1{font-size:56px}}
+    </style><div><header>Perspective Sketch<button data-act="cu-route" data-route="profile">Your space ↗︎</button></header>
+    <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map(n=>'<a href="'+base+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
+    <main><article><small>01 &nbsp; / &nbsp; ONE-POINT PERSPECTIVE</small><h1>My first street</h1>
+    <a href="${next<0?base+'#city':link(next)}">${next<0?'View my street':(started?'Continue':'Start')+' · '+names[next]} →</a></article>
+    <section><div class="ps-line">Your lessons<span>${count} of 5 complete</span></div>
+    ${names.map((name,i)=>'<a class="ps-row '+(i===next?'current':'')+'" href="'+link(i)+'"><i>'+(records[i].done===true?'✓':'1.'+(i+1))+'</i><span>'+name+'<em>'+rewards[i]+'</em></span>→</a>').join('')}</section></main>
+    <footer><a href="${base}#learn">All chapters →</a><a href="?universe=1">Creative Universe ↗</a></footer></div>`;
+    old.before(h);
+    // Restore the current chapter state on a back/forward cache visit.
+    window.addEventListener('pageshow',function refresh(event){
+      if(!event.persisted)return;
+      window.removeEventListener('pageshow',refresh);
+      if(h.isConnected){h.remove();streetHome(app)}
+    });
+    old.style.setProperty('display','none','important');
+  }
+
   function apply(name,kid,app){
     document.body.classList.toggle('v2',!kid);
     if(kid){clearNext();nextKept=null;return;}
     if(!app)return;
     if(name==='universe'){
+      streetHome(app);
       var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
       if(title){entry.href='./preview/horizon/#learn';title.textContent='My First Street · 5 lessons';}
     }

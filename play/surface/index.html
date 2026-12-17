@@ -203,5 +203,10 @@
 <div class="toast" id="toast" hidden></div>
 
 <script type="module" src="./surface.js?v=15"></script>
-</body>
+<script>
+if(new URLSearchParams(location.search).get('from')==='street'){
+ const back=document.querySelector('a.round[aria-label="Back"]');
+ if(back){back.href='../../preview/horizon/#studio';back.setAttribute('aria-label','Back to Studio')}
+}
+</script></body>
 </html>
