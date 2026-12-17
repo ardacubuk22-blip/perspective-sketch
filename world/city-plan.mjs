@@ -105,6 +105,17 @@ function streetScape(g,district=null,models={}){
    // Rebase the construction block to its selected location without changing plot IDs.
    continue;
   }
+  if(i===1&&j===1&&district===null){
+   // A landmark on an existing non-buildable block, north of the first six plots.
+   html+='<g data-gallery-door role="button" tabindex="0" aria-label="Enter City Gallery">'+
+    surface(u+18,v+10,180,140,'#c7baa1')+
+    mass(u+32,v+18,146,95,76,['#f3d6a6','#ad8067','#ffefbf'])+
+    face(quad(u+53,v+35,100,45,77),'#427476','stroke="#fff2c7" stroke-width="5"')+
+    canopy(u+26,v+138,1.25)+canopy(u+175,v+136,1.4);
+   const [gx,gy]=project(u+105,v+112);
+   html+='<g transform="translate('+gx+' '+gy+')"><path d="M-16 -42l32 10v37l-32 -10z" fill="#214f4c" stroke="#f2dbac" stroke-width="4"/><path d="M0 -37V0" stroke="#e8c282" stroke-width="2"/><rect x="-77" y="-91" width="154" height="49" rx="15" fill="#163f3b" stroke="#ffe5ac" stroke-width="3"/><text y="-57" text-anchor="middle" fill="#fff2cc" font-size="30" font-family="Georgia">Gallery</text></g></g>';
+   continue
+  }
   if((i*2+j*3)%6===0){
    html+=surface(u+27,v+64,157,12,'#d6c7a1')+surface(u+100,v+14,12,124,'#d6c7a1');
    html+=surface(u+65,v+48,85,35,'#799c9a','stroke="#e5dac1" stroke-width="3"');

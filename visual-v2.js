@@ -294,6 +294,10 @@
         origin.textContent='← My street collection';
         origin.style.cssText='display:inline-flex;align-items:center;min-height:44px;color:#164d45;font-weight:700';
         nav.append(origin);
+        const gallery=document.createElement('a');
+        gallery.href='./world/?view=city#gallery';gallery.textContent='City Gallery →';
+        gallery.style.cssText=origin.style.cssText+';margin-left:16px';
+        nav.append(gallery);
         const kicker=app.querySelector('.ag-kicker');
         if(kicker)kicker.textContent='PRIVATE EXHIBITION';
       }

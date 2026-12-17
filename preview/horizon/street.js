@@ -193,7 +193,10 @@ function mount(host,kid,base='',lesson=-1){
  host.querySelector('.light').onclick=e=>{night=!night;redraw();e.currentTarget.textContent=night?'Day view':'Night view'};
  host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':before?'Before-lesson.png':'My-street.png');
  host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next],'Chapter 2 · One-point spaces',...[...d.spaces,...d.corners].map(s=>s.title+' · '+(s.done?'Complete':s.action==='Resume'?'In progress':'Not started'))].join('\n')),'Street-progress.txt');
- if(next<0&&lesson<0)host.insertAdjacentHTML('beforeend',onward(kid));
+ if(next<0&&lesson<0){
+  host.insertAdjacentHTML('beforeend',onward(kid));
+  if(base)for(const a of host.querySelectorAll('a[href]'))a.href=new URL(a.getAttribute('href'),new URL(base,location.href)).href
+ }
  if(next>=0&&lesson<0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
  const extras=host.querySelector('.street-report details');
  extras.querySelector('summary').textContent='Street views & progress';
@@ -271,7 +274,7 @@ function collection(host,kid,source){
     try{
      const choice={key:works[current].key,at:Date.now()};
      sessionStorage.setItem('ps.share.study',JSON.stringify(choice));
-     location.assign('../../community/#share')
+     location.assign(new URLSearchParams(location.search).get('from')==='city'?'../../community/?from=city#share':'../../community/#share')
     }catch{share.textContent='Save a copy and choose it in Artist Network.'}
    };
    const copy=node('button','Save a copy ↓',sharing);

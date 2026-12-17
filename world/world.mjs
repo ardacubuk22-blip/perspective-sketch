@@ -1,5 +1,6 @@
 import {readModels} from './perspective-city/model-placement.mjs';
-import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs';
+import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs?v=exhibit1';
+import {openExhibition} from './gallery.mjs';
 import {cameraBox,wireCamera} from './city-camera.mjs';
 import {streetView} from './street-view.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
@@ -43,6 +44,18 @@ function fitCityScene(){
  svg.toggleAttribute('data-close',camera.zoom>=2.2);
 }
 new ResizeObserver(fitCityScene).observe(app);
+function visitGallery(opener,study){
+ openExhibition(s,opener,{district,camera:{...camera},plot:selectedCityPlot,chapter:screen==='map',mood},study)
+}
+function bindGallery(){
+ const door=app.querySelector('[data-gallery-door],[data-asset="gallery"]');
+ if(!door)return;
+ door.setAttribute('tabindex','0');door.setAttribute('role','button');
+ door.setAttribute('aria-label','Enter City Gallery');
+ door.setAttribute('aria-haspopup','dialog');
+ door.onclick=()=>visitGallery(door);
+ door.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();door.onclick()}}
+}
 function renderMap(){
   stopWelcome?.();stopWelcome=null;
   screen='map';delete app.dataset.cityMode;active=null;practice=null;
@@ -79,9 +92,10 @@ function renderMap(){
   toggle.onclick=()=>setDrawer(drawer.hidden);$('world-close').onclick=()=>setDrawer(false);
   app.onkeydown=e=>{if(e.key==='Escape'&&!drawer.hidden){e.preventDefault();setDrawer(false);}};
   $('expand').onclick=()=>{moving=null;renderExpansion();};
-  if($('world-gallery'))$('world-gallery').onclick=()=>{reward='';renderGallery();};
+  bindGallery();
+  if($('world-gallery'))$('world-gallery').onclick=()=>visitGallery($('world-gallery'));
   for(const mode of ['day','night'])$('city-'+mode).onclick=()=>{
-    mood=mode;app.dataset.mood=mode;app.querySelector('.world-stage').innerHTML=cityArt(s,mode);fitCityScene();
+    mood=mode;app.dataset.mood=mode;app.querySelector('.world-stage').innerHTML=cityArt(s,mode);fitCityScene();bindGallery();
     for(const key of ['day','night'])$('city-'+key).setAttribute('aria-pressed',String(key===mode));
   };
   $('play').onclick=()=>{reward='';if(id==='car'){location.href='../car-mission/?world=1';return;}if(id==='road'||id==='house')renderTrace(id);else if(id==='atelier')renderArt();else renderGallery();};
@@ -136,13 +150,14 @@ function renderExpansion(remembered=null,focusDistrict=false){
   (buildNotice?'<p class="map-toast notice" role="status">'+safe(buildNotice)+'</p>':'')+
   '<nav class="map-rail" aria-label="City map tools"><button type="button" id="back-city">Chapter 01</button>'+
   '<button type="button" id="city-zoom-in" aria-label="Zoom in">+</button><button type="button" id="city-zoom-out" aria-label="Zoom out">−</button>'+
-  '<button type="button" id="city-fit">Overview</button><button type="button" id="city-street">Walk the city</button>'+
+  '<button type="button" id="city-gallery" aria-haspopup="dialog">Gallery</button><button type="button" id="city-fit">Overview</button><button type="button" id="city-street">Walk the city</button>'+
   '<details id="city-plot-menu"><summary>Plots</summary><div class="city-menu-actions">'+
   Array.from({length:6},(_,i)=>'<button data-plot-choice="'+(district*6+i)+'">Plot '+(i+1)+'</button>').join('')+'</div></details></nav>'+
   '<div class="city-district-tools" role="group" aria-label="Districts">'+B.DISTRICTS.map((name,i)=>'<button data-district="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===district)+'" '+(B.unlocked(growth,i)?'':'disabled')+'>District '+(i+1)+'</button>').join('')+
   '</div><section class="city-plot-drawer" id="city-plot-drawer" aria-labelledby="city-plot-heading"><h2 id="city-plot-heading">'+B.DISTRICTS[district]+'</h2><p id="city-plot-copy">Pinch or drag to explore. Choose a plot to build.</p>'+
   '<div id="city-plot-tools" hidden><button id="city-plot-studio" class="cta">Open Studio</button><button id="city-plot-edit">Quick Sketch</button><button id="city-study-plot" hidden>Study my artwork</button><button id="city-model-plot">Build 3D model</button><button id="city-fit-object" hidden>Adjust placement</button><button id="city-import" hidden>Import image</button></div><div id="city-pose" hidden></div></section>';
  const map=app.querySelector('.city-map');map.setAttribute('aria-label','Artist City and available plots');
+ bindGallery();$('city-gallery').onclick=()=>visitGallery($('city-gallery'));
  const stage=map.parentElement;wireCamera(stage,camera,fitCityScene);cutLegacyImages(map);
  const zoom=amount=>{camera.zoom=Math.max(.8,Math.min(8,camera.zoom*amount));fitCityScene()};
  function choose(id){
@@ -376,3 +391,28 @@ const studyPlot=new URLSearchParams(location.search).get('studyPlot');if(returnP
 
 // The full city is an explicit entry point; chapter lessons remain available.
 if(returnPlot===null&&studyPlot===null&&new URLSearchParams(location.search).get('view')==='city'){const lesson=read('ps.preview.op.horizon');const earned=new URLSearchParams(location.search).get('lesson')==='op.horizon'&&lesson?.done===true&&studioAvailable(localStorage);renderExpansion(earned?0:null);if(earned&&!growth.plots[0]){$('city-plot-heading').textContent='The Horizon · Plot 1';$('city-plot-copy').textContent='Your first plot. Walk the city or design your street.';}}
+
+if(screen==='expansion'&&location.hash==='#gallery'){
+ history.replaceState(null,'',location.pathname+location.search);
+ let v;
+ try{
+  v=JSON.parse(sessionStorage.getItem('ps.city.visit'));
+  sessionStorage.removeItem('ps.city.visit');
+  const kid=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(read('ps-proto-v1')?.mode);
+  if(v?.kid!==kid||!(Date.now()-v.time>=0&&Date.now()-v.time<1800000))v=null
+ }catch{v=null}
+ if(v?.chapter&&s.exhibit){
+  mood=v.mood==='night'?'night':'day';renderMap();
+  addEventListener('pageshow',()=>visitGallery($('world-gallery'),v.study),{once:true})
+ }else{
+  if([0,1,2].includes(v?.district)&&B.unlocked(growth,v.district)){
+   district=v.district;
+   renderExpansion(Number.isInteger(v.plot)&&v.plot>=0&&v.plot<18?v.plot:null);
+   const {x,y,zoom}=v.camera||{};
+   if([x,y,zoom].every(Number.isFinite)&&zoom>=.8&&zoom<=8&&x>=-220&&x<=2850&&y>=-150&&y<=1850){
+    Object.assign(camera,{x,y,zoom});fitCityScene()
+   }
+  }
+  visitGallery($('city-gallery'),v?.study)
+ }
+}

@@ -1,0 +1,18 @@
+#district-gallery{width:min(94vw,600px);max-height:92dvh;overflow:auto;border:0;background:#faf7ee;color:#193f39;border-radius:22px;padding:clamp(14px,4vw,24px);font:16px/1.4 system-ui;overflow-wrap:anywhere;margin:auto}
+#district-gallery::backdrop{background:#0e2529d9}
+#district-gallery [hidden]{display:none!important}
+#district-gallery .dg-head,#district-gallery nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#district-gallery button,#district-gallery a{background:#fffdf6;border:1px solid #acbeb4;border-radius:14px;color:#164d45;font:650 14px/1.4 system-ui;padding:10px 14px;min-height:44px;text-decoration:none;display:block}
+#district-gallery a{margin-top:12px}
+#district-gallery a.dg-local{background:#16594e;color:#fff}
+#district-gallery small{color:#8e4a29;font:700 11px system-ui;letter-spacing:.08em}
+#district-gallery h2{font:normal clamp(26px,5vw,36px) Georgia;margin:10px 0 16px}
+#district-gallery figure{margin:0 auto 10px;text-align:center}
+#district-gallery canvas{display:block;width:min(100%,47vh);height:auto;aspect-ratio:4/3;margin:auto;border:6px solid #8c6043;box-shadow:0 5px 12px #4a301923}
+#district-gallery figcaption{padding:10px 0 3px;font:italic 18px Georgia}
+#district-gallery a span{font:14px/1.4 system-ui;display:block;margin-top:3px}
+#district-gallery .empty{color:inherit}
+[data-gallery-door],[data-asset="gallery"]{cursor:pointer}
+[data-gallery-door]:focus-visible,[data-asset="gallery"]:focus-visible{outline:4px solid #ffe69c}
+.metro-stage.fitting-object [data-gallery-door]{pointer-events:none}
+#city-gallery{background:#ffe4aa;color:#203d36;font-weight:700}

@@ -3,6 +3,11 @@
 const endpoint='https://qrbojitoclgqulokyobf.supabase.co',key='sb_publishable_pjbLqnnn_GpmSglIsFrmZw_jeHyRi6B';
 const app=document.querySelector('#app'),status=document.querySelector('#status');
 let token='',profile=null,busy=false,epoch=0;
+if(new URLSearchParams(location.search).get('from')==='city'){
+ const back=document.querySelector('header a');
+ back.href='../world/?view=city#gallery';back.textContent='← City Gallery';
+ document.querySelector('header a:last-child').href='../preview/horizon/?from=city#gallery'
+}
 function kid(){
  try{return sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}
  catch{return true}
@@ -43,7 +48,7 @@ function pending(){
 }
 function clearChoice(){
  try{sessionStorage.removeItem('ps.share.study')}catch{}
- if(location.hash==='#share')history.replaceState(null,'',location.pathname)
+ if(location.hash==='#share')history.replaceState(null,'',location.pathname+location.search)
 }
 function login(){
  app.innerHTML=`<form><h2>Meet artists through their work</h2><p>Explore reviewed drawings, follow artists and share a study. Only signed-in adult members can see the exhibition.</p>
