@@ -489,7 +489,7 @@ function styleActive() {
     const o = objs.get(pl.id); if (!o) continue; const on = pl.id === doc.active;
     const sheet = gridOn();
     const preview = on && doc.mode === 'pro' && !$('foldbar').hidden && $('foldbar').dataset.plane === String(pl.id);
-    o.paper.material.opacity = sheet ? 0.62 : 0.18;
+    o.paper.material.opacity = sheet ? (doc.guideOp ?? 24) / 100 : Math.min(0.18, (doc.guideOp ?? 24) / 100);
     o.paper.visible = on && (sheet || preview);
     o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = preview || (sheet && (on || (doc.guides && !doc.render)));
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
@@ -595,7 +595,7 @@ function brushW(ev) {
   const w=doc.size*.011*pressureFactor(ev);
   return doc.mode==='pro' && ev.pointerType!=='pen' ? Math.max(w, unitPerPx()*Math.min(2,doc.size*.48)) : w;
 }
-function brushO() { const b = doc.brush || 'pen'; return b === 'pencil' ? Math.min(doc.opacity, 50) : b === 'marker' ? Math.min(doc.opacity, 55) : doc.opacity; }
+function brushO() { const b = doc.brush || 'pen'; return b === 'pencil' ? Math.min(doc.opacity, 72) : b === 'marker' ? Math.min(doc.opacity, 55) : doc.opacity; }
 function pressureFactor(ev) { return ev.pointerType === 'pen' ? 0.25 + 1.15 * (ev.pressure || 0.5) : 1; }
 
 // Feather-style: a page has no edge. Draw wherever you zoom — if the finger lands on another
@@ -812,12 +812,21 @@ function fitShape(p) {
 }
 function ellipsePts(c, w, n = 72) { const out = []; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; out.push([c.cx + Math.cos(a) * c.rx, c.cy + Math.sin(a) * c.ry, w]); } return out; }
 function addPoint(h, e) {
-  const L = live, k = L.pen ? 0.7 : 0.6; // light stabiliser
+  // Steady (0-100): how far the line lags behind the hand, like a pulled string
+  const L = live, st = stabLevel(), k = Math.max(0.1, (L.pen ? 0.78 : 0.7) - 0.6 * st);
   L.sm[0] += (h.u - L.sm[0]) * k; L.sm[1] += (h.v - L.sm[1]) * k;
   const last = L.s.p[L.s.p.length - 1], minD = unitPerPx() * 1.6;
   if (Math.hypot(L.sm[0] - last[0], L.sm[1] - last[1]) < minD || L.s.p.length > 5000) return;
   const w = L.s.t === 'fill' ? 0.03 : brushW(e);
   L.s.p.push([L.sm[0], L.sm[1], w]);
+}
+function stabLevel() { return THREE.MathUtils.clamp((doc.stab ?? 35) / 100, 0, 1); }
+// after the stroke: a light moving-average pass, stronger with Steady; the two ends never move
+function smoothPts(p, level) {
+  const passes = Math.round(level * 4); if (passes < 1 || p.length < 5) return p;
+  let a = p;
+  for (let k = 0; k < passes; k++) a = a.map((q, i) => (i === 0 || i === a.length - 1) ? q : [(a[i-1][0] + 2*q[0] + a[i+1][0]) / 4, (a[i-1][1] + 2*q[1] + a[i+1][1]) / 4, q[2]]);
+  return a;
 }
 function taper(p, pen, b) {
   if (pen || (b && b !== 'pencil')) return p; const n = p.length;
@@ -844,7 +853,7 @@ function endTool() {
     else if (L.raw) { const last = L.s.p[L.s.p.length - 1], [u, v] = L.raw; const end = L.s.t === 'line' ? snapEndpoint(L.pl, [u, v]) : [u, v]; if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 1e-4) L.s.p.push([end[0], end[1], last[2]]); }
     const o = objs.get(L.pl.id); if (L.mesh) disposeObj(L.mesh);
     if (L.s.t === 'fill' && L.s.p.length < 3) { dirty = true; return; }
-    if (L.s.t === 'line' && !L.straight && !L.shape) L.s.p = taper(L.s.p, L.pen, L.s.b);
+    if (L.s.t === 'line' && !L.straight && !L.shape) L.s.p = taper(smoothPts(L.s.p, stabLevel()), L.pen, L.s.b);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
     snapshot(); L.pl.strokes.push(L.s);
     for (const q of L.s.p) extend(L.pl, q[0], q[1]);
@@ -1054,7 +1063,8 @@ canvas.addEventListener('pointerdown', (ev) => {
   const touches = [...pointers.values()].filter((p) => p.type === 'touch');
   if (ev.pointerType === 'touch' && (touches.length >= 2 || penSeen)) {
     if (live) cancelTool();
-    gesture = { mode: 'touch', multi: touches.length >= 2 }; resetPinch(); return;
+    const was = gesture && gesture.mode === 'touch' ? gesture : null;
+    gesture = { mode: 'touch', multi: touches.length >= 2, t0: was ? was.t0 : performance.now(), moved: was ? was.moved : 0, maxN: Math.max(touches.length, was ? was.maxN : 0) }; resetPinch(); return;
   }
   if (!gesture) startTool(ev);
 });
@@ -1064,15 +1074,31 @@ canvas.addEventListener('pointermove', (ev) => {
   if (gesture) {
     if (gesture.mode === 'orbit') orbit(dx, dy);
     else if (gesture.mode === 'pan') pan(dx, dy);
-    else touchGesture();
+    else { if (p.type === 'touch' && gesture.mode === 'touch') gesture.moved = (gesture.moved || 0) + Math.abs(dx) + Math.abs(dy); touchGesture(); }
     return;
   }
   moveTool(ev);
 });
 function endPointer(ev) {
   if (!pointers.has(ev.pointerId)) return; pointers.delete(ev.pointerId);
-  if (gesture) { if (!pointers.size) gesture = null; else resetPinch(); return; }
+  if (gesture) { if (!pointers.size) { tapShortcut(gesture); gesture = null; } else resetPinch(); return; }
   endTool();
+}
+// Procreate-style taps that Feather lacks: two fingers undo, three fingers redo.
+// With a pen in use one finger turns the view, and a double tap snaps it to the nearest straight view.
+let lastTap = 0;
+function tapShortcut(g) {
+  if (g.mode !== 'touch' || !g.t0 || (g.moved || 0) > 22 || performance.now() - g.t0 > 380) return;
+  if (g.maxN === 2) { if (undoStack.length) { undo(); toast('Undo'); } return; }
+  if (g.maxN === 3) { if (redoStack.length) { redo(); toast('Redo'); } return; }
+  if (g.maxN === 1) { const now = performance.now(); if (now - lastTap < 320) { lastTap = 0; perfectView(); } else lastTap = now; }
+}
+const PERFECT = [['Front', 0, Math.PI/2], ['Right', Math.PI/2, Math.PI/2], ['Back', Math.PI, Math.PI/2], ['Left', -Math.PI/2, Math.PI/2], ['Top', 0, 0.06], ['Bottom', 0, Math.PI - 0.06]];
+function perfectView() {
+  const dir = (th, ph) => new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th));
+  const d = dir(cam.theta, cam.phi); let best = PERFECT[0], bs = -2;
+  for (const v of PERFECT) { const sc = d.dot(dir(v[1], v[2])); if (sc > bs) { bs = sc; best = v; } }
+  stopAnim(); animateTo({ theta: best[0] === 'Top' || best[0] === 'Bottom' ? Math.round(cam.theta / (Math.PI/2)) * (Math.PI/2) : best[1], phi: best[2] }, 380); toast(best[0] + ' view');
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', (ev) => { if (!pointers.delete(ev.pointerId)) return; if (!gesture) cancelTool(); if (!pointers.size) gesture = null; else resetPinch(); });
@@ -1235,6 +1261,8 @@ PALETTE.forEach((c) => { const b = document.createElement('button'); b.style.bac
 function markSwatch() { [...$('swatches').children].forEach((b) => b.classList.toggle('cur', b.title === doc.color)); }
 $('color-btn').onclick = (e) => { e.stopPropagation(); const p = $('color-pop'); const was = p.hidden; closePops(); p.hidden = !was; markSwatch(); $('size').value = doc.size; $('opacity').value = doc.opacity; };
 $('size').oninput = (e) => { doc.size = +e.target.value; save(); };
+$('stab').oninput = (e) => { doc.stab = +e.target.value; save(); };
+$('guide-op').oninput = (e) => { doc.guideOp = +e.target.value; styleActive(); save(); };
 $('opacity').oninput = (e) => { doc.opacity = +e.target.value; save(); };
 
 // layer menu
@@ -1817,7 +1845,8 @@ $('learn-turn').onclick = () => view3D(); $('learn-flat').onclick = () => faceAc
 // Pro rail flyouts
 document.querySelectorAll('.rb[data-pop]').forEach((b) => (b.onclick = (e) => {
   e.stopPropagation(); const f = $(b.dataset.pop), was = f.hidden; closePops(); f.hidden = !was;
-  if (b.id === 'rb-brush') { if (tool !== 'pen') setTool('pen'); if (doc.ruler) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); $('size').value = doc.size; $('opacity').value = doc.opacity; markQuick(); }
+  if (b.id === 'rb-brush') { if (tool !== 'pen') setTool('pen'); if (doc.ruler) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); $('size').value = doc.size; $('opacity').value = doc.opacity; $('stab').value = doc.stab ?? 35; markQuick(); }
+  if (b.id === 'rb-plane') $('guide-op').value = doc.guideOp ?? 24;
 }));
 document.querySelectorAll('#shape-pop .tool, #plane-pop .tool').forEach((b) => b.addEventListener('click', () => closePops()));
 { const more = document.createElement('button'); more.title = 'More colours'; more.innerHTML = '<i style="background:conic-gradient(#c0392b,#f2c14e,#4f9a5b,#2f6f8f,#6c4fa3,#c0392b)"></i>'; more.onclick = (e) => { e.stopPropagation(); $('color-btn').click(); }; $('quick-colors').appendChild(more); }
@@ -1979,7 +2008,7 @@ if(cafeMode) cafeView();
 function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;

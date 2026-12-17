@@ -158,3 +158,8 @@ body.showcase>:not(#stage,.cafe-nav,.cafe-name,.cafe-help,script){display:none!i
 .cafe-name strong{display:block;font:italic 32px Georgia,serif}
 .cafe-help{bottom:calc(var(--sb) + 22px);width:100%;text-align:center;font-size:13px}
 @media(max-height:470px){.cafe-help{display:none!important}.cafe-name strong{font-size:23px}.cafe-name small{font-size:8px}}
+
+/* v16 · phones: a smaller dial leaves the drawing room; the sheet slider spans the plane menu */
+@media (max-width:480px){.dial{transform:scale(.8);transform-origin:right bottom}}
+@media (max-width:480px) and (max-height:640px){.dial{transform:scale(.7)}}
+.flyout .slider.wide{flex-basis:100%;width:100%}

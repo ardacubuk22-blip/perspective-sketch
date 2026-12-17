@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=15">
+<link rel="stylesheet" href="./surface.css?v=16">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -79,6 +79,7 @@
   </div>
   <label class="slider">Size <input type="range" id="size" min="1" max="12" value="3"></label>
   <label class="slider">Opacity <input type="range" id="opacity" min="15" max="100" value="100"></label>
+  <label class="slider" title="Smooths shaky hand lines while you draw">Steady <input type="range" id="stab" min="0" max="100" value="35"></label>
   <div class="dots" id="quick-colors"></div>
   <div class="dots" id="quick-sizes" hidden></div>
 </div>
@@ -106,6 +107,7 @@
     <button class="chipb" id="lock-plane" aria-pressed="false" title="Keep drawing on the selected surface"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Lock</span></button>
     <button class="chipb on" id="grid-btn"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>Grid</span></button>
     <button class="chipb" id="ref-btn"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg><span>Photo</span></button>
+    <label class="slider wide" title="How strongly the guide sheet covers what is behind it">Sheet <input type="range" id="guide-op" min="0" max="70" value="24"></label>
     <button class="chipb" id="face"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg><span>Flat</span></button>
   </div>
 </div>
@@ -202,7 +204,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=15"></script>
+<script type="module" src="./surface.js?v=16"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
