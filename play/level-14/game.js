@@ -1,9 +1,9 @@
-import {runLesson,THREE} from '../lessons/kit.mjs';
+import {start,THREE} from '../lessons/street-path.mjs?v=corner1';
 import {lights,tree,grow,pop} from '../lessons/scene.mjs';
 const Q=Math.SQRT1_2,D1=[-Q,0,-Q],D2=[Q,0,-Q],C0=[0,0,-4],A=2.2,HB=1.6,EYE=2.4;
 const add=(p,d,s)=>[p[0]+d[0]*s,p[1]+d[1]*s,p[2]+d[2]*s],up=p=>[p[0],HB,p[2]];
 const L=add(C0,D1,A),R=add(C0,D2,A),BK=add(L,D2,A),V1={vp:D1},V2={vp:D2};
-runLesson({
+start({
  key:'ps-play-l14',practice:'l14',worksheet:'../../worksheets/play-level-14.pdf',voice:'./voice/',voiceV:1,
  kicker:'Level 14 · Two-point box',title:'The Corner Kiosk',
  lead:'Turn a box so you see its corner. Now there are two vanishing points, both on the horizon. Every box, house and table in two-point starts like this. Tip: turn your phone sideways for more room.',

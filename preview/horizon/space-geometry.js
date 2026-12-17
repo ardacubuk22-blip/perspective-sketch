@@ -105,3 +105,34 @@ function bookshelf(){const hy=60,V=[320,hy],K=11/13,ER=11;
     {title:'The plant pot',text:'Rim: an ellipse as wide as the two lines, one pot-width above the X. Bottom: a smaller, rounder ellipse on the X, joined by two slanted sides.',tip:'Add a few free leaves. The pot faces you, so its height equals its width. The further below the horizon, the rounder the ellipse. Round sides and leaves are not box edges, so slanted and curved lines are allowed.',shapes:[M([cx+pw/2+8,rimY],[cx+pw/2+8,cX[1]],'= width'),E([cx,rimY],pw/2,2),U(E(bC,bRx,bRy)),L(...sideL),L(...sideR),E([cx-6.7,rimY-8.4],2.4,6.5),E([cx,rimY-11.4],2.8,9),E([cx+6.7,rimY-8.4],2.4,6.5)]},
     {title:'Erase what the books and the plant hide',text:'Erase what the books and the plant hide: the back-panel lines behind the books, the top\'s back edge behind the pot, and the back half of the pot\'s bottom ellipse.',tip:'What is behind disappears. If you like, shade the side panel and the inside walls a little darker.',shapes:[X([160,f1[1]],[x1,f1[1]]),X([170,f2[1]],[x1,f2[1]]),X([xl,f3[1]],[x1,f3[1]]),X([ex0,bTL[1]],[ex1,bTL[1]]),Object.assign(E(bC,bRx,bRy,'erase'),{half:'top'}),Sx(L(f1,[160,f1[1]])),Sx(L(f2,[170,f2[1]])),Sx(L(f3,[xl,f3[1]])),Sx(L(bTL,[ex0,bTL[1]])),Sx(L([ex1,bTL[1]],bTR)),Sx(Object.assign(E(bC,bRx,bRy),{half:'bottom'})),P([TR,bTR,bBR,BR])]}
   ]}
+function box2geo(){const hy=100,V1=[20,hy],V2=[380,hy],F0=[200,150],F1=[200,240];
+  const L0=atX(F0,V1,140),L1=atX(F1,V1,140),R0=atX(F0,V2,270),R1=atX(F1,V2,270),K=inter(L0,V2,R0,V1);
+  return {hy,V1,V2,F0,F1,L0,L1,R0,R1,K}}
+function box2(){const g=box2geo(),{hy,V1,V2,F0,F1,L0,L1,R0,R1,K}=g;
+  return [
+    {title:'Two vanishing points',text:'Draw the horizon and put a vanishing point near each end of it.',tip:'wide apart = less distortion',shapes:[G([10,hy],[390,hy]),D(V1,'VP1'),D(V2,'VP2')]},
+    {title:'The nearest corner',text:'Draw one vertical line below the horizon. This is the corner of the box closest to you.',tip:'only verticals stay straight',shapes:[L(F0,F1)]},
+    {title:'Connect to both VPs',text:'From the top and the bottom of that line, draw light lines to both vanishing points.',tip:'four guide lines',shapes:[G(F0,V1),G(F1,V1),G(F0,V2),G(F1,V2)]},
+    {title:'Set the width',text:'Pick how wide each side is and draw two more verticals. Ink the edges between them.',tip:'the box now has two faces',shapes:[L(L0,L1),L(R0,R1),L(F0,L0),L(F1,L1),L(F0,R0),L(F1,R1)]},
+    {title:'Close the top',text:'From the top of each new edge, draw a line to the opposite VP. Where they cross is the back corner of the top.',tip:'cross the lines, find the corner',shapes:[G(K,V2),G(K,V1),L(L0,K),L(R0,K)]},
+    {title:'Shade it',text:'Shade the right side and give the top a light tone. That is a box in two-point perspective.',tip:'one light, one shadow',shapes:[P([F0,R0,R1,F1]),P([F0,L0,K,R0],'shadeLight')]}
+  ]}
+// One stroke per edge. Keep the construction guides out of the finished sketch.
+function cornerBox(){
+ const [horizon,front,rays,sides,top,shade]=box2();
+ const split=(step,labels)=>step.shapes.map((s,i)=>({...step,title:labels[i],shapes:[s]}));
+ return [horizon,front,...split(rays,['Top to left VP','Base to left VP','Top to right VP','Base to right VP']),
+ ...split(sides,['Left upright','Right upright','Left top edge','Left bottom edge','Right top edge','Right bottom edge']),
+ ...split(top,['Back guide to right VP','Back guide to left VP','Close the left edge','Close the right edge']),shade]
+}
+function atelierPaper(){
+ const {V1,V2,F0,F1}=box2geo(),lines=[];
+ for(const [vp,x1,x2] of [[V1,148,191],[V2,209,261]]){
+  const a=lerp(F0,F1,.33),b=lerp(F0,F1,.88);
+  const corners=[atX(a,vp,x1),atX(a,vp,x2),atX(b,vp,x2),atX(b,vp,x1)];
+  lines.push(P(corners),...corners.map((p,j)=>L(p,corners[(j+1)%4])));
+  const x=(x1+x2)/2;
+  lines.push(Th(atX(a,vp,x),atX(b,vp,x)))
+ }
+ return [...cornerBox(),{shapes:lines}];
+}

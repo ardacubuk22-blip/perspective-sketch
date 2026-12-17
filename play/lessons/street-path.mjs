@@ -10,6 +10,7 @@ export function start(cfg){
   l4:['depth-steps','2.1 · Equal steps into depth','../level-5/?from=street','2.2 · Your first room'],
   l5:['room','2.2 · Your first room','../../preview/horizon/spaces.html?lesson=street','2.3 · City street'],
   l11:['stairs','2.4 · Stairs in one-point','../../preview/horizon/spaces.html?lesson=bedroom','2.5 · Cozy bedroom'],
+  l14:['kiosk','3.3 · The Corner Kiosk',city,'See my street'],
   l13:['window-rhythm','2.7 · Window rhythm',city,'See my street']
  }[cfg.practice];
  cfg.key='ps.preview.'+(kid?'kd':'op')+'.'+key;

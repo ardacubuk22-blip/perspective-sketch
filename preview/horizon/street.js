@@ -8,21 +8,28 @@ const unitTwo=[["depth-steps", "Equal steps into depth", 4, "Space the poles alo
  ["bedroom", "Cozy bedroom", 0, "Measure a bed against the back wall."],
  ["bookshelf", "Bookshelf with books", 0, "Divide a cabinet into three shelves."],
  ["window-rhythm", "Window rhythm", 13, "Space a row of windows in depth."]];
-function spaces(kid){
+const unitThree=[["box","Box in two-point",0,"Draw one corner and follow two vanishing points."],
+ ["atelier","The Corner Atelier",2,"Turn your box into a corner café."],
+ ["kiosk","The Corner Kiosk",14,"Build a kiosk from two sets of receding edges."]];
+function corners(kid){return spaces(kid,unitThree)}
+function spaces(kid,unit=unitTwo){
  const prefix='ps.preview.'+(kid?'kd':'op')+'.';
- return unitTwo.map(([key,name,level,goal],i)=>{
+ return unit.map(([key,name,level,goal],i)=>{
   const id=prefix+key,done=read(id).completed===true,step=read(id+'.draft').i;
   const href=level?'../../play/level-'+level+'/?from=street':'spaces.html?lesson='+key;
-  return {key,done,goal,title:'2.'+(i+1)+' · '+name,
+  return {key,done,goal,title:(unit===unitTwo?'2.':'3.')+(i+1)+' · '+name,
    action:Number.isInteger(step)&&step>0?'Resume':done?'Review':'Start',
-   href,pdf:level?'../../worksheets/play-level-'+level+'.pdf':null}
+   href,pdf:level&&level!==2?'../../worksheets/play-level-'+level+'.pdf':null}
  });
 }
 function onward(kid,all=false){
  const list=spaces(kid),next=list.find(s=>s.action==='Resume')||list.find(s=>!s.done);
+ const third=corners(kid),follow=third.find(s=>s.action==='Resume')||third.find(s=>!s.done);
  const link=s=>'<a class="tool-choice" href="'+s.href+'">'+(s.done?'✓ ':'')+s.action+' · '+s.title+' →<span>'+s.goal+'</span></a>';
  return '<small>CHAPTER 2 · ONE-POINT SPACES · '+list.filter(s=>s.done).length+' / 7</small>'+
- (next?link(next):'<p>✓ Chapter complete · You built a street, furnished a room and spaced windows in depth.</p>')+
+ (next?link(next):'<p>✓ Chapter complete</p><small>CHAPTER 3 · TWO-POINT PERSPECTIVE</small>'+
+ (follow?link(follow):'<p>✓ Box, atelier and kiosk complete</p>')+
+ (all?'<details><summary>Review 3.1–3.3</summary>'+third.map(link).join('')+'</details>':''))+
  (all?'<details><summary>All seven lessons</summary>'+list.map(link).join('')+'</details>':
  !next?'<a href="./?from=home#learn">Review lessons →</a>':'')
 }
@@ -38,7 +45,7 @@ function report(kid){
  try{last=localStorage.getItem(pre+'last')}catch{}
  const started=rows.findIndex(r=>r.key===last&&!r.done&&r.at>0);
  const next=started<0?rows.findIndex(r=>!r.done):started,count=rows.filter(r=>r.done).length;
- return {rows,next,count,spaces:spaces(kid),art:rows.slice().reverse().find(r=>r.done&&r.strokes.length)}
+ return {rows,next,count,spaces:spaces(kid),corners:corners(kid),art:rows.slice().reverse().find(r=>r.done&&r.strokes.length)}
 }
 function paint(canvas,data,night=false){
  const g=canvas.getContext('2d'),[land,road,box,windows,roof]=data.rows.map(r=>r.done);
@@ -110,6 +117,29 @@ function paint(canvas,data,night=false){
  for(let j=0;j<3;j++){const x=182-j*6,y=263+j*5;shape('#e6cdad',x,y,x+51,y+7,x+47,y+10,x-4,y+3);shape('#9e7454',x-4,y+3,x+47,y+10,x+47,y+14,x-4,y+7)}
  }
  if(box)g.restore();
+ // The same corner develops from solid to storefront to finished kiosk.
+ if(data.corners?.some(c=>c.done)){
+  const shop=data.corners[1].done,roof=data.corners[2].done;
+  shape('#322d3044',552,264,621,256,700,273,622,292);
+  shape(night?'#8c6456':'#e3a26c',554,199,620,210,620,286,554,264);
+  shape(night?'#624946':'#ab6447',620,210,679,196,679,262,620,286);
+  shape('#fae4b5',554,199,611,187,679,196,620,210);
+  if(shop||roof){
+   const glass=night?'#ffd588':'#27565a';
+   shape(glass,562,213,612,223,612,263,562,248);
+   shape(glass,628,223,672,211,672,247,628,263);
+   rect(586,217,3,40,'#f4d9b5');rect(649,216,3,41,'#f4d9b5');
+  }
+  if(roof){
+   shape('#20534c',548,194,611,179,684,191,620,207);
+   for(let i=0;i<8;i++){
+    const x=548+9*i,y=194+13*i/8,c=i%2?'#f8e3af':'#c44f35';
+    shape(c,x,y,x+9,y+1.625,x+9,y+16,x,y+14);
+    shape(c,620+i*8,207-i*2,628+i*8,205-i*2,628+i*8,219-i*2,620+i*8,221-i*2)
+   }
+  }
+ }
+
  if(road)for(let x of (data.spaces?.[0].done?[18,45,84,143,596,695]:[84,596])){let y=241+.137*x;g.save();g.translate(x,y);const scale=data.spaces?.[0].done?(y-207)/100:1;g.scale(scale,scale);g.translate(-x,-y);rect(x,y-93,4,93,'#283d3b');rect(x-7,y-109,18,23,'#333d34');rect(x-4,y-106,12,17,'#ffde8d');shape('#34413e',x-11,y-109,x+2,y-120,x+15,y-109);if(night)dot(x+2,y-98,26,'#ffbb472b');g.restore()}
  for(let j=0;j<4800;j++)rect(random()*720,random()*360,random()*2,1,'#422a1c0c')
 }
@@ -153,7 +183,7 @@ function mount(host,kid,base='',lesson=-1){
  const save=(url,name)=>{const a=document.createElement('a');a.href=url;a.download=name;a.click()};
  host.querySelector('.light').onclick=e=>{night=!night;redraw();e.currentTarget.textContent=night?'Day view':'Night view'};
  host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':before?'Before-lesson.png':'My-street.png');
- host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next],'Chapter 2 · One-point spaces',...d.spaces.map(s=>s.title+' · '+(s.done?'Complete':s.action==='Resume'?'In progress':'Not started'))].join('\n')),'Street-progress.txt');
+ host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next],'Chapter 2 · One-point spaces',...[...d.spaces,...d.corners].map(s=>s.title+' · '+(s.done?'Complete':s.action==='Resume'?'In progress':'Not started'))].join('\n')),'Street-progress.txt');
  if(next<0&&lesson<0)host.insertAdjacentHTML('beforeend',onward(kid));
  if(next>=0&&lesson<0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
  const extras=host.querySelector('.street-report details');
@@ -168,6 +198,10 @@ function mount(host,kid,base='',lesson=-1){
 function collection(host,kid,source){
  const d=report(kid);
  const works=d.rows.filter(r=>r.done&&r.strokes.some(s=>s.some(p=>Math.hypot(p[0]-s[0][0],p[1]-s[0][1])>1)));
+ const box=read('ps.preview.'+(kid?'kd':'op')+'.box');
+ if(box.completed&&Array.isArray(box.ink)&&box.ink.length&&box.ink.every(s=>Array.isArray(s)&&s.length>1&&s.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))){
+  works.push({key:'box',name:'Two-point box · guided drawing',strokes:box.ink})
+ }
  const preferred=works.findIndex(r=>r.key===source);
  let current=preferred<0?works.length-1:preferred;
  const aliasKey='ps.preview.op.artist';
@@ -183,7 +217,7 @@ function collection(host,kid,source){
  };
  node('small','PRIVATE · ON THIS DEVICE');
  const signature=node('h3',alias||'My first street');
- node('p',d.count+' of 5 lessons complete · '+works.length+(works.length===1?' free sketch':' free sketches'));
+ node('p',d.count+' of 5 lessons complete · '+works.length+(box.ink?(works.length===1?' drawing':' drawings'):works.length===1?' free sketch':' free sketches'));
  const lesson=d.rows[d.next];
  const ready=d.rows.slice(1).find(r=>r.done);
  const nextStep=()=>{
@@ -222,6 +256,7 @@ function collection(host,kid,source){
    paper.setAttribute('aria-label','Free drawing for '+r.name);
    edit.textContent='Keep drawing · '+r.name+' →';
    edit.href='chapter.html?free=1#'+r.key;
+   if(r.key==='box'){paper.setAttribute('aria-label',r.name);edit.textContent='Review · 3.1 →';edit.href='spaces.html?lesson=box'}
   };
   prev.onclick=()=>{current=(current+works.length-1)%works.length;render()};
   next.onclick=()=>{current=(current+1)%works.length;render()};
@@ -270,5 +305,5 @@ function collection(host,kid,source){
  }
 }
 
-return {report,paint,mount,collection,spaces,onward}
+return {report,paint,mount,collection,spaces,corners,onward}
 })();

@@ -12,12 +12,29 @@ let color='#343943',opacity=1,smoothing=.35,gridOn=false,snap=false,freeMode=fal
 const isFree=()=>freeMode||S.stage===COUNT;
 const LAYERS=['Color washes','Ink & shading','Details'];
 let activeLayer=1,layerSettings=LAYERS.map(()=>({visible:true,opacity:1})),view={scale:1,x:0,y:0},panMode=false,panDrag=null,artScratch=null,saveTimer=null;
-const DRAFT='ps-atelier-draft-v6';
-function storeDraft(){clearTimeout(saveTimer);if(!ready||done)return;saveTimer=setTimeout(()=>{try{localStorage.setItem(DRAFT,JSON.stringify({S,free,layerSettings,activeLayer}));$('save-status').textContent='Saved on device'}catch(e){$('save-status').textContent='Save failed · export a backup'}},350)}
+const course=new URLSearchParams(location.search).get('from')==='street';
+let young=true;
+try{young=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}catch{}
+const progressKey=course?'ps.preview.'+(young?'kd':'op')+'.atelier':'ps-play-l2';
+const DRAFT=course?progressKey+'.draft':'ps-atelier-draft-v6';
+if(course){
+ document.title='3.2 · The Corner Atelier — Perspective Sketch';
+ document.querySelector('#result .kicker').textContent='3.2 · Two-point perspective';
+ for(const link of document.querySelectorAll('a[href="../"]')){
+  link.href='../../preview/horizon/?from=home#city';link.textContent='← My street';
+ }
+ const next=document.querySelector('#result a.btn');
+ next.href='../level-14/?from=street';next.textContent='3.3 · The Corner Kiosk →';
+ const studio=document.querySelector('#result a[href*="studio"]');
+ if(young)studio.remove();else studio.href='../../preview/horizon/?from=home#studio';
+ addEventListener('pagehide',()=>{if(ready&&!done&&S.stage>0)persistDraft()});
+}
+function storeDraft(){clearTimeout(saveTimer);if(!ready||done)return;saveTimer=setTimeout(persistDraft,350)}
+function persistDraft(){try{localStorage.setItem(DRAFT,JSON.stringify({i:S.stage,S,free,layerSettings,activeLayer}));$('save-status').textContent='Saved on device'}catch(e){$('save-status').textContent='Save failed · export a backup'}}
 function restoreDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT)||'null');if(!d||!Number.isInteger(d.S?.stage)||d.S.stage<0||d.S.stage>COUNT||!Array.isArray(d.free)||d.free.length>240||!Array.isArray(d.S.strokes)||d.S.strokes.length>COUNT||!Array.isArray(d.S.widths)||d.S.widths.length!==2||d.S.widths.some(x=>!Number.isFinite(x)||x<5.2||x>9.3)||!Array.isArray(d.S.grades)||d.S.grades.length!==d.S.stage)return;S=d.S;free=d.free;if(Array.isArray(d.layerSettings)&&d.layerSettings.length===3)layerSettings=d.layerSettings.map(l=>({visible:l.visible!==false,opacity:clamp(Number(l.opacity)||0,0,1)}));activeLayer=clamp(Math.floor(Number(d.activeLayer)||0),0,2);dirty=true;$('save-status').textContent='Draft restored'}catch(e){}}
 const styling=()=>({tool,color,opacity,smoothing,weight});
 function tell(t){$('notice').textContent=t;$('notice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').classList.remove('show'),2400)}
-function failure(){ready=false;walkToken++;$('pt1').textContent='3D unavailable';$('pt2').textContent='Try another browser with WebGL or return to Level 1.';$('hint').disabled=true;$('assist').disabled=true;$('skip-walk').hidden=true;}
+function failure(){ready=false;walkToken++;$('pt1').textContent='3D unavailable';$('pt2').textContent='Try another browser with WebGL or return home.';$('hint').disabled=true;$('assist').disabled=true;$('skip-walk').hidden=true;}
 const Sound=(()=>{
  let ac,master,muted=false;
  function init(){if(muted)return;try{if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ac=new AC();master=ac.createGain();master.gain.value=.20;master.connect(ac.destination);const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=b;src.loop=true;filter.type='lowpass';filter.frequency.value=280;gain.gain.value=.06;src.connect(filter).connect(gain).connect(master);src.start()}if(ac.state==='suspended')ac.resume().catch(()=>{})}catch(e){}}
@@ -234,7 +251,7 @@ function updateTools(){
  $('eraser').disabled=!isFree();$('fill').disabled=!isFree()||S.stage<12;$('free-mode').disabled=S.stage<5||S.stage===COUNT;$('free-mode').textContent=freeMode?'Resume':'Free sketch';$('brush-label').textContent=presets.find(p=>p[0]===tool)?.[1]||'Brush';$('color-dot').style.background=color;$('size-range').value=weight;$('size-value').textContent=weight+' px';$('opacity-range').value=Math.round(opacity*100);$('opacity-value').textContent=Math.round(opacity*100)+'%';$('smooth-range').value=Math.round(smoothing*100);$('grid-toggle').checked=gridOn;$('snap-toggle').checked=snap;$('undo').disabled=isFree()?freeUndo.length===0:undo.length===0;$('redo').disabled=isFree()?freeRedo.length===0:redo.length===0;if(panel==='brush')previewBrush();
 }
 function ui(){
- const s=steps[S.stage];$('phase').textContent=s[0]+' · '+Math.min(S.stage+1,COUNT+1)+' / '+(COUNT+1);$('progress-fill').style.width=(S.stage/COUNT*100)+'%';$('pnum').textContent=String(S.stage+1);
+ const s=steps[S.stage];$('phase').textContent=(course?'3.2 · ':'')+s[0]+' · '+Math.min(S.stage+1,COUNT+1)+' / '+(COUNT+1);$('progress-fill').style.width=(S.stage/COUNT*100)+'%';$('pnum').textContent=String(S.stage+1);
  $('pt1').textContent=s[1];$('pt2').textContent=s[2];$('assist').hidden=isFree();$('hint').hidden=isFree();if(freeMode){$('pt1').textContent='Your sketchbook';$('pt2').textContent='Draw freely, then Resume to continue the lesson.'}$('build-cafe').hidden=S.stage!==COUNT;$('prompt').hidden=false;
  if(!isFree()&&['eraser','fill','marker','soft','watercolor','pastel','foliage'].includes(tool))tool='pencil';updateTools();draw()
 }
@@ -309,7 +326,7 @@ function finish(){
  if(!ready||done||S.stage!==COUNT)return;openPanel('');freeMode=false;view={scale:1,x:0,y:0};panMode=false;reference=false;showHint=false;draw();done=true;clearTimeout(saveTimer);$('prompt').hidden=true;$('tools').inert=true;$('tools').style.visibility='hidden';$('phasebar').hidden=true;applyBuilding();renderer.render(scene,camera);Sound.init();Sound.reveal();
  const score=S.grades.reduce((a,b)=>a+b,0)/COUNT,stars=S.assisted?1:score>=.85&&S.hints===0?3:score>=.58?2:1;
  $('rating').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);$('rating').setAttribute('aria-label',stars+' of 3 stars');$('summary').textContent=(S.assisted?'Guided creation. ':'Your sketch became a café. ')+S.widths[0].toFixed(1)+' × '+S.widths[1].toFixed(1)+' m · '+Math.round(score*100)+'% lesson accuracy.';
- try{const prev=JSON.parse(localStorage.getItem('ps-play-l2')||'null');localStorage.setItem('ps-play-l2',JSON.stringify({version:4,completed:true,assisted:S.assisted,hints:S.hints,errors:S.errors,stars,bestStars:Math.max(stars,prev?.bestStars||prev?.stars||0),widths:S.widths,strokes:S.strokes,details:free,layers:layerSettings,at:Date.now()}));localStorage.removeItem(DRAFT)}catch(e){$('summary').textContent+=' Progress could not be saved.'}
+ try{const prev=JSON.parse(localStorage.getItem(progressKey)||'null');localStorage.setItem(progressKey,JSON.stringify({version:4,completed:true,assisted:S.assisted,hints:S.hints,errors:S.errors,stars,bestStars:Math.max(stars,prev?.bestStars||prev?.stars||0),widths:S.widths,strokes:S.strokes,details:free,layers:layerSettings,at:Date.now()}));localStorage.removeItem(DRAFT)}catch(e){$('summary').textContent+=' Progress could not be saved.'}
  const token=++walkToken;canvas.style.transition='opacity 1.3s ease';canvas.style.opacity='0';if(matchMedia('(prefers-reduced-motion: reduce)').matches){revealResult();return}
  document.body.classList.add('revealing');$('skip-walk').hidden=false;
  const from=camera.position.clone(),d=Math.max(11,viewDistance),t0=performance.now(),target=new THREE.Vector3(-S.widths[0]*.18,4,-S.widths[1]*.18);
