@@ -33,7 +33,22 @@ dialog button.close{float:right}
 #shelf .stage.current{background:#e1ede4}summary{cursor:pointer;padding:12px 0;color:#16635b;font-weight:bold}
 </style>
 <nav id="doors" aria-label="Explore Perspective Sketch"><button>Learn</button><button>Studio</button><button>Library</button><button>City</button></nav>
-<dialog id="panel" aria-labelledby="sectionName"><button class="close" onclick="this.parentElement.close()">Close</button><h2 id="sectionName"></h2><section id="shelf"></section></dialog>
+<style>
+/* Home doors are full, purposeful pages over the existing lesson engine.
+   In-lesson tool visits keep their compact dialog and return behaviour. */
+#panel.home-door{width:min(760px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:clamp(16px,4vw,32px);border-radius:22px;overflow:auto;background:#faf7ee}
+#panel.home-door:has(.roadmap){width:min(760px,calc(100vw - 32px))}
+#panel .door-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0;border-block:1px solid #d8d6c8;margin:12px 0}
+#panel .door-tabs::before{display:none}
+#panel .door-tabs a{border:0;text-align:center;padding:12px 2px;min-width:0;min-height:44px;border-radius:10px;font:700 14px system-ui;background:transparent}
+#panel .door-tabs a[aria-current="page"]{background:#dce9df;color:#164d45}
+#panel .door-tabs[hidden]{display:none}
+#panel.home-door .close{min-height:44px}
+#panel.home-door #sectionName{font:normal 34px Georgia;margin:8px 0}
+#panel.home-door #shelf a:focus-visible,#panel.home-door .door-tabs a:focus-visible{outline:3px solid #a9652b;outline-offset:2px}
+@media(max-width:600px){#panel.home-door,#panel.home-door:has(.roadmap){width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:0;border-radius:0;padding:16px}}
+</style>
+<dialog id="panel" aria-labelledby="sectionName"><button class="close" onclick="this.parentElement.close()">Close</button><h2 id="sectionName"></h2><nav class="door-tabs" aria-label="Explore Perspective Sketch" hidden><a href="?from=home#learn">Learn</a><a href="?from=home#studio">Studio</a><a href="?from=home#library">Library</a><a href="?from=home#city">City</a></nav><section id="shelf"></section></dialog>
 
 <small id=tag></small><h1 id=title></h1><p id=copy></p><figure><img id=cover src="istanbul.jpg" alt="A watercolor study of a hillside street in Istanbul"><span id=caption>Istanbul · Field sketch</span><canvas id=c aria-label="Street study. Draw across the scene or use the controls below."></canvas></figure><div id=track></div><nav id=controls></nav><div id=hint role=status></div><div class=bar><button id=back>Back</button><span id=status></span><button id=go>Next →</button></div>
 <style>
@@ -279,6 +294,10 @@ function openDoor(name){
  const close=sectionPanel.querySelector('.close');
  close.textContent=params.get('from')==='city'?'← City':fromHome?'← Home':caller?'← Lesson':'Close';
  sectionPanel.classList.toggle('from-door',!triggeredHere);
+ sectionPanel.classList.toggle('home-door',fromHome);
+ const tabs=sectionPanel.querySelector('.door-tabs');
+ tabs.hidden=!fromHome;
+ for(const a of tabs.children)a.setAttribute('aria-current',a.textContent===(name==='Gallery'?'City':name)?'page':'false');
  let last;try{last=localStorage.getItem(prefix+'last')}catch{}
  const active=(triggeredHere?rows[0]:rows.find(r=>r.key===caller))||
    rows.find(r=>r.key===last&&r.at&&!r.done)||rows.find(r=>!r.done);
@@ -296,7 +315,8 @@ function openDoor(name){
  (count===5?streetStudy.onward(kids(),true)+'<small>CHAPTER 1 · REVIEW</small>':'')+
  rows.map(({key,name,reward,total,done,at},i)=>'<a class="stage '+(done?'finished':i===first?'current':'')+'" '+(i?'href="chapter.html#'+key+'"':'id="resume" href="#lesson"')+'><strong>'+(done?'✓':'1.'+(i+1))+'</strong><span>'+name+'<sub>'+reward+(at&&!done?' · '+at+'/'+total:'')+'</sub></span>'+(done?'Review':at?'Resume':'Start')+' →</a>').join('')+
  (phase?'<a href="#" id="restart">Restart The Horizon</a>':'')+
- '<details><summary>Explore the curriculum</summary><p>Upcoming chapters</p>'+['One-point spaces','Two-point perspective','Three-point and slopes','Circles and cylinders','Light and reflection','People and scale','Surface drawing','Four- and five-point perspective'].slice(showThird?2:count===5?1:0).map((t,i)=>'<div>'+ (i+(showThird?4:count===5?3:2))+' · '+t+'</div>').join('')+'</details>';
+ '<details><summary>Explore the curriculum</summary><p>Upcoming chapters</p>'+['One-point spaces','Two-point perspective','Three-point and slopes','Circles and cylinders','Light and reflection','People and scale','Surface drawing','Four- and five-point perspective'].slice(showThird?2:count===5?1:0).map((t,i)=>'<div>'+ (i+(showThird?4:count===5?3:2))+' · '+t+'</div>').join('')+'</details>'+
+ (!kids()?'<details id="classic-learning"><summary>Original lessons &amp; guided practice</summary><p>Draw on screen or use the matching paper version. These are the original courses, with their existing progress.</p><a href="../../?legacy-home=1">Original guided lessons →</a><a href="../../play/">20 perspective practice levels →</a></details>':'');
  }else if(name==='Library'){
  const topic=active||rows[0];
  shelf.innerHTML=(showThird?'<small>CHAPTER 3 · PRACTICE</small>'+streetStudy.corners(kids()).filter(s=>!s.locked).map(s=>s.pdf?'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>':'<a href="spaces.html?lesson='+s.key+'&amp;paper=1">'+s.title+' · Print / Save PDF</a>').join(''):'')+(count===5?'<small>CHAPTER 2 · PRACTICE</small>'+streetStudy.spaces(kids()).map(s=>s.pdf?'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>':'<a href="'+s.href+'&amp;paper=1">'+s.title+' · Print / Save PDF</a>').join('')+'<a href="./?from=home#learn">Return to lessons →</a>':'')+'<small>MY FIRST STREET · 1.'+lessonNo+'</small><h3>'+topic.name+'</h3>'+
@@ -355,5 +375,10 @@ for(const b of $('doors').children)b.onclick=()=>openDoor(b.textContent)
 for(const name of ['Studio','Library','City','Gallery'])if(location.hash==='#'+name.toLowerCase())openDoor(name);
 if(location.hash==='#street')openDoor('City')
 if(location.hash==='#learn')openDoor('Learn')
+window.addEventListener('hashchange',()=>{
+ if(new URLSearchParams(location.search).get('from')!=='home')return;
+ const name=['Learn','Studio','Library','City','Gallery'].find(n=>location.hash==='#'+n.toLowerCase());
+ if(name)openDoor(name);
+});
 </script></html>
 

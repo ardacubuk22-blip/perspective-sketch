@@ -1,0 +1,44 @@
+name: Homepage and four-door verification
+on:
+  pull_request:
+    paths:
+      - 'visual-v2.js'
+      - 'preview/horizon/index.html'
+      - 'tests/home-progress.mjs'
+      - 'tests/home-door-path.py'
+      - '.github/workflows/home-doors.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/home-progress.mjs
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - name: Start preview
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/home-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Real browser verification and comparison
+        env:
+          PS_HOME_BASELINE: /tmp/ps-home-baseline.js
+          BASE_SHA: ${{github.event.pull_request.base.sha}}
+        run: |
+          git show "$BASE_SHA:visual-v2.js" > "$PS_HOME_BASELINE"
+          python tests/home-door-path.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: homepage-before-after
+          path: /tmp/ps-*.png
+          if-no-files-found: warn

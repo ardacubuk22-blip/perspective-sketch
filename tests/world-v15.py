@@ -12,7 +12,8 @@ async def main():
     await pg.locator('#street-home nav a[href$="#city"]').click()
     await pg.locator('#cityReport canvas').wait_for()
     await pg.locator('#panel .close').click()
-    await pg.locator('#street-home footer a[href*="universe=1"]').click()
+    await pg.wait_for_url('http://127.0.0.1:8765/')
+    await pg.goto('http://127.0.0.1:8765/?universe=1')
     await pg.locator('.cu-world').wait_for()
     await pg.locator('.cu-portal.cu-city').click()
     assert '/world/' in pg.url
@@ -128,3 +129,4 @@ async def main():
     await c.close();print('World browser PASS',engine,w)
    await b.close()
 asyncio.run(main())
+
