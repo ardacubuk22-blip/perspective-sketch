@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
+import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
@@ -383,6 +384,15 @@ function artMesh(s, col, op, z) {
   }
   return null;
 }
+// chain and jewellery brushes: links laid along the drawn path
+function chainMesh(s, col, op, z) {
+  const c = col.clone().convertLinearToSRGB(), G = chainGeometry(s.p, s.k || 'balls', s.p[0][2], [c.r, c.g, c.b], z); if (!G) return null;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+  const lin = G.col.map((x) => new THREE.Color().setRGB(x, x, x, THREE.SRGBColorSpace).r); // vertex colours are linear
+  g.setAttribute('color', new THREE.Float32BufferAttribute(lin, 3)); g.setIndex(G.idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, side: THREE.DoubleSide, depthWrite: op >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  m.renderOrder = 2.2; return m;
+}
 // stripes fill: two colours alternating across the page
 function stripeMat(c1, c2, period, op) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c1: { value: c1 }, c2: { value: c2 }, per: { value: period }, op: { value: op } },
@@ -416,6 +426,7 @@ function flatStrokeMesh(s, order) {
     m.userData.base = col.clone(); m.renderOrder = 1 + order / 100000; return m;
   }
   if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
+  if (s.b === 'chain') return chainMesh(s, col, op, 0.004 + order * 1e-6);
   // A stroke with depth remains legible as its drawing plane turns edge-on.
   const z=0.004+order*1e-6;
   let strip=ribbonGeometry(s.p,z);
@@ -427,7 +438,12 @@ function flatStrokeMesh(s, order) {
     });
     strip=mergeGeos([strip,edge]);
   }
-  const m = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  let tr = false;
+  if (s.tr && s.p.length > 1 && strip.attributes.position.count === s.p.length * 2) {
+    const a = transferAlpha(s.p), c = new Float32Array(s.p.length * 8);
+    a.forEach((x, i) => c.set([1, 1, 1, x, 1, 1, 1, x], i * 8)); strip.setAttribute('color', new THREE.BufferAttribute(c, 4)); tr = true;
+  }
+  const m = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ color: col, transparent: op < 1 || tr, vertexColors: tr, opacity: op, side: THREE.DoubleSide, depthWrite: !tr, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   m.renderOrder = 2; return m;
 }
 function buildPlane(pl) {
@@ -584,6 +600,7 @@ function setTool(t, brush) {
   if (t !== 'curve' && typeof curveP !== 'undefined' && curveP) commitCurve();
   if (t !== 'select' && typeof clearSel === 'function' && sel) clearSel();
   tool = t; if (brush) doc.brush = brush;
+  document.body.classList.toggle('brush-chain', t === 'pen' && !!doc && doc.brush === 'chain');
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t && (!b.dataset.brush || b.dataset.brush === (doc.brush || 'pen'))));
   $('hint').textContent = HINTS[t] || ''; if (t !== 'pen' && HINTS[t] && doc) toast(HINTS[t]);
   updateStatus();
@@ -596,13 +613,14 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
-const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', bulbs: 'Bulbs' };
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', bulbs: 'Bulbs', chain: 'Chain' };
 function brushW(ev) {
   const b = doc.brush || 'pen';
   if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
   if (b === 'marker') return doc.size * 0.045;
   if (b === 'leaves') return doc.size * 0.032;
   if (b === 'bulbs') return doc.size * 0.014;
+  if (b === 'chain') return doc.size * 0.03;
   if (b === 'glow') return doc.size * 0.012 * pressureFactor(ev);
   const w=doc.size*.011*pressureFactor(ev);
   return doc.mode==='pro' && ev.pointerType!=='pen' ? Math.max(w, unitPerPx()*Math.min(2,doc.size*.48)) : w;
@@ -763,7 +781,10 @@ function startTool(ev) {
     const w = isFill ? 0.03 : brushW(ev);
     const st = lineTool ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
     const s = { t: isFill ? 'fill' : 'line', c: doc.color, o: isFill ? doc.opacity : brushO(), p: [[st[0], st[1], w]] };
-    if (doc.mode==='pro' && tool==='pen' && doc.brush==='pen') s.depth=true;
+    const trOk = tool === 'pen' && doc.transfer && (!doc.brush || doc.brush === 'pen' || doc.brush === 'pencil');
+    if (trOk) s.tr = 1;
+    else if (doc.mode==='pro' && tool==='pen' && doc.brush==='pen') s.depth=true;
+    if (tool === 'pen' && doc.brush === 'chain') s.k = doc.chain || 'balls';
     if (tool === 'stripes') s.pat = { c2: ['#e9d5b5', '#ffffff'].find((c) => c !== doc.color), k: Math.max(0.04, doc.size * 0.07) };
     if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
     showTip(pl, st[0], st[1]);
@@ -1291,6 +1312,28 @@ function markSwatch() { [...$('swatches').children].forEach((b) => b.classList.t
 $('color-btn').onclick = (e) => { e.stopPropagation(); const p = $('color-pop'); const was = p.hidden; closePops(); p.hidden = !was; markSwatch(); $('size').value = doc.size; $('opacity').value = doc.opacity; };
 $('size').oninput = (e) => { doc.size = +e.target.value; save(); };
 $('stab').oninput = (e) => { doc.stab = +e.target.value; save(); };
+// chain library: image-led list, each style drawn with the real brush geometry
+function drawChainPreview(cv, id) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, u = H * 0.2, pts = []; g.clearRect(0, 0, W, H);
+  for (let x = u * 1.5; x <= W - u * 1.5; x += 2) pts.push([x, H / 2 + Math.sin(x / W * Math.PI * 2) * H * 0.12, u]);
+  const c = new THREE.Color(doc.color || '#2f2b2e').convertLinearToSRGB(), G = chainGeometry(pts, id, u, [c.r, c.g, c.b], 0); if (!G) return;
+  for (let i = 0; i < G.idx.length; i += 3) {
+    const [a, b, d] = [G.idx[i], G.idx[i + 1], G.idx[i + 2]], k = a * 3;
+    g.fillStyle = `rgb(${G.col[k] * 255 | 0},${G.col[k + 1] * 255 | 0},${G.col[k + 2] * 255 | 0})`;
+    g.beginPath(); g.moveTo(G.pos[a * 3], H - G.pos[a * 3 + 1]); g.lineTo(G.pos[b * 3], H - G.pos[b * 3 + 1]); g.lineTo(G.pos[d * 3], H - G.pos[d * 3 + 1]); g.closePath(); g.fill(); g.strokeStyle = g.fillStyle; g.lineWidth = 0.6; g.stroke();
+  }
+}
+function fillChainLib() {
+  const box = $('chain-lib'); box.innerHTML = '';
+  for (const ch of CHAINS) {
+    const b = document.createElement('button'); b.className = 'chainb' + ((doc.chain || 'balls') === ch.id ? ' on' : ''); b.dataset.chain = ch.id; b.title = ch.name;
+    const cv = document.createElement('canvas'); cv.width = 260; cv.height = 46; const sp = document.createElement('span'); sp.textContent = ch.name;
+    b.append(sp, cv); drawChainPreview(cv, ch.id);
+    b.onclick = () => { doc.chain = ch.id; setTool('pen', 'chain'); fillChainLib(); save(); };
+    box.appendChild(b);
+  }
+}
+$('transfer-btn').onclick = () => { doc.transfer = !doc.transfer; $('transfer-btn').classList.toggle('on', !!doc.transfer); toast(doc.transfer ? 'Pressure → opacity on · press lightly for soft, faint lines' : 'Pressure → opacity off'); save(); };
 $('guide-op').oninput = (e) => { doc.guideOp = +e.target.value; styleActive(); save(); };
 $('opacity').oninput = (e) => { doc.opacity = +e.target.value; save(); };
 
@@ -1819,7 +1862,7 @@ function exportGLB() {
     o.strokes.traverse((c) => { if (!c.isMesh || !c.geometry.attributes.position) return;
       const g = c.geometry, p = g.attributes.position, pos = [], v = new THREE.Vector3();
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(c.matrixWorld); pos.push(+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)); }
-      const ca = g.attributes.color, col = ca ? Array.from({ length: p.count * 3 }, (_, i) => ca.array[i]) : null;
+      const ca = g.attributes.color, col = ca ? Array.from({ length: p.count * 3 }, (_, i) => ca.getComponent(Math.floor(i / 3), i % 3)) : null;
       const m = c.material, cl = m.color ? m.color.clone().convertLinearToSRGB() : new THREE.Color(1, 1, 1);
       meshes.push({ name: 'surface' + pl.id + '_' + meshes.length, positions: pos, indices: g.index ? Array.from(g.index.array) : null, colors: col, color: [m.color ? m.color.r : 1, m.color ? m.color.g : 1, m.color ? m.color.b : 1], opacity: m.transparent ? m.opacity : 1 });
     }); }
@@ -1888,7 +1931,7 @@ $('learn-turn').onclick = () => view3D(); $('learn-flat').onclick = () => faceAc
 // Pro rail flyouts
 document.querySelectorAll('.rb[data-pop]').forEach((b) => (b.onclick = (e) => {
   e.stopPropagation(); const f = $(b.dataset.pop), was = f.hidden; closePops(); f.hidden = !was;
-  if (b.id === 'rb-brush') { if (tool !== 'pen') setTool('pen'); if (doc.ruler) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); $('size').value = doc.size; $('opacity').value = doc.opacity; $('stab').value = doc.stab ?? 35; markQuick(); }
+  if (b.id === 'rb-brush') { if (tool !== 'pen') setTool('pen'); if (doc.ruler) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); $('size').value = doc.size; $('opacity').value = doc.opacity; $('stab').value = doc.stab ?? 35; $('transfer-btn').classList.toggle('on', !!doc.transfer); fillChainLib(); markQuick(); }
   if (b.id === 'rb-plane') $('guide-op').value = doc.guideOp ?? 24;
 }));
 document.querySelectorAll('#shape-pop .tool, #plane-pop .tool').forEach((b) => b.addEventListener('click', () => closePops()));
@@ -2051,7 +2094,7 @@ if(cafeMode) cafeView();
 function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, CHAINS, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;
