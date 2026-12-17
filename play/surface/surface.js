@@ -175,7 +175,8 @@ function curveGeo(c, g, S) {
   }
   const F = g.userData.flat, a = g.attributes.position.array; let N0 = new THREE.Vector3(0, 0, 1);
   for (let i = 0; i < F.length; i += 3) {
-    const P = S.f(F[i], F[i + 1]); if (F[i + 2]) { N0 = normalAt(S.f, F[i], F[i + 1]) || N0; P.addScaledVector(N0, F[i + 2]); }
+    const z = c.userData.zf ?? F[i + 2];
+    const P = S.f(F[i], F[i + 1]); if (z) { N0 = normalAt(S.f, F[i], F[i + 1]) || N0; P.addScaledVector(N0, z); }
     a[i] = P.x; a[i + 1] = P.y; a[i + 2] = P.z;
   }
   g.attributes.position.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox();
@@ -189,7 +190,12 @@ function mapCurved() {
     if (!isCurved(pl)) continue; const o = objs.get(pl.id); if (!o) continue;
     const S = surfOf(pl);
     if (o.mapKey !== S.key) { o.mapKey = S.key; o.group.traverse((c) => { if (c.geometry) c.geometry.userData.mk = null; }); }
-    o.group.traverse((c) => { const g = c.geometry; if (!g || !g.attributes.position || g.userData.mk === S.key) return; curveGeo(c, g, S); g.userData.mk = S.key; });
+    // paint on a 3D shape is solid: it hides what is behind the shape, and sits a hair under the ink drawn on it
+    if (pl.kind === 'prim') { let k = 0; o.strokes.children.forEach((c) => { if (c.userData.base) { const zf = -0.006 + 0.0004 * Math.min(14, k++); if (c.userData.zf !== zf) { c.userData.zf = zf; if (c.geometry) c.geometry.userData.mk = null; } } }); }
+    o.group.traverse((c) => { const g = c.geometry; if (!g || !g.attributes.position || g.userData.mk === S.key) return; curveGeo(c, g, S); g.userData.mk = S.key; g.userData.lk = null; });
+    // light: paint on curved pages is shaded point by point, so a sphere reads round and a box shows its faces
+    const LK = lightKey();
+    o.strokes.traverse((c) => { if (c.userData.base && c.geometry && c.geometry.userData.lk !== LK) { shadeCurved(c, S, pl); c.geometry.userData.lk = LK; } });
   }
 }
 // picking on a curved page: an invisible mesh with the flat coordinates stored as uv
@@ -470,7 +476,7 @@ function flatStrokeMesh(s, order) {
     const g = new THREE.ShapeGeometry(shape); g.translate(0, 0, 0.002);
     if (s.pat) { const m = new THREE.Mesh(g, stripeMat(col, new THREE.Color(s.pat.c2), s.pat.k, 0.92 * op)); m.renderOrder = 1; return m; }
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.88 * op, side: THREE.DoubleSide, depthWrite: false }));
-    m.userData.base = col.clone(); m.renderOrder = 1 + order / 100000; return m;
+    m.userData.base = col.clone(); m.userData.op = op; m.userData.order = order; m.renderOrder = 1 + order / 100000; return m;
   }
   if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'chain') return chainMesh(s, col, op, 0.004 + order * 1e-6);
@@ -566,14 +572,43 @@ function styleActive() {
 }
 // Render mode lights painted areas from one sun: walls facing it stay bright, walls turned away darken,
 // so a box drawn as three flat fills reads as a solid (Feather's light, without leaving the sketch look)
+// v22: the sun can be moved (direction and height), made stronger or softer, and coloured (day, golden hour, overcast, night)
 const SUN = new THREE.Vector3(0.75, 0.55, 0.35).normalize();
+const LIGHTS = { day: { name: 'Day', lit: '#fff7ea', shade: '#c7d0e2' }, golden: { name: 'Golden', lit: '#ffd08a', shade: '#8a93c4' }, overcast: { name: 'Overcast', lit: '#eef2f8', shade: '#bcbfc8' }, night: { name: 'Night', lit: '#a9bcff', shade: '#3c4569' } };
+const lightOf = () => ({ az: 65, el: 33, str: 70, col: 'day', ...(doc.light || {}) });
+function setSun() { const L = lightOf(), a = THREE.MathUtils.degToRad(L.az), e = THREE.MathUtils.degToRad(Math.max(8, L.el)); SUN.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).normalize(); }
+const lightKey = () => (doc.render ? 'r' + JSON.stringify(lightOf()) : 'flat') + (doc.dark ? 'd' : '');
+const _lit = new THREE.Color(), _shd = new THREE.Color(), _w = new THREE.Color(1, 1, 1);
+// ndl: how squarely a surface faces the sun, 0..1. The shaded side takes the sky's colour, the lit side the sun's.
+function litColor(out, base, ndl) {
+  const L = lightOf(), P = LIGHTS[L.col] || LIGHTS.day, s = L.str / 100;
+  _lit.set(P.lit); _shd.set(P.shade).lerp(_w, 1 - 0.7 * s);
+  const amb = 1 - 0.5 * s, dif = 0.62 * s * ndl;
+  return out.setRGB(base.r * (amb * _shd.r + dif * _lit.r), base.g * (amb * _shd.g + dif * _lit.g), base.b * (amb * _shd.b + dif * _lit.b));
+}
 function shadeFills() {
+  setSun();
   for (const pl of doc.planes) {
-    const o = objs.get(pl.id); if (!o) continue;
-    let k = 1;
-    if (doc.render && !isCurved(pl)) { const N = fullBasis(pl).N; k = 0.55 + 0.45 * Math.abs(N.dot(SUN)); }
-    o.strokes.traverse((c) => { const b = c.userData && c.userData.base; if (b && c.material && c.material.color) c.material.color.copy(b).multiplyScalar(k); });
+    const o = objs.get(pl.id); if (!o || isCurved(pl)) continue; // curved pages are lit point by point in mapCurved
+    const N = doc.render ? fullBasis(pl).N : null;
+    o.strokes.traverse((c) => { const b = c.userData && c.userData.base; if (!b || !c.material || !c.material.color) return;
+      if (N) litColor(c.material.color, b, Math.abs(N.dot(SUN))); else c.material.color.copy(b); });
   }
+  dirty = true;
+}
+function shadeCurved(c, S, pl) {
+  const g = c.geometry, m = c.material, F = g.userData.flat; if (!F || !m) return;
+  const solid = pl.kind === 'prim', op = c.userData.op ?? 1;
+  if (solid) { m.opacity = op; m.transparent = op < 0.999; m.depthWrite = op >= 0.999; }
+  if (!doc.render) { if (m.vertexColors) { m.vertexColors = false; m.needsUpdate = true; } m.color.copy(c.userData.base); return; }
+  setSun(); const n = F.length / 3, col = new Float32Array(n * 3), out = new THREE.Color(), base = c.userData.base;
+  for (let i = 0; i < n; i++) {
+    const N = normalAt(S.f, F[i * 3], F[i * 3 + 1]); const d = N ? N.dot(SUN) : 1;
+    // a closed shape has a real outside, so its back is in shadow; an open page is lit from either side
+    litColor(out, base, solid ? Math.max(0, d) : Math.abs(d)); col[i * 3] = out.r; col[i * 3 + 1] = out.g; col[i * 3 + 2] = out.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (!m.vertexColors) { m.vertexColors = true; m.needsUpdate = true; } m.color.setRGB(1, 1, 1); dirty = true;
 }
 let gridObj = null;
 // Pro: the sheet and grid are a helper you switch on, not where drawing has to happen
@@ -987,7 +1022,19 @@ function endTool() {
 // a fill stroke that hardly moved is a tap: fill the closed area under it
 function isTap(L) { let d = 0; const p = L.s.p; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]); return d < unitPerPx() * 10; }
 function bucketAt(pl, at, s) {
-  const r = bucketRegion(pl.strokes, at, { gap: unitPerPx() * 6 });
+  let r = bucketRegion(pl.strokes, at, { gap: unitPerPx() * 6 });
+  if (!r && pl.kind === 'prim') {
+    // nothing closed around the tap on a 3D shape: paint the whole shape, so it becomes a solid object
+    // one patch per face, cut exactly at the shape's corners, so box edges and a cone's rim stay crisp
+    const m = measure(pl), us = m.n >= 3 ? Array.from({ length: m.n + 1 }, (_, k) => m.P * k / m.n) : [0, m.P], vs = [0];
+    for (let q = 1; q + 1 < pl.prof.length; q++) { const A = pl.prof[q - 1], B = pl.prof[q], C = pl.prof[q + 1]; let dt = Math.abs(Math.atan2(C[1] - B[1], C[0] - B[0]) - Math.atan2(B[1] - A[1], B[0] - A[0])); if (dt > Math.PI) dt = 2 * Math.PI - dt; if (dt > 0.5) vs.push(m.S[q]); }
+    vs.push(m.L); snapshot();
+    let at2 = pl.strokes.findIndex((q) => q.t !== 'fill'); if (at2 < 0) at2 = pl.strokes.length;
+    const R = (x) => Math.round(x * 1e4) / 1e4, patches = [];
+    for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) patches.push({ ...s, p: [[us[i], vs[j]], [us[i + 1], vs[j]], [us[i + 1], vs[j + 1]], [us[i], vs[j + 1]]].map((q) => [R(q[0]), R(q[1]), 0.03]) });
+    pl.strokes.splice(at2, 0, ...patches); rebuildStrokes(pl); save();
+    toast('Painted the whole shape — tap inside lines to paint parts'); return true;
+  }
   if (!r) { toast('Close the shape first — draw around it, then tap inside'); return false; }
   snapshot(); const f = { ...s, p: r.poly.map((q) => [Math.round(q[0] * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4, 0.03]) };
   // the fill sits under the ink already on the page
@@ -1344,7 +1391,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   }
   pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, type: ev.pointerType });
   if (ev.pointerType === 'pen' && !penSeen) { penSeen = true; setTool(tool); }
-  stopAnim();
+  stopAnim(); fling = null;
   if (document.body.classList.contains('showcase')) { gesture={mode:ev.pointerType==='touch'?'touch':'orbit'};resetPinch();return; }
   if (ev.pointerType === 'mouse' && (ev.button === 2 || ev.button === 1 || ev.shiftKey || ev.altKey)) { gesture = { mode: ev.button === 1 || ev.shiftKey ? 'pan' : 'orbit' }; return; }
   if (ev.pointerType === 'touch' && [...pointers.values()].some(p => p.type === 'pen')) {
@@ -1371,7 +1418,7 @@ canvas.addEventListener('pointermove', (ev) => {
 });
 function endPointer(ev) {
   if (!pointers.has(ev.pointerId)) return; pointers.delete(ev.pointerId);
-  if (gesture) { if (!pointers.size) { tapShortcut(gesture); gesture = null; } else resetPinch(); return; }
+  if (gesture) { if (!pointers.size) { tapShortcut(gesture); gesture = null; releaseFling(); } else resetPinch(); return; }
   endTool();
 }
 // Procreate-style taps that Feather lacks: two fingers undo, three fingers redo.
@@ -1393,22 +1440,67 @@ function perfectView() {
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', (ev) => { if (!pointers.delete(ev.pointerId)) return; if (!gesture) cancelTool(); if (!pointers.size) gesture = null; else resetPinch(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); stopAnim(); if (e.ctrlKey) zoom(Math.exp(e.deltaY * 0.01), e.clientX, e.clientY); else zoom(Math.exp(e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+// mouse wheel and trackpad: a wheel notch eases in over a few frames instead of one jump
+let wheelZ = null;
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); stopAnim(); fling = null;
+  const f = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+  if (Math.abs(e.deltaY) < 40 || e.ctrlKey) { zoom(f, e.clientX, e.clientY); return; } // trackpads already send smooth steps
+  wheelZ = { ...(wheelZ || {}), left: Math.log(f) + (wheelZ ? wheelZ.left : 0), x: e.clientX, y: e.clientY };
+  if (!wheelZ.run) { wheelZ.run = true; (function step() { if (!wheelZ) return; const part = wheelZ.left * 0.3; wheelZ.left -= part; zoom(Math.exp(part), wheelZ.x, wheelZ.y); if (Math.abs(wheelZ.left) > 0.002) requestAnimationFrame(step); else wheelZ = null; })(); }
+}, { passive: false });
 
 let pinch = null;
 function touchPts() { return [...pointers.values()].filter((p) => p.type === 'touch'); }
-function resetPinch() { const t = touchPts(); pinch = mid(t); }
+// Pinch like Feather: the point under your two fingers stays under them while they move apart (zoom)
+// and move together (pan). Worked out from where the gesture began, not step by step, so it never drifts or jumps.
+function resetPinch() {
+  const t = touchPts(); pinch = mid(t); fling = null;
+  if (pinch && pinch.n === 2 && doc.mode === 'pro') {
+    const f = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
+    pinch.r0 = cam.r; pinch.A = pinchAnchor(pinch.x, pinch.y); pinch.depth = pinch.A.clone().sub(camera.position).dot(f);
+  }
+}
+function pinchAnchor(x, y) {
+  const h = hitPlane(activePlane(), x, y, true);
+  const f = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
+  if (h && h.P && h.P.distanceTo(camera.position) < 4 * cam.r && h.P.clone().sub(camera.position).dot(f) > cam.r * 0.15) return h.P.clone();
+  ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  return ray.ray.at(cam.r / Math.max(0.1, ray.ray.direction.dot(f)), new THREE.Vector3());
+}
+function pinchTo(m) {
+  const lo = 0.18, k = pinch.d / Math.max(10, m.d), r = THREE.MathUtils.clamp(pinch.r0 * k, lo, 120);
+  const f = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
+  ndc.set((m.x / innerWidth) * 2 - 1, -(m.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const w = ray.ray.direction, depth = pinch.depth * r / pinch.r0;
+  const C = pinch.A.clone().addScaledVector(w, -depth / Math.max(0.05, w.dot(f)));
+  cam.target.copy(C).addScaledVector(f, r); cam.r = r; applyCamera();
+}
 function mid(t) {
   if (!t.length) return null; let x = 0, y = 0; t.forEach((p) => { x += p.x; y += p.y; }); x /= t.length; y /= t.length;
   const d = t.length > 1 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; return { x, y, d, n: t.length };
 }
-function touchGesture() {
-  const t = touchPts(), m = mid(t); if (!m || !pinch || m.n !== pinch.n) { pinch = m; return; }
+// Pro (Feather's gestures): one finger turns (when you draw with a pen), two fingers pinch-zoom and move,
+// three fingers turn when you draw with your finger. Learn keeps two fingers to turn, as its hint says.
+let touchQ = false;
+function touchGesture() { if (!touchQ) { touchQ = true; requestAnimationFrame(touchFrame); } }
+function touchFrame() {
+  touchQ = false;
+  const t = touchPts(), m = mid(t); if (!m || !pinch || m.n !== pinch.n) { resetPinch(); return; }
+  if (m.n < 2 && gesture?.multi) { pinch = { ...pinch, x: m.x, y: m.y }; return; }
+  if (doc.mode === 'pro' && m.n === 2 && pinch.A) { pinchTo(m); return; }
   const dx = m.x - pinch.x, dy = m.y - pinch.y;
-  if (m.n < 2 && gesture?.multi) { pinch = m; return; }
-  if (m.n >= 3) pan(dx, dy); else orbit(dx, dy);
-  if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d, m.x, m.y);
-  pinch = m;
+  if (doc.mode === 'pro') { orbit(dx, dy); trackFling(dx, dy); }
+  else { if (m.n >= 3) pan(dx, dy); else orbit(dx, dy); if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d, m.x, m.y); }
+  pinch = { ...pinch, x: m.x, y: m.y, d: m.d };
+}
+// a turn keeps gliding a little after the finger lets go, then settles
+let fling = null, flingT = 0;
+function trackFling(dx, dy) { const now = performance.now(), dt = Math.max(8, now - flingT); flingT = now; const vx = dx / dt, vy = dy / dt; fling = fling && fling.live ? { live: true, vx: fling.vx * 0.5 + vx * 0.5, vy: fling.vy * 0.5 + vy * 0.5 } : { live: true, vx, vy }; }
+function releaseFling() { if (!fling) return; if (performance.now() - flingT > 60 || Math.hypot(fling.vx, fling.vy) < 0.15) { fling = null; return; } fling.live = false; fling.t = performance.now(); }
+function stepFling(now) {
+  if (!fling || fling.live) return; const dt = Math.min(40, now - fling.t); fling.t = now;
+  orbit(fling.vx * dt, fling.vy * dt); const d = Math.pow(0.9, dt / 16); fling.vx *= d; fling.vy *= d;
+  if (Math.hypot(fling.vx, fling.vy) < 0.02) fling = null;
 }
 function orbit(dx, dy) { cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
 function pan(dx, dy) {
@@ -1587,6 +1679,14 @@ function fillStampLib() {
 }
 $('glow-amt').oninput = (e) => { doc.glow = +e.target.value; dirty = true; save(); };
 $('dof-amt').oninput = (e) => { doc.dof = +e.target.value; dirty = true; save(); };
+// light controls: everything painted re-lights at once; ground shadows follow the sun a moment later
+function lightChanged() { setSun(); shadeFills(); updatePrimGuides(); clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 120); fillLightCols(); dirty = true; save(); }
+for (const [id, k] of [['sun-az', 'az'], ['sun-el', 'el'], ['sun-str', 'str']]) $(id).oninput = (e) => { doc.light = { ...lightOf(), [k]: +e.target.value }; lightChanged(); };
+function fillLightCols() {
+  const L = lightOf(), box = $('light-cols'); if (!box) return;
+  box.innerHTML = Object.entries(LIGHTS).map(([k, v]) => `<button data-light="${k}" class="${k === L.col ? 'on' : ''}" style="background:linear-gradient(135deg,${v.lit} 0 55%,${v.shade} 55%)">${v.name}</button>`).join('');
+  box.querySelectorAll('button').forEach((b) => (b.onclick = () => { doc.light = { ...lightOf(), col: b.dataset.light }; lightChanged(); toast(LIGHTS[b.dataset.light].name + ' light'); }));
+}
 $('neon-btn').onclick = () => { doc.neon = !doc.neon; $('neon-btn').classList.toggle('on', doc.neon); rebuildAll(); applyLook(); save(); toast(doc.neon ? 'Neon ink: every line glows in Render' : 'Neon ink off'); };
 $('transfer-btn').onclick = () => { doc.transfer = !doc.transfer; $('transfer-btn').classList.toggle('on', !!doc.transfer); toast(doc.transfer ? 'Pressure → opacity on · press lightly for soft, faint lines' : 'Pressure → opacity off'); save(); };
 $('guide-op').oninput = (e) => { doc.guideOp = +e.target.value; styleActive(); save(); };
@@ -1940,12 +2040,12 @@ function updateStatus() {
   $('rb-plane').classList.toggle('on', ['anchor', 'fold', 'bend', 'loft', 'card', 'spin'].includes(tool));
 }
 $('st-brush').onclick = () => { const order = ['pen', 'pencil', 'marker'], b = order[(order.indexOf(doc.brush || 'pen') + 1) % 3]; setTool('pen', b); save(); };
-$('st-orbit').onclick = () => { doc.orbit1F = !doc.orbit1F; updateStatus(); save(); toast(doc.orbit1F ? 'One finger turns the view · draw with a pen or the mouse' : 'One finger draws · two fingers turn the view'); };
+$('st-orbit').onclick = () => { doc.orbit1F = !doc.orbit1F; updateStatus(); save(); toast(doc.orbit1F ? 'One finger turns the view · draw with a pen or the mouse' : (doc.mode === 'pro' ? 'One finger draws · two fingers move and zoom · three fingers turn' : 'One finger draws · two fingers turn the view')); };
 $('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); };
 $('grid-btn').onclick = () => { if (doc.mode === 'pro') doc.proGrid = !doc.proGrid; else doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', gridOn()); styleActive(); dirty = true; save(); };
 
 // ---------- look: render mode, dark mode, paper colour ----------
-const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
+const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
 let shadowObj = null, shadowT = 0;
 function applyLook() {
   document.body.classList.toggle('dark', !!doc.dark);
@@ -1958,19 +2058,21 @@ function applyLook() {
   if (doc.render) { doc.guidesWas ??= doc.guides; } updateShadows(); styleActive();
   document.body.classList.toggle('rendering', !!doc.render);
   if ($('glow-amt')) { $('glow-amt').value = doc.glow ?? 60; $('dof-amt').value = doc.dof ?? 0; $('neon-btn').classList.toggle('on', !!doc.neon); }
+  if ($('sun-az')) { const L = lightOf(); $('sun-az').value = L.az; $('sun-el').value = L.el; $('sun-str').value = L.str; fillLightCols(); }
 }
 // soft ground shadow: every stroke flattened onto the lowest point, offset by a sun direction
 function updateShadows() {
   if (shadowObj) { scene.remove(shadowObj); shadowObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); shadowObj = null; }
   if (!doc.render) { dirty = true; return; }
-  const box = boxOf(doc.planes), gy = box.min.y - 0.01, mat = new THREE.MeshBasicMaterial({ color: doc.dark ? 0x000000 : 0x5a4a3a, transparent: true, opacity: doc.dark ? 0.35 : 0.13, side: THREE.DoubleSide, depthWrite: false });
+  setSun(); const Lg = lightOf(), sx = SUN.x / Math.max(0.15, SUN.y), sz = SUN.z / Math.max(0.15, SUN.y);
+  const box = boxOf(doc.planes), gy = box.min.y - 0.01, mat = new THREE.MeshBasicMaterial({ color: doc.dark || Lg.col === 'night' ? 0x000000 : 0x5a4a3a, transparent: true, opacity: (doc.dark ? 0.35 : 0.16) * (0.25 + 0.75 * Lg.str / 100), side: THREE.DoubleSide, depthWrite: false });
   shadowObj = new THREE.Group();
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue;
     const ms = []; o.strokes.traverse((c) => c.isMesh && ms.push(c));
     for (const m of ms) {
       const g = m.geometry.clone(); g.applyMatrix4(o.group.matrix); const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const h = p.getY(i) - gy; p.setXYZ(i, p.getX(i) + h * 0.45, gy, p.getZ(i) + h * 0.3); }
+      for (let i = 0; i < p.count; i++) { const h = p.getY(i) - gy; p.setXYZ(i, p.getX(i) - h * sx, gy, p.getZ(i) - h * sz); }
       const sm = new THREE.Mesh(g, mat); sm.renderOrder = -1; shadowObj.add(sm);
     }
   }
@@ -2348,7 +2450,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   applyCamera(); $('face').classList.add('on');
 }
 if(cafeMode) cafeView();
-function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
+function frame(now) { stepAnim(now); stepFling(now); if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,

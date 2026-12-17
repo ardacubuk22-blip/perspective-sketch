@@ -195,3 +195,9 @@ body.dark .joy .j-bg{fill:#22305a}
 .joy #joy-mode.reading{background:#1f3f8f;color:#fff;border-color:#1f3f8f;font-variant-numeric:tabular-nums}
 .joy #joy-mode{position:absolute;left:50%;top:-30px;transform:translateX(-50%);height:26px;padding:0 12px;border-radius:13px;border:1px solid var(--line);background:var(--ui);color:var(--ink);font:600 12px Inter,system-ui;box-shadow:var(--shadow)}
 @media (max-width:480px){.joy{transform:scale(.82);transform-origin:left bottom}}
+
+/* v22: light */
+.render-ctl .sub{width:100%;margin:6px 2px 0}
+.light-cols{display:flex;gap:6px;width:100%}
+.light-cols button{flex:1;height:34px;border-radius:12px;border:1px solid var(--line);font:600 11.5px Inter,system-ui;color:#2f2b2e}
+.light-cols button.on{outline:2.5px solid var(--ink);outline-offset:1px}

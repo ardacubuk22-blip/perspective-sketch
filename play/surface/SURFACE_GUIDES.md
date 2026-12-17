@@ -39,3 +39,9 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 - Joystick (shapes and standing pages): centre = move on screen, ring = turn with degree readout (snaps to 15°), coloured handles = slide along X/Y/Z or turn around them (Move/Turn button), corner = size. One undo step per drag.
 - Tests: surface-prims-test.mjs (geometry, seam, spin, scaling).
 - Known limits: lines drawn right across the top of a cube or a sphere's pole get thinner sideways; Mirror is off on shapes.
+
+## v22 — Feather gestures and light
+- Pro touch: one finger turns (with a pen), two fingers pinch-zoom and move (the point under the fingers stays under them, worked out from the gesture start so nothing drifts), three fingers turn (finger drawing). A turn glides briefly after release. Learn keeps two fingers to turn. Mouse wheel zoom eases in.
+- Light (Render menu): Sun direction, Height, Strength, and four colours (Day, Golden, Overcast, Night). Painted areas re-light at once; paint on curved pages and shapes is lit point by point; ground shadows follow the sun.
+- Fill tapped on a shape where no lines close a region paints the whole shape (one patch per face), making it a solid object that hides what is behind it.
+- Paper colour adds kraft.
