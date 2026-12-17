@@ -9,7 +9,10 @@ function report(kid){
  const strokes=Array.isArray(item.art)?item.art.filter(s=>Array.isArray(s)&&s.length>1&&s.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))):[];
  return {name:names[j],reward:rewards[j],key:k,done,at:done?totals[j]:Number.isInteger(progress)?Math.max(0,Math.min(progress,totals[j]-1)):0,total:totals[j],strokes}
  });
- const next=rows.findIndex(r=>!r.done),count=rows.filter(r=>r.done).length;
+ let last;
+ try{last=localStorage.getItem(pre+'last')}catch{}
+ const started=rows.findIndex(r=>r.key===last&&!r.done&&r.at>0);
+ const next=started<0?rows.findIndex(r=>!r.done):started,count=rows.filter(r=>r.done).length;
  return {rows,next,count,art:rows.slice().reverse().find(r=>r.done&&r.strokes.length)}
 }
 function paint(canvas,data,night=false){
@@ -122,10 +125,11 @@ function mount(host,kid,base='',lesson=-1){
  return d
 }
 // The wall reads the same freehand marks that appear on the learner's street.
-function collection(host,kid){
+function collection(host,kid,source){
  const d=report(kid);
  const works=d.rows.filter(r=>r.done&&r.strokes.some(s=>s.some(p=>Math.hypot(p[0]-s[0][0],p[1]-s[0][1])>1)));
- let current=0;
+ const preferred=works.findIndex(r=>r.key===source);
+ let current=preferred<0?works.length-1:preferred;
  const aliasKey='ps.preview.op.artist';
  let alias='',adult=false;
  if(!kid)try{
@@ -140,13 +144,25 @@ function collection(host,kid){
  node('small','PRIVATE · ON THIS DEVICE');
  const signature=node('h3',alias||'My first street');
  node('p',d.count+' of 5 lessons complete · '+works.length+(works.length===1?' free sketch':' free sketches'));
+ const lesson=d.rows[d.next];
+ const ready=d.rows.slice(1).find(r=>r.done);
+ const nextStep=()=>{
+  if(!lesson)return;
+  const action=lesson.at?'Resume':d.count?'Next':'Start';
+  const link=node('a',action+' · 1.'+(d.next+1)+' '+lesson.name+' →');
+  link.className='gallery-next';
+  link.href=d.next?'chapter.html#'+lesson.key:'./';
+  const goals=['Find eye level and earn a plot.','Draw your road and pavement.','Build the frame of your house.','Add a door and a window.','Finish your roof and see your house.'];
+  node('span',goals[d.next],link);
+ };
  if(!works.length){
-  const ready=d.rows.slice(1).find(r=>r.done);
-  if(!kid)node('p','Your free sketches form a private exhibition. Compare a friend’s drawing on this device. Online groups are not available yet.');
-  node('p',ready?'Choose Draw freely at the end of a lesson. Your own lines will appear here.':'Finish The Road and choose Draw freely to make your first gallery piece.');
-  const a=node('a',ready?'Draw freely · '+ready.name+' →':'Go to The Road →');
-  a.href='chapter.html#'+(ready?.key||'road');
-  if(ready)a.href='chapter.html?free=1#'+ready.key
+  node('p',ready?'Draw a version of your own. Your sketch will appear here.':'Your first gallery piece begins with a free sketch at the end of The Road.');
+  nextStep();
+  if(ready){
+   const a=node('a','Draw freely · '+ready.name+' →');
+   a.href='chapter.html?free=1#'+ready.key
+  }
+  if(!kid)node('p','Show your sketches privately or compare a friend’s drawing on this device. Online groups are not available yet.');
  }else{
   const wall=node('section');wall.className='art-frame';
   const paper=node('canvas','',wall);paper.width=1040;paper.height=780;
@@ -154,8 +170,9 @@ function collection(host,kid){
   const controls=node('section','',wall);controls.className='art-controls';
   const prev=node('button','← Previous',controls),next=node('button','Next →',controls);
   if(works.length===1)controls.hidden=true;
+  nextStep();
   const show=node('button','Show exhibition');
-  const edit=node('a','Continue drawing →');
+  const edit=node('a','');
   const render=()=>{
    const r=works[current],g=paper.getContext('2d');
    g.setTransform(2,0,0,2,0,0);g.fillStyle='#fbf5e7';g.fillRect(0,0,520,390);
@@ -163,6 +180,7 @@ function collection(host,kid){
    for(const stroke of r.strokes){g.beginPath();for(const p of stroke)g.lineTo(...p);g.stroke()}
    label.textContent=(current+1)+' / '+works.length+'  ·  '+r.name;
    paper.setAttribute('aria-label','Free drawing for '+r.name);
+   edit.textContent='Keep drawing · '+r.name+' →';
    edit.href='chapter.html?free=1#'+r.key;
   };
   prev.onclick=()=>{current=(current+works.length-1)%works.length;render()};

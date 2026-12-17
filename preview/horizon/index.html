@@ -314,7 +314,7 @@ function openDoor(name){
  }
  }else if(name==='Gallery'){
    shelf.innerHTML='<section id="art-wall"></section><a href="#" id="to-street">← My street</a>';
-   streetStudy.collection($('art-wall'),kids());
+   streetStudy.collection($('art-wall'),kids(),caller||last);
    $('to-street').onclick=e=>{e.preventDefault();openDoor('City')};
  }else{
    shelf.innerHTML='<small>MY FIRST STREET</small><section id="cityReport"></section>'+
@@ -327,7 +327,7 @@ function openDoor(name){
  if(name==='City'){
    const host=$('cityReport');
    streetStudy.mount(host,kids());
-   if(active&&!active.done&&host.querySelector(':scope > a')){
+   if(active&&!active.done&&active.at>0&&host.querySelector(':scope > a')){
      const link=host.querySelector(':scope > a');
      link.href=dest||'./';link.textContent='Continue · '+active.name+' →';
      host.querySelector('strong').parentElement.lastChild.textContent=' · '+active.reward+' next'

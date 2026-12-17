@@ -64,3 +64,7 @@
 #doors button,.study-doors a{min-height:44px}
 #panel .street-report summary{font-size:14px}
 #panel #shelf .back-study{background:#164d45;color:white}
+
+#shelf #art-wall a.gallery-next{border-radius:14px;background:#164d45;color:white;font-size:15px}
+#shelf #art-wall a.gallery-next span{color:#d3eee3;font-size:13px}
+#shelf #art-wall.presenting a{display:none}
