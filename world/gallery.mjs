@@ -3,7 +3,7 @@ function youth(){
  try{return sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}
  catch{return true}
 }
-export function openExhibition(state,opener,context={},selected=null){
+export function openExhibition(state,opener,context={},selected=null,direct=false){
  if(document.getElementById('district-gallery'))return;
  const kid=youth(),works=streetStudy.drawings(kid);
  if(!kid&&state.exhibit&&state.art?.length)works.push({name:state.exhibit,art:state.art});
@@ -11,6 +11,7 @@ export function openExhibition(state,opener,context={},selected=null){
  modal.id='district-gallery';modal.setAttribute('aria-labelledby','district-title');
  modal.innerHTML=`<div class="dg-head"><small>PRIVATE · THIS DEVICE</small><button autofocus>← City</button></div>
  <h2 id="district-title">My exhibition</h2>
+ <a class="study-return" hidden style="margin:0 0 10px">← Back to lesson</a>
  <button id="walk-inside">Walk inside →</button><div role="status" class="walk-status"></div>
  <figure><canvas width="1040" height="780"></canvas><figcaption aria-live="polite"></figcaption></figure>
  <nav aria-label="View drawings"><button>← Previous</button><span></span><button>Next →</button></nav>
@@ -18,6 +19,7 @@ export function openExhibition(state,opener,context={},selected=null){
  <a class="dg-local" href="../preview/horizon/?from=city#gallery">My private gallery →</a>
  <a class="dg-community" href="../community/?from=city">Community exhibition →<span>Sign in to see reviewed work by other adult artists.</span></a> <section class="walk" hidden>
   <div class="walk-view"></div>
+  <a class="walk-return" hidden style="position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;margin:0">← Lesson</a>
   <button class="walk-close">← Gallery</button>
   <div class="walk-tools">
    <div class="walk-picker"><button data-jump="-1" aria-label="Go to previous drawing">‹</button><button class="walk-title" aria-live="polite"></button><button data-jump="1" aria-label="Go to next drawing">›</button></div>
@@ -29,9 +31,20 @@ export function openExhibition(state,opener,context={},selected=null){
 `;
  const find=q=>modal.querySelector(q),paper=find('canvas');
  let index=works.findIndex(w=>(w.key||'mission')===selected);
+ const original=works[index];
+ const enter=direct&&original?.key&&original.key===selected;
+ if(enter){
+  const href=selected==='horizon'?'./':selected==='box'?'spaces.html?lesson=box':'chapter.html?free=1#'+encodeURIComponent(selected);
+  for(const link of modal.querySelectorAll('.walk-return,.study-return')){
+   link.hidden=false;link.href='../preview/horizon/'+href
+  }
+  find('.study-return').textContent='← Back to '+original.name
+ }else if(direct){
+  find('.walk-status').textContent='This drawing is unavailable in this profile. Check your lesson on the original device.'
+ }
  if(index<0)index=works.length-1;
  modal.addEventListener('click',e=>{
-  if(!e.target.closest('a'))return;
+  if(!e.target.closest('.dg-local,.dg-community'))return;
   try{sessionStorage.setItem('ps.city.visit',JSON.stringify({...context,kid,study:works[index]?.key||'mission',time:Date.now()}))}catch{}
  });
  try{
@@ -160,5 +173,6 @@ export function openExhibition(state,opener,context={},selected=null){
   modal.remove();opener?.focus({preventScroll:true})
  };
  addEventListener('storage',changed);addEventListener('pagehide',exit);
- document.body.append(modal);modal.showModal()
+ document.body.append(modal);modal.showModal();
+ if(enter)walk.click()
 }

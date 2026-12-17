@@ -280,6 +280,7 @@ function collection(host,kid,source){
    const copy=node('button','Save a copy ↓',sharing);
    copy.onclick=()=>{const a=document.createElement('a');a.download='study-'+works[current].key+'.png';a.href=paper.toDataURL();a.click()}
   }
+  const walk=node('a','Walk inside · 3D →');
   const show=node('button','Show exhibition');
   const edit=node('a','');
   const render=()=>{
@@ -288,6 +289,7 @@ function collection(host,kid,source){
    label.textContent=(current+1)+' / '+works.length+'  ·  '+r.name;
    paper.setAttribute('aria-label','Free drawing for '+r.name);
    edit.textContent='Keep drawing · '+r.name+' →';
+   walk.href='../../world/?view=city&exhibit='+encodeURIComponent(r.key)+'#gallery';
    edit.href='chapter.html?free=1#'+r.key;
    if(r.key==='box'){paper.setAttribute('aria-label',r.name);edit.textContent='Review · 3.1 →';edit.href='spaces.html?lesson=box'}
   };

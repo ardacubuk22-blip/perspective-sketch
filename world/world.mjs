@@ -1,6 +1,6 @@
 import {readModels} from './perspective-city/model-placement.mjs';
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs?v=exhibit1';
-import {openExhibition} from './gallery.mjs?v=room1';
+import {openExhibition} from './gallery.mjs?v=room2';
 import {cameraBox,wireCamera} from './city-camera.mjs';
 import {streetView} from './street-view.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
@@ -393,7 +393,9 @@ const studyPlot=new URLSearchParams(location.search).get('studyPlot');if(returnP
 if(returnPlot===null&&studyPlot===null&&new URLSearchParams(location.search).get('view')==='city'){const lesson=read('ps.preview.op.horizon');const earned=new URLSearchParams(location.search).get('lesson')==='op.horizon'&&lesson?.done===true&&studioAvailable(localStorage);renderExpansion(earned?0:null);if(earned&&!growth.plots[0]){$('city-plot-heading').textContent='The Horizon · Plot 1';$('city-plot-copy').textContent='Your first plot. Walk the city or design your street.';}}
 
 if(screen==='expansion'&&location.hash==='#gallery'){
- history.replaceState(null,'',location.pathname+location.search);
+ const entry=new URL(location.href),exhibit=entry.searchParams.get('exhibit');
+ entry.searchParams.delete('exhibit');
+ history.replaceState(null,'',entry.pathname+entry.search);
  let v;
  try{
   v=JSON.parse(sessionStorage.getItem('ps.city.visit'));
@@ -401,7 +403,9 @@ if(screen==='expansion'&&location.hash==='#gallery'){
   const kid=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(read('ps-proto-v1')?.mode);
   if(v?.kid!==kid||!(Date.now()-v.time>=0&&Date.now()-v.time<1800000))v=null
  }catch{v=null}
- if(v?.chapter&&s.exhibit){
+ if(exhibit){
+  openExhibition(s,$('city-gallery'),{district,camera:{...camera},plot:selectedCityPlot},exhibit,true)
+ }else if(v?.chapter&&s.exhibit){
   mood=v.mood==='night'?'night':'day';renderMap();
   addEventListener('pageshow',()=>visitGallery($('world-gallery'),v.study),{once:true})
  }else{
