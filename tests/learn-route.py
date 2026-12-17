@@ -29,6 +29,12 @@ def verify(browser,engine,w):
     p.locator('#classic-learning a').first.click()
     p.wait_for_url(ROOT+'?legacy-home=1')
     expect(p.locator('#street-home')).to_have_count(0)
+    # Fresh users still see the original age/path onboarding. Returning adult
+    # learners retain the original guided course without altering their live data.
+    expect(p.locator('body')).to_have_attribute('data-screen','onboard')
+    expect(p.locator('.setup-flow')).to_be_visible()
+    p.evaluate("localStorage.setItem('ps-proto-v1',JSON.stringify({mode:'adult',gemsInit:true,done:{}}))")
+    p.reload()
     expect(p.locator('.v2-home')).to_be_visible()
     p.goto(LEARN)
     p.screenshot(path=f'/tmp/learn-organized-{engine}-{w}.png',full_page=True)
