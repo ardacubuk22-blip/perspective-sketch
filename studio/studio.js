@@ -305,7 +305,7 @@ function renderGuides() {
     if (g.mode === 3) { const m3 = markerPos(g, 2), cen = toScreen({ x: PAGE.width / 2, y: PAGE.height / 2 }); c.strokeStyle = FAMILY.vp3; c.globalAlpha = .35; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cen.x, cen.y); c.lineTo(m3.x, m3.y); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
     // Horizon label in the middle of the page, above the line, clear of the VP labels at the sides.
     const hm = toScreen({ x: g.mode === 1 ? PAGE.width * .97 : PAGE.width / 2, y: g.horizon });
-    if (hm.x >= 0 && hm.x <= W && hm.y >= 0 && hm.y <= H) pill(c, hm.x, hm.y - 16, 'Horizon · eye level', C.horizon, g.mode === 1 ? 'right' : 'center');
+    if (hm.x >= 0 && hm.x <= W && hm.y >= 0 && hm.y <= H) pill(c, hm.x, g.mode===1 && W<540 ? (hm.y+32<H ? hm.y+19 : hm.y-46) : hm.y-16, 'Horizon · eye level', C.horizon, g.mode === 1 ? 'right' : 'center');
     g.vps.forEach((v, i) => drawMarker(c, markerPos(g, i), FAMILY['vp' + (i + 1)], FAMILY_NAME[i], ui.edit && i === ui.selectedVP));
     return;
   }

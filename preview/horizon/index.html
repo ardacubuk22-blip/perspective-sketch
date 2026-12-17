@@ -49,7 +49,7 @@ dialog button.close{float:right}
 const $=s=>document.getElementById(s),c=$('c'),g=c.getContext('2d'),kids=()=>$('mode').selectedIndex===1;
 let phase=0,w,h,x,y,eye=1.6,tilt=0,seed,anim,ink=[],drag=false,ok=false,tries=0,mark=null;
 const titles=['The Horizon','Follow the road','Find eye level','One meeting point','Change your view','On your own','Your first plot'];
-const words=['The horizon is at eye level. This street slopes downhill. Watch a level road to see where its edges meet.','Trace either edge of the road from the bottom of the picture toward the distance.','Draw a horizontal line through the place where the two road edges appear to meet.','Tap the vanishing point on the horizon. Both parallel road edges lead to it.','Raise the camera while looking straight ahead. Then tilt your view up or down. What moves in the frame?','Draw the horizon, then tap the vanishing point. Try three views without guides.','Your land is ready. On paper, sketch a light horizon and mark one vanishing point.'];
+const words=['The horizon is at eye level. This street slopes downhill. Watch first to see where its edges meet.','Trace either edge of the road from the bottom of the picture toward the distance.','Draw a horizontal line through the place where the two road edges appear to meet.','Tap the vanishing point on the horizon. Both parallel road edges lead to it.','Raise the camera while looking straight ahead. Then tilt your view up or down. What moves in the frame?','Draw the horizon, then tap the vanishing point. Try three views without guides.','Your land is ready. On paper, sketch a light horizon and mark one vanishing point.'];
 const simple=['This street goes downhill. Watch what happens on a flat road.','Follow one side of the road with your finger. Start at the bottom.','Draw a line across the picture where the road gets tiny.','Tap the spot where both sides of the road meet.','Stand taller, then look up. Watch the green line.','Draw the green line from memory. Then tap where the road ends.','You earned a piece of land! Draw your own horizon and dot on paper.'];
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 function poly(color,...p){g.fillStyle=color;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
@@ -136,10 +136,10 @@ cancelAnimationFrame(anim);quiet();
 c.hidden=!phase;$('cover').hidden=$('caption').hidden=!!phase;
 $('city').hidden=$('sketch').hidden=phase!==6||kids()||!study;
 ink=[];mark=null;drag=false;eye=1.6;tilt=0;ok=false;
-$('title').textContent=titles[phase];$('tag').textContent='ONE-POINT   /   1.1     ·     '+(kids()?'KIDS':'5 MIN');$('copy').textContent=(kids()?simple:words)[phase];
+$('title').textContent=titles[phase];$('tag').textContent='1.1   /   LESSON 1 OF 5   ·   '+(kids()?'KIDS':'5 MIN');$('copy').textContent=(kids()?simple:words)[phase];
 $('track').innerHTML=titles.map((_,i)=>'<i class="'+(i<=phase?'on':'')+'"></i>').join('');
-$('status').textContent=phase==5?'View '+(tries+1)+' of 3':(phase+1)+' / 7';$('go').textContent=['Draw →','Next →','Next →','Explore →','Practice →',tries==2?'My plot →':'Next view →','Replay ↻'][phase];$('back').disabled=!phase;$('go').disabled=[1,2,3,5].includes(phase);
-$('hint').textContent='';$('controls').innerHTML=phase==0?'<button id=watch>▶  Watch a level road</button>':phase==4?'<label>Height <input id=height type=range min=0.7 max=3 step=.1 value=1.6></label><label>Look up <input id=tilt type=range min=-.19 max=.19 step=.01 value=0></label><button id=reset>Reset</button>':phase==6?'':'<button id=reset>Try again</button>';
+$('status').textContent=phase==5?'View '+(tries+1)+' of 3':(phase+1)+' / 7';$('go').textContent=['Try drawing →','Next →','Next →','Explore →','Practice →',tries==2?'My plot →':'Next view →','Replay ↻'][phase];$('back').disabled=!phase;$('go').disabled=[1,2,3,5].includes(phase);
+$('hint').textContent='';$('controls').innerHTML=phase==0?'<button id=watch>▶  Watch first</button>':phase==4?'<label>Height <input id=height type=range min=0.7 max=3 step=.1 value=1.6></label><label>Look up <input id=tilt type=range min=-.19 max=.19 step=.01 value=0></label><button id=reset>Reset</button>':phase==6?'':'<button id=reset>Try again</button>';
 if($('reset'))$('reset').onclick=render;
 if(phase==4){$('height').oninput=$('tilt').oninput=()=>{eye=+$('height').value;tilt=+$('tilt').value;$('hint').textContent=tilt?'Changing the viewing angle shifts the horizon in the frame.':'With a level view the horizon stays in the middle.';scene()}}
 if(!phase)$('watch').onclick=()=>{
@@ -152,6 +152,8 @@ if(!phase)$('watch').onclick=()=>{
 };
 $('plot-result').hidden=phase!==6;
 if(phase==6)try{localStorage.setItem('ps.preview.'+(kids()?'kd':'op')+'.horizon',JSON.stringify({done:true,plot:1,study}));$('hint').textContent='Plot saved privately on this device.'}catch{$('hint').textContent='Storage unavailable. This plot is temporary.'}
+if(phase===6){$('roadLink').className='next-step';$('go').before($('roadLink'))}
+else $('streetButton').after($('roadLink'));
 if(phase===6)streetStudy.mount($('plot-result'),kids(),'',0);
 if(!phase)try{
 const prior=JSON.parse(localStorage.getItem('ps.preview.'+(kids()?'kd':'op')+'.horizon'));
@@ -217,6 +219,7 @@ function checkpoint(){
   if(!phase||phase===6){localStorage.removeItem(draftKey());return}
   if(!w||!h||drag)return;
   const norm=([a,b])=>[a/w,b/h];
+  
   localStorage.setItem(draftKey(),JSON.stringify({phase,tries,eye,tilt,ok,
     ink:ink.slice(0,8000).map(norm),mark:mark&&mark[0]>=0?norm(mark):null,
     waiting:phase===5&&!!mark}))
@@ -247,6 +250,9 @@ document.addEventListener('input',e=>{if(e.target.type==='range')checkpoint()});
 window.addEventListener('pagehide',checkpoint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
 c.addEventListener('pointerup',checkpoint);
+for(const el of [c,$('go'),$('back')])el.addEventListener('pointerdown',()=>{
+ try{localStorage.setItem('ps.preview.'+(kids()?'kd':'op')+'.last','horizon')}catch{}
+});
 $('mode').onchange=()=>{try{sessionStorage.setItem('ps.horizon.kids',kids()?'1':'0')}catch{}restoreLesson()};
 try{if(sessionStorage.getItem('ps.horizon.kids')==='1')$('mode').selectedIndex=1}catch{}
 restoreLesson();
@@ -256,7 +262,7 @@ function openDoor(name){
  quiet();checkpoint();$('sectionName').textContent=name;
  let earned=phase===6;
  try{earned ||= JSON.parse(localStorage.getItem('ps.preview.'+(kids()?'kd':'op')+'.horizon'))?.done===true}catch{}
- const resume='<button id="resume">Continue · '+titles[phase]+'</button>';
+
  const prefix='ps.preview.'+(kids()?'kd':'op')+'.';
  const readStep=k=>{try{return JSON.parse(localStorage.getItem(prefix+k))||{}}catch{return {}}};
  const stages=[['horizon','The Horizon','Land',7],['road','The Road','Road and pavement',7],['volume','The First Volume','House frame',7],['windows-doors','Windows & Doors','Door and window',9],['first-house','My First House','Finished house',7]];
@@ -266,8 +272,17 @@ function openDoor(name){
  return {key,name,reward,total,done,at}
  });
  const count=rows.filter(r=>r.done).length;
+ const params=new URLSearchParams(location.search);
+ let last;try{last=localStorage.getItem(prefix+'last')}catch{}
+ const active=rows.find(r=>r.key===params.get('returnTo'))||
+   rows.find(r=>r.key===last&&r.at&&!r.done)||rows.find(r=>!r.done);
+ const dest=active&&active.key!=='horizon'?'chapter.html#'+active.key:'';
+ const resume=dest?'<a class="back-study" href="'+dest+'">Return to '+active.name+' →</a>':
+   '<button id="resume">'+(active?'Continue · The Horizon':'Review · The Horizon')+'</button>';
+ for(const btn of $('doors').children)btn.setAttribute('aria-current',btn.textContent===name?'page':'false');
+
  if(name==='Learn'){
- const first=rows.findIndex(r=>!r.done);
+ const first=active?rows.indexOf(active):-1;
  shelf.innerHTML='<section class="roadmap">My first street<span>Chapter 1 · One-point perspective</span><span>'+count+' of 5 complete'+(count===5?' · One-point Foundations ✓':'')+'</span></section>'+
  rows.map(({key,name,reward,total,done,at},i)=>'<a class="stage '+(done?'finished':i===first?'current':'')+'" '+(i?'href="chapter.html#'+key+'"':'id="resume" href="#lesson"')+'><strong>'+(done?'✓':'1.'+(i+1))+'</strong><span>'+name+'<sub>'+reward+(at&&!done?' · '+at+'/'+total:'')+'</sub></span>'+(done?'Review':at?'Resume':'Start')+' →</a>').join('')+
  (phase?'<a href="#" id="restart">Restart The Horizon</a>':'')+
@@ -276,8 +291,8 @@ function openDoor(name){
  shelf.innerHTML='<small>MY FIRST STREET · 1.1 – 1.5</small><p>Study each drawing, then practise on the matching workbook pages. Print on A4 at actual size.</p><a href="My-First-Street-Book.pdf" download>Illustrated book · 10 pages ↓</a><a href="My-First-Street-Workbook.pdf" download>Practice workbook · 10 pages ↓</a><details><summary>Earlier editions</summary><a href="Horizon-A4.pdf" download>1.1 · Worksheet ↓</a><a href="Horizon-Book.pdf" download>1.1 · Field notes ↓</a><a href="Chapter-Practice.pdf" download>1.2–1.5 · Worksheets ↓</a><a href="Chapter-Book.pdf" download>1.2–1.5 · Book ↓</a></details>'+resume
  }else if(name==='Studio'){
  shelf.innerHTML=kids()?'<p>Draw a street on your own. Your sketch stays here until you clear or close it.</p><canvas width="720" height="360" aria-label="Free drawing pad"></canvas><button id="erase">Clear sketch</button>'+resume:
- '<p>Sketch on paper-like layers or draw on surfaces in 3D.</p><a href="../../studio/?from=horizon">Open Sketch →</a><a href="../../play/surface/?from=street">Open Surface · 3D →</a>'+(earned&&study?'<button id="take">Edit my horizon in Sketch →</button>':'')+resume;
- if($('take'))$('take').onclick=()=>{sectionPanel.close();$('sketch').click()};
+ '<p>Choose how you want to draw.</p><a class="tool-choice" href="../../studio/?from=horizon">Open Sketch →<span>2D · Start here for pencil, straight lines and eraser.</span></a><a class="tool-choice" href="../../play/surface/?from=street">Open Surface · 3D →<span>Draw on a plane, then turn or fold it in space.</span></a>'+(earned&&study?'<button id="take">Edit my horizon in Sketch →</button>':'')+resume;
+ if($('take'))$('take').onclick=()=>{history.replaceState(null,'',location.pathname);sectionPanel.close();$('sketch').click()};
  if(kids()){
  const pad=shelf.querySelector('canvas'),ctx=pad.getContext('2d');let point=e=>[e.offsetX*720/pad.clientWidth,e.offsetY*360/pad.clientHeight];
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle='#145651';ctx.moveTo(...point(e))};
@@ -287,11 +302,22 @@ function openDoor(name){
  }else{
  shelf.innerHTML='<small>MY STREET</small><section id="cityReport"></section>'+rows.map(r=>'<div>'+(r.done?'✓ ':'○ ')+r.reward+'</div>').join('')+'<p>'+(earned?'Plot 1 · Your land is ready.':'Finish The Horizon to earn your first plot.')+'</p>'+(!kids()?'<a href="../../world/?view=city&lesson=op.horizon">Explore City →</a>':'')+resume
  }
- $('resume').onclick=e=>{e.preventDefault();sectionPanel.close()};const restart=document.getElementById('restart');
- if(restart)restart.onclick=e=>{e.preventDefault();phase=tries=0;study=null;sectionPanel.close();render();checkpoint()};
+ if($('resume'))$('resume').onclick=e=>{e.preventDefault();history.replaceState(null,'',location.pathname);sectionPanel.close()};const restart=document.getElementById('restart');
+ if(restart)restart.onclick=e=>{e.preventDefault();history.replaceState(null,'',location.pathname);phase=tries=0;study=null;sectionPanel.close();render();checkpoint()};
  if(name==='City')streetStudy.mount($('cityReport'),kids());
+ if(dest){
+  for(const a of shelf.querySelectorAll('a[href^="../../studio/"],a[href^="../../world/"],a[href^="../../play/surface/"]')){
+   const url=new URL(a.href);url.searchParams.set('lessonKey',active.key);a.href=url.href
+  }
+ }
  sectionPanel.showModal();sectionPanel.scrollTop=0
 }
+sectionPanel.addEventListener('close',()=>{
+ const source=new URLSearchParams(location.search).get('returnTo');
+ if(['road','volume','windows-doors','first-house'].includes(source)){location.replace('chapter.html#'+source);return}
+ for(const b of $('doors').children)b.removeAttribute('aria-current');
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+});
 for(const b of $('doors').children)b.onclick=()=>openDoor(b.textContent)
 for(const name of ['Studio','Library','City'])if(location.hash==='#'+name.toLowerCase())openDoor(name);
 if(location.hash==='#street'){openDoor('City');history.replaceState(null,'',location.pathname+location.search)}

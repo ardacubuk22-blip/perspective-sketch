@@ -84,7 +84,7 @@
   }
 
   function streetHome(app){
-    const old=app.querySelector('.cu-world');
+    const old=app.querySelector('.cu-world,.legacy-lessons');
     if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
     const base='./preview/horizon/';
     const steps=['horizon','road','volume','windows-doors','first-house'];
@@ -94,9 +94,17 @@
     try{kids=sessionStorage.getItem('ps.horizon.kids')==='1'}catch{}
     const read=k=>{try{return JSON.parse(localStorage.getItem('ps.preview.'+(kids?'kd':'op')+'.'+k))||{}}catch{return {}}};
     const records=steps.map(read),count=records.filter(r=>r.done===true).length;
-    const next=records.findIndex(r=>r.done!==true);
+    const unfinished=records.findIndex(r=>r.done!==true);
+    let last=-1;
+    try{last=steps.indexOf(localStorage.getItem('ps.preview.'+(kids?'kd':'op')+'.last'))}catch{}
+    const draft=read('horizon.draft.v1').phase;
+    const next=last>=0&&records[last].done!==true&&(last?records[last].n:draft)?last:unfinished;
     const link=i=>base+(i?'chapter.html#'+steps[i]:'');
-    const started=count||read('horizon.draft.v1').phase||records.some(r=>r.n);
+    const started=next>=0&&(next?records[next].n:draft);
+    const target=next<0?base+'#city':link(next);
+    const action=next<0?'View my street':(started?'Resume':count?'Next':'Start')+' · '+names[next];
+    const position=next<0?'Chapter complete':'Lesson '+(next+1)+' of 5';
+    const outcome=next<0?'Explore your finished house.':'Draw a street and build your first house.';
     const h=document.createElement('section');
     h.id='street-home';
     h.innerHTML=`<style>
@@ -122,13 +130,40 @@
     #street-home .ps-row.current{background:#e0ede5;border-radius:14px}
     #street-home footer{flex-wrap:wrap;margin-top:14px}
     @media(min-width:850px){#street-home main{display:grid;grid-template-columns:1.2fr 1fr;gap:35px}#street-home .ps-line{margin-top:5px}#street-home h1{font-size:56px}}
-    </style><div><header>Perspective Sketch<button data-act="cu-route" data-route="profile">Your space ↗︎</button></header>
-    <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map(n=>'<a href="'+base+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
-    <main><article><small>01 &nbsp; / &nbsp; ONE-POINT PERSPECTIVE</small><h1>My first street</h1>
-    <a href="${next<0?base+'#city':link(next)}">${next<0?'View my street':(started?'Continue':'Start')+' · '+names[next]} →</a></article>
+    #app:has(>#street-home) .ps-world-entry{display:none!important}
+    body[data-screen="learn"]:has(#street-home) #tabs{display:none!important}
+    #street-home nav a{flex-direction:column;gap:2px;min-height:58px}
+    #street-home nav a::after{content:attr(data-purpose);font:12px system-ui;color:#52665e}
+    #street-home article p{font:15px/1.35 system-ui;margin:0 0 16px;color:white;text-shadow:0 1px 4px #123}
+    #street-home article h1{margin-bottom:7px}
+    #street-home dialog{border:0;border-radius:18px;padding:20px;background:#fcfaf1;color:#193f39;width:min(420px,93vw)}
+    #street-home dialog::backdrop{background:#0b2b2acd}
+    #street-home dialog a{justify-content:flex-start;border-top:1px solid #dbdbcd;padding:12px 0}
+    #street-home dialog h2{font:27px Georgia;margin:8px 0}
+    #street-home dialog p{margin:12px 0}
+    #street-home dialog button:first-child{float:right}
+    #street-home dialog progress{width:100%;accent-color:#1b6357}
+    #street-home .ps-row.current i{background:#136254;color:white}
+    </style><div><header>Perspective Sketch<button id="my-path" aria-haspopup="dialog">My progress</button></header>
+    <dialog aria-labelledby="my-path-title"><button type="button">Close</button><h2 id="my-path-title">My first street</h2>
+    <p>${count} of 5 complete · ${kids?'Kids':'Adult'}</p><progress value="${count}" max="5" aria-label="Chapter progress"></progress>
+    <p>Progress is saved on this device.</p>
+    <a href="${target}">${action} →</a>
+    ${next<0?'':'<a href="'+base+'#city">See my street →</a>'}
+    <a href="${base}#library">Book &amp; worksheets →</a>
+    ${kids?'':'<button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
+    </dialog>
+    <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map((n,i)=>'<a data-purpose="'+['Lessons','Draw','Books','My street'][i]+'" href="'+base+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
+    <main><article><small>ONE-POINT &nbsp; / &nbsp; ${position.toUpperCase()}</small><h1>My first street</h1><p>${outcome}</p>
+    <a href="${target}">${action} →</a></article>
     <section><div class="ps-line">Your lessons<span>${count} of 5 complete</span></div>
-    ${names.map((name,i)=>'<a class="ps-row '+(i===next?'current':'')+'" href="'+link(i)+'"><i>'+(records[i].done===true?'✓':'1.'+(i+1))+'</i><span>'+name+'<em>'+rewards[i]+'</em></span>→</a>').join('')}</section></main>
+    ${names.map((name,i)=>'<a class="ps-row '+(i===next?'current':'')+'" href="'+link(i)+'"><i>'+(records[i].done===true?'✓':'1.'+(i+1))+'</i><span>'+name+'<em>'+(i===next?(started?'Resume · ':'Next · '):'')+rewards[i]+'</em></span>→</a>').join('')}</section></main>
     <footer><a href="${base}#learn">All chapters →</a><a href="?universe=1">Creative Universe ↗</a></footer></div>`;
+    h.querySelector('.ps-row.current')?.setAttribute('aria-current','step');
+    const panel=h.querySelector('dialog');
+    h.querySelector('#my-path').onclick=()=>panel.showModal();
+    panel.querySelector('button').onclick=()=>panel.close();
+    panel.addEventListener('click',e=>{if(e.target.closest('a,[data-route]'))panel.close()});
     old.before(h);
     // Restore the current chapter state on a back/forward cache visit.
     window.addEventListener('pageshow',function refresh(event){
@@ -143,13 +178,53 @@
     document.body.classList.toggle('v2',!kid);
     if(kid){clearNext();nextKept=null;return;}
     if(!app)return;
+    if(['learn','profile','draw','games','world','psprojects'].includes(name)){
+      const nav=document.createElement('div');
+      nav.innerHTML=`<style>
+      #app #cr58-panel .cr58-grid{display:none}
+      #app #cr58-panel:has(.cr58-status:not(#cr58-message)):not(:has(form)){display:none}
+      #app .study-links{display:flex;align-items:center;gap:8px;background:#f6f5e9;color:#164d45;padding:4px 10px;border-radius:14px;justify-content:space-between}
+      #app .study-links a{display:grid;place-items:center;color:inherit;text-decoration:none;font:600 clamp(11px,3.4vw,14px) system-ui;min-height:44px}
+      #app .study-links a:first-child{font-weight:800}
+      </style><div class="study-links" role="navigation" aria-label="My first street"><a href="./">← Home</a><a href="./preview/horizon/#learn">Learn</a><a href="./preview/horizon/#studio">Studio</a><a href="./preview/horizon/#library">Library</a><a href="./preview/horizon/#city">City</a></div>`;
+      if(name==='profile'&&!['legacy-home','classic','universe'].some(k=>new URLSearchParams(location.search).has(k))){
+        const menu=document.getElementById('tabs');
+        if(menu)menu.hidden=true;
+        nav.querySelector('style').textContent+='body[data-screen="profile"] #tabs{display:none!important}';
+      }
+      if(name==='profile'){
+        const stats=app.querySelector('.grid4');
+        if(stats)stats.insertAdjacentHTML('beforebegin','<h3>Classic lessons &amp; challenges</h3>');
+        const completed=app.querySelector('.pbars')?.previousElementSibling;
+        if(completed)completed.textContent='Classic progress';
+      }
+      app.prepend(nav);
+    }
     if(name==='universe'){
       streetHome(app);
       var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
       if(title){entry.href='./preview/horizon/#learn';title.textContent='My First Street · 5 lessons';}
     }
+    if(name==='profile'||name==='learn'||name==='universe'){
+      Promise.resolve().then(()=>{
+        if(document.body.dataset.screen!==name)return;
+        const choices=app.querySelector('[aria-label="Optional analytics"]');
+        if(choices&&app.querySelector('#street-home,.study-links'))app.append(choices);
+      });
+    }
     patch3d();
-    if(name==='learn')home(app);
+    if(name==='learn'){
+      const params=new URLSearchParams(location.search);
+      if(!['legacy-home','classic','universe','next','pilot'].some(k=>params.has(k))){
+        const legacy=document.createElement('div');
+        legacy.className='legacy-lessons';
+        while(app.firstChild)legacy.append(app.firstChild);
+        app.append(legacy);
+        streetHome(app);
+        const tabs=document.getElementById('tabs');
+        if(tabs)tabs.hidden=true;
+      }else home(app);
+    }
     if(name==='foundation')lesson(app);
   }
 

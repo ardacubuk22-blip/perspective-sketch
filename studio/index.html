@@ -315,7 +315,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=avenue-bridge-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=street-tools-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
@@ -325,6 +325,47 @@ if(new URLSearchParams(location.search).get('from')==='horizon'){
  const lesson=['road','volume','windows-doors','first-house'].includes(k);
  if(a){a.href='../preview/horizon/'+(lesson?'chapter.html#'+k:'');a.title='Resume lesson';a.setAttribute('aria-label',a.title)}
 }
-</script></body>
+</script><style>
+#expand-tools{display:none}
+@media(max-width:759px){
+ .bar.bottom.street-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+ .street-tools button,.street-tools #expand-tools{display:flex;flex-direction:column;gap:2px;padding:3px 0;min-height:50px;min-width:0;font-size:11px}
+ .street-tools .lbl{display:block}
+ .street-tools .sep,.street-tools:not(.expanded) button.extra{display:none}
+ .street-tools button.extra{order:2}
+ .street-tools #expand-tools{background:#e6efe8;color:#164d45;font-weight:700}
+ .street-tools #expand-tools:before{content:'•••';font-size:15px;letter-spacing:2px}
+ .street-tools button[aria-pressed=true]{background:#175a50}
+}
+</style>
+<script>
+if(new URLSearchParams(location.search).get('from')==='horizon'&&!document.documentElement.dataset.gate){
+ const bar=document.querySelector('.bar.bottom');
+ bar.classList.add('street-tools');
+ const colour=bar.querySelector('[data-sheet=color]');
+ colour.insertAdjacentHTML('beforeend','<span class="lbl">Colour</span>');
+ const more=document.createElement('button');
+ more.id='expand-tools';more.type='button';
+ const expand=open=>{
+  bar.classList.toggle('expanded',open);
+  more.textContent=open?'Less':'More';
+  more.setAttribute('aria-expanded',String(open))
+ };
+ for(const button of bar.querySelectorAll('button')){
+  if(!button.matches('[data-tool=pencil],[data-tool=line],[data-tool=eraser],[data-sheet=color]'))button.classList.add('extra');
+ }
+ more.onclick=()=>expand(!bar.classList.contains('expanded'));
+ bar.append(more);expand(false);
+ const hints={pencil:'Pencil · Draw freely on the page.',line:'Line · Drag between two points.',eraser:'Eraser · Rub over a mark to remove it.',pen:'Pen · Draw a clean, even stroke.',sketch:'Sketch · Drag to draw a straight pencil line.',area:'Fill · Tap corners, then tap Fill.'};
+ bar.addEventListener('click',e=>{
+  const b=e.target.closest('[data-tool]');
+  if(b&&innerWidth<760&&hints[b.dataset.tool])document.getElementById('hint').textContent=hints[b.dataset.tool]
+ });
+ new MutationObserver(changes=>{
+   if(changes.some(({target})=>target.matches('.extra[data-tool][aria-pressed=true]')))expand(true)
+ }).observe(bar,{attributes:true,subtree:true,attributeFilter:['aria-pressed']});
+}
+</script>
+</body>
 </html>
 
