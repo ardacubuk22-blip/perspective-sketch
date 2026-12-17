@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=20">
+<link rel="stylesheet" href="./surface.css?v=21">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -103,12 +103,24 @@
 </div>
 
 <div class="flyout" id="plane-pop" style="max-height:calc(100dvh - 130px - var(--st) - var(--sb));overflow-y:auto" hidden>
+  <p class="sub pro-only" style="margin-top:2px">3D shapes · draw on them</p>
+  <div class="chips pro-only shape-chips">
+    <button class="chipb" data-shape="cube" title="Cube guide"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cube</span></button>
+    <button class="chipb" data-shape="pyramid" title="Pyramid guide"><svg viewBox="0 0 24 24"><path d="M12 3l8 14-8 4-8-4z"/><path d="M12 3v18"/></svg><span>Pyramid</span></button>
+    <button class="chipb" data-shape="sphere" title="Sphere guide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3.2"/><path d="M12 3.5c-3 3-3 14 0 17"/></svg><span>Sphere</span></button>
+    <button class="chipb" data-shape="tube" title="Tube guide"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="6.5" ry="2.5"/><path d="M5.5 5.5v13c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-13"/></svg><span>Tube</span></button>
+    <button class="chipb" data-shape="cone" title="Cone guide"><svg viewBox="0 0 24 24"><path d="M12 3l7 15M12 3L5 18"/><ellipse cx="12" cy="18" rx="7" ry="2.6"/></svg><span>Cone</span></button>
+    <button class="chipb" data-shape="donut" title="Donut guide"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><ellipse cx="12" cy="11.4" rx="3.6" ry="1.7"/></svg><span>Donut</span></button>
+    <button class="chipb tool" data-tool="spin" title="Spin: draw half an outline beside the centre line, it turns into a 3D shape"><svg viewBox="0 0 24 24"><path d="M12 2v20" class="dash"/><path d="M12 5c4 0 6 2 5 5s-4 3-3 6 2 4-2 4"/><path d="M5 9c-2 1-2 4 0 5" stroke-opacity=".5"/></svg><span>Spin</span></button>
+  </div>
+  <p class="sub pro-only">Pages</p>
   <div class="chips">
     <button class="chipb tool" data-tool="anchor"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Move to</span></button>
     <button class="chipb tool" data-tool="fold"><svg viewBox="0 0 24 24"><path d="M4 6h8v13H4z"/><path d="M12 6l8-3v13l-8 3"/><path d="M12 3v18" class="dash"/></svg><span>Fold</span></button>
     <button class="chipb tool pro-only" data-tool="bend" title="Bend: draw a line, the page curves smoothly off it"><svg viewBox="0 0 24 24"><path d="M3 19h8"/><path d="M11 19c5 0 8-4 8-12" /><path d="M11 21v-4" class="dash"/></svg><span>Bend</span></button>
     <button class="chipb tool pro-only" data-tool="loft" title="Loft: draw two edges, a surface is stretched between them"><svg viewBox="0 0 24 24"><path d="M3 7c4-3 8 1 12-2"/><path d="M8 19c4-3 8 1 12-2"/><path d="M3 7l5 12M15 5l5 12M9 6.3l4.6 11.4" stroke-opacity=".45"/></svg><span>Loft</span></button>
     <button class="chipb tool" data-tool="card"><svg viewBox="0 0 24 24"><path d="M7 4h10v14H7z"/><path d="M3 21h18"/></svg><span>Stand up</span></button>
+
     <button class="chipb" id="from-line" title="Make a new surface from the last straight stroke"><svg viewBox="0 0 24 24"><path d="M4 19V5l12-3v14zM4 19l16 3M4 5l16 3" /></svg><span>From line</span></button>
     <button class="chipb" id="lock-plane" aria-pressed="false" title="Keep drawing on the selected surface"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Lock</span></button>
     <button class="chipb on" id="grid-btn"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>Grid</span></button>
@@ -116,6 +128,11 @@
     <label class="slider wide" title="How strongly the guide sheet covers what is behind it">Sheet <input type="range" id="guide-op" min="0" max="70" value="24"></label>
     <button class="chipb" id="face"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg><span>Flat</span></button>
   </div>
+</div>
+
+<div class="joy pro-only" id="joy" hidden title="Joystick: centre moves · ring turns · coloured handles follow X, Y, Z · corner sizes">
+  <svg id="joy-svg" viewBox="-70 -70 140 140"></svg>
+  <button id="joy-mode" type="button">Move</button>
 </div>
 
 <div class="undo-pill pro-only">
@@ -216,7 +233,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=20"></script>
+<script type="module" src="./surface.js?v=21"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');

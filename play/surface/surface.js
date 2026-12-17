@@ -8,6 +8,7 @@ import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
 import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=20';
+import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
@@ -73,6 +74,7 @@ function planeLabel(pl) {
   if (pl.kind === 'bend') return `Layer ${i} · bend ${Math.round(pl.angle)}°`;
   if (pl.kind === 'loft') return `Surface ${i}`;
   if (pl.kind === 'card') return `Card ${i}`;
+  if (pl.kind === 'prim') return `${(SHAPES.find((x) => x.id === pl.shape) || { name: 'Spin shape' }).name} ${i}`;
   if (pl.kind === 'axis') return `${AX[pl.axis].name} ${i}`;
   return `Layer ${i}`;
 }
@@ -83,9 +85,15 @@ function descendants(id) { const out = []; for (const p of doc.planes) if (HINGE
 // places them in 3D. Bend: the page rolls smoothly off its hinge instead of folding sharply.
 // Loft: a surface stretched between two edges the artist drew.
 const HINGED = new Set(['fold', 'bend']);
-const isCurved = (pl) => pl.kind === 'bend' || pl.kind === 'loft';
+const isCurved = (pl) => pl.kind === 'bend' || pl.kind === 'loft' || pl.kind === 'prim';
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
 function surfOf(pl) {
+  if (pl.kind === 'prim') {
+    // a 3D guide shape: its outline spun around its axis (see surface-prims.mjs)
+    const O = v3(pl.O), U = v3(pl.U).normalize(), V = v3(pl.V).normalize(), N = new THREE.Vector3().crossVectors(U, V).normalize();
+    const f = (u, v) => { const p = primLocal(pl, u, v); return O.clone().addScaledVector(U, p[0]).addScaledVector(V, p[1]).addScaledVector(N, p[2]); };
+    return { f, key: 'p' + [...pl.O, ...pl.U, ...pl.V].map((x) => (+x).toFixed(4)).join(',') + '|' + (pl.n | 0) + ',' + measure(pl).L.toFixed(4) };
+  }
   if (pl.kind === 'bend') {
     const par = planeById(pl.parent);
     const B = par && !isCurved(par) ? fullBasis(par) : { O: new THREE.Vector3(), U: new THREE.Vector3(1, 0, 0), V: new THREE.Vector3(0, 1, 0), N: new THREE.Vector3(0, 0, 1) };
@@ -190,9 +198,14 @@ function hitMesh(pl, o) {
   if (o.hit && o.hitKey === key) return o.hit;
   if (o.hit) o.hit.geometry.dispose();
   const u0 = e0 - pad, u1 = e1 + pad, v0 = e2 - pad, v1 = e3 + pad;
-  const nu = Math.min(90, Math.max(8, Math.ceil((u1 - u0) / 0.2))), nv = Math.min(90, Math.max(8, Math.ceil((v1 - v0) / 0.2)));
+  let us, vs;
+  // a closed shape is sampled once round, with samples on its corners so box edges stay sharp
+  if (pl.kind === 'prim') { us = samplesU(pl, 0.15); vs = samplesV(pl, 0.15); }
+  else { const nu0 = Math.min(90, Math.max(8, Math.ceil((u1 - u0) / 0.2))), nv0 = Math.min(90, Math.max(8, Math.ceil((v1 - v0) / 0.2)));
+    us = Array.from({ length: nu0 + 1 }, (_, i) => u0 + (u1 - u0) * i / nu0); vs = Array.from({ length: nv0 + 1 }, (_, j) => v0 + (v1 - v0) * j / nv0); }
+  const nu = us.length - 1, nv = vs.length - 1;
   const pos = [], uv = [], idx = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = u0 + (u1 - u0) * i / nu, v = v0 + (v1 - v0) * j / nv, P = S.f(u, v); pos.push(P.x, P.y, P.z); uv.push(u, v); }
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = us[i], v = vs[j], P = S.f(u, v); pos.push(P.x, P.y, P.z); uv.push(u, v); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.computeBoundingSphere();
@@ -542,12 +555,13 @@ function styleActive() {
     const sheet = gridOn();
     const preview = on && doc.mode === 'pro' && !$('foldbar').hidden && $('foldbar').dataset.plane === String(pl.id);
     o.paper.material.opacity = sheet ? (doc.guideOp ?? 24) / 100 : Math.min(0.18, (doc.guideOp ?? 24) / 100);
-    o.paper.visible = on && (sheet || preview);
-    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = preview || (sheet && (on || (doc.guides && !doc.render)));
+    o.paper.visible = on && (sheet || preview) && pl.kind !== 'prim';
+    o.border.material.opacity = on ? 0.55 : (doc.guides && !doc.render ? 0.16 : 0); o.border.visible = pl.kind !== 'prim' && (preview || (sheet && (on || (doc.guides && !doc.render))));
     o.border.material.color.set(on ? 0xd9773f : 0x8a8178);
     if (o.hinge) o.hinge.visible = doc.active !== -1 && ((doc.guides && !doc.render) || preview);
   }
-  shadeFills(); updateGrid(); drawGizmo(); if (typeof updateMirrorPlane === 'function' && doc) updateMirrorPlane();
+  if (activePlane().kind !== 'prim') lastFlatId = doc.active;
+  shadeFills(); updateGrid(); updatePrimGuides(); drawGizmo(); drawJoy(); if (typeof updateMirrorPlane === 'function' && doc) updateMirrorPlane();
   dirty = true;
 }
 // Render mode lights painted areas from one sun: walls facing it stay bright, walls turned away darken,
@@ -574,7 +588,7 @@ function gridMat(op, ext) {
 }
 function updateGrid() {
   if (gridObj) { gridObj.parent?.remove(gridObj); gridObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); gridObj = null; }
-  const pl = planeById(doc.active), o = pl && objs.get(pl.id); if (!o || !gridOn()) return;
+  const pl = planeById(doc.active), o = pl && objs.get(pl.id); if (!o || !gridOn() || pl.kind === 'prim') return;
   const ext = pl.ext, [u0, u1, v0, v1] = [ext[0] - GRID_FADE, ext[1] + GRID_FADE, ext[2] - GRID_FADE, ext[3] + GRID_FADE], step = 0.5, minor = [], major = [];
   for (let u = Math.ceil(u0 / step) * step; u <= u1; u += step) (Math.abs(u / 2 - Math.round(u / 2)) < 1e-6 ? major : minor).push(u, v0, 0.0008, u, v1, 0.0008);
   for (let v = Math.ceil(v0 / step) * step; v <= v1; v += step) (Math.abs(v / 2 - Math.round(v / 2)) < 1e-6 ? major : minor).push(u0, v, 0.0008, u1, v, 0.0008);
@@ -598,7 +612,7 @@ function hitPlane(pl, cx, cy, allowGrazing = false) {
   if (isCurved(pl)) {
     const o = objs.get(pl.id); if (!o) return null;
     const x = ray.intersectObject(hitMesh(pl, o), false)[0]; if (!x || !x.uv) return null;
-    if (!allowGrazing && x.face && Math.abs(x.face.normal.dot(ray.ray.direction)) < 0.06) return { grazing: true };
+    if (!allowGrazing && pl.kind !== 'prim' && x.face && Math.abs(x.face.normal.dot(ray.ray.direction)) < 0.06) return { grazing: true };
     return { u: x.uv.x, v: x.uv.y, P: x.point.clone() };
   }
   const b = fullBasis(pl), d = ray.ray.direction, denom = d.dot(b.N);
@@ -630,9 +644,11 @@ const HINTS = {
   bend: 'Draw a line — the page bends smoothly along it',
   loft: 'Draw two edges — a surface is stretched between them',
   card: 'Tap where a new standing page should go',
+  spin: 'Draw half an outline beside the dashed centre line — it spins into a 3D shape',
 };
 function setTool(t, brush) {
   if (t !== 'loft' && typeof loftA !== 'undefined') loftA = null;
+  if (typeof showSpinAxis === 'function') showSpinAxis(t === 'spin');
   if (t !== 'curve' && typeof curveP !== 'undefined' && curveP) commitCurve();
   if (t !== 'select' && typeof clearSel === 'function' && sel) clearSel();
   tool = t; if (brush) doc.brush = brush;
@@ -645,6 +661,7 @@ function setTool(t, brush) {
 
 let live = null; // current gesture of the drawing tool
 function extend(pl, u, v, m = 0.35) {
+  if (pl.kind === 'prim') return; // a shape keeps its size; drawing wraps round it
   const e = pl.ext; let ch = false;
   if (u - m < e[0]) { e[0] = u - m; ch = true; } if (u + m > e[1]) { e[1] = u + m; ch = true; }
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
@@ -765,13 +782,16 @@ function pageUnder(cx, cy) {
   hits.sort((a, b) => a.d - b.d);
   // Only real geometry can occlude another wall. A hidden sheet is not ink.
   for (const x of hits) {
+    if (x.pl.kind === 'prim') return { pl: x.pl };
     for (const wall of wallsOf(x.pl)) if (inPoly(wall, x.h.u, x.h.v)) return { pl: x.pl, wall };
     const ref = x.pl.ref;
     if (ref && objs.get(x.pl.id).photo?.visible && ref.o > 0 &&
         x.h.u >= ref.u && x.h.u <= ref.u+ref.w && x.h.v >= ref.v && x.h.v <= ref.v+ref.h) return { pl: x.pl };
   }
+  if (act.kind === 'prim') { const back = planeById(lastFlatId) || doc.planes.find((p) => p.kind !== 'prim'); if (back) return { pl: back }; }
   return { pl: act };
 }
+let lastFlatId = 1;
 let flashObj = null;
 function flashWall(pl, w) {
   const o = objs.get(pl.id); if (!o || !w) return; if (flashObj) disposeObj(flashObj);
@@ -814,7 +834,8 @@ function startTool(ev) {
   if (!h) return;
   if (tool === 'curve') { startCurve(pl, ev); return; }
   if (tool === 'text') { placeText(pl, ev); return; }
-  if (tool === 'pen' || tool === 'fill' || tool === 'stripes' || tool === 'loft') {
+  if (tool === 'spin' && isCurved(pl)) { toast('Spin starts from a flat page — pick one in Layers'); return; }
+  if (tool === 'pen' || tool === 'fill' || tool === 'stripes' || tool === 'loft' || tool === 'spin') {
     const isFill = tool === 'fill' || tool === 'stripes', lineTool = !isFill;
     const w = isFill ? 0.03 : brushW(ev);
     const st = lineTool ? snapEndpoint(pl, [h.u, h.v]) : [h.u, h.v];
@@ -827,7 +848,7 @@ function startTool(ev) {
     if (tool === 'stripes') s.pat = { c2: ['#e9d5b5', '#ffffff'].find((c) => c !== doc.color), k: Math.max(0.04, doc.size * 0.07) };
     if (tool === 'pen' && doc.brush !== 'pen') s.b = doc.brush;
     showTip(pl, st[0], st[1]);
-    live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: lineTool && doc.ruler && !doc.circleMode, a: st, w, cur: st, loft: tool === 'loft' };
+    live = { kind: 'draw', pl, s, sm: st.slice(), mesh: null, pen: ev.pointerType === 'pen', straight: lineTool && doc.ruler && !doc.circleMode, a: st, w, cur: st, loft: tool === 'loft', spin: tool === 'spin' };
     if (tool === 'pen' && doc.circleMode) { live.circle = { cx: st[0], cy: st[1], rx: 0, ry: 0 }; live.straight = false; }
     redrawLive();
   } else if (tool === 'erase') {
@@ -847,6 +868,7 @@ function moveTool(ev) {
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
   for (const e of (evs.length ? evs : [ev])) {
     const h = hitPlane(live.pl, e.clientX, e.clientY); if (!h || h.grazing) continue;
+    if (live.pl.kind === 'prim') { const ref = live.cur || live.last; if (ref) h.u = wrapNear(live.pl, h.u, ref[0]); }
     if (live.kind === 'draw') { live.cur = [h.u, h.v]; showTip(live.pl, h.u, h.v); if (live.circle) live.circle.rx = live.circle.ry = Math.hypot(h.u - live.circle.cx, h.v - live.circle.cy); else if (!live.straight && !live.shape) { addPoint(h, e); live.raw = [h.u, h.v, e]; armHold(e); } }
     else if (live.kind === 'lasso') { const q = live.pts[live.pts.length - 1]; if (Math.hypot(h.u - q[0], h.v - q[1]) > unitPerPx() * 3) live.pts.push([h.u, h.v]); }
     else if (live.kind === 'move') moveSel(h);
@@ -936,9 +958,10 @@ function endTool() {
     if (L.s.t === 'fill' && L.s.p.length < 3) { dirty = true; return; }
     if (L.s.t === 'line' && !L.straight && !L.shape) L.s.p = taper(smoothPts(L.s.p, stabLevel()), L.pen, L.s.b);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
+    if (L.spin) { dirty = true; spinFrom(L.pl, L.s); return; }
     snapshot(); L.pl.strokes.push(L.s);
     for (const q of L.s.p) extend(L.pl, q[0], q[1]);
-    rebuildStrokes(L.pl); if (doc.mirror) mirrorStroke(L.pl, L.s); save();
+    rebuildStrokes(L.pl); if (doc.mirror && L.pl.kind !== 'prim') mirrorStroke(L.pl, L.s); save();
     if (L.loft) loftEdge(L.pl, L.s);
   } else if (L.kind === 'lasso') {
     clearLasso(); selectInLasso(L.pl, L.pts);
@@ -1153,6 +1176,160 @@ function makeCard(par, h) {
   buildPlane(pl); placeAll(); styleActive(); updateUI(); save();
   setTool('pen'); faceActive();
   toast('New standing page — draw on it');
+}
+
+// ---------- 3D guide shapes (Feather's Cube / Pyramid / Sphere / Tube, plus Cone, Donut and Spin) ----------
+// A shape is a curved page: you draw straight onto it and the ink stays on it when it moves or turns.
+function addShape(id) {
+  const d = shapeDef(id, 3); if (!d) return;
+  snapshot();
+  const C = cam.target.clone();
+  // the seam (where u wraps round) goes to the back, the side away from you; boxes stay square to the world
+  const away = C.clone().sub(camera.position); away.y = 0;
+  const U = Math.abs(away.x) > Math.abs(away.z) ? [Math.sign(away.x) || 1, 0, 0] : [0, 0, Math.sign(away.z) || 1];
+  const pl = { id: doc.next++, kind: 'prim', shape: id, n: d.n, prof: d.prof, O: C.toArray().map(r4), U, V: [0, 1, 0], strokes: [] };
+  const m = measure(pl); pl.ext = [0, r4(m.P), 0, r4(m.L)];
+  doc.planes.push(pl); doc.active = pl.id;
+  buildPlane(pl); placeAll(); styleActive(); updateUI(); save(); closePops();
+  setTool('pen'); dirty = true;
+  // come close enough to draw on it, keeping the angle you were looking from
+  animateTo({ target: C.clone(), r: Math.min(cam.r, fitRadius(5.5, 5.5)), theta: cam.theta, phi: cam.phi });
+  toast(`${SHAPES.find((x) => x.id === id).name} guide — draw on it · the joystick moves, turns and sizes it`);
+  return pl;
+}
+// Spin (lathe): half an outline drawn beside the page's centre line turns into a shape — a vase, a lamp, a donut
+function spinFrom(pl, s) {
+  const prof = spinProfile(s.p);
+  if (!prof) { toast('Draw a longer outline beside the dashed centre line'); return; }
+  snapshot();
+  const b = basisOf(pl);
+  const np = { id: doc.next++, kind: 'prim', shape: 'spin', n: 0, prof, O: b.O.toArray().map(r4), U: b.U.toArray().map(r4), V: b.V.toArray().map(r4), strokes: [] };
+  const m = measure(np); np.ext = [0, r4(m.P), 0, r4(m.L)];
+  doc.planes.push(np); doc.active = np.id;
+  buildPlane(np); placeAll(); styleActive(); updateUI(); save();
+  setTool('pen'); animateTo({ target: pivotOf(np), r: Math.min(cam.r, fitRadius(2 * measure(np).Rm + 2.5, measure(np).L + 2)), theta: cam.theta + 0.5, phi: Math.min(cam.phi, 1.25) });
+  toast('Your outline spun into a 3D shape — draw on it');
+}
+let spinAxisObj = null;
+function showSpinAxis(on) {
+  if (spinAxisObj) { disposeObj(spinAxisObj); spinAxisObj = null; dirty = true; }
+  if (!on || !doc) return; const pl = activePlane(), o = objs.get(pl.id); if (!o || isCurved(pl)) return;
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, pl.ext[2] - 3, 0.012), new THREE.Vector3(0, pl.ext[3] + 3, 0.012)]);
+  spinAxisObj = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xd9773f, dashSize: 0.18, gapSize: 0.12, transparent: true, opacity: 0.9, depthTest: false }));
+  spinAxisObj.computeLineDistances(); spinAxisObj.renderOrder = 5; o.group.add(spinAxisObj); dirty = true;
+}
+// the see-through solid you draw on: lit from the same sun as Render, with its edges marked
+let primGuide = null;
+function updatePrimGuides() {
+  if (primGuide) { scene.remove(primGuide); primGuide.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); primGuide = null; }
+  if (!doc || doc.render) return;
+  const prims = doc.planes.filter((p) => p.kind === 'prim' && (p.id === doc.active || doc.guides)); if (!prims.length) return;
+  primGuide = new THREE.Group(); const k0 = (doc.guideOp ?? 24) / 24;
+  for (const pl of prims) {
+    const on = pl.id === doc.active, f = surfOf(pl).f, us = samplesU(pl, 0.12), vs = samplesV(pl, 0.12), nu = us.length - 1, nv = vs.length - 1, m = measure(pl);
+    const base = new THREE.Color(doc.dark ? 0x9aa3ad : 0xb9b0a3), pos = [], col = [], idx = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = us[i], v = vs[j], P = f(u, v); pos.push(P.x, P.y, P.z);
+      // shade from the face, not the vertex, so box faces read flat
+      const N = normalAt(f, i < nu ? u + (us[i + 1] - u) * 0.5 : u - (u - us[i - 1]) * 0.5, j < nv ? v + (vs[j + 1] - v) * 0.5 : v - (v - vs[j - 1]) * 0.5) || new THREE.Vector3(0, 1, 0);
+      const k = 0.7 + 0.42 * Math.max(0, N.dot(SUN)) - 0.12 * Math.max(0, -N.y); col.push(base.r * k, base.g * k, base.b * k);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: Math.min(0.6, (on ? 0.3 : 0.14) * k0), side: THREE.DoubleSide, depthWrite: false }));
+    mesh.renderOrder = 0.3; primGuide.add(mesh);
+    // edges: box and pyramid corners, the outline's corners, and a few rings and meridians on round shapes
+    const lines = [], line = (pts) => { for (let q = 0; q + 1 < pts.length; q++) lines.push(pts[q], pts[q + 1]); };
+    const meridians = m.n >= 3 ? Array.from({ length: m.n }, (_, q) => m.P * q / m.n) : Array.from({ length: 8 }, (_, q) => m.P * q / 8);
+    // meridians only on the walls; on flat lids (box tops, cone bases) they would draw false diagonals
+    const isWall = (v) => { let q = m.S.findIndex((x) => x > v) - 1; if (q < 0) q = m.S.length - 2; q = Math.min(pl.prof.length - 2, Math.max(0, q)); const A = pl.prof[q], B = pl.prof[q + 1]; return Math.abs(B[1] - A[1]) > 0.25 * Math.abs(B[0] - A[0]); };
+    const wallV = vs.filter((v) => isWall(v - 1e-6) || isWall(v + 1e-6));
+    const runs = []; let cur = []; for (const v of vs) { if (wallV.includes(v)) cur.push(v); else { if (cur.length > 1) runs.push(cur); cur = []; } } if (cur.length > 1) runs.push(cur);
+    for (const u of meridians) for (const r of runs) line(r.map((v) => f(u, v)));
+    const corners = []; for (let q = 1; q + 1 < pl.prof.length; q++) { const a = pl.prof[q - 1], b = pl.prof[q], c = pl.prof[q + 1]; const t1 = Math.atan2(b[1] - a[1], b[0] - a[0]), t2 = Math.atan2(c[1] - b[1], c[0] - b[0]); let dt = Math.abs(t2 - t1); if (dt > Math.PI) dt = 2 * Math.PI - dt; if (dt > 0.5) corners.push(m.S[q]); }
+    const rings = corners.length || m.n >= 3 ? corners : Array.from({ length: 5 }, (_, q) => m.L * (q + 1) / 6);
+    for (const v of rings) line(us.map((u) => f(u, v)));
+    const lg = new THREE.BufferGeometry().setFromPoints(lines);
+    const lm = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: on ? 0xd9773f : 0x8a8178, transparent: true, opacity: on ? 0.55 : 0.25, depthWrite: false }));
+    lm.renderOrder = 0.4; primGuide.add(lm);
+  }
+  scene.add(primGuide); dirty = true;
+}
+
+// ---------- joystick: move, turn and size a shape or a standing page (Feather's 3D joystick) ----------
+const JOY_KINDS = new Set(['prim', 'card']);
+let joyMode = 'move', joyDrag = null;
+function joyTarget() { if (!doc || doc.mode !== 'pro' || doc.render) return null; const pl = activePlane(); return pl && JOY_KINDS.has(pl.kind) ? pl : null; }
+function pivotOf(pl) {
+  if (pl.kind === 'prim') { const ys = pl.prof.map((q) => q[1]); return v3(pl.O).addScaledVector(v3(pl.V).normalize(), (Math.min(...ys) + Math.max(...ys)) / 2); }
+  const [u0, u1, v0, v1] = pl.ext; return ptFn(pl)((u0 + u1) / 2, (v0 + v1) / 2);
+}
+function drawJoy() {
+  const el = $('joy'); if (!el) return; const pl = joyTarget(); el.hidden = !pl; if (!pl) return;
+  if (joyDrag && joyDrag.redraw === false) return;
+  const parts = ['<circle r="64" class="j-bg"/>', '<circle r="54" class="j-ring" data-j="rot"/>'];
+  for (const k of ['x', 'y', 'z']) {
+    const s = axisScreen(k), L = Math.hypot(s.x, s.y), sx = L > 0.15 ? s.x / L : 0, sy = L > 0.15 ? s.y / L : (k === 'y' ? -1 : 1), r = 34;
+    const x = sx * r, y = sy * r, a = Math.atan2(sy, sx) * 180 / Math.PI;
+    parts.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)})" data-j="${k}"><rect x="-11" y="-6.5" width="22" height="13" rx="6.5" fill="${AX[k].col}" class="j-ax" data-j="${k}"/></g>`);
+  }
+  parts.push('<circle r="15" class="j-mid" data-j="move"/>');
+  parts.push('<g data-j="size" transform="translate(38 42)"><circle r="10" class="j-size" data-j="size"/><path d="M-4 4l8-8M1-4h3v3M-4 1v3h3" class="j-size-i" data-j="size"/></g>');
+  $('joy-svg').innerHTML = parts.join('');
+  // while dragging, the label above shows how far: +2.40 along an axis, +15° turned, ×1.30 bigger
+  const rd = joyDrag && joyDrag.read;
+  $('joy-mode').textContent = rd ? rd : (joyMode === 'move' ? 'Move' : 'Turn'); $('joy-mode').classList.toggle('reading', !!rd);
+}
+function joyApply(J, e) {
+  const pl = J.pl, b = J.base, dx = e.clientX - J.x, dy = e.clientY - J.y, k = unitPerPx();
+  pl.O = b.O.slice(); pl.U = b.U.slice(); pl.V = b.V.slice();
+  const O = v3(pl.O), C = J.C.clone(); let q = null, T = null, sc = 1;
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), fwd = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2);
+  if (J.j === 'move') { T = right.multiplyScalar(dx * k).addScaledVector(up, -dy * k); J.read = ''; }
+  else if (J.j === 'rot') {
+    const a0 = Math.atan2(J.y - J.cy, J.x - J.cx), a1 = Math.atan2(e.clientY - J.cy, e.clientX - J.cx);
+    let deg = THREE.MathUtils.radToDeg(a1 - a0); deg = ((deg + 540) % 360) - 180; deg = J.turns * 360 + deg;
+    const snap = Math.round(deg / 15) * 15; if (Math.abs(deg - snap) < 3) deg = snap;
+    q = new THREE.Quaternion().setFromAxisAngle(fwd, -THREE.MathUtils.degToRad(deg)); J.read = (deg > 0 ? '+' : '') + Math.round(deg) + '°';
+  } else if (J.j === 'size') { sc = Math.min(6, Math.max(0.15, Math.exp((dx - dy) * 0.006))); J.read = '×' + sc.toFixed(2); }
+  else {
+    const n = v3(AX[J.j].n), s = axisScreen(J.j), L = Math.hypot(s.x, s.y);
+    if (joyMode === 'move') { const px = L > 0.15 ? (dx * s.x + dy * s.y) / L : -dy; const d = px * k / Math.max(L, 0.25); T = n.multiplyScalar(d); J.read = (d > 0 ? '+' : '') + d.toFixed(2); }
+    else { let deg = (dx - dy) * 0.5; const snap = Math.round(deg / 15) * 15; if (Math.abs(deg - snap) < 3) deg = snap; q = new THREE.Quaternion().setFromAxisAngle(n, THREE.MathUtils.degToRad(deg)); J.read = (deg > 0 ? '+' : '') + Math.round(deg) + '°'; }
+  }
+  if (T) O.add(T);
+  if (q) { O.sub(C).applyQuaternion(q).add(C); pl.U = v3(pl.U).applyQuaternion(q).toArray(); pl.V = v3(pl.V).applyQuaternion(q).toArray(); }
+  if (J.j === 'size') {
+    pl.ext = b.ext.slice(); if (pl.kind === 'prim') pl.prof = b.prof.map((p) => p.slice()); pl.strokes.forEach((s, i) => { if (s.p) s.p = b.sp[i].map((p) => p.slice()); });
+    if (pl.kind === 'prim') scalePrim(pl, sc); else { pl.ext = pl.ext.map((x) => x * sc); for (const s of pl.strokes) if (s.p) s.p = s.p.map((p) => [p[0] * sc, p[1] * sc, p[2] * sc]); }
+    O.sub(C).multiplyScalar(sc).add(C); J.scaled = true;
+  }
+  pl.O = O.toArray().map(r4); pl.U = pl.U.map(r4); pl.V = pl.V.map(r4);
+  if (J.scaled) { rebuildStrokes(pl); sizePaper(pl); }
+  placeAll(); updatePrimGuides(); dirty = true;
+}
+{
+  const el = $('joy');
+  el.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest('[data-j]'); if (!t) return; const pl = joyTarget(); if (!pl) return;
+    e.preventDefault(); e.stopPropagation(); closePops(); stopAnim(); el.setPointerCapture(e.pointerId);
+    const r = $('joy-svg').getBoundingClientRect();
+    snapshot();
+    joyDrag = { pl, j: t.dataset.j, x: e.clientX, y: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2, C: pivotOf(pl), turns: 0, lastA: null, read: '',
+      base: { O: pl.O.slice(), U: pl.U.slice(), V: pl.V.slice(), ext: pl.ext.slice(), prof: pl.prof ? pl.prof.map((p) => p.slice()) : null, sp: pl.strokes.map((s) => (s.p ? s.p.map((p) => p.slice()) : null)) } };
+    el.classList.add('dragging');
+  });
+  el.addEventListener('pointermove', (e) => {
+    const J = joyDrag; if (!J) return;
+    if (J.j === 'rot') { const a = Math.atan2(e.clientY - J.cy, e.clientX - J.cx) - Math.atan2(J.y - J.cy, J.x - J.cx); const w = ((THREE.MathUtils.radToDeg(a) + 540) % 360) - 180; if (J.lastA !== null && Math.abs(w - J.lastA) > 180) J.turns += w < J.lastA ? 1 : -1; J.lastA = w; }
+    joyApply(J, e); drawJoy();
+  });
+  const end = () => { const J = joyDrag; if (!J) return; joyDrag = null; el.classList.remove('dragging');
+    if (J.pl.kind === 'prim' || J.scaled) J.pl.strokes.forEach((s) => { if (s.p) s.p = s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4)); });
+    if (J.x === undefined) return; drawJoy(); save(); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  $('joy-mode').addEventListener('click', (e) => { e.stopPropagation(); joyMode = joyMode === 'move' ? 'turn' : 'move'; drawJoy(); toast(joyMode === 'move' ? 'Coloured handles slide along X, Y and Z' : 'Coloured handles turn around X, Y and Z'); });
+  document.querySelectorAll('[data-shape]').forEach((b) => b.addEventListener('click', () => addShape(b.dataset.shape)));
 }
 
 // ---------- camera gestures ----------
@@ -1760,7 +1937,7 @@ function updateStatus() {
   $('ld-swatch').style.background = doc.color;
   $('rb-brush').classList.toggle('on', tool === 'pen' && !doc.ruler && !doc.circleMode);
   $('rb-shape').classList.toggle('on', ['curve', 'fill', 'stripes', 'text'].includes(tool) || (tool === 'pen' && (!!doc.ruler || !!doc.circleMode)));
-  $('rb-plane').classList.toggle('on', ['anchor', 'fold', 'bend', 'loft', 'card'].includes(tool));
+  $('rb-plane').classList.toggle('on', ['anchor', 'fold', 'bend', 'loft', 'card', 'spin'].includes(tool));
 }
 $('st-brush').onclick = () => { const order = ['pen', 'pencil', 'marker'], b = order[(order.indexOf(doc.brush || 'pen') + 1) % 3]; setTool('pen', b); save(); };
 $('st-orbit').onclick = () => { doc.orbit1F = !doc.orbit1F; updateStatus(); save(); toast(doc.orbit1F ? 'One finger turns the view · draw with a pen or the mouse' : 'One finger draws · two fingers turn the view'); };
@@ -2171,10 +2348,10 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   applyCamera(); $('face').classList.add('on');
 }
 if(cafeMode) cafeView();
-function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderFrame(); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
+function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;
