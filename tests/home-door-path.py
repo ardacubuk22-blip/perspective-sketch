@@ -31,7 +31,6 @@ def check(browser, engine):
             home.locator('nav a').first.click()
             expect(p.locator('#sectionName')).to_have_text('Learn')
             expect(p.locator('#panel.home-door')).to_be_visible()
-            p.locator('#classic-learning summary').click()
             expect(p.locator('#classic-learning a')).to_have_count(2)
             expect(p.locator('#classic-learning a').first).to_have_attribute('href','../../?legacy-home=1')
             p.screenshot(path=f'/tmp/ps-learn-after-{engine}-{w}.png')

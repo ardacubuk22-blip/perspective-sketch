@@ -6,6 +6,7 @@ on:
       - 'preview/horizon/index.html'
       - 'tests/home-progress.mjs'
       - 'tests/home-door-path.py'
+      - 'tests/learn-route.py'
       - '.github/workflows/home-doors.yml'
 permissions:
   contents: read
@@ -36,9 +37,12 @@ jobs:
         run: |
           git show "$BASE_SHA:visual-v2.js" > "$PS_HOME_BASELINE"
           python tests/home-door-path.py
+      - run: python tests/learn-route.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: homepage-before-after
-          path: /tmp/ps-*.png
+          path: |
+            /tmp/ps-*.png
+            /tmp/learn-*.png
           if-no-files-found: warn
