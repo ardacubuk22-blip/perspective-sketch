@@ -32,3 +32,10 @@ Before release, test these steps in a real browser on Android and iPad.
 The Guide shortcut arms a single hinge drag. A temporary translucent plane shows the result while adjusting the angle. Done hides the sheet when Grid is off. The lock icon beside Guide returns to automatic picking. A pinch or wheel zoom keeps the point under the gesture fixed, and the eraser checks the segments between samples.
 
 The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.js geometry through Canvas 2D with approximate depth sorting, simplified materials and no shader effects. Verify transparent overlaps and artistic brushes separately on a WebGL device.
+
+## v21 — 3D shapes and joystick
+- Shapes (Pro, surface menu): Cube, Pyramid, Sphere, Tube, Cone, Donut, plus Spin (draw half an outline beside the centre line, it turns into a shape). Every shape is one outline spun around an axis (round or 4-sided), so ink drawn on it is stored in its own (u, v) and stays on it.
+- The pen draws on whichever shape it touches; off the shape it goes back to the last flat page.
+- Joystick (shapes and standing pages): centre = move on screen, ring = turn with degree readout (snaps to 15°), coloured handles = slide along X/Y/Z or turn around them (Move/Turn button), corner = size. One undo step per drag.
+- Tests: surface-prims-test.mjs (geometry, seam, spin, scaling).
+- Known limits: lines drawn right across the top of a cube or a sphere's pole get thinner sideways; Mirror is off on shapes.
