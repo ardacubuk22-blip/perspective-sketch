@@ -1,6 +1,6 @@
 import {readModels} from './perspective-city/model-placement.mjs';
 import {cityPlan,cityLot,cityDistrict} from './city-plan.mjs?v=exhibit1';
-import {openExhibition} from './gallery.mjs';
+import {openExhibition} from './gallery.mjs?v=room1';
 import {cameraBox,wireCamera} from './city-camera.mjs';
 import {streetView} from './street-view.mjs';
 import {pose,POSE,objectTransform,cutLegacyImages,localBuildingImage} from './city-object.mjs';
