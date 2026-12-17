@@ -177,6 +177,7 @@
     <a href="${target}">${action} →</a>
     ${next<0&&!more?'':'<a href="'+doors+'#city">See my street →</a>'}
     <a href="${base}?from=home#gallery">My gallery &amp; exhibition →</a>
+    ${kids?'':'<a href="./community/">Artist Network · Follow artists →</a>'}
     ${kids?'':'<button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
     </dialog>
     <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map((n,i)=>'<a data-purpose="'+['Lessons','Draw','PDFs','My street'][i]+'" href="'+doors+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
@@ -184,7 +185,7 @@
     <a href="${target}">${action} →</a></article>
     <section><div class="ps-line">Chapter 1<span>${count} of 5 complete</span></div>
     ${names.map((name,i)=>'<a class="ps-row '+(i===next?'current':'')+'" href="'+link(i)+'"><i>'+(records[i].done===true?'✓':'1.'+(i+1))+'</i><span>'+name+'<em>'+(i===next?(started?'Resume · ':'Next · '):'')+rewards[i]+'</em></span>→</a>').join('')}</section></main>
-    <footer><a href="${doors}#gallery">My gallery &amp; exhibition →</a><a href="?universe=1">Creative Universe ↗</a></footer></div>`;
+    <footer><a href="${doors}#gallery">My gallery &amp; exhibition →</a>${kids?'':'<a href="./community/">Artist Network →</a>'}<a href="?universe=1">Creative Universe ↗</a></footer></div>`;
     h.querySelector('.ps-row.current')?.setAttribute('aria-current','step');
     const panel=h.querySelector('dialog');
     if(!kids)try{h.querySelector('#artist-name').textContent=(localStorage.getItem('ps.preview.op.artist')||'').slice(0,40)}catch{}

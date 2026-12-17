@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://qrbojitoclgqulokyobf.supabase.co; img-src data: blob:; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Artist Network · Perspective Sketch</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:0 5vw 48px;max-width:1000px;background:#faf7ed;color:#193e38;font:16px/1.48 system-ui;overflow-wrap:anywhere}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{padding:12px 0;border-bottom:1px solid #c5cbbf}a{color:#145c50;font-weight:650;text-underline-offset:4px;padding:10px 0}
+h1,h2{font:normal clamp(32px,5vw,48px)/1.12 Georgia;margin:10px 0}h2{font-size:26px}h3,p{margin:8px 0}
+small{display:block;letter-spacing:.12em;font-size:12px;font-weight:700;color:#8c4823;margin-top:20px}
+form,article,.notice{padding:clamp(14px,3vw,24px);border-radius:18px;background:#fffef8;border:1px solid #d5d8cd;margin:14px 0}
+form{max-width:520px;margin-inline:auto}label{display:block;margin:12px 0;font-weight:600}
+input,button{max-width:100%;border:1px solid #96afa6;border-radius:13px;font:inherit;background:white;color:inherit;padding:10px 12px;min-height:44px}
+input:not([type=checkbox]){width:100%;margin-top:5px}input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:#18574b;vertical-align:middle}
+button{font-size:14px;font-weight:650;background:none;cursor:pointer}button.primary,[aria-pressed=true]{background:#14554c;color:white;border-color:#14554c}button:disabled{opacity:.55;cursor:wait}
+nav{justify-content:flex-start;margin:15px 0}nav button{border-radius:26px}
+img{width:100%;display:block;object-fit:contain;max-height:400px;border-radius:10px;background:#edeadf}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}article{margin:0}
+#status:not(:empty){background:#e4eee5;padding:12px;border-radius:10px}#status.error,.danger{color:#913921}
+details{margin-top:24px}summary{padding:12px 0;font-weight:600;cursor:pointer}
+[hidden]{display:none!important}body.busy main{pointer-events:none}
+</style></head>
+<body>
+<header><a href="../">← Home</a><a href="../preview/horizon/?from=home#gallery">My private gallery</a></header>
+<small>PERSPECTIVE SKETCH · 18+</small><h1>Artist Network</h1>
+<p role="status" id="status" aria-live="polite"></p>
+<main id="app"><p>Opening the exhibition…</p></main>
+<noscript>Enable JavaScript to join the exhibition.</noscript>
+<script src="artist.js"></script></body></html>

@@ -245,7 +245,7 @@ function collection(host,kid,source){
    const a=node('a','Draw freely · '+ready.name+' →');
    a.href='chapter.html?free=1#'+ready.key
   }
-  if(!kid)node('p','Show your sketches privately or compare a friend’s drawing on this device. Online groups are not available yet.');
+  if(!kid)node('p','Show your sketches privately or compare a friend’s drawing on this device.');
  }else{
   const wall=node('section');wall.className='art-frame';
   const paper=node('canvas','',wall);paper.width=1040;paper.height=780;
@@ -254,6 +254,10 @@ function collection(host,kid,source){
   const prev=node('button','← Previous',controls),next=node('button','Next →',controls);
   if(works.length===1)controls.hidden=true;
   nextStep();
+  if(!kid){
+   const copy=node('button','Save a copy ↓');
+   copy.onclick=()=>{const a=document.createElement('a');a.download='study-'+works[current].key+'.png';a.href=paper.toDataURL();a.click()}
+  }
   const show=node('button','Show exhibition');
   const edit=node('a','');
   const render=()=>{
@@ -298,10 +302,12 @@ function collection(host,kid,source){
    };
    peer.ontoggle=()=>{if(!peer.open)clear()};
    host.closest('dialog').addEventListener('close',clear,{once:true});
-   node('p','Online groups and public profiles are not available yet.',peer)
+   node('p','This comparison is private. Nothing is submitted to Artist Network.',peer)
   }
  }
  if(!kid){
+  const network=node('a','Artist Network →');network.href='../../community/';
+  node('span','Follow adult artists or submit a saved copy for review.',network);
   const sign=node('details');node('summary','Artist name',sign);
   const input=node('input','',sign);input.maxLength=40;input.value=alias;input.placeholder='Choose a display name';input.setAttribute('aria-label','Artist name');
   const save=node('button','Save on this device',sign);
