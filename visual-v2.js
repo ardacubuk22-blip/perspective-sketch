@@ -87,6 +87,7 @@
     const old=app.querySelector('.cu-world,.legacy-lessons');
     if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
     const base='./preview/horizon/';
+    const doors=base+'?from=home';
     const steps=['horizon','road','volume','windows-doors','first-house'];
     const names=['The Horizon','The Road','The First Volume','Windows & Doors','My First House'];
     const rewards=['Find eye level','Draw the pavement','Build a house frame','Add the details','Finish the roof'];
@@ -101,10 +102,10 @@
     const next=last>=0&&records[last].done!==true&&(last?records[last].n:draft)?last:unfinished;
     const link=i=>base+(i?'chapter.html#'+steps[i]:'');
     const started=next>=0&&(next?records[next].n:draft);
-    const target=next<0?base+'#city':link(next);
+    const target=next<0?doors+'#city':link(next);
     const action=next<0?'View my street':(started?'Resume':count?'Next':'Start')+' · '+names[next];
     const position=next<0?'Chapter complete':'Lesson '+(next+1)+' of 5';
-    const outcome=next<0?'Explore your finished house.':'Draw a street and build your first house.';
+    const outcome=next<0?'Visit your house and collect your free sketches in your gallery.':'Draw your first house. Watch your street grow with each lesson.';
     const h=document.createElement('section');
     h.id='street-home';
     h.innerHTML=`<style>
@@ -147,20 +148,21 @@
     </style><div><header>Perspective Sketch<button id="my-path" aria-haspopup="dialog">My progress</button></header>
     <dialog aria-labelledby="my-path-title"><button type="button">Close</button><h2 id="my-path-title">My first street</h2>
     <p>${count} of 5 complete · ${kids?'Kids':'Adult'}</p><progress value="${count}" max="5" aria-label="Chapter progress"></progress>
-    <p>Progress is saved on this device.</p>
+    <p id="artist-name"></p><p>Each lesson adds to your street. Show your free sketches in a private exhibition on this device.</p>
     <a href="${target}">${action} →</a>
-    ${next<0?'':'<a href="'+base+'#city">See my street →</a>'}
-    <a href="${base}#library">Book &amp; worksheets →</a>
+    ${next<0?'':'<a href="'+doors+'#city">See my street →</a>'}
+    <a href="${base}?from=home#gallery">My gallery &amp; exhibition →</a>
     ${kids?'':'<button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
     </dialog>
-    <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map((n,i)=>'<a data-purpose="'+['Lessons','Draw','Books','My street'][i]+'" href="'+base+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
+    <nav aria-label="Explore Perspective Sketch">${['Learn','Studio','Library','City'].map((n,i)=>'<a data-purpose="'+['Lessons','Draw','PDFs','My street'][i]+'" href="'+doors+'#'+n.toLowerCase()+'">'+n+'</a>').join('')}</nav>
     <main><article><small>ONE-POINT &nbsp; / &nbsp; ${position.toUpperCase()}</small><h1>My first street</h1><p>${outcome}</p>
     <a href="${target}">${action} →</a></article>
-    <section><div class="ps-line">Your lessons<span>${count} of 5 complete</span></div>
+    <section><div class="ps-line">Chapter 1<span>${count} of 5 complete</span></div>
     ${names.map((name,i)=>'<a class="ps-row '+(i===next?'current':'')+'" href="'+link(i)+'"><i>'+(records[i].done===true?'✓':'1.'+(i+1))+'</i><span>'+name+'<em>'+(i===next?(started?'Resume · ':'Next · '):'')+rewards[i]+'</em></span>→</a>').join('')}</section></main>
-    <footer><a href="${base}#learn">All chapters →</a><a href="?universe=1">Creative Universe ↗</a></footer></div>`;
+    <footer><a href="${doors}#gallery">My gallery &amp; exhibition →</a><a href="?universe=1">Creative Universe ↗</a></footer></div>`;
     h.querySelector('.ps-row.current')?.setAttribute('aria-current','step');
     const panel=h.querySelector('dialog');
+    if(!kids)try{h.querySelector('#artist-name').textContent=(localStorage.getItem('ps.preview.op.artist')||'').slice(0,40)}catch{}
     h.querySelector('#my-path').onclick=()=>panel.showModal();
     panel.querySelector('button').onclick=()=>panel.close();
     panel.addEventListener('click',e=>{if(e.target.closest('a,[data-route]'))panel.close()});
@@ -174,11 +176,78 @@
     old.style.setProperty('display','none','important');
   }
 
+  // Hand off only a learner-selected free sketch. Guided templates are never imported.
+  function prepareExhibition(app){
+    const editor=app.querySelector('#ag-shell'),portfolio=app.querySelector('.pf-panel');
+    if(!editor||!portfolio||isKid()||S.mode!=='adult')return;
+    const heading=portfolio.querySelector('h2');
+    if(heading)heading.textContent='Original artwork';
+    const intro=portfolio.querySelector('p');
+    if(intro)intro.textContent='Add an original sketch or photo, then select the works to include in your exhibition.';
+    const top=portfolio.querySelector('small');
+    if(top)top.textContent='PRIVATE COLLECTION';
+    const pick=document.createElement('details');
+    pick.className='pf-form';
+    pick.innerHTML='<summary>Add my street sketch</summary><p>Choose a free drawing to copy into this private collection.</p><select aria-label="Free drawing"></select><canvas width="1040" height="780" style="display:block;width:100%;max-width:340px;margin:10px auto"></canvas><label><input type="checkbox"> This drawing is my own work.</label><button class="btn primary wide" disabled>Add to collection</button><p role="status"></p>';
+    const select=pick.querySelector('select'),paper=pick.querySelector('canvas'),check=pick.querySelector('input'),add=pick.querySelector('button'),status=pick.querySelector('[role=status]');
+    const works=[];
+    let alias='';
+    try{
+      if(sessionStorage.getItem('ps.horizon.kids')==='1')return;
+      alias=(localStorage.getItem('ps.preview.op.artist')||'').slice(0,40);
+      for(const [slug,label] of [['road','The Road'],['volume','The First Volume'],['windows-doors','Windows & Doors'],['first-house','My First House']]){
+        let item;
+        try{item=JSON.parse(localStorage.getItem('ps.preview.op.'+slug))}catch{continue}
+        if(!item?.done||!Array.isArray(item.art))continue;
+        const lines=item.art.filter(line=>Array.isArray(line)&&line.length>1&&line.every(pt=>Array.isArray(pt)&&pt.length===2&&pt.every(Number.isFinite)));
+        if(!lines.some(s=>s.some(p=>Math.hypot(p[0]-s[0][0],p[1]-s[0][1])>1)))continue;
+        works.push({slug,label,lines});
+        select.add(new Option(label,slug));
+      }
+    }catch{return}
+    if(alias){
+      const observer=new MutationObserver(()=>{
+        const name=editor.querySelector('#ag-name');
+        if(name&&!name.value)name.value=alias;
+        if(name)observer.disconnect()
+      });
+      observer.observe(editor.querySelector('#ag-content'),{childList:true});
+    }
+    if(!works.length)return;
+    portfolio.querySelector('#pf-form').before(pick);
+    pick.open=true;
+    select.onchange=()=>{
+      check.checked=false;add.disabled=true;status.textContent='';
+      const g=paper.getContext('2d');g.setTransform(2,0,0,2,0,0);
+      g.fillStyle='#fbf5e7';g.fillRect(0,0,520,390);g.strokeStyle='#314d48';g.lineWidth=1.8;g.lineCap='round';g.lineJoin='round';
+      for(const line of works[select.selectedIndex].lines){g.beginPath();for(const pt of line)g.lineTo(...pt);g.stroke()}
+    };
+    check.onchange=()=>add.disabled=!check.checked;
+    select.onchange();
+    add.onclick=async()=>{
+      if(!check.checked||add.disabled||isKid()||S.mode!=='adult')return;
+      add.disabled=select.disabled=check.disabled=true;
+      try{
+        const chosen=works[select.selectedIndex];
+        const id='adult-art-study-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([chosen.slug,chosen.lines])))),v=>v.toString(16).padStart(2,'0')).join('');
+        const all=await pfList();
+        if(all.some(r=>r.id===id)){status.textContent='Already saved. Choose Design my exhibition below.';return}
+        if(all.filter(r=>r.scope==='adult'&&r.kind==='art').length>=PF_MAX){status.textContent='Collection full. Your original sketch is safe.';return}
+        const blob=await new Promise(resolve=>paper.toBlob(resolve,'image/png'));
+        if(!blob||!pick.isConnected||isKid()||S.mode!=='adult'||sessionStorage.getItem('ps.horizon.kids')==='1')return;
+        await pfTxn('readwrite',store=>store.add({id,scope:'adult',kind:'art',created:Date.now(),title:chosen.label,medium:'Graphite',year:'',price:null,currency:'USD',blob,w:1040,h:780}));
+        status.textContent='Saved privately. Choose Design my exhibition below.';
+        if(pick.isConnected)await pfMount();
+      }catch{status.textContent='Could not add this copy. Your drawing is still in My street.'}
+      finally{select.disabled=check.disabled=false;check.checked=false}
+    };
+  }
+
   function apply(name,kid,app){
     document.body.classList.toggle('v2',!kid);
     if(kid){clearNext();nextKept=null;return;}
     if(!app)return;
-    if(['learn','profile','draw','games','world','psprojects'].includes(name)){
+    if(['learn','profile','draw','games','world','psprojects','pwgallery'].includes(name)){
       const nav=document.createElement('div');
       nav.innerHTML=`<style>
       #app #cr58-panel .cr58-grid{display:none}
@@ -187,10 +256,20 @@
       #app .study-links a{display:grid;place-items:center;color:inherit;text-decoration:none;font:600 clamp(11px,3.4vw,14px) system-ui;min-height:44px}
       #app .study-links a:first-child{font-weight:800}
       </style><div class="study-links" role="navigation" aria-label="My first street"><a href="./">← Home</a><a href="./preview/horizon/#learn">Learn</a><a href="./preview/horizon/#studio">Studio</a><a href="./preview/horizon/#library">Library</a><a href="./preview/horizon/#city">City</a></div>`;
-      if(name==='profile'&&!['legacy-home','classic','universe'].some(k=>new URLSearchParams(location.search).has(k))){
+      if(['profile','pwgallery'].includes(name)&&!['legacy-home','classic','universe'].some(k=>new URLSearchParams(location.search).has(k))){
         const menu=document.getElementById('tabs');
         if(menu)menu.hidden=true;
-        nav.querySelector('style').textContent+='body[data-screen="profile"] #tabs{display:none!important}';
+        nav.querySelector('style').textContent+='body[data-screen="profile"] #tabs,body[data-screen="pwgallery"] #tabs{display:none!important}';
+      }
+      if(name==='pwgallery'){
+        prepareExhibition(app);
+        const origin=document.createElement('a');
+        origin.href='./preview/horizon/?from=home#gallery';
+        origin.textContent='← My street collection';
+        origin.style.cssText='display:inline-flex;align-items:center;min-height:44px;color:#164d45;font-weight:700';
+        nav.append(origin);
+        const kicker=app.querySelector('.ag-kicker');
+        if(kicker)kicker.textContent='PRIVATE EXHIBITION';
       }
       if(name==='profile'){
         const stats=app.querySelector('.grid4');
@@ -202,12 +281,21 @@
     }
     if(name==='universe'){
       streetHome(app);
+      if(new URLSearchParams(location.search).get('artist')==='gallery' && !kid &&
+         app.querySelector('#street-home [data-route=profile]') && S.mode==='adult'){
+        history.replaceState(null,'',location.pathname);
+        Promise.resolve().then(()=>{if(app.querySelector('#street-home'))cuRoute('gallery')});
+      }
       var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
       if(title){entry.href='./preview/horizon/#learn';title.textContent='My First Street · 5 lessons';}
     }
-    if(name==='profile'||name==='learn'||name==='universe'){
+    if(name==='profile'||name==='pwgallery'||name==='learn'||name==='universe'){
       Promise.resolve().then(()=>{
         if(document.body.dataset.screen!==name)return;
+        if(name==='pwgallery'){
+          const audio=app.querySelector('#ws-bar');
+          if(audio)app.append(audio)
+        }
         const choices=app.querySelector('[aria-label="Optional analytics"]');
         if(choices&&app.querySelector('#street-home,.study-links'))app.append(choices);
       });

@@ -23,13 +23,17 @@ with sync_playwright() as pw:
             for control in ["play", "play", "next", "back", "next", "next"]:
                 page.click("#film-" + control)
             assert page.locator("#film").evaluate("d=>d.scrollWidth<=d.clientWidth+1")
-            page.click("#film-next")
+            page.click("#film-next" if key else "#film-exit")
             page.wait_for_function("!document.querySelector('#film').open")
             assert page.evaluate("JSON.stringify(localStorage)") == state
             if key:
                 assert page.evaluate("paper.toDataURL()") == pixels
                 page.evaluate("n=lessons[i].steps.length;save();update()")
             else:
+                page.click("#watch")
+                for _ in range(3):
+                    page.click("#film-next")
+                page.wait_for_function("phase === 1")
                 page.evaluate("phase=6;render()")
             result = page.locator("#growth" if key else "#plot-result")
             image = result.locator("canvas")

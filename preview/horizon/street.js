@@ -112,8 +112,105 @@ function mount(host,kid,base='',lesson=-1){
  host.querySelector('.light').onclick=e=>{night=!night;redraw();e.currentTarget.textContent=night?'Day view':'Night view'};
  host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':before?'Before-lesson.png':'My-street.png');
  host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next]].join('\n')),'Chapter-1-report.txt');
- if(next>=0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
+ if(next>=0&&lesson<0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
+ const extras=host.querySelector('.street-report details');
+ extras.querySelector('summary').textContent='Street views & progress';
+ const photo=host.querySelector('.photo');
+ const previewButton=photo.nextElementSibling;
+ extras.append(host.querySelector('.light'),photo);
+ if(previewButton&&previewButton!==extras)extras.append(previewButton);
  return d
 }
-return {report,paint,mount}
+// The wall reads the same freehand marks that appear on the learner's street.
+function collection(host,kid){
+ const d=report(kid);
+ const works=d.rows.filter(r=>r.done&&r.strokes.some(s=>s.some(p=>Math.hypot(p[0]-s[0][0],p[1]-s[0][1])>1)));
+ let current=0;
+ const aliasKey='ps.preview.op.artist';
+ let alias='',adult=false;
+ if(!kid)try{
+   adult=JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode==='adult';
+   alias=(localStorage.getItem(aliasKey)||'').slice(0,40)
+ }catch{}
+ const node=(tag,text,parent=host)=>{
+  const el=document.createElement(tag);
+  if(text)el.textContent=text;
+  parent.append(el);return el
+ };
+ node('small','PRIVATE · ON THIS DEVICE');
+ const signature=node('h3',alias||'My first street');
+ node('p',d.count+' of 5 lessons complete · '+works.length+(works.length===1?' free sketch':' free sketches'));
+ if(!works.length){
+  const ready=d.rows.slice(1).find(r=>r.done);
+  if(!kid)node('p','Your free sketches form a private exhibition. Compare a friend’s drawing on this device. Online groups are not available yet.');
+  node('p',ready?'Choose Draw freely at the end of a lesson. Your own lines will appear here.':'Finish The Road and choose Draw freely to make your first gallery piece.');
+  const a=node('a',ready?'Draw freely · '+ready.name+' →':'Go to The Road →');
+  a.href='chapter.html#'+(ready?.key||'road');
+  if(ready)a.href='chapter.html?free=1#'+ready.key
+ }else{
+  const wall=node('section');wall.className='art-frame';
+  const paper=node('canvas','',wall);paper.width=1040;paper.height=780;
+  const label=node('p','',wall);label.setAttribute('aria-live','polite');
+  const controls=node('section','',wall);controls.className='art-controls';
+  const prev=node('button','← Previous',controls),next=node('button','Next →',controls);
+  if(works.length===1)controls.hidden=true;
+  const show=node('button','Show exhibition');
+  const edit=node('a','Continue drawing →');
+  const render=()=>{
+   const r=works[current],g=paper.getContext('2d');
+   g.setTransform(2,0,0,2,0,0);g.fillStyle='#fbf5e7';g.fillRect(0,0,520,390);
+   g.strokeStyle='#314d48';g.lineWidth=1.8;g.lineCap='round';g.lineJoin='round';
+   for(const stroke of r.strokes){g.beginPath();for(const p of stroke)g.lineTo(...p);g.stroke()}
+   label.textContent=(current+1)+' / '+works.length+'  ·  '+r.name;
+   paper.setAttribute('aria-label','Free drawing for '+r.name);
+   edit.href='chapter.html?free=1#'+r.key;
+  };
+  prev.onclick=()=>{current=(current+works.length-1)%works.length;render()};
+  next.onclick=()=>{current=(current+1)%works.length;render()};
+  show.onclick=()=>{
+   const active=host.classList.toggle('presenting');
+   show.textContent=active?'End exhibition':'Show exhibition';
+   show.setAttribute('aria-pressed',String(active));
+   host.closest('dialog').scrollTop=0
+  };
+  render();
+  if(!kid){
+   const peer=node('details');
+   node('summary','Study with a friend',peer);
+   node('p','With permission, choose a friend’s drawing to compare here. It stays in this view. No upload.',peer);
+   const input=node('input','',peer);input.type='file';input.accept='image/jpeg,image/png,image/webp';input.setAttribute('aria-label','Choose a drawing to compare');
+   const status=node('p','',peer);status.setAttribute('role','status');
+   const img=node('img','',peer);img.alt='Guest drawing';img.hidden=true;
+   const remove=node('button','Remove guest drawing',peer);remove.hidden=true;
+   let version=0;
+   const clear=()=>{version++;img.removeAttribute('src');remove.hidden=img.hidden=true;input.value='';status.textContent=''};
+   remove.onclick=clear;
+   input.onchange=()=>{
+    const file=input.files[0];clear();if(!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){status.textContent='Choose a PNG, JPG or WebP under 8 MB.';return}
+    const ticket=version,reader=new FileReader();
+    reader.onload=()=>{if(version!==ticket||!host.isConnected)return;
+     img.onload=()=>{img.hidden=remove.hidden=false;status.textContent='Compare eye level and the direction of the depth edges.'};
+     img.onerror=()=>{clear();status.textContent='Cannot open this drawing.'};img.src=reader.result};
+    reader.readAsDataURL(file)
+   };
+   peer.ontoggle=()=>{if(!peer.open)clear()};
+   host.closest('dialog').addEventListener('close',clear,{once:true});
+   node('p','Online groups and public profiles are not available yet.',peer)
+  }
+ }
+ if(!kid){
+  const sign=node('details');node('summary','Artist name',sign);
+  const input=node('input','',sign);input.maxLength=40;input.value=alias;input.placeholder='Choose a display name';input.setAttribute('aria-label','Artist name');
+  const save=node('button','Save on this device',sign);
+  save.onclick=()=>{try{alias=input.value.trim();localStorage.setItem(aliasKey,alias);signature.textContent=alias||'My first street';sign.open=false}catch{save.textContent='Storage unavailable'}};
+  if(adult){
+   const link=node('a','Design & export exhibition →');
+   link.href='../../?artist=gallery';
+   node('p','Add original art from your device and export a gallery file. Nothing is posted online.')
+  }
+ }
+}
+
+return {report,paint,mount,collection}
 })();

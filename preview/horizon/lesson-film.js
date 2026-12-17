@@ -105,14 +105,14 @@ window.lessonFilm = (() => {
   sound.onclick=()=>{voice=!voice;showVoice();if(running)start(cue)};
   sound.disabled=!voice;
   back.onclick=()=>start(cue-1);
-  next.onclick=()=>cue===2?dialog.close():start(cue+1);
+  next.onclick=()=>cue===2?dialog.close('draw'):start(cue+1);
   get('#film-exit').onclick=()=>dialog.close();
-  dialog.onclose=()=>{stop();restore?.();restore=null};
+  dialog.onclose=()=>{stop();restore?.(dialog.returnValue==='draw');restore=null};
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()});
   window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();stop()});
   return (id,title,child,draw,cleanup)=>{
     cues=scripts[id];kid=child;paint=draw;restore=cleanup;
     get('#film-title').textContent='1.'+(id+1)+'  ·  '+title;
-    dialog.showModal();start(0);
+    dialog.returnValue='';dialog.showModal();start(0);
   };
 })();

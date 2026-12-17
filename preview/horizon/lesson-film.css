@@ -35,3 +35,32 @@
  #waypoint.earned,#growth:not([hidden]),#plot-result:not([hidden]){animation:street-in .42s ease-out}
  @keyframes street-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 }
+#panel.from-door::backdrop{background:#173e39}
+#panel .close{margin:0 0 8px 8px;min-height:44px}
+#panel h2{font-size:28px;padding-top:5px}
+#shelf #cityReport,#shelf #art-wall{padding:0;border:0}
+#shelf .street-report{margin:0 0 10px;padding:0;background:none}
+#shelf .street-report canvas{max-height:none;max-width:100%;touch-action:pan-y}
+#shelf .street-report details p{font-size:13px}
+#shelf a span:not(.stage span){display:block;font:14px/1.45 system-ui;color:#49645d;margin-top:4px}
+#shelf .pack,#shelf #cityReport>a,#to-wall{background:#15594f;color:white}
+#shelf #cityReport>a,#art-wall a,#to-wall{display:block;text-decoration:none;padding:14px;margin:10px 0}
+#art-wall h3,#shelf>h3{font:26px Georgia;margin:8px 0;overflow-wrap:anywhere}
+#art-wall input{max-width:100%;border:1px solid #acbcba;border-radius:9px;padding:10px;font:16px system-ui;margin-bottom:8px}
+#art-wall img{display:block;max-width:100%;max-height:40dvh;margin:auto}
+#art-wall .art-frame{background:#213f3e;border-radius:13px;padding:18px;color:#fff6dc;text-align:center}
+#art-wall .art-frame canvas{display:block;width:100%;height:auto;max-height:none;aspect-ratio:4/3;touch-action:pan-y;border:5px solid #e5c390;box-shadow:0 3px 10px #021a1a80;border-radius:1px}
+#art-wall .art-controls:not([hidden]){display:flex;gap:6px}
+#shelf .art-controls button{padding:10px 4px;text-align:center;border-color:#749e97}
+#art-wall>button{margin:10px 0}
+#panel:has(.presenting){width:min(94vw,920px)}
+#art-wall.presenting>:not(h3,.art-frame,button),#panel:has(.presenting) #to-street{display:none}
+#art-wall.presenting canvas{max-width:74dvh;margin:auto}
+#map summary,#tools summary{font:600 14px system-ui;color:#176456;padding:13px 0;cursor:pointer}
+#map:not([open]){float:right}
+#map:not([open])+small{padding-top:14px;margin-top:0}
+#map~h1{clear:both}
+#tools footer{margin:0}
+#doors button,.study-doors a{min-height:44px}
+#panel .street-report summary{font-size:14px}
+#panel #shelf .back-study{background:#164d45;color:white}

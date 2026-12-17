@@ -8,6 +8,11 @@ async def main():
     c=await b.new_context(viewport={'width':w,'height':h},service_workers='block');pg=await c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
     # Always start on the real homepage in a new, empty browser context.
     await pg.goto('http://127.0.0.1:8765/')
+    await pg.locator('#street-home').wait_for()
+    await pg.locator('#street-home nav a[href$="#city"]').click()
+    await pg.locator('#cityReport canvas').wait_for()
+    await pg.locator('#panel .close').click()
+    await pg.locator('#street-home footer a[href*="universe=1"]').click()
     await pg.locator('.cu-world').wait_for()
     await pg.locator('.cu-portal.cu-city').click()
     assert '/world/' in pg.url

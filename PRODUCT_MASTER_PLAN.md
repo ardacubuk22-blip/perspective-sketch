@@ -30,6 +30,17 @@ Four sections, one shared menu on every page:
 
 ---
 
+### Learner journey · 17 December 2026
+
+Arda's direction applies to all four sections. Treat new suggestions as refinements to this journey unless the product direction changes explicitly.
+
+- On entry, show the current lesson, the next action and the finished street. Use the same chapter and lesson identifiers in Learn, Studio, Library and City.
+- Each lesson follows a familiar order. Observe, draw, check the street, then continue. Give paper learners a matching lesson pack. Let learners open extra tools or independent practice when needed.
+- The street records growth. A learner's free sketches form their private collection. Show the artist's name, let them exhibit on this device and give eligible adults a deliberate choice to add original work to a private exhibition draft.
+- Keep the primary action obvious. Label the purpose of each panel, provide a visible return to its origin and preserve the current drawing. Keep advanced choices behind a clearly named control.
+- Social learning belongs with the artwork in City. Local comparison uses a guest-provided file. The planned online path is to discover other learners' opt-in work, join a study group, give feedback and visit exhibitions. Public profiles, online groups and live publishing remain unconnected. Preserve the separate child and adult experiences.
+- Review every change against the whole journey, including transitions back to the same task on a phone. A new menu is not a substitute for a working transition.
+
 ## 2. Audit — what exists today (2026-12-16, `main` @ 1a20f85+)
 
 Status key: **Live+linked** = reachable from the home screen · **Live, hidden** = works at its address but no menu leads there · **Prototype** · **Staging** (not for real users) · **Old version**.
