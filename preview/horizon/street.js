@@ -1,20 +1,30 @@
 window.streetStudy=(()=>{
 const keys=['horizon','road','volume','windows-doors','first-house'],names=['The Horizon','The Road','The First Volume','Windows & Doors','My First House'],rewards=['Land','Pavement','Structure','Windows','Roof'],totals=[7,7,7,9,7];
 function read(k){try{let v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:{}}catch{return {}}}
+const unitTwo=[["depth-steps", "Equal steps into depth", 4, "Space the poles along your road with one diagonal."],
+ ["room", "Your first room", 5, "Build the walls and place a window."],
+ ["street", "City street", 0, "Draw a street with receding shopfronts."],
+ ["stairs", "Stairs in one-point", 11, "Use equal rises to build garden stairs."],
+ ["bedroom", "Cozy bedroom", 0, "Measure a bed against the back wall."],
+ ["bookshelf", "Bookshelf with books", 0, "Divide a cabinet into three shelves."],
+ ["window-rhythm", "Window rhythm", 13, "Space a row of windows in depth."]];
 function spaces(kid){
  const prefix='ps.preview.'+(kid?'kd':'op')+'.';
- return ['depth-steps','room'].map((key,i)=>{
+ return unitTwo.map(([key,name,level,goal],i)=>{
   const id=prefix+key,done=read(id).completed===true,step=read(id+'.draft').i;
-  return {done,title:i?'2.2 · Your first room':'2.1 · Equal steps into depth',
+  const href=level?'../../play/level-'+level+'/?from=street':'spaces.html?lesson='+key;
+  return {key,done,goal,title:'2.'+(i+1)+' · '+name,
    action:Number.isInteger(step)&&step>0?'Resume':done?'Review':'Start',
-   href:'../../play/level-'+(4+i)+'/?from=street',pdf:'../../worksheets/play-level-'+(4+i)+'.pdf'}
+   href,pdf:level?'../../worksheets/play-level-'+level+'.pdf':null}
  });
 }
 function onward(kid,all=false){
  const list=spaces(kid),next=list.find(s=>s.action==='Resume')||list.find(s=>!s.done);
- const links=all?list:next?[next]:[];
- return '<small>ONE-POINT SPACES · CHAPTER 2</small>'+links.map(s=>'<a class="tool-choice" href="'+s.href+'">'+s.action+' · '+s.title+' →<span>'+(s===list[0]?'Place evenly spaced poles along the road.':'Build the walls and place a window inside your house.')+'</span></a>').join('')+
- (!next?'<p>✓ 2.1 and 2.2 complete · Your street has new lamps and a furnished room.</p>'+(!all?'<a href="./?from=home#learn">Review my lessons →</a>':''):'')
+ const link=s=>'<a class="tool-choice" href="'+s.href+'">'+(s.done?'✓ ':'')+s.action+' · '+s.title+' →<span>'+s.goal+'</span></a>';
+ return '<small>CHAPTER 2 · ONE-POINT SPACES · '+list.filter(s=>s.done).length+' / 7</small>'+
+ (next?link(next):'<p>✓ Chapter complete · You built a street, furnished a room and spaced windows in depth.</p>')+
+ (all?'<details><summary>All seven lessons</summary>'+list.map(link).join('')+'</details>':
+ !next?'<a href="./?from=home#learn">Review lessons →</a>':'')
 }
 function report(kid){
  const pre='ps.preview.'+(kid?'kd':'op')+'.';
@@ -53,6 +63,14 @@ function paint(canvas,data,night=false){
  rect(0,218,720,142,night?'#28484b':'#9cae77');
  function tree(x,y,h){rect(x-3,y-h,6,h,'#584639');for(let i=0;i<90;i++){let q=random(),r=h*(.035+.06*random());dot(x+(random()-.5)*h*.24*Math.sin(q*3.14),y-h*(.16+q),r,night?'#1a343b':['#204b43','#355e49','#517451','#759057'][i%4])}}
  for(let x of [16,53,98,127,588,625,667,710])tree(x,245,80+random()*96);
+ if(data.spaces?.[2].done){
+ for(const x of [10,570,646]){
+  rect(x,172,59,63,night?'#516071':'#deae77');
+  rect(x+4,199,50,34,night?'#edbd73':'#416863');
+  for(let i=0;i<8;i++)rect(x+i*7.5,191,7.5,12,i%2?'#fbe3bc':'#b24d37');
+  if(data.spaces?.[6].done)for(let i=0;i<4;i++)rect(x+5+13*i,176,9,12,night?'#ffdc83':'#365959')
+ }
+ }
  if(land)shape('#d9bf8c',96,283,337,207,602,250,358,329);
  if(road){
  shape('#d7bea2',0,235,720,334,720,360,0,360);
@@ -68,6 +86,8 @@ function paint(canvas,data,night=false){
  if(windows){
  rect(20,56,50,98,'#264846');rect(26,62,38,34,night?'#ffd887':'#81adab');dot(61,110,3,'#efb35b');
  for(let x of [95,172]){rect(x,42,47,69,'#764a39');rect(x+4,46,39,61,night?'#ffd27d':'#5e999e');if(data.spaces?.[1].done){rect(x+5,90,36,4,'#623f32');rect(x+8,94,3,13,'#623f32');rect(x+36,94,3,13,'#623f32');rect(x+10,84,9,6,'#ad533c');dot(x+14,81,5,'#375e45')}
+ if(x===95&&data.spaces?.[4].done){rect(x+4,46,7,60,'#ab563c');rect(x+36,46,7,60,'#ab563c')}
+ if(x===172&&data.spaces?.[5].done){rect(x+5,69,37,4,'#663d2e');for(let j=0;j<6;j++)rect(x+7+5*j,52+j,4,17-j,j%2?'#ebbd5a':'#883b2a')}
  rect(x+22,46,3,62,'#efcd99');rect(x+4,74,40,3,'#f4daad');rect(x-5,110,57,5,'#fff0cb')}
  }
  g.restore();
@@ -85,6 +105,9 @@ function paint(canvas,data,night=false){
  for(let j=1;j<8;j++){let x=285+j*15.5,y=46+j*12;shape('#e68555',x,y,x+133,y-46,x+134,y-44,x,y+2)}
  dot(285,94,18,'#f8ebc7');dot(285,94,13,night?'#ffcd75':'#23635e');
  }
+ }
+ if(box&&data.spaces?.[3].done){
+ for(let j=0;j<3;j++){const x=182-j*6,y=263+j*5;shape('#e6cdad',x,y,x+51,y+7,x+47,y+10,x-4,y+3);shape('#9e7454',x-4,y+3,x+47,y+10,x+47,y+14,x-4,y+7)}
  }
  if(box)g.restore();
  if(road)for(let x of (data.spaces?.[0].done?[18,45,84,143,596,695]:[84,596])){let y=241+.137*x;g.save();g.translate(x,y);const scale=data.spaces?.[0].done?(y-207)/100:1;g.scale(scale,scale);g.translate(-x,-y);rect(x,y-93,4,93,'#283d3b');rect(x-7,y-109,18,23,'#333d34');rect(x-4,y-106,12,17,'#ffde8d');shape('#34413e',x-11,y-109,x+2,y-120,x+15,y-109);if(night)dot(x+2,y-98,26,'#ffbb472b');g.restore()}
@@ -130,7 +153,7 @@ function mount(host,kid,base='',lesson=-1){
  const save=(url,name)=>{const a=document.createElement('a');a.href=url;a.download=name;a.click()};
  host.querySelector('.light').onclick=e=>{night=!night;redraw();e.currentTarget.textContent=night?'Day view':'Night view'};
  host.querySelector('.photo').onclick=()=>save(canvas.toDataURL(),preview?'Street-preview.png':before?'Before-lesson.png':'My-street.png');
- host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next]].join('\n')),'Chapter-1-report.txt');
+ host.querySelector('.download').onclick=()=>save('data:text/plain;charset=utf-8,'+encodeURIComponent(['Perspective Sketch / Chapter 1',new Date().toLocaleDateString(),d.count+' of 5 lessons completed',...d.rows.map(r=>r.name+'   '+r.at+'/'+r.total+'   '+(r.done?'Complete':'In progress')+'   Free strokes: '+r.strokes.length),next<0?'One-point Foundations':'Continue with '+names[next],'Chapter 2 · One-point spaces',...d.spaces.map(s=>s.title+' · '+(s.done?'Complete':s.action==='Resume'?'In progress':'Not started'))].join('\n')),'Street-progress.txt');
  if(next<0&&lesson<0)host.insertAdjacentHTML('beforeend',onward(kid));
  if(next>=0&&lesson<0){const a=document.createElement('a');a.href=base+(next?'chapter.html#'+keys[next]:'./');a.textContent='Continue · '+names[next]+' →';host.append(a)}
  const extras=host.querySelector('.street-report details');

@@ -1,4 +1,4 @@
-import {start,THREE} from '../lessons/street-path.mjs';
+import {start,THREE} from '../lessons/street-path.mjs?v=3';
 const X=2.4,H=5,Z=[-10,-17,-24,-31,-38],FRONT=-7;
 const top=z=>[X,H,z],foot=z=>[X,0,z],mid=z=>[X,H/2,z],VP={vp:[0,0,-1]};
 start({

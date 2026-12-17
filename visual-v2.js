@@ -102,14 +102,20 @@
     const next=last>=0&&records[last].done!==true&&(last?records[last].n:draft)?last:unfinished;
     const link=i=>base+(i?'chapter.html#'+steps[i]:'');
     const started=next>=0&&(next?records[next].n:draft);
-    const spaces=['depth-steps','room'].map((key,i)=>({done:read(key).completed===true,resume:read(key+'.draft').i>0,
-      title:i?'2.2 · Your first room':'2.1 · Equal steps into depth',
-      goal:i?'Build a room and carry the window height along its wall.':'Use one diagonal to space the poles along your road.',
-      href:'play/level-'+(4+i)+'/?from=street'}));
+    const spaces=[["depth-steps", "Equal steps into depth", 4, "Space the poles along your road with one diagonal."],
+      ["room", "Your first room", 5, "Build the walls and place a window."],
+      ["street", "City street", 0, "Draw a street with receding shopfronts."],
+      ["stairs", "Stairs in one-point", 11, "Use equal rises to build garden stairs."],
+      ["bedroom", "Cozy bedroom", 0, "Measure a bed against the back wall."],
+      ["bookshelf", "Bookshelf with books", 0, "Divide a cabinet into three shelves."],
+      ["window-rhythm", "Window rhythm", 13, "Space a row of windows in depth."]].map(([key,name,level,goal],i)=>({
+      done:read(key).completed===true,resume:read(key+'.draft').i>0,title:'2.'+(i+1)+' · '+name,goal,
+      href:level?'play/level-'+level+'/?from=street':base+'spaces.html?lesson='+key}));
+    const total2=spaces.filter(s=>s.done).length;
     const more=next<0&&(spaces.find(s=>s.resume)||spaces.find(s=>!s.done));
     const target=more?more.href:next<0?doors+'#city':link(next);
     const action=more?(more.resume?'Resume · ':'Start · ')+more.title:next<0?'View my street':(started?'Resume':count?'Next':'Start')+' · '+names[next];
-    const position=more?'Chapter 2':next<0?'Chapter 1 complete':'Lesson '+(next+1)+' of 5';
+    const position=more?'Chapter 2 · '+total2+' / 7':next<0?'Chapters 1 and 2 complete':'Lesson '+(next+1)+' of 5';
     const outcome=more?more.goal:next<0?'Visit your house and collect your free sketches in your gallery.':'Draw your first house. Watch your street grow with each lesson.';
     const h=document.createElement('section');
     h.id='street-home';
@@ -153,6 +159,7 @@
     </style><div><header>Perspective Sketch<button id="my-path" aria-haspopup="dialog">My progress</button></header>
     <dialog aria-labelledby="my-path-title"><button type="button">Close</button><h2 id="my-path-title">My first street</h2>
     <p>${count} of 5 complete · ${kids?'Kids':'Adult'}</p><progress value="${count}" max="5" aria-label="Chapter progress"></progress>
+    ${next<0?'<p>One-point spaces · '+total2+' of 7 complete</p><progress value="'+total2+'" max="7" aria-label="Chapter 2"></progress>':''}
     <p id="artist-name"></p><p>Each lesson adds to your street. Show your free sketches in a private exhibition on this device.</p>
     <a href="${target}">${action} →</a>
     ${next<0&&!more?'':'<a href="'+doors+'#city">See my street →</a>'}

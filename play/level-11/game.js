@@ -1,7 +1,7 @@
-import {runLesson,THREE} from '../lessons/kit.mjs';
+import {start,THREE} from '../lessons/street-path.mjs?v=3';
 const X=-1.2,F=-5,R=.5,D=1,VP={vp:[0,0,-1]},NEAR=-4;
 const lev=k=>[X,k*R,NEAR],nose=k=>[X,k*R,F-(k-1)*D];
-runLesson({
+start({
  key:'ps-play-l11',practice:'l11',worksheet:'../../worksheets/play-level-11.pdf',voice:'./voice/',voiceV:1,
  kicker:'Level 11 · Stairs in perspective',title:'Garden Stairs',
  lead:'Stairs look hard, but they are just equal heights and one slope line. Measure the steps on the front edge, carry them back, and let the slope find every step.',

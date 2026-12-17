@@ -5,12 +5,18 @@ export function start(cfg){
  if(new URLSearchParams(location.search).get('from')!=='street')return runLesson(cfg);
  let kid=true;
  try{kid=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}catch{}
- const room=cfg.practice==='l5', city='../../preview/horizon/?from=home#city';
- cfg.key='ps.preview.'+(kid?'kd':'op')+(room?'.room':'.depth-steps');
- cfg.kicker=room?'2.2 · Your first room':'2.1 · Equal steps into depth';
- document.title=cfg.kicker+' — Perspective Sketch';
+ const city='../../preview/horizon/?from=home#city';
+ const [key,title,next,label]={
+  l4:['depth-steps','2.1 · Equal steps into depth','../level-5/?from=street','2.2 · Your first room'],
+  l5:['room','2.2 · Your first room','../../preview/horizon/spaces.html?lesson=street','2.3 · City street'],
+  l11:['stairs','2.4 · Stairs in one-point','../../preview/horizon/spaces.html?lesson=bedroom','2.5 · Cozy bedroom'],
+  l13:['window-rhythm','2.7 · Window rhythm',city,'See my street']
+ }[cfg.practice];
+ cfg.key='ps.preview.'+(kid?'kd':'op')+'.'+key;
+ cfg.kicker=title;
+ document.title=title+' — Perspective Sketch';
  cfg.prev={href:city,label:'My street'};
- cfg.next=room?{href:city,label:'See my street'}:{href:'../level-5/?from=street',label:'2.2 · Your first room'};
+ cfg.next={href:next,label};
  const draft=cfg.key+'.draft';
  cfg.checkpoint=({i,grades,hints,assisted})=>{
   try{
@@ -33,7 +39,7 @@ export function start(cfg){
    Object.assign(panel.style,{overflowY:'auto',touchAction:'pan-y',alignItems:'safe center',padding:'16px'});
    const card=panel.querySelector('.panel');
    Object.assign(card.style,{background:'#14243beb',borderRadius:'22px',padding:'18px 15px'});
-   if(!room||panel.id==='start'){
+   if(next!==city||panel.id==='start'){
     const back=document.createElement('a');
     back.className='link';back.href=city;back.textContent='← My street';
     back.style.cssText='display:block;padding:10px;opacity:1';
