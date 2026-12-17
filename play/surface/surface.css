@@ -173,3 +173,9 @@ body.brush-chain .chain-lib{display:flex}
 #transfer-btn.on{background:var(--ink);color:var(--ui)}
 
 body.brush-stamp .stamp-lib{display:flex}
+
+/* v20 · Render finishing: glow and depth blur, shown only while Render is on */
+.render-ctl{display:none;flex-direction:column;gap:8px;padding:10px 4px 2px}
+body.rendering .render-ctl{display:flex}
+#neon-btn{align-self:flex-start;padding:8px 14px}
+#neon-btn.on{background:var(--ink);color:var(--ui)}

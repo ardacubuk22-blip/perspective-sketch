@@ -7,6 +7,7 @@ import { cafe } from './cafe.js';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
+import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=20';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
@@ -293,6 +294,16 @@ const renderer = gl ? new THREE.WebGLRenderer({canvas,context:gl,antialias:true,
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.setClearColor(0xf6f1e7, 0);
 const scene = new THREE.Scene();
+const post = gl ? new SurfacePost(THREE, renderer) : null;
+// Render mode with Glow or Depth blur runs the finishing passes; everything else draws directly
+function renderFrame() {
+  const glow = doc && doc.render ? (doc.glow ?? 60) / 100 * 1.5 : 0, dof = doc && doc.render ? (doc.dof ?? 0) / 100 : 0;
+  if (post && (glow > 0 || dof > 0)) {
+    try { post.render(scene, camera, { bg: doc.bg || 0xf6f1e7, light: !doc.dark, glow, dof, focus: camera.position.distanceTo(cam.target), range: Math.max(0.6, cam.r * (0.55 - 0.35 * dof)) }); return; }
+    catch (e) { console.warn('post off', e); doc.glow = 0; doc.dof = 0; }
+  }
+  renderer.render(scene, camera);
+}
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 500);
 const cam = { target: new THREE.Vector3(), r: 18, theta: 0, phi: Math.PI / 2 };
 let dirty = true;
@@ -424,6 +435,7 @@ function stripeMat(c1, c2, period, op) {
 function disposeObj(o) { o?.parent?.remove(o); o?.traverse?.((c) => { c.geometry?.dispose(); c.material?.dispose(); }); }
 function strokeMesh(s, order) {
   const m = flatStrokeMesh(s, order);
+  if (m && (s.b === 'glow' || s.b === 'bulbs' || (s.b === 'stamp' && s.k === 'sparkle') || (doc && doc.neon && s.t === 'line'))) m.traverse((c) => c.layers.enable(GLOW_LAYER));
   if (m && doc.solidInk && !s.pat && m.isMesh) {
     // Native solid ink uses painter order on each surface and depth between surfaces.
     m.material.transparent = (s.o ?? 100) < 100;
@@ -1396,6 +1408,9 @@ function fillStampLib() {
     b.append(sp, cv); b.onclick = () => { doc.stamp = st.id; setTool('pen', 'stamp'); fillStampLib(); save(); }; box.appendChild(b);
   }
 }
+$('glow-amt').oninput = (e) => { doc.glow = +e.target.value; dirty = true; save(); };
+$('dof-amt').oninput = (e) => { doc.dof = +e.target.value; dirty = true; save(); };
+$('neon-btn').onclick = () => { doc.neon = !doc.neon; $('neon-btn').classList.toggle('on', doc.neon); rebuildAll(); applyLook(); save(); toast(doc.neon ? 'Neon ink: every line glows in Render' : 'Neon ink off'); };
 $('transfer-btn').onclick = () => { doc.transfer = !doc.transfer; $('transfer-btn').classList.toggle('on', !!doc.transfer); toast(doc.transfer ? 'Pressure → opacity on · press lightly for soft, faint lines' : 'Pressure → opacity off'); save(); };
 $('guide-op').oninput = (e) => { doc.guideOp = +e.target.value; styleActive(); save(); };
 $('opacity').oninput = (e) => { doc.opacity = +e.target.value; save(); };
@@ -1764,6 +1779,8 @@ function applyLook() {
   scene.fog = doc.render ? new THREE.Fog(doc.bg, cam.r * 0.9, cam.r + r * 3.2) : null;
   for (const o of objs.values()) o.group.traverse((c) => { if (c.material && !c.material.isShaderMaterial) { c.material.fog = !!doc.render; c.material.needsUpdate = true; } });
   if (doc.render) { doc.guidesWas ??= doc.guides; } updateShadows(); styleActive();
+  document.body.classList.toggle('rendering', !!doc.render);
+  if ($('glow-amt')) { $('glow-amt').value = doc.glow ?? 60; $('dof-amt').value = doc.dof ?? 0; $('neon-btn').classList.toggle('on', !!doc.neon); }
 }
 // soft ground shadow: every stroke flattened onto the lowest point, offset by a sun direction
 function updateShadows() {
@@ -1787,7 +1804,7 @@ function cleanRender(fn) {
   const keep = doc.active, g = doc.grid; doc.active = -1; styleActive();
   for (const o of objs.values()) { if (o.photo) o.photo.visible = false; o.border.visible = false; }
   if (mirrorObj) mirrorObj.visible = false;
-  mapCurved(); renderer.render(scene, camera); fn(); renderer.setClearColor(renderer.getClearColor(new THREE.Color()), ca);
+  mapCurved(); renderFrame(); fn(); renderer.setClearColor(renderer.getClearColor(new THREE.Color()), ca);
   for (const o of objs.values()) if (o.photo) o.photo.visible = true;
   doc.active = keep; doc.grid = g; styleActive();
 }
@@ -1848,7 +1865,7 @@ async function recordTurntable() {
   const done = new Promise((r) => (rec.onstop = r));
   $('rec').hidden = false; rec.start(200);
   const T = isTest ? 1200 : 6000, t0 = performance.now(), th0 = cam.theta;
-  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; applyCamera(); mapCurved(); renderer.render(scene, camera); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; applyCamera(); mapCurved(); renderFrame(); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
   rec.stop(); await done; $('rec').hidden = true; renderer.setClearColor(doc.bg, 0);
   const blob = new Blob(chunks, { type: type || 'video/webm' }); window.__lastVideo = blob.size;
   download(blob, 'surface-turntable.' + (type.includes('mp4') ? 'mp4' : 'webm'));
@@ -2154,7 +2171,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   applyCamera(); $('face').classList.add('on');
 }
 if(cafeMode) cafeView();
-function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderer.render(scene, camera); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
+function frame(now) { stepAnim(now); if (dirty) { mapCurved(); renderFrame(); drawGizmo(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
@@ -2163,4 +2180,4 @@ window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, 
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;
       for (let i = 0; i < F.length; i += 3) { const d = S.f(F[i], F[i + 1]).distanceTo(new THREE.Vector3(a[i], a[i + 1], a[i + 2])); maxErr = Math.max(maxErr, Math.abs(d - Math.abs(F[i + 2]))); n++; } });
     return { n, maxErr }; },
-  render: () => { mapCurved(); renderer.render(scene, camera); } };
+  render: () => { mapCurved(); renderFrame(); } };

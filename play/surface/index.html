@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=19">
+<link rel="stylesheet" href="./surface.css?v=20">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -149,6 +149,11 @@
     <button data-act="theme">Dark</button>
     <button data-act="bg">Paper colour</button>
   </div>
+  <div class="render-ctl" id="render-ctl">
+    <label class="slider" title="Light around glowing strokes: Glow brush, Bulbs, Sparkles, or every line with Neon ink">Glow <input type="range" id="glow-amt" min="0" max="100" value="60"></label>
+    <label class="slider" title="Lines nearer or farther than the centre of the view soften like a camera lens">Depth blur <input type="range" id="dof-amt" min="0" max="100" value="0"></label>
+    <button id="neon-btn" class="chipb" title="Every line glows in Render">Neon ink</button>
+  </div>
   <h2>Share your sketch</h2>
   <div class="cards">
     <button data-act="video"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg><b>Turntable video</b><small>360° spin for Reels</small></button>
@@ -211,7 +216,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=19"></script>
+<script type="module" src="./surface.js?v=20"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
