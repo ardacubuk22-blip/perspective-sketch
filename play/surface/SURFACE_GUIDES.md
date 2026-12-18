@@ -101,3 +101,9 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 A competition-style Kyoto machiya café drawn natively in Surface: ~47 pages, ~9k strokes, maple garden, ground-floor plan sheet.
 Params: `view=hero|front|east|plan|close`, `light=night`, `render=1` (fogged render look), `bare=1` (house only, for clean elevations).
 Scripted effects worth promoting to artist tools: leaf scatter, tile roofs, tapered per-point widths, stroke letter font, translucent glows, layer-offset pages (per-stroke depth bias would remove the need).
+
+## v31 · Ink pack and colour wheel
+New brushes in the brush list (Pro): **Ribbon** (flat nib at a fixed angle, translucent — loop back and forth and it twists), **Halftone** (45° dot lattice, dots shrink toward the stroke edge), **Rainbow** (hue walks the wheel along the stroke), **Watercolour** (soft overlapping dabs in three passes).
+**Pressed flowers** stamp set (meadow mix + daisy, delphinium, hydrangea, poppy, cosmos, buttercup, petal, leaf) — drawn in their own colours, not tinted.
+**Colour wheel** in the colour popover: 24 hues × 6 tones round, grey disc in the middle.
+Geometry lives in `surface-ink.mjs` (pure, tested by `surface-ink-test.mjs`). Stroke fields: `b: 'ribbon'|'halftone'|'rainbow'|'wash'`.

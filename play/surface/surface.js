@@ -4,12 +4,13 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
-import { kaede } from './kaede.js?v=30';
+import { kaede } from './kaede.js?v=31';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
-import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
+import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=31';
 import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=27b';
 import { BUILDERS } from './surface-builders.mjs?v=27';
+import { INK_BRUSHES, ribbonInk, halftoneInk, rainbowInk, washDabs, WHEEL, wheelColor, hsl2rgb } from './surface-ink.mjs?v=31';
 import { usdzFromGroups, fitForAR } from './surface-ar.mjs?v=28';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
@@ -468,8 +469,28 @@ function stampMesh(s, col, op, z) {
     uv.set([u0, 0, u1, 0, u1, 1, u0, 1], i * 8); const k = i * 4; idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, map: stampTex(), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: STAMPS.find((x) => x.id === (s.k || 'lace'))?.color ? 0xffffff : col, map: stampTex(), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
   m.renderOrder = 2.3; return m;
+}
+// v31 ink pack: ribbon nib, halftone dots, rainbow walk, watercolour wash
+function inkGeo(G) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+  if (G.col) g.setAttribute('color', new THREE.Float32BufferAttribute(G.col.map((x) => new THREE.Color().setRGB(x, x, x, THREE.SRGBColorSpace).r), 3));
+  g.setIndex(G.idx); return g;
+}
+function inkMesh(s, col, op, z) {
+  const grp = new THREE.Group(), p = s.p, base = { side: THREE.DoubleSide, depthWrite: false, transparent: true };
+  if (s.b === 'ribbon') { const m = new THREE.Mesh(inkGeo(ribbonInk(p, z, s.nib)), new THREE.MeshBasicMaterial({ ...base, color: col, opacity: op * 0.55 })); m.renderOrder = 2.4; grp.add(m); }
+  else if (s.b === 'halftone') { const G = halftoneInk(p, z); if (!G.idx.length) return null; const m = new THREE.Mesh(inkGeo(G), new THREE.MeshBasicMaterial({ ...base, color: col, opacity: op })); m.renderOrder = 2.4; grp.add(m); }
+  else if (s.b === 'rainbow') { const m = new THREE.Mesh(inkGeo(rainbowInk(p, z)), new THREE.MeshBasicMaterial({ ...base, color: 0xffffff, vertexColors: true, opacity: op })); m.renderOrder = 2.4; grp.add(m); }
+  else if (s.b === 'wash') {
+    const dabs = washDabs(p);
+    for (let pass = 0; pass < 3; pass++) {
+      const geos = dabs.filter((d) => d.pass === pass).map((d) => quad(d.x, d.y, z - 0.0002 * (3 - pass), d.r)); if (!geos.length) continue;
+      const m = new THREE.Mesh(mergeGeos(geos), new THREE.MeshBasicMaterial({ ...base, color: col, opacity: op * [0.34, 0.22, 0.14][pass], map: texGlow() })); m.renderOrder = 2.2 + pass * 0.01; grp.add(m);
+    }
+  } else return null;
+  return grp;
 }
 // stripes fill: two colours alternating across the page
 function stripeMat(c1, c2, period, op) {
@@ -507,6 +528,7 @@ function flatStrokeMesh(s, order) {
   if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs' || s.b === 'foliage') return artMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'chain') return chainMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'stamp') return stampMesh(s, col, op, 0.004 + order * 1e-6);
+  if (INK_BRUSHES.includes(s.b)) return inkMesh(s, col, op, 0.004 + order * 1e-6);
   // A stroke with depth remains legible as its drawing plane turns edge-on.
   const z=0.004+order*1e-6;
   let strip=ribbonGeometry(s.p,z);
@@ -736,7 +758,7 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
-const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', foliage: 'Foliage', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp', wire: 'Wires', pole: 'Pole', rail: 'Railing' };
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', foliage: 'Foliage', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp', wire: 'Wires', pole: 'Pole', rail: 'Railing', ribbon: 'Ribbon', halftone: 'Halftone', rainbow: 'Rainbow', wash: 'Watercolour' };
 function brushW(ev) {
   const b = doc.brush || 'pen';
   if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
@@ -747,6 +769,10 @@ function brushW(ev) {
   if (b === 'chain') return doc.size * 0.03;
   if (b === 'stamp') return doc.size * 0.1 * (ev.pointerType === 'pen' ? 0.55 + 0.7 * (ev.pressure || 0.5) : 1);
   if (b === 'glow') return doc.size * 0.012 * pressureFactor(ev);
+  if (b === 'ribbon') return doc.size * 0.03 * pressureFactor(ev);
+  if (b === 'halftone') return doc.size * 0.03;
+  if (b === 'rainbow') return doc.size * 0.03 * pressureFactor(ev);
+  if (b === 'wash') return doc.size * 0.05 * pressureFactor(ev);
   const w=doc.size*.011*pressureFactor(ev);
   return doc.mode==='pro' && ev.pointerType!=='pen' ? Math.max(w, unitPerPx()*Math.min(2,doc.size*.48)) : w;
 }
@@ -1760,6 +1786,23 @@ $('face').onclick = faceActive; $('orbit-view').onclick = view3D;
 PALETTE.forEach((c) => { const b = document.createElement('button'); b.style.background = c; b.title = c; b.onclick = () => { doc.color = c; markSwatch(); updateUI(); save(); }; $('swatches').appendChild(b); });
 function markSwatch() { [...$('swatches').children].forEach((b) => b.classList.toggle('cur', b.title === doc.color)); }
 $('color-btn').onclick = (e) => { e.stopPropagation(); const p = $('color-pop'); const was = p.hidden; closePops(); p.hidden = !was; markSwatch(); $('size').value = doc.size; $('opacity').value = doc.opacity; };
+// v31 · colour wheel: 24 hues round, six tones from dark (inside) to light (outside), a grey disc in the middle
+(() => {
+  const cv = $('wheel'); if (!cv) return; const g = cv.getContext('2d'), S = cv.width, C = S / 2, R = C - 4, TAU = Math.PI * 2;
+  const grd = g.createRadialGradient(C, C, 0, C, C, R * WHEEL.greyR); grd.addColorStop(0, '#fff'); grd.addColorStop(1, '#000');
+  g.fillStyle = grd; g.beginPath(); g.arc(C, C, R * WHEEL.greyR, 0, TAU); g.fill();
+  const tn = WHEEL.tones.length, dr = (WHEEL.r1 - WHEEL.r0) / tn;
+  for (let h = 0; h < WHEEL.hues; h++) for (let t = 0; t < tn; t++) {
+    const a0 = h / WHEEL.hues * TAU, a1 = (h + 1) / WHEEL.hues * TAU, r0 = (WHEEL.r0 + t * dr) * R, r1 = (WHEEL.r0 + (t + 1) * dr) * R;
+    g.fillStyle = wheelColor((a0 + a1) / 2, WHEEL.r0 + (t + 0.5) * dr); g.beginPath(); g.arc(C, C, r1, a0, a1); g.arc(C, C, r0, a1, a0, true); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.stroke();
+  }
+  let down = false;
+  const pick = (e) => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, rr = Math.hypot(x, y) * (C / R), col = wheelColor(Math.atan2(y, x), rr); if (!col) return; doc.color = col; markSwatch(); updateUI(); };
+  cv.onpointerdown = (e) => { down = true; cv.setPointerCapture(e.pointerId); pick(e); };
+  cv.onpointermove = (e) => { if (down) pick(e); };
+  cv.onpointerup = cv.onpointercancel = () => { if (down) { down = false; save(); } };
+})();
 $('size').oninput = (e) => { doc.size = +e.target.value; syncRail(); save(); };
 $('stab').oninput = (e) => { doc.stab = +e.target.value; save(); };
 // chain library: image-led list, each style drawn with the real brush geometry
@@ -1789,9 +1832,10 @@ function fillStampLib() {
   for (const st of STAMPS) {
     const b = document.createElement('button'); b.className = 'chainb' + ((doc.stamp || 'lace') === st.id ? ' on' : ''); b.title = st.name;
     const cv = document.createElement('canvas'); cv.width = 260; cv.height = 50; const g = cv.getContext('2d'), sp = document.createElement('span'); sp.textContent = st.name;
-    ag.clearRect(0, 0, CELL, CELL); drawStamp(ag, st.id); ag.globalCompositeOperation = 'source-in'; ag.fillStyle = tint; ag.fillRect(0, 0, CELL, CELL); ag.globalCompositeOperation = 'source-over';
+    ag.clearRect(0, 0, CELL, CELL); drawStamp(ag, st.id); if (!st.color) { ag.globalCompositeOperation = 'source-in'; ag.fillStyle = tint; ag.fillRect(0, 0, CELL, CELL); ag.globalCompositeOperation = 'source-over'; }
     const pts = []; for (let x = 18; x <= 242; x += 2) pts.push([x, 25 + Math.sin(x / 260 * Math.PI * 2) * 5, 26]);
-    for (const q of stampLayout(pts, st.id, 26)) { g.save(); g.translate(q.u, q.v); g.rotate(q.a); g.drawImage(atlas, -q.s / 2, -q.s / 2, q.s, q.s); g.restore(); }
+    const cache = {}; const imgFor = (k) => { const sk = STAMPS[k]; if (sk === st && !st.mix) return atlas; if (!cache[k]) { const cv2 = document.createElement('canvas'); cv2.width = cv2.height = CELL; drawStamp(cv2.getContext('2d'), sk.id); cache[k] = cv2; } return cache[k]; };
+    for (const q of stampLayout(pts, st.id, 26)) { g.save(); g.translate(q.u, q.v); g.rotate(q.a); g.drawImage(imgFor(q.k), -q.s / 2, -q.s / 2, q.s, q.s); g.restore(); }
     b.append(sp, cv); b.onclick = () => { doc.stamp = st.id; setTool('pen', 'stamp'); fillStampLib(); save(); }; box.appendChild(b);
   }
 }
@@ -2621,7 +2665,7 @@ async function startXR() {
   }
   session.addEventListener('selectstart', (e) => {
     if (!drawMode) return; if (!placed) placeAhead();
-    const b = BUILDERS[doc.brush] || ['stamp', 'chain', 'foliage', 'leaves', 'bulbs'].includes(doc.brush) ? 'pen' : doc.brush || 'pen';
+    const b = BUILDERS[doc.brush] || ['stamp', 'chain', 'foliage', 'leaves', 'bulbs', ...INK_BRUSHES].includes(doc.brush) ? 'pen' : doc.brush || 'pen';
     cur = { page: pageHere(), w: brushW({ pointerType: 'touch' }), s: { t: 'line', c: doc.color, o: brushO(), ...(b !== 'pen' ? { b } : {}), p: [] }, mesh: null }; drawSrc = e.inputSource;
   });
   session.addEventListener('selectend', () => {

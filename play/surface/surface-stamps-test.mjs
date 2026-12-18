@@ -5,7 +5,7 @@ const path = Array.from({ length: 40 }, (_, i) => [i * 0.1, 0, 0.2]);
 for (const st of STAMPS) {
   const L = stampLayout(path, st.id, 0.2);
   assert.ok(L.length >= 3, st.id + ' places copies');
-  assert.ok(L.every((q) => [q.u, q.v, q.s, q.a].every(Number.isFinite) && q.k === STAMPS.indexOf(st)), st.id + ' valid');
+  assert.ok(L.every((q) => [q.u, q.v, q.s, q.a].every(Number.isFinite) && (st.mix ? st.mix.includes(STAMPS[q.k].id) : q.k === STAMPS.indexOf(st))), st.id + ' valid');
   assert.ok(L.every((q) => Math.abs(q.v) <= 0.2 * st.scatter + 1e-9), st.id + ' scatter stays in its band');
 }
 assert.equal(stampLayout([[0, 0, 0.1]], 'sparkle', 0.1).length, 1, 'a tap presses one stamp');

@@ -298,3 +298,6 @@ body.dark .lc-dial .disc{fill:rgba(255,255,255,.04)}
 /* v29 · drawing in AR */
 .ar-bar button.on{background:#fff;color:#2b2724}.ar-bar button.on svg{stroke:#2b2724}
 .ar-bar button[hidden]{display:none}
+
+/* v31 · colour wheel in the colour popover */
+#wheel{display:block;width:min(220px,60vw);height:auto;aspect-ratio:1;margin:10px auto 2px;border-radius:50%;touch-action:none;cursor:crosshair}
