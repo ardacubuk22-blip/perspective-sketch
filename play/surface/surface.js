@@ -9,6 +9,7 @@ import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18'
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
 import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=27b';
 import { BUILDERS } from './surface-builders.mjs?v=27';
+import { usdzFromGroups, fitForAR } from './surface-ar.mjs?v=28';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
@@ -1917,6 +1918,7 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'sheet') { closePops(); practiceSheet(); }
   if (act === 'obj') { closePops(); exportOBJ(); }
   if (act === 'glb') { closePops(); exportGLB(); }
+  if (act === 'ar') { closePops(); startAR(); }
   if (act === 'savefile') { closePops(); download(new Blob([JSON.stringify({ app: 'perspective-sketch-surface', v: 2, doc, ref: refData || null })], { type: 'application/json' }), 'drawing.surface.json'); }
   if (act === 'openfile') { closePops(); $('proj-file').click(); }
   if (act === 'orbit1f') { $('st-orbit').click(); fillLayerMenu(); }
@@ -2500,6 +2502,91 @@ function exportOBJ() {
   if (!n) { toast('Draw something first'); return; }
   const blob = new Blob([lines.join('\n')], { type: 'text/plain' }); window.__lastObj = blob.size; download(blob, 'surface-sketch.obj'); toast('3D file saved (.obj)');
 }
+// ---------- v28 · View in AR ----------
+// Android (Chrome with ARCore): live WebXR. A ring finds the floor or a table, a tap places the drawing, tap again to
+// move it; buttons make it smaller, bigger or turn it. iPhone and iPad: a USDZ file made on the spot opens in Quick Look.
+let inXR = false, arXR = false;
+if (gl && navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then((v) => (arXR = v)).catch(() => {});
+function arMeshes() {
+  setBatched(false); const out = [];
+  for (const pl of doc.planes) { const o = objs.get(pl.id); if (!o) continue; o.group.updateMatrixWorld(true);
+    o.strokes.traverse((c) => { if (c.isMesh && c.visible && c.geometry.attributes.position && !c.userData.batch) out.push(c); }); }
+  return out;
+}
+// one merged mesh per colour (and opacity) for the USDZ file
+function arGroups() {
+  const map = new Map(), v = new THREE.Vector3();
+  for (const c of arMeshes()) {
+    const g = c.geometry, p = g.attributes.position, m = c.material, col = new THREE.Color(1, 1, 1);
+    if (m.vertexColors && g.attributes.color) { const ca = g.attributes.color; let r = 0, gg = 0, b = 0; for (let i = 0; i < ca.count; i++) { r += ca.getX(i); gg += ca.getY(i); b += ca.getZ(i); } col.setRGB(r / ca.count, gg / ca.count, b / ca.count); if (m.color) col.multiply(m.color); }
+    else if (m.color) col.copy(m.color);
+    const op = m.transparent ? Math.round(m.opacity * 20) / 20 : 1, key = col.getHexString() + op;
+    if (!map.has(key)) map.set(key, { color: [col.r, col.g, col.b], opacity: op, positions: [], indices: [] });
+    const G = map.get(key), base = G.positions.length / 3;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(c.matrixWorld); G.positions.push(v.x, v.y, v.z); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) G.indices.push(g.index.getX(i) + base); else for (let i = 0; i < p.count; i++) G.indices.push(base + i);
+  }
+  return [...map.values()].filter((G) => G.indices.length);
+}
+function quickLook() {
+  const groups = arGroups(); if (!groups.length) { toast('Draw something first'); return null; }
+  const fit = fitForAR(groups, 0.6), blob = new Blob([usdzFromGroups(fit.groups)], { type: 'model/vnd.usdz+zip' });
+  window.__lastUsdz = blob.size;
+  const a = document.createElement('a'); a.rel = 'ar'; a.download = 'surface-sketch.usdz'; a.href = URL.createObjectURL(blob); a.appendChild(document.createElement('img'));
+  document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000); return blob;
+}
+function startAR() {
+  if (!arMeshes().length) { toast('Draw something first'); return; }
+  if (arXR) { startXR().catch((e) => { inXR = false; toast('AR could not start on this phone'); console.warn(e); }); return; }
+  const a = document.createElement('a'); if (a.relList && a.relList.supports && a.relList.supports('ar')) { quickLook(); return; }
+  toast('AR opens on Android phones in Chrome, or on iPhone and iPad in Safari — here you can save the 3D model (.glb)');
+}
+async function startXR() {
+  const ui = $('ar-ui'), hint = $('ar-hint');
+  const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ui } });
+  // the drawing: the real stroke meshes (same look, same ink-over-paint order), scaled so the largest side is 60 cm
+  const fit = fitForAR(arGroups(), 0.6), arScene = new THREE.Scene(), model = new THREE.Group(), inner = new THREE.Group();
+  for (const c of arMeshes()) { const m = new THREE.Mesh(c.geometry, c.material); m.matrixAutoUpdate = false; m.matrix.copy(c.matrixWorld); m.renderOrder = c.renderOrder; inner.add(m); }
+  inner.scale.setScalar(fit.s); inner.position.set(-fit.cx * fit.s, -fit.cy * fit.s, -fit.cz * fit.s); model.add(inner);
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
+  blob.scale.setScalar(Math.max(0.15, fit.span * fit.s * 0.9)); blob.position.y = 0.002; model.add(blob);
+  model.visible = false; arScene.add(model);
+  window.__ar = { model, get placed() { return placed; } }; // test hook
+  const reticle = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  reticle.matrixAutoUpdate = false; reticle.visible = false; arScene.add(reticle);
+  const arCam = new THREE.PerspectiveCamera(); let hitSource = null, placed = false, hitOK = false, k = 1, turn = 0;
+  inXR = true; ui.hidden = false; hint.textContent = 'Move your phone slowly over the floor or a table';
+  // the way out is wired first, so Done always works even if the phone is still finding surfaces
+  $('ar-exit').onclick = () => session.end().catch(() => {});
+  session.addEventListener('end', () => {
+    inXR = false; renderer.setAnimationLoop(null); renderer.xr.enabled = false; if (hitSource) try { hitSource.cancel(); } catch (e) {}
+    ui.hidden = true; renderer.setClearColor(doc.bg, 0); resize(); applyCamera(); dirty = true;
+  });
+  renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); await renderer.xr.setSession(session);
+  renderer.setClearColor(0x000000, 0);
+  session.requestReferenceSpace('viewer').then((sp) => session.requestHitTestSource({ space: sp })).then((h) => (hitSource = h)).catch(() => (hint.textContent = 'This phone cannot find surfaces · tap to place it in front of you'));
+  const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+  renderer.setAnimationLoop((t, frame) => {
+    if (!frame) return; const hits = hitSource ? frame.getHitTestResults(hitSource) : [];
+    hitOK = hits.length > 0;
+    if (hitOK) { reticle.matrix.fromArray(hits[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix); if (!placed) hint.textContent = 'Tap to place your drawing'; }
+    reticle.visible = hitOK;
+    renderer.render(arScene, arCam);
+  });
+  const place = () => {
+    reticle.matrix.decompose(P, Q, S); model.position.copy(P);
+    const eye = renderer.xr.getCamera().position; // turn the side you were drawing from toward you
+    model.rotation.set(0, Math.atan2(eye.x - P.x, eye.z - P.z) - cam.theta + turn, 0); model.scale.setScalar(k); model.visible = true;
+  };
+  session.addEventListener('select', () => {
+    if (!hitOK) { if (hitSource) return; const xc = renderer.xr.getCamera(), f = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); f.y = 0; f.normalize();
+      reticle.matrix.makeTranslation(xc.position.x + f.x * 1.2, xc.position.y - 1.1, xc.position.z + f.z * 1.2); }
+    place(); placed = true; hint.textContent = 'Walk around it · tap the floor to move it'; });
+  $('ar-bar').addEventListener('beforexrselect', (e) => e.preventDefault());
+  $('ar-small').onclick = () => { k = Math.max(0.1, k / 1.4); model.scale.setScalar(k); };
+  $('ar-big').onclick = () => { k = Math.min(12, k * 1.4); model.scale.setScalar(k); };
+  $('ar-turn').onclick = () => { turn += Math.PI / 6; model.rotation.y += Math.PI / 6; };
+}
 function exportGLB() {
   setBatched(false);
   const meshes = [];
@@ -2766,13 +2853,13 @@ function setBatched(on) {
   }
   dirty = true;
 }
-function frame(now) { stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
+function frame(now) { if (inXR) { requestAnimationFrame(frame); return; } stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
   const mv = now - lastMove < 160;
   if (mv && !batched && gl && !sel && !live && doc && !doc.neon) setBatched(true); else if (!mv && batched) setBatched(false);
   if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, setLens: (l) => setLens(l), get fov() { return camera.fov; }, lightCard: (o) => lightCard(o), pickColour: (x, y) => pickColour(x, y), batch: (on) => setBatched(on), setSmooth: (on) => { smoothOn = on; stopGoal(); }, get goal() { return camGoal && { r: camGoal.r, t: camGoal.t.toArray() }; }, get gliding() { return !!glide; }, frameStats: () => { const a = performance.now(); mapCurved(); const b = performance.now(); renderFrame(); const c = performance.now(); const i = renderer.info ? renderer.info.render : {}; return { mapMs: b - a, renderMs: c - b, calls: i.calls, tris: i.triangles, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh || o.isLine) n++; }); return n; })() }; }, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, quickLook: () => quickLook(), arGroups: () => arGroups(), get arXR() { return arXR; }, setLens: (l) => setLens(l), get fov() { return camera.fov; }, lightCard: (o) => lightCard(o), pickColour: (x, y) => pickColour(x, y), batch: (on) => setBatched(on), setSmooth: (on) => { smoothOn = on; stopGoal(); }, get goal() { return camGoal && { r: camGoal.r, t: camGoal.t.toArray() }; }, get gliding() { return !!glide; }, frameStats: () => { const a = performance.now(); mapCurved(); const b = performance.now(); renderFrame(); const c = performance.now(); const i = renderer.info ? renderer.info.render : {}; return { mapMs: b - a, renderMs: c - b, calls: i.calls, tris: i.triangles, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh || o.isLine) n++; }); return n; })() }; }, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;

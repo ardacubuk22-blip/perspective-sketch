@@ -80,3 +80,12 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 - **Graphic look** button in the light card: saturated blue ground, toon light, crisp shadow tinted by the ground, no dot pattern. Tap again to go back to the previous paper and light.
 - **Sharp box edges in light**: shading on a shape reads the normal just inside each paint patch, so a box face keeps its own light up to the corner.
 - **Finish pass coverage**: with Glow or Depth blur on screen, drawn things keep their real coverage (solid stays solid over textured paper); only light spilling past them turns into see-through light.
+
+## v28 · View in AR
+
+- **Menu → View in AR.**
+  - **Android (Chrome with ARCore):** live WebXR. A ring finds the floor or a table; a tap places the drawing (largest side 60 cm), any later tap moves it. Buttons: smaller, bigger, turn 30°, Done. The side you were drawing from faces you. A soft shadow sits under it. If the phone cannot find surfaces, a tap places it 1.2 m in front of you. Done is wired before anything else, so you can always get out.
+  - **iPhone and iPad (Safari):** a USDZ file is made on the spot (`surface-ar.mjs`, no library: uncompressed zip with 64-byte aligned data and a text USD scene, one merged mesh per colour) and opens in Apple's AR Quick Look.
+  - **Anything else** gets a short message and the .glb export.
+- Tests: `surface-ar-test.mjs` (zip layout, CRC, USD text, fitting). The café scene's USDZ (58 meshes, 11,069 triangles, 717 KB) passes Pixar USD's validators with 0 issues. The Android path was run on the IWER WebXR emulator: session starts, overlay shows, a tap places the drawing, Done returns to the normal view and drawing keeps working.
+- Not yet seen on a real Android phone or iPhone.
