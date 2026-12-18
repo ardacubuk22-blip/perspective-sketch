@@ -206,3 +206,46 @@ body.dark .joy .j-bg{fill:#22305a}
 .paper-row{display:flex;gap:6px;margin:6px 0 2px}
 .paper-row button{flex:1;height:34px;border-radius:12px;border:1px solid var(--line);font:600 11.5px Inter,system-ui;background:var(--soft)}
 .paper-row button.on{background:var(--ink);color:var(--ui)}
+
+/* v25 · lighter Pro workspace: frosted glass, smaller controls, the dial and joystick fade while you draw */
+:root{--glass:rgba(255,250,242,.74);--glass-line:rgba(110,90,70,.16)}
+body.dark{--glass:rgba(35,37,46,.72);--glass-line:rgba(255,255,255,.09)}
+.mode-pro .rail,.mode-pro .undo-pill,.mode-pro .dial,.mode-pro .pill,.mode-pro .top .round,.mode-pro .seg,.mode-pro .flyout,.mode-pro .pop,.quick{background:var(--glass);border:1px solid var(--glass-line);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 4px 18px rgba(40,30,20,.10)}
+.mode-pro .pill.warm{background:#fbe2d1cc}
+.mode-pro .flyout .chipb{background:transparent}
+.mode-pro .top .round{width:40px;height:40px}
+.mode-pro .seg{padding:3px}.mode-pro .seg button{height:32px;padding:0 14px;font-size:13px}
+.mode-pro .pills{top:calc(var(--st) + 60px)}
+.mode-pro .pills .pill{height:32px}
+.mode-pro .rail{top:calc(var(--st) + 104px);padding:4px;gap:2px;border-radius:17px}
+.mode-pro .rb{width:42px;height:42px;border-radius:13px}
+.mode-pro .rb svg{width:20px;height:20px}
+.mode-pro .rail .sep{margin:3px 7px}
+.mode-pro .flyout,body.mode-pro .pop{left:66px;top:calc(var(--st) + 104px)}
+.mode-pro .undo-pill{padding:3px;border-radius:20px;bottom:calc(var(--sb) + 14px)}
+.mode-pro .undo-pill button{width:42px;height:42px;border-radius:16px}
+.mode-pro .dial{transform:scale(.78);transform-origin:right bottom}
+.mode-pro .joy{bottom:calc(var(--sb) + 80px);transform:scale(.8);transform-origin:left bottom}
+@media (max-width:480px){.mode-pro .dial{transform:scale(.68)}.mode-pro .joy{transform:scale(.7)}}
+.mode-pro .dial,.mode-pro .joy,.mode-pro .undo-pill{transition:opacity .35s}
+body.calm.mode-pro .dial,body.calm.mode-pro .joy{opacity:.36}
+body.calm.mode-pro .undo-pill{opacity:.6}
+body.calm.mode-pro .dial:hover,body.calm.mode-pro .joy:hover,body.calm.mode-pro .undo-pill:hover{opacity:1}
+.toast{top:calc(var(--st) + 100px);background:rgba(43,39,36,.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:7px 13px;border-radius:12px;font-size:12.5px;font-weight:500;max-width:min(420px,calc(100vw - 32px))}
+/* quick view toggles, top right */
+.top-r{display:flex;align-items:center;gap:8px}
+.quick{display:flex;gap:1px;padding:3px;border-radius:20px}
+.quick button{width:34px;height:34px;border-radius:15px;display:grid;place-items:center;color:var(--muted)}
+.quick button.on{background:var(--ink);color:var(--ui)}
+.quick svg{width:19px;height:19px}
+@media (max-width:370px){.quick{display:none!important}}
+/* brush values on the rail */
+.rb.rv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.rv b{font:700 13px/1 Inter,system-ui;font-variant-numeric:tabular-nums}
+.rv small{font:600 9px/1.1 Inter,system-ui;color:var(--muted)}
+.knob{touch-action:none;cursor:ns-resize}
+.knob:active{background:var(--soft)}
+.rv .sw{display:block;width:24px;height:24px;border-radius:12px;box-shadow:0 0 0 2px var(--ui),0 0 0 3px rgba(0,0,0,.2)}
+#rb-pick.on{background:var(--accent);color:#fff}
+.knob-tip{position:fixed;left:68px;z-index:9;display:flex;align-items:center;gap:10px;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(43,39,36,.9);color:#fff;font:700 15px Inter,system-ui;font-variant-numeric:tabular-nums;pointer-events:none}
+.knob-tip i{display:block;flex:none;border-radius:50%;background:#fff}

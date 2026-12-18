@@ -166,6 +166,12 @@ function tessellate(g) {
   g.setIndex(null); g.clearGroups();
 }
 const I4 = new THREE.Matrix4();
+// v25 state: merged lines while the view moves, and the eased camera
+const batchMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+let batched = false;
+const batchMatSolid = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+let camGoal = null, glide = null, goalSamples = [], smoothOn = !(globalThis.location && location.search.includes('test'));
+let lastMove = 0;
 function curveGeo(c, g, S) {
   if (!g.userData.flat) {
     if (!c.matrix.equals(I4)) { g.applyMatrix4(c.matrix); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1); c.updateMatrix(); }
@@ -328,6 +334,7 @@ const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 500);
 const cam = { target: new THREE.Vector3(), r: 18, theta: 0, phi: Math.PI / 2 };
 let dirty = true;
 function applyCamera() {
+  lastMove = performance.now();
   const s = Math.sin(cam.phi);
   camera.position.set(cam.target.x + cam.r * s * Math.sin(cam.theta), cam.target.y + cam.r * Math.cos(cam.phi), cam.target.z + cam.r * s * Math.cos(cam.theta));
   camera.up.copy(UP); camera.lookAt(cam.target); camera.updateMatrixWorld(); dirty = true;
@@ -558,6 +565,7 @@ function buildHinge(pl) {
   line.computeLineDistances(); line.renderOrder = 3; par.group.add(line); o.hinge = line;
 }
 function rebuildAll() {
+  setBatched(false);
   for (const o of objs.values()) { scene.remove(o.group); o.group.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); }
   objs.clear();
   for (const pl of doc.planes) buildPlane(pl);
@@ -644,6 +652,7 @@ function updateGrid() {
   o.group.add(gridObj);
 }
 function rebuildStrokes(pl) {
+  setBatched(false);
   const o = objs.get(pl.id); if (!o) return; o.walls = null;
   for (const c of [...o.strokes.children]) disposeObj(c);
   pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) o.strokes.add(m); }); if (doc.render) shadeFills(); dirty = true;
@@ -863,6 +872,7 @@ function autoPickEnabled() {
   return doc.mode === 'pro' && !doc.surfaceLock && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP);
 }
 function startTool(ev) {
+  setBatched(false);
   if (doc.mode === 'pro' && !$('foldbar').hidden) showFoldbar(false);
   if (autoPickEnabled()) {
     const { pl: under, wall } = pageUnder(ev.clientX, ev.clientY);
@@ -1463,7 +1473,7 @@ canvas.addEventListener('pointermove', (ev) => {
 });
 function endPointer(ev) {
   if (!pointers.has(ev.pointerId)) return; pointers.delete(ev.pointerId);
-  if (gesture) { if (!pointers.size) { tapShortcut(gesture); gesture = null; releaseFling(); } else resetPinch(); return; }
+  if (gesture) { if (!pointers.size) { tapShortcut(gesture); gesture = null; releaseFling(); releaseGlide(); } else resetPinch(true); return; }
   endTool();
 }
 // Procreate-style taps that Feather lacks: two fingers undo, three fingers redo.
@@ -1498,12 +1508,12 @@ let pinch = null;
 function touchPts() { return [...pointers.values()].filter((p) => p.type === 'touch'); }
 // Pinch like Feather: the point under your two fingers stays under them while they move apart (zoom)
 // and move together (pan). Worked out from where the gesture began, not step by step, so it never drifts or jumps.
-function resetPinch() {
-  const t = touchPts(); pinch = mid(t); fling = null;
-  if (pinch && pinch.n === 2 && doc.mode === 'pro') {
+function resetPinch(keep) {
+  const t = touchPts(); pinch = mid(t); fling = null; glide = null; if (!keep) goalSamples = [];
+  if (pinch && pinch.n === 2 && doc.mode === 'pro') withGoal(() => {
     const f = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
     pinch.r0 = cam.r; pinch.A = pinchAnchor(pinch.x, pinch.y); pinch.depth = pinch.A.clone().sub(camera.position).dot(f);
-  }
+  });
 }
 function pinchAnchor(x, y) {
   const h = hitPlane(activePlane(), x, y, true);
@@ -1532,10 +1542,10 @@ function touchFrame() {
   touchQ = false;
   const t = touchPts(), m = mid(t); if (!m || !pinch || m.n !== pinch.n) { resetPinch(); return; }
   if (m.n < 2 && gesture?.multi) { pinch = { ...pinch, x: m.x, y: m.y }; return; }
-  if (doc.mode === 'pro' && m.n === 2 && pinch.A) { pinchTo(m); return; }
+  if (doc.mode === 'pro' && m.n === 2 && pinch.A) { onGoal(() => pinchTo(m)); sampleGoal(); return; }
   const dx = m.x - pinch.x, dy = m.y - pinch.y;
-  if (doc.mode === 'pro') { orbit(dx, dy); trackFling(dx, dy); }
-  else { if (m.n >= 3) pan(dx, dy); else orbit(dx, dy); if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d, m.x, m.y); }
+  if (doc.mode === 'pro') { onGoal(() => orbit(dx, dy)); trackFling(dx, dy); }
+  else onGoal(() => { if (m.n >= 3) pan(dx, dy); else orbit(dx, dy); if (m.n >= 2 && pinch.d > 10 && m.d > 10) zoom(pinch.d / m.d, m.x, m.y); });
   pinch = { ...pinch, x: m.x, y: m.y, d: m.d };
 }
 // a turn keeps gliding a little after the finger lets go, then settles
@@ -1544,8 +1554,46 @@ function trackFling(dx, dy) { const now = performance.now(), dt = Math.max(8, no
 function releaseFling() { if (!fling) return; if (performance.now() - flingT > 60 || Math.hypot(fling.vx, fling.vy) < 0.15) { fling = null; return; } fling.live = false; fling.t = performance.now(); }
 function stepFling(now) {
   if (!fling || fling.live) return; const dt = Math.min(40, now - fling.t); fling.t = now;
-  orbit(fling.vx * dt, fling.vy * dt); const d = Math.pow(0.9, dt / 16); fling.vx *= d; fling.vy *= d;
+  onGoal(() => orbit(fling.vx * dt, fling.vy * dt)); const d = Math.pow(0.9, dt / 16); fling.vx *= d; fling.vy *= d;
   if (Math.hypot(fling.vx, fling.vy) < 0.02) fling = null;
+}
+// v25 · smooth like Feather: fingers move a goal camera and the view eases after it in a few frames,
+// which hides the shake of real fingers; a pinch that lets go while moving glides on and slows down.
+const camState = () => ({ t: cam.target.clone(), r: cam.r, th: cam.theta, ph: cam.phi });
+function setCam(g) { cam.target.copy(g.t); cam.r = g.r; cam.theta = g.th; cam.phi = g.ph; applyCamera(); }
+function withGoal(fn) { if (!camGoal) return fn(); const shown = camState(); setCam(camGoal); try { return fn(); } finally { setCam(shown); } }
+function onGoal(fn) {
+  if (!smoothOn) { fn(); return; }
+  const shown = camState(); if (camGoal) setCam(camGoal);
+  fn(); camGoal = camState(); setCam(shown);
+}
+function stopGoal() { camGoal = null; glide = null; goalSamples = []; }
+function sampleGoal() { if (!camGoal) return; const now = performance.now(); goalSamples.push({ now, t: camGoal.t.clone(), lr: Math.log(camGoal.r), A: pinch && pinch.A ? pinch.A.clone() : null }); while (goalSamples.length > 2 && now - goalSamples[0].now > 90) goalSamples.shift(); }
+function releaseGlide() {
+  const S = goalSamples, now = performance.now(); goalSamples = [];
+  if (!smoothOn || !camGoal || S.length < 2 || now - S[S.length - 1].now > 70) return;
+  const a = S[0], b = S[S.length - 1], dt = Math.max(16, b.now - a.now);
+  const vl = (b.lr - a.lr) / dt, A = b.A || camGoal.t.clone();
+  // split the move into zoom about the finger point A and a plain slide, so the glide keeps A under the fingers
+  const v = b.t.clone().sub(a.t).divideScalar(dt).addScaledVector(b.t.clone().sub(A), -vl);
+  if (v.length() / unitPerPx() < 0.22 && Math.abs(vl) < 0.0005) return;
+  glide = { v, vl: vl * 0.6, A, t: now };
+}
+function stepGoal(now) {
+  if (glide && camGoal) {
+    const dt = Math.min(40, now - glide.t); glide.t = now;
+    const r1 = THREE.MathUtils.clamp(camGoal.r * Math.exp(glide.vl * dt), 0.18, 120), k = r1 / camGoal.r;
+    glide.A.addScaledVector(glide.v, dt); camGoal.t.addScaledVector(glide.v, dt).sub(glide.A).multiplyScalar(k).add(glide.A); camGoal.r = r1;
+    glide.v.multiplyScalar(Math.pow(0.9, dt / 16)); glide.vl *= Math.pow(0.82, dt / 16);
+    if (glide.v.length() / unitPerPx() < 0.01 && Math.abs(glide.vl) < 0.00002) glide = null;
+  }
+  if (!camGoal) return;
+  const dt = Math.min(50, now - (stepGoal.t || now)); stepGoal.t = now;
+  const a = 1 - Math.exp(-Math.max(dt, 1) / 42), g = camGoal;
+  cam.target.lerp(g.t, a); cam.r = Math.exp(THREE.MathUtils.lerp(Math.log(cam.r), Math.log(g.r), a));
+  cam.theta += (g.th - cam.theta) * a; cam.phi += (g.ph - cam.phi) * a;
+  const close = cam.target.distanceTo(g.t) < cam.r * 1e-4 && Math.abs(cam.r / g.r - 1) < 1e-4 && Math.abs(cam.theta - g.th) < 1e-4 && Math.abs(cam.phi - g.ph) < 1e-4;
+  if (close && !glide && !pointers.size && !fling) { setCam(g); camGoal = null; } else applyCamera();
 }
 function orbit(dx, dy) { cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
 function pan(dx, dy) {
@@ -1567,7 +1615,7 @@ function zoom(f, x = innerWidth/2, y = innerHeight/2) {
 
 // animated camera moves
 let anim = null;
-function stopAnim() { anim = null; }
+function stopAnim() { anim = null; stopGoal(); }
 function animateTo(to, ms = 520) {
   const from = { target: cam.target.clone(), r: cam.r, theta: cam.theta, phi: cam.phi };
   const tt = { target: to.target || from.target, r: to.r ?? from.r, theta: to.theta ?? from.theta, phi: THREE.MathUtils.clamp(to.phi ?? from.phi, 0.06, Math.PI - 0.06) };
@@ -1581,7 +1629,7 @@ function stepAnim(now) {
   cam.theta = THREE.MathUtils.lerp(anim.from.theta, anim.to.theta, e); cam.phi = THREE.MathUtils.lerp(anim.from.phi, anim.to.phi, e);
   applyCamera(); if (k >= 1) anim = null;
 }
-const RAIL = 78; // px on the left taken by the tool rail
+const RAIL = 66; // px on the left taken by the tool rail
 function fitRadius(w, h) {
   const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect * (innerWidth - RAIL * 2) / innerWidth);
   return Math.max((h / 2) / Math.tan(vf), (w / 2) / Math.tan(hf)) * 1.12 + 0.3;
@@ -1642,7 +1690,7 @@ function view3D() {
 function updateUI() {
   const pl = activePlane();
   if (typeof updateStatus === 'function') { updateStatus(); markQuick(); drawGizmo(); }
-  $('swatch').style.background = doc.color;
+  $('swatch').style.background = doc.color; syncRail();
   if (!$('foldbar').hidden) {
     if (!HINGED.has(pl.kind) || $('foldbar').dataset.plane !== String(pl.id)) showFoldbar(false);
     else { $('angle').value = pl.angle; $('angle-out').textContent = Math.round(pl.angle) + '°'; }
@@ -1687,7 +1735,7 @@ $('face').onclick = faceActive; $('orbit-view').onclick = view3D;
 PALETTE.forEach((c) => { const b = document.createElement('button'); b.style.background = c; b.title = c; b.onclick = () => { doc.color = c; markSwatch(); updateUI(); save(); }; $('swatches').appendChild(b); });
 function markSwatch() { [...$('swatches').children].forEach((b) => b.classList.toggle('cur', b.title === doc.color)); }
 $('color-btn').onclick = (e) => { e.stopPropagation(); const p = $('color-pop'); const was = p.hidden; closePops(); p.hidden = !was; markSwatch(); $('size').value = doc.size; $('opacity').value = doc.opacity; };
-$('size').oninput = (e) => { doc.size = +e.target.value; save(); };
+$('size').oninput = (e) => { doc.size = +e.target.value; syncRail(); save(); };
 $('stab').oninput = (e) => { doc.stab = +e.target.value; save(); };
 // chain library: image-led list, each style drawn with the real brush geometry
 function drawChainPreview(cv, id) {
@@ -1735,7 +1783,7 @@ function fillLightCols() {
 $('neon-btn').onclick = () => { doc.neon = !doc.neon; $('neon-btn').classList.toggle('on', doc.neon); rebuildAll(); applyLook(); save(); toast(doc.neon ? 'Neon ink: every line glows in Render' : 'Neon ink off'); };
 $('transfer-btn').onclick = () => { doc.transfer = !doc.transfer; $('transfer-btn').classList.toggle('on', !!doc.transfer); toast(doc.transfer ? 'Pressure → opacity on · press lightly for soft, faint lines' : 'Pressure → opacity off'); save(); };
 $('guide-op').oninput = (e) => { doc.guideOp = +e.target.value; styleActive(); save(); };
-$('opacity').oninput = (e) => { doc.opacity = +e.target.value; save(); };
+$('opacity').oninput = (e) => { doc.opacity = +e.target.value; syncRail(); save(); };
 
 // layer menu
 $('layer-chip').onclick = (e) => { e.stopPropagation(); const m = $('layer-menu'); const was = m.hidden; closePops(); if (was) { fillLayerMenu(); m.hidden = false; } };
@@ -1779,6 +1827,7 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'savefile') { closePops(); download(new Blob([JSON.stringify({ app: 'perspective-sketch-surface', v: 2, doc, ref: refData || null })], { type: 'application/json' }), 'drawing.surface.json'); }
   if (act === 'openfile') { closePops(); $('proj-file').click(); }
   if (act === 'orbit1f') { $('st-orbit').click(); fillLayerMenu(); }
+  syncRail();
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); const mode = doc.mode; doc = newDoc(); doc.mode = mode; rebuildAll(); setMode(mode); setTool('pen','pen'); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
@@ -1796,8 +1845,63 @@ function savePng() {
 }
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; document.querySelectorAll('.flyout').forEach((f) => (f.hidden = true)); }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sheet,.pop,.flyout,.rail,#layer-chip,#color-btn,#menu-btn,#ld-colour')) closePops(); });
+// any control that moves the view itself (dial, joystick, buttons) takes over from a pinch still easing
+document.addEventListener('pointerdown', (e) => { if (e.target !== canvas) stopGoal(); }, true);
 let toastT = 0;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2200); }
+// v25 · a tip like "Cube guide — draw on it · the joystick…" is shown in full twice, then only its short name
+const tipsSeen = (() => { try { return JSON.parse(localStorage.getItem('ps-surface-tips') || '{}'); } catch (e) { return {}; } })();
+function toast(msg) {
+  const head = String(msg).split(/ — | · /)[0];
+  if (head !== msg && head.length >= 4 && head.length <= 20) { const n = tipsSeen[head] = (tipsSeen[head] || 0) + 1; try { localStorage.setItem('ps-surface-tips', JSON.stringify(tipsSeen)); } catch (e) {} if (n > 2) msg = head; }
+  const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), msg.length > 40 ? 2600 : 1500);
+}
+// v25 · brush values always on the rail: colour, size and opacity (drag the number up or down), eyedropper
+let picking = false;
+function syncRail() {
+  const sw = $('rail-swatch'); if (!sw || !doc) return;
+  sw.style.background = doc.color; $('rv-size').textContent = doc.size; $('rv-op').textContent = doc.opacity; $('rb-pick').classList.toggle('on', picking);
+  const q = $('quick'); if (q) { q.querySelector('[data-q=vp]').classList.toggle('on', !!doc.vp); q.querySelector('[data-q=render]').classList.toggle('on', !!doc.render); q.querySelector('[data-q=theme]').classList.toggle('on', !!doc.dark); }
+}
+function knobTip(el, key) {
+  const tip = $('knob-tip'), r = el.getBoundingClientRect(), dot = $('knob-dot');
+  if (key === 'size') { const d = Math.round(Math.min(34, 3 + doc.size * 2.6)); dot.style.cssText = `width:${d}px;height:${d}px;background:#fff;opacity:1`; $('knob-val').textContent = 'Size ' + doc.size; }
+  else { dot.style.cssText = `width:24px;height:24px;background:${doc.color};opacity:${doc.opacity / 100};box-shadow:0 0 0 1.5px #fff`; $('knob-val').textContent = doc.opacity + '%'; }
+  tip.hidden = false; tip.style.left = (r.right + 10) + 'px'; tip.style.top = (r.top + r.height / 2 - tip.offsetHeight / 2) + 'px';
+}
+function railKnob(id, key, min, max, pxPer) {
+  const el = $(id); let st = null;
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); st = { y: e.clientY, v: doc[key], moved: 0 }; });
+  el.addEventListener('pointermove', (e) => {
+    if (!st) return; const dy = st.y - e.clientY; st.moved = Math.max(st.moved, Math.abs(dy)); if (st.moved < 5) return;
+    const v = Math.round(THREE.MathUtils.clamp(st.v + dy / pxPer, min, max));
+    if (v !== doc[key]) { doc[key] = v; $(key).value = v; syncRail(); }
+    knobTip(el, key);
+  });
+  const end = () => { if (!st) return; const tap = st.moved < 5; st = null; $('knob-tip').hidden = true; if (tap) $('rb-brush').click(); else save(); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', (e) => e.stopPropagation());
+}
+railKnob('rb-size', 'size', 1, 12, 14); railKnob('rb-op', 'opacity', 15, 100, 2.2);
+$('rb-color').onclick = (e) => { e.stopPropagation(); $('color-btn').onclick(e); };
+$('rb-pick').onclick = (e) => { e.stopPropagation(); closePops(); picking = !picking; syncRail(); toast(picking ? 'Tap a line or paint to take its colour' : 'Eyedropper off'); };
+// the eyedropper reads the finished picture, so it takes the colour you see (light and shading included)
+canvas.addEventListener('pointerdown', (ev) => { if (!picking) return; ev.stopImmediatePropagation(); ev.preventDefault(); picking = false; pickColour(ev.clientX, ev.clientY); syncRail(); }, true);
+function pickColour(x, y) {
+  setBatched(false); mapCurved(); renderFrame();
+  const k = canvas.width / innerWidth, c = document.createElement('canvas'); c.width = c.height = 7;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(canvas, Math.round(x * k) - 3, Math.round(y * k) - 3, 7, 7, 0, 0, 7, 7);
+  const d = g.getImageData(0, 0, 7, 7).data; let best = 0, bs = -1e9;
+  for (let i = 0; i < d.length; i += 4) { const j = i / 4, px = j % 7 - 3, py = (j / 7 | 0) - 3, sc = d[i + 3] * 100 - (px * px + py * py); if (sc > bs) { bs = sc; best = i; } }
+  if (d[best + 3] < 40) { toast('Nothing to pick there — tap on a line or paint'); return null; }
+  const hex = '#' + [d[best], d[best + 1], d[best + 2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+  doc.color = hex; markSwatch(); updateUI(); save(); toast('Colour picked'); return hex;
+}
+// quick view toggles at the top right run the same switches as the menu
+document.querySelectorAll('#quick [data-q]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); document.querySelector('[data-act=' + b.dataset.q + ']').click(); syncRail(); }));
+// the dial and joystick fade back while you draw, and come back when you touch any control
+let calmT = 0;
+canvas.addEventListener('pointerdown', () => { clearTimeout(calmT); calmT = setTimeout(() => document.body.classList.add('calm'), 500); });
+document.addEventListener('pointerdown', (e) => { if (e.target === canvas) return; clearTimeout(calmT); document.body.classList.remove('calm'); calmT = setTimeout(() => document.body.classList.add('calm'), 5000); }, true);
 addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   const k = { p: 'pen', b: 'pen', f: 'fill', e: 'erase', l: 'fold', c: 'card' }[e.key]; if (k && !e.metaKey && !e.ctrlKey) setTool(k);
@@ -2152,6 +2256,7 @@ function updateShadows() {
   scene.add(shadowObj); dirty = true;
 }
 function cleanRender(fn, seeThrough = false) {
+  setBatched(false);
   const ca = renderer.getClearAlpha(); if (ca < 1 && !seeThrough) renderer.setClearColor(renderer.getClearColor(new THREE.Color()), 1);
   const keep = doc.active, g = doc.grid; doc.active = -1; styleActive();
   for (const o of objs.values()) { if (o.photo) o.photo.visible = false; o.border.visible = false; }
@@ -2285,6 +2390,7 @@ function practiceSheet() {
 
 // ---------- 3D export (.obj) ----------
 function exportOBJ() {
+  setBatched(false);
   const lines = ['# Perspective Sketch · Surface Studio', 'o sketch']; let base = 1, n = 0;
   for (const pl of doc.planes) { const o = objs.get(pl.id); if (!o) continue;
     const ms = []; o.strokes.traverse((c) => c.isMesh && ms.push(c));
@@ -2300,6 +2406,7 @@ function exportOBJ() {
   const blob = new Blob([lines.join('\n')], { type: 'text/plain' }); window.__lastObj = blob.size; download(blob, 'surface-sketch.obj'); toast('3D file saved (.obj)');
 }
 function exportGLB() {
+  setBatched(false);
   const meshes = [];
   for (const pl of doc.planes) { const o = objs.get(pl.id); if (!o) continue; o.group.updateMatrixWorld(true);
     o.strokes.traverse((c) => { if (!c.isMesh || !c.geometry.attributes.position) return;
@@ -2534,10 +2641,43 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   applyCamera(); $('face').classList.add('on');
 }
 if(cafeMode) cafeView();
-function frame(now) { stepAnim(now); stepFling(now); if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
+// v25 · while the view moves, the plain ink lines of each flat page are drawn as one merged mesh: one draw
+// call per page instead of one per line (the café scene went from 3,193 calls). When the view rests the real
+// lines come back at once, so drawing, erasing, selecting and exporting always work on the real lines.
+// solid ink keeps painter order inside a page, so merging in stroke order draws the same picture
+const batchable = (c) => c.isMesh && c.visible && c.layers.mask === 1 && c.material && c.material.isMeshBasicMaterial && !c.material.map && !c.material.vertexColors && !c.material.transparent && c.material.opacity === 1 && (doc.solidInk ? c.renderOrder >= 1 && c.renderOrder < 2 && !c.material.polygonOffset : c.renderOrder === 2 && c.material.polygonOffset) && c.matrixAutoUpdate && c.position.lengthSq() === 0 && c.rotation.x === 0 && c.rotation.y === 0 && c.rotation.z === 0 && c.scale.x === 1 && c.scale.y === 1 && c.scale.z === 1 && c.geometry && c.geometry.index && !c.geometry.userData.flat;
+function inkBatch(o) {
+  const kids = o.strokes.children, sig = kids.length + ':' + (kids[0] && kids[0].id) + ':' + (kids.length && kids[kids.length - 1].id) + ':' + !!doc.solidInk + !!doc.render + !!doc.dark + lightKey();
+  if (o.batchSig === sig) return o.batch;
+  if (o.batch) { o.group.remove(o.batch); o.batch.geometry.dispose(); o.batch = null; }
+  o.batchSig = sig; const use = kids.filter(batchable); if (use.length < 6) return null;
+  let n = 0, m = 0; for (const c of use) { n += c.geometry.attributes.position.count; m += c.geometry.index.count; }
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = n > 65535 ? new Uint32Array(m) : new Uint16Array(m); let vo = 0, io = 0;
+  for (const c of use) {
+    const g = c.geometry, k = g.attributes.position.count, cc = c.material.color, ix = g.index.array;
+    pos.set(g.attributes.position.array.subarray(0, k * 3), vo * 3);
+    for (let i = 0; i < k; i++) { col[(vo + i) * 3] = cc.r; col[(vo + i) * 3 + 1] = cc.g; col[(vo + i) * 3 + 2] = cc.b; }
+    for (let i = 0; i < ix.length; i++) idx[io + i] = ix[i] + vo; vo += k; io += ix.length;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  const b = new THREE.Mesh(g, doc.solidInk ? batchMatSolid : batchMat); b.renderOrder = doc.solidInk ? 1 : 2; b.visible = false; b.userData.use = use; b.userData.batch = true; o.group.add(b); o.batch = b; return b;
+}
+function setBatched(on) {
+  if (on === batched) return; batched = on;
+  for (const [id, o] of objs) {
+    const pl = planeById(id);
+    if (on) { if (!pl || isCurved(pl)) continue; const b = inkBatch(o); if (!b) continue; b.visible = true; for (const c of b.userData.use) c.visible = false; o.batchShown = b; }
+    else if (o.batchShown) { o.batchShown.visible = false; for (const c of o.batchShown.userData.use) c.visible = true; o.batchShown = null; }
+  }
+  dirty = true;
+}
+function frame(now) { stepAnim(now); stepFling(now); stepGoal(now);
+  const mv = now - lastMove < 160;
+  if (mv && !batched && gl && !sel && !live && doc && !doc.neon) setBatched(true); else if (!mv && batched) setBatched(false);
+  if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, pickColour: (x, y) => pickColour(x, y), batch: (on) => setBatched(on), setSmooth: (on) => { smoothOn = on; stopGoal(); }, get goal() { return camGoal && { r: camGoal.r, t: camGoal.t.toArray() }; }, get gliding() { return !!glide; }, frameStats: () => { const a = performance.now(); mapCurved(); const b = performance.now(); renderFrame(); const c = performance.now(); const i = renderer.info ? renderer.info.render : {}; return { mapMs: b - a, renderMs: c - b, calls: i.calls, tris: i.triangles, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh || o.isLine) n++; }); return n; })() }; }, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;

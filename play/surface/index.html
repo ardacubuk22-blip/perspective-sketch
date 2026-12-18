@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=24">
+<link rel="stylesheet" href="./surface.css?v=25">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -22,7 +22,14 @@
     <button id="mode-learn" class="on">Learn</button>
     <button id="mode-pro">Pro</button>
   </div>
+  <div class="top-r">
+  <div class="quick pro-only" id="quick" role="group" aria-label="Quick view settings">
+    <button data-q="vp" title="Vanishing points" aria-label="Vanishing points"><svg viewBox="0 0 24 24"><path d="M2 19L12 7l10 12M6 19l6-7 6 7"/><circle cx="12" cy="7" r="1.4" class="dot"/></svg></button>
+    <button data-q="render" title="Render: light, shadows and finish" aria-label="Render"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg></button>
+    <button data-q="theme" title="Dark canvas" aria-label="Dark canvas"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+  </div>
   <button class="round" id="menu-btn" aria-label="Menu and share"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" class="dot"/><circle cx="12" cy="12" r="1.7" class="dot"/><circle cx="19" cy="12" r="1.7" class="dot"/></svg></button>
+  </div>
 </header>
 
 <!-- status pills (Pro) -->
@@ -66,7 +73,13 @@
   <span class="sep"></span>
   <button class="rb" id="mirror-btn" title="Mirror: draw one side, the other side draws itself"><svg viewBox="0 0 24 24"><path d="M12 3v18" class="dash"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></svg></button>
   <button class="rb" data-pop="plane-pop" id="rb-plane" title="Drawing plane tools: move, fold, stand up, grid, photo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" class="dot"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <span class="sep"></span>
+  <button class="rb rv" id="rb-color" title="Colour" aria-label="Colour"><i class="sw" id="rail-swatch"></i></button>
+  <button class="rb rv knob" id="rb-size" title="Size: drag up or down, tap for brushes" aria-label="Brush size"><b id="rv-size">3</b><small>size</small></button>
+  <button class="rb rv knob" id="rb-op" title="Opacity: drag up or down, tap for brushes" aria-label="Opacity"><b id="rv-op">100</b><small>%</small></button>
+  <button class="rb" id="rb-pick" title="Eyedropper: tap the drawing to take a colour" aria-label="Eyedropper"><svg viewBox="0 0 24 24"><path d="M14.5 3.5l6 6-2.2 2.2-6-6z"/><path d="M13.4 7.6L5 16v3h3l8.4-8.4"/></svg></button>
 </nav>
+<div class="knob-tip" id="knob-tip" hidden><i id="knob-dot"></i><span id="knob-val"></span></div>
 
 <div class="flyout" id="brush-pop" hidden>
   <div class="chips">
@@ -242,7 +255,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=24"></script>
+<script type="module" src="./surface.js?v=25"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');

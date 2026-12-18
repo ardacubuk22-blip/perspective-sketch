@@ -53,3 +53,12 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 ## v24 — 3D Liquify and a better 360° video
 - Liquify in Pro works in the 3D view on any surface: the push is turned into the nearest inked surface's own coordinates, so bent lines stay on their face; one undo per drag. Learn keeps page Liquify.
 - Turntable video: textured paper is included; in Render the sun travels 120° during the spin so light and shadows move; the video frames only what is drawn.
+
+## v25 · Smooth zoom and a lighter workspace
+
+- **Smooth pinch, Feather-style.** Fingers steer a goal camera; the view eases after it (time constant 42 ms), which hides finger shake. A pinch released while moving glides on and slows down, still zooming about the point under the fingers. Any other view control (dial, wheel, buttons) takes over at once. Test pages (`?test`) skip the easing; `__surface.setSmooth(true)` turns it on in probes.
+- **Merged lines while the view moves.** Plain ink lines of each flat page are drawn as one mesh during motion: the Café scene goes from 3,193 draw calls to 64. The real lines come back 160 ms after the view rests, so drawing, erasing, selection and export always use the real lines. Curved pages, Neon ink, glow, fills with light and transparent strokes are left as they are.
+- **Lighter Pro workspace.** Frosted glass controls, smaller rail, undo, dial (78%, phone 68%) and joystick (80%, phone 70%). The dial and joystick fade while you draw and come back when any control is touched. A tip like "Cube guide — …" is shown in full twice, then by its short name.
+- **Brush rail.** Colour, size and opacity always shown on the rail. Drag the size or opacity number up or down to change it (a bubble shows the value); tap it for the brush menu. The eyedropper takes the colour you see from the picture.
+- **Quick toggles** at the top right: vanishing points, Render, dark canvas.
+- Controls now cover 12.4% of a phone screen after drawing (was 18.3%) and 5.1% of a tablet screen (was 8.9%).
