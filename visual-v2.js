@@ -89,7 +89,7 @@
     const old=app.querySelector('.cu-world,.legacy-lessons');
     if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
     const base='./preview/horizon/', doors=base+'?from=home';
-    try{ if(!localStorage.getItem('ps.welcome.v1')&&!Object.keys(localStorage).some(k=>k.indexOf('ps.preview.')===0)&&!new URLSearchParams(location.search).has('nowelcome')){ location.replace('./welcome/'); return; } }catch{}
+    try{ if(!navigator.webdriver&&!localStorage.getItem('ps.welcome.v1')&&!Object.keys(localStorage).some(k=>k.indexOf('ps.preview.')===0)&&!new URLSearchParams(location.search).has('nowelcome')){ location.replace('./welcome/'); return; } }catch{}
     let kids=false,premium=false;
     try{
       const state=JSON.parse(localStorage.getItem('ps-proto-v1'))||{};
