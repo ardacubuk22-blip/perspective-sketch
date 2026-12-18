@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
+import { kaede } from './kaede.js?v=30';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
@@ -12,8 +13,12 @@ import { BUILDERS } from './surface-builders.mjs?v=27';
 import { usdzFromGroups, fitForAR } from './surface-ar.mjs?v=28';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
-const cafeMode = new URLSearchParams(location.search).has('cafe');
-const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
+const QS = new URLSearchParams(location.search);
+const cafeMode = QS.has('cafe');
+const kaedeMode = cafeMode && QS.get('cafe') === 'kaede';
+const NIGHT = QS.get('light') === 'night';
+const BARE = QS.get('bare') === '1';
+const STORE = kaedeMode ? 'ps-cafe-kaede-1' + (NIGHT ? 'n' : '') + (BARE ? 'b' : '') : cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
 const UP = new THREE.Vector3(0, 1, 0);
 const isTest = location.search.includes('test');
@@ -28,7 +33,7 @@ function newDoc() {
 }
 function load() {
   try { const s = localStorage.getItem(STORE); if (s) { const d = JSON.parse(s); if (d && d.planes && d.planes.length) return d; } } catch (e) {}
-  return cafeMode ? cafe() : newDoc();
+  return kaedeMode ? kaede({ night: NIGHT, bare: BARE }) : cafeMode ? cafe() : newDoc();
 }
 let saveT = 0;
 function save() { if (doc && doc.render && typeof updateShadows === 'function') { clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 250); } clearTimeout(saveT); saveT = setTimeout(flushDrawing, 300); }
@@ -2849,8 +2854,28 @@ $('ref-opacity').oninput = (e) => {
 
 // ---------- start ----------
 doc = load();
+if (kaedeMode) { // look presets: flat ink by default; ?render=1&light=day|golden for the Studio's lit render, ?light=night for the night palette
+  const L = QS.get('light'); if (QS.get('render') === '1' && !NIGHT) { doc.render = true; doc.light = { az: 52, el: 38, str: 70, col: L || 'day', toon: QS.get('toon') !== '0', shadow: QS.get('shadow') === '1' }; }
+  if (NIGHT) doc.dark = true;
+}
+// Café Kaede camera presets (?cafe=kaede&view=hero|front|east|plan|night): h/w = metres in view at the target
+const KAEDE_VIEWS = {
+  hero: { theta: .62, phi: 1.345, t: [1.2, 2.6, -.8], h: 13.2, w: 17.2 },
+  front: { theta: 0, phi: Math.PI / 2, t: [0, 3.4, 0], h: 8.6, w: 11, lens: 'ortho' },
+  east: { theta: Math.PI / 2, phi: Math.PI / 2, t: [0, 3.4, -2.8], h: 8.6, w: 11, lens: 'ortho' },
+  plan: { theta: 0, phi: .012, t: [40, 0, -.6], h: 14.4, w: 19.5 },
+  close: { theta: .35, phi: 1.28, t: [-.4, 1.6, 0], h: 6.6, w: 8.4 },
+};
 function cafeView() {
   stopAnim();
+  if (kaedeMode) {
+    const v = KAEDE_VIEWS[QS.get('view')] || KAEDE_VIEWS.hero;
+    const want = v.lens || 35; if (doc.lens !== want) { doc.lens = want; applyFov(fovOf(want)); }
+    cam.theta = v.theta; cam.phi = v.phi; cam.target.set(...v.t);
+    const H = Math.max(v.h, v.w / camera.aspect); cam.r = (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    applyCamera(); camera.near = Math.max(.05, cam.r * (camera.fov < 20 ? .6 : .3)); camera.far = cam.r * 2.2 + 120; camera.updateProjectionMatrix(); // tight depth range: flat marks on one page keep their order
+    if (doc.render) applyLook(); return;
+  }
   cam.theta=.575; cam.phi=1.282;
   cam.target.set(.32,2.05,-.85);
   cam.r=Math.max(16.45,17.9/camera.aspect);
@@ -2858,6 +2883,7 @@ function cafeView() {
 }
 if (cafeMode) {
   document.body.classList.add('cafe','showcase');
+  if (kaedeMode) { const n = document.querySelector('.cafe-name'); n.innerHTML = '<small>KYOTO &nbsp; / &nbsp; 02</small><strong>Café Kaede</strong>'; }
   $('cafe-edit').onclick=()=>{
     const view=document.body.classList.toggle('showcase');
     $('cafe-edit').textContent=view?'Edit sketch':'View';

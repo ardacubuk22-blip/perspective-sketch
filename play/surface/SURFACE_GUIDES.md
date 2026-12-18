@@ -96,3 +96,8 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 - **After Done** the lines are real pages (`kind: 'card'`, `fromAR: true`) with ordinary pen lines in your drawing, placed where you drew them relative to the drawing. Normal Undo, erase, Render and export work on them. Each line has its own undo step.
 - If you start drawing before placing the drawing, it is placed 1.2 m ahead first.
 - Tested on the IWER WebXR emulator (two lines on one page, AR undo, exit, lines in the drawing, normal Undo). Not yet tried on a real phone.
+
+## v30 · Café Kaede (`?cafe=kaede`)
+A competition-style Kyoto machiya café drawn natively in Surface: ~47 pages, ~9k strokes, maple garden, ground-floor plan sheet.
+Params: `view=hero|front|east|plan|close`, `light=night`, `render=1` (fogged render look), `bare=1` (house only, for clean elevations).
+Scripted effects worth promoting to artist tools: leaf scatter, tile roofs, tapered per-point widths, stroke letter font, translucent glows, layer-offset pages (per-stroke depth bias would remove the need).
