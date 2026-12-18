@@ -27,12 +27,13 @@ function unlocked(done, built) { return Math.min(LOTS.length, 2 + done + (built 
 export function start(S) {
   const { THREE, scene, camera, canvas, cam } = S;
   const base = new THREE.Group(); base.name = 'city-base'; scene.add(base);
+  const webgl = !!(S.renderer && S.renderer.isWebGLRenderer); // the canvas fallback paints in depth order and has no sprites
   const marks = new THREE.Group(); scene.add(marks);
   let seed = 7; const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
 
   // ---------- pencil base ----------
   const fill = (c) => new THREE.MeshBasicMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), fill(PAPER)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.4; base.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), fill(PAPER)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.4; ground.renderOrder = -3; base.add(ground);
   const lineMat = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: o < 1, opacity: o });
   const seg = { ink: [], pencil: [], faint: [] };
   const L = (k, a, b) => seg[k].push(a[0], a[1], a[2], b[0], b[1], b[2]);
@@ -53,7 +54,7 @@ export function start(S) {
     const pos = new Float32Array(n * 3); let o = 0; for (const g of parts) { pos.set(g.attributes.position.array, o); o += g.attributes.position.array.length; }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return out;
   };
-  base.add(new THREE.Mesh(mergeGeo(roadGeo), fill(ROADC)));
+  { const r = new THREE.Mesh(mergeGeo(roadGeo), fill(ROADC)); r.renderOrder = -2; base.add(r); }
 
   // pencil blocks around the avenue: boxes drawn as graphite edges over paper fill
   const boxes = [], edgeSrc = [];
@@ -67,7 +68,7 @@ export function start(S) {
     const near = Math.abs(z) < 60 && Math.abs(x) < 110;
     blk(x, z, w, d, (near ? 5 : 4) + rnd() * (near ? 14 : 24));
   }
-  base.add(new THREE.Mesh(mergeGeo(boxes), fill(0xf7f3ea)));
+  if (webgl) base.add(new THREE.Mesh(mergeGeo(boxes), fill(0xf7f3ea))); else for (const g of boxes) base.add(new THREE.Mesh(g, fill(0xf7f3ea)));
   const eg = []; for (const g of edgeSrc) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i++) eg.push(p[i]); }
   // trees: a pencil ring and trunk, kept low-poly so hundreds stay cheap
   for (let i = 0; i < 90; i++) {
@@ -99,20 +100,20 @@ export function start(S) {
   const plotMeta = [];
   LOTS.forEach((l, i) => {
     const isOpen = i < open, mine = built[i];
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); base.add(pad);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); pad.renderOrder = -1; base.add(pad);
     const h = PLOT / 2, edge = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]], dash = [];
     for (let k = 0; k < 4; k++) { const [a, b] = [edge[k], edge[k + 1]]; for (let t = 0; t < 1; t += 0.125) { const t2 = t + 0.07; dash.push(l.x + a[0] + (b[0] - a[0]) * t, 0.03, l.z + a[1] + (b[1] - a[1]) * t, l.x + a[0] + (b[0] - a[0]) * t2, 0.03, l.z + a[1] + (b[1] - a[1]) * t2); } }
     marks.add(lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9));
     const label = mine ? sign((mine.rec.name || 'My building').slice(0, 22), /^Plot \d$/.test(mine.rec.name || '') ? 'by you' : 'Plot ' + (i + 1) + ' · by you', '#17594e')
       : isOpen ? sign('+  Build here', 'Plot ' + (i + 1), '#c86a35', 260) : sign('Locked', i - 2 < 5 ? 'Lesson 1.' + (i - 1) : 'First building', '#8b857b', 200);
     if (!isOpen && !mine) label.scale.multiplyScalar(0.75);
-    label.position.set(l.x, mine ? 0 : 3.2, l.z); label.userData.plot = i; marks.add(label);
+    label.position.set(l.x, mine ? 0 : 3.2, l.z); label.userData.plot = i; if (webgl) marks.add(label);
     plotMeta.push({ i, l, open: isOpen, mine, label });
     const hit = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 14, PLOT), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(l.x, 7, l.z); hit.userData.plot = i; scene.add(hit); hits.push(hit);
   });
   SHOW.forEach((s) => {
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(s.size, s.size), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(s.x, 0.005, s.z); base.add(pad);
-    const label = sign(s.name, s.by, '#2c4f63', 330); label.position.set(s.x, 0, s.z); marks.add(label); s.label = label;
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(s.size, s.size), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(s.x, 0.005, s.z); pad.renderOrder = -1; base.add(pad);
+    const label = sign(s.name, s.by, '#2c4f63', 330); label.position.set(s.x, 0, s.z); if (webgl) marks.add(label); s.label = label;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(s.size, 16, s.size), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(s.x, 8, s.z); hit.userData.show = s.id; scene.add(hit); hits.push(hit);
   });
 
