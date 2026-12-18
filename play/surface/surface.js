@@ -2610,11 +2610,14 @@ async function startXR() {
   $('ar-exit').onclick = () => session.end().catch(() => {});
   session.addEventListener('end', () => {
     inXR = false; renderer.setAnimationLoop(null); renderer.xr.enabled = false; if (hitSource) try { hitSource.cancel(); } catch (e) {}
+    for (const el of [document.documentElement, document.body, renderer.domElement]) el.style.touchAction = '';
     ui.hidden = true; renderer.setClearColor(doc.bg, 0); resize(); applyCamera();
     $('ar-draw').classList.remove('on'); $('ar-undo').hidden = true;
     if (made.length) { rebuildAll(); updateUI(); save(); toast(made.length + (made.length === 1 ? ' line' : ' lines') + ' from AR are in your drawing'); }
     dirty = true;
   });
+  // v29c: stop the browser from treating a finger drag as a page gesture, which can end the XR select after one move
+  for (const el of [document.documentElement, document.body, renderer.domElement]) el.style.touchAction = 'none';
   renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); await renderer.xr.setSession(session);
   renderer.setClearColor(0x000000, 0);
   session.requestReferenceSpace('viewer').then((sp) => session.requestHitTestSource({ space: sp })).then((h) => (hitSource = h)).catch(() => (hint.textContent = 'This phone cannot find surfaces · tap to place it in front of you'));
