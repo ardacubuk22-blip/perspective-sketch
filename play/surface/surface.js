@@ -2536,8 +2536,8 @@ function quickLook() {
   document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000); return blob;
 }
 function startAR() {
-  if (!arMeshes().length) { toast('Draw something first'); return; }
   if (arXR) { startXR().catch((e) => { inXR = false; toast('AR could not start on this phone'); console.warn(e); }); return; }
+  if (!arMeshes().length) { toast('Draw something first'); return; }
   const a = document.createElement('a'); if (a.relList && a.relList.supports && a.relList.supports('ar')) { quickLook(); return; }
   toast('AR opens on Android phones in Chrome, or on iPhone and iPad in Safari — here you can save the 3D model (.glb)');
 }
@@ -2545,7 +2545,7 @@ async function startXR() {
   const ui = $('ar-ui'), hint = $('ar-hint');
   const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ui } });
   // the drawing: the real stroke meshes (same look, same ink-over-paint order), scaled so the largest side is 60 cm
-  const fit = fitForAR(arGroups(), 0.6), arScene = new THREE.Scene(), model = new THREE.Group(), inner = new THREE.Group();
+  const gs = arGroups(), fit = gs.length ? fitForAR(gs, 0.6) : { s: 0.1, cx: 0, cy: 0, cz: 0, span: 6 }, arScene = new THREE.Scene(), model = new THREE.Group(), inner = new THREE.Group();
   for (const c of arMeshes()) { const m = new THREE.Mesh(c.geometry, c.material); m.matrixAutoUpdate = false; m.matrix.copy(c.matrixWorld); m.renderOrder = c.renderOrder; inner.add(m); }
   inner.scale.setScalar(fit.s); inner.position.set(-fit.cx * fit.s, -fit.cy * fit.s, -fit.cz * fit.s); model.add(inner);
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
@@ -2555,12 +2555,16 @@ async function startXR() {
   const reticle = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   reticle.matrixAutoUpdate = false; reticle.visible = false; arScene.add(reticle);
   const arCam = new THREE.PerspectiveCamera(); let hitSource = null, placed = false, hitOK = false, k = 1, turn = 0;
+  let drawMode = false, drawSrc = null, cur = null, page = null; const made = [];
   inXR = true; ui.hidden = false; hint.textContent = 'Move your phone slowly over the floor or a table';
   // the way out is wired first, so Done always works even if the phone is still finding surfaces
   $('ar-exit').onclick = () => session.end().catch(() => {});
   session.addEventListener('end', () => {
     inXR = false; renderer.setAnimationLoop(null); renderer.xr.enabled = false; if (hitSource) try { hitSource.cancel(); } catch (e) {}
-    ui.hidden = true; renderer.setClearColor(doc.bg, 0); resize(); applyCamera(); dirty = true;
+    ui.hidden = true; renderer.setClearColor(doc.bg, 0); resize(); applyCamera();
+    $('ar-draw').classList.remove('on'); $('ar-undo').hidden = true;
+    if (made.length) { rebuildAll(); updateUI(); save(); toast(made.length + (made.length === 1 ? ' line' : ' lines') + ' from AR are in your drawing'); }
+    dirty = true;
   });
   renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); await renderer.xr.setSession(session);
   renderer.setClearColor(0x000000, 0);
@@ -2570,7 +2574,8 @@ async function startXR() {
     if (!frame) return; const hits = hitSource ? frame.getHitTestResults(hitSource) : [];
     hitOK = hits.length > 0;
     if (hitOK) { reticle.matrix.fromArray(hits[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix); if (!placed) hint.textContent = 'Tap to place your drawing'; }
-    reticle.visible = hitOK;
+    reticle.visible = hitOK && !drawMode;
+    if (cur && drawSrc) { const pose = frame.getPose(drawSrc.targetRaySpace, renderer.xr.getReferenceSpace()); if (pose) extendAR(pose.transform); }
     renderer.render(arScene, arCam);
   });
   const place = () => {
@@ -2579,10 +2584,61 @@ async function startXR() {
     model.rotation.set(0, Math.atan2(eye.x - P.x, eye.z - P.z) - cam.theta + turn, 0); model.scale.setScalar(k); model.visible = true;
   };
   session.addEventListener('select', () => {
+    if (drawMode) return;
     if (!hitOK) { if (hitSource) return; const xc = renderer.xr.getCamera(), f = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); f.y = 0; f.normalize();
       reticle.matrix.makeTranslation(xc.position.x + f.x * 1.2, xc.position.y - 1.1, xc.position.z + f.z * 1.2); }
-    place(); placed = true; hint.textContent = 'Walk around it · tap the floor to move it'; });
+    place(); placed = true; page = null; hint.textContent = 'Walk around it · tap the floor to move it'; });
   $('ar-bar').addEventListener('beforexrselect', (e) => e.preventDefault());
+  // ---- v29 · draw in the air: a drag draws on an invisible standing page facing you, at the drawing's depth.
+  // Lines drawn from one spot share a page; from a new angle a new page starts. After Done they are real pages and lines.
+  const docOfAR = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
+  const placeAhead = () => { const xc = renderer.xr.getCamera(), f = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); f.y = 0; f.normalize();
+    reticle.matrix.makeTranslation(xc.position.x + f.x * 1.2, xc.position.y - 1.1, xc.position.z + f.z * 1.2); place(); placed = true; };
+  function pageHere() {
+    const xc = renderer.xr.getCamera(); model.updateMatrixWorld(true); docOfAR.copy(inner.matrixWorld).invert();
+    const n = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); n.y = 0; if (n.lengthSq() < 1e-4) n.set(0, 0, -1); n.normalize();
+    const D = THREE.MathUtils.clamp(Math.hypot(model.position.x - xc.position.x, model.position.z - xc.position.z), 0.25, 3);
+    const P0 = xc.position.clone().addScaledVector(n, D);
+    if (page && page.n.angleTo(n) < 0.26 && Math.abs(P0.clone().sub(page.P0).dot(page.n)) < 0.06) return page; // same spot: same page
+    const right = n.clone().cross(up).normalize(), O = P0.clone().applyMatrix4(docOfAR), U = right.clone().transformDirection(docOfAR), V = up.clone().transformDirection(docOfAR);
+    const N = U.clone().cross(V).normalize(), mat = new THREE.Matrix4().makeBasis(U, V, N).setPosition(O);
+    return (page = { n, P0, O, U, V, mat, pl: null });
+  }
+  function extendAR(T) {
+    const o = new THREE.Vector3(T.position.x, T.position.y, T.position.z), d = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(T.orientation.x, T.orientation.y, T.orientation.z, T.orientation.w));
+    const pg = cur.page, den = d.dot(pg.n); if (Math.abs(den) < 1e-4) return; const t = pg.P0.clone().sub(o).dot(pg.n) / den; if (t <= 0) return;
+    const X = o.addScaledVector(d, t).applyMatrix4(docOfAR).sub(pg.O), u = X.dot(pg.U), v = X.dot(pg.V), P = cur.s.p, last = P[P.length - 1];
+    if (last && Math.hypot(u - last[0], v - last[1]) < cur.w * 0.6) return;
+    P.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4, cur.w]);
+    if (P.length < 2) return; if (cur.mesh) disposeObj(cur.mesh);
+    const m = strokeMesh({ ...cur.s, p: P.length > 2 ? P : P.concat([P[P.length - 1]]) }, 999); if (!m) return;
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(pg.mat); g.add(m); inner.add(g); cur.mesh = g;
+  }
+  session.addEventListener('selectstart', (e) => {
+    if (!drawMode) return; if (!placed) placeAhead();
+    const b = BUILDERS[doc.brush] || ['stamp', 'chain', 'foliage', 'leaves', 'bulbs'].includes(doc.brush) ? 'pen' : doc.brush || 'pen';
+    cur = { page: pageHere(), w: brushW({ pointerType: 'touch' }), s: { t: 'line', c: doc.color, o: brushO(), ...(b !== 'pen' ? { b } : {}), p: [] }, mesh: null }; drawSrc = e.inputSource;
+  });
+  session.addEventListener('selectend', () => {
+    if (!cur) return; const c = cur; cur = null; drawSrc = null;
+    if (c.s.p.length < 2) { if (c.mesh) disposeObj(c.mesh); return; }
+    snapshot(); let pl = c.page.pl;
+    if (!pl) { pl = c.page.pl = { id: doc.next++, kind: 'card', O: c.page.O.toArray().map((x) => +x.toFixed(4)), U: c.page.U.toArray().map((x) => +x.toFixed(5)), V: c.page.V.toArray().map((x) => +x.toFixed(5)), ext: [0, 0, 0, 0], strokes: [], fromAR: true }; doc.planes.push(pl); }
+    pl.strokes.push(c.s); const us = pl.strokes.flatMap((st) => st.p.map((q) => q[0])), vs = pl.strokes.flatMap((st) => st.p.map((q) => q[1]));
+    pl.ext = [Math.min(...us) - 0.3, Math.max(...us) + 0.3, Math.min(...vs) - 0.3, Math.max(...vs) + 0.3].map((x) => +x.toFixed(3));
+    made.push({ pl, s: c.s, mesh: c.mesh }); $('ar-undo').hidden = false; save();
+  });
+  $('ar-draw').onclick = () => {
+    drawMode = !drawMode; $('ar-draw').classList.toggle('on', drawMode); $('ar-undo').hidden = !drawMode || !made.length;
+    if (drawMode && !placed) placeAhead();
+    hint.textContent = drawMode ? 'Drag to draw in the air · lines stand on a page facing you' : placed ? 'Walk around it · tap the floor to move it' : 'Tap to place your drawing';
+  };
+  $('ar-undo').onclick = () => {
+    const m = made.pop(); if (!m) return; disposeObj(m.mesh); m.pl.strokes = m.pl.strokes.filter((x) => x !== m.s);
+    if (!m.pl.strokes.length && m.pl.fromAR) { doc.planes = doc.planes.filter((x) => x !== m.pl); if (page && page.pl === m.pl) page.pl = null; }
+    undoStack.pop(); updateUndo(); $('ar-undo').hidden = !made.length; save();
+  };
+  window.__ar.drawn = () => made.length;
   $('ar-small').onclick = () => { k = Math.max(0.1, k / 1.4); model.scale.setScalar(k); };
   $('ar-big').onclick = () => { k = Math.min(12, k * 1.4); model.scale.setScalar(k); };
   $('ar-turn').onclick = () => { turn += Math.PI / 6; model.rotation.y += Math.PI / 6; };

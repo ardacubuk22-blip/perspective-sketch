@@ -294,3 +294,7 @@ body.dark .lc-dial .disc{fill:rgba(255,255,255,.04)}
 .ar-bar button{width:52px;height:52px;border-radius:18px;background:rgba(255,255,255,.14);color:#fff;font:600 24px Inter,system-ui;display:grid;place-items:center}
 .ar-bar svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ar-bar .ar-exit{width:auto;padding:0 20px;font-size:15px;background:#fff;color:#2b2724}
+
+/* v29 · drawing in AR */
+.ar-bar button.on{background:#fff;color:#2b2724}.ar-bar button.on svg{stroke:#2b2724}
+.ar-bar button[hidden]{display:none}

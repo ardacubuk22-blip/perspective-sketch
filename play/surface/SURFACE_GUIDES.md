@@ -89,3 +89,10 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
   - **Anything else** gets a short message and the .glb export.
 - Tests: `surface-ar-test.mjs` (zip layout, CRC, USD text, fitting). The café scene's USDZ (58 meshes, 11,069 triangles, 717 KB) passes Pixar USD's validators with 0 issues. The Android path was run on the IWER WebXR emulator: session starts, overlay shows, a tap places the drawing, Done returns to the normal view and drawing keeps working.
 - Not yet seen on a real Android phone or iPhone.
+
+## v29 · Draw in AR (Android)
+
+- **Pencil button in the AR bar.** A drag draws in the air with the current colour, size and brush (street, stamp, chain and leaf brushes fall back to the pen). Each line lands on an invisible standing page facing you, at the depth of your drawing. Lines drawn from about the same spot (within 15° and 6 cm) share a page; from a new angle a new page starts. The AR undo button takes back the last line.
+- **After Done** the lines are real pages (`kind: 'card'`, `fromAR: true`) with ordinary pen lines in your drawing, placed where you drew them relative to the drawing. Normal Undo, erase, Render and export work on them. Each line has its own undo step.
+- If you start drawing before placing the drawing, it is placed 1.2 m ahead first.
+- Tested on the IWER WebXR emulator (two lines on one page, AR undo, exit, lines in the drawing, normal Undo). Not yet tried on a real phone.

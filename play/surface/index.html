@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=28">
+<link rel="stylesheet" href="./surface.css?v=29">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -172,6 +172,8 @@
 <div class="ar-ui" id="ar-ui" hidden>
   <p class="ar-hint" id="ar-hint">Move your phone slowly over the floor or a table</p>
   <div class="ar-bar" id="ar-bar">
+    <button id="ar-draw" aria-label="Draw in the air" title="Draw in the air"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/></svg></button>
+    <button id="ar-undo" aria-label="Undo the last line" hidden><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2"/></svg></button>
     <button id="ar-small" aria-label="Smaller">−</button>
     <button id="ar-turn" aria-label="Turn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></button>
     <button id="ar-big" aria-label="Bigger">+</button>
@@ -291,7 +293,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=28"></script>
+<script type="module" src="./surface.js?v=29"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
