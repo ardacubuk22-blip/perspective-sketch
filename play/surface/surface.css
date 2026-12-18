@@ -332,3 +332,6 @@ body.city{background:#f3eddf}
 .plot-bar a{color:#17483e;background:transparent}
 .plot-bar button{background:#14554c;color:#fff}
 body.showcase>.plot-bar{display:none!important}
+body.plot-ready .plot-place{animation:plotPulse 1.4s ease-in-out infinite}
+@keyframes plotPulse{0%,100%{box-shadow:0 0 0 0 #14554c66}50%{box-shadow:0 0 0 8px #14554c00}}
+body.has-lesson>.plot-bar{display:none!important}

@@ -2728,21 +2728,22 @@ const LESSON = [
   { t: 'Tap Side (X). The page jumps to the corner of your house.', ok: () => axisOf(activePlane()) === 'x' },
   { t: 'Draw the side wall on the new page.', ok: () => axisOf(activePlane()) === 'x' && activePlane().strokes.length >= 3 },
   { t: 'Tap Ground (Y) and draw the ground line.', ok: () => doc.planes.some((p) => axisOf(p) === 'y' && p.strokes.length >= 1) },
-  { t: 'Tap Turn to walk around your house.', ok: (L) => Math.abs(cam.theta - L.theta0) > 0.25 || Math.abs(cam.phi - L.phi0) > 0.2 },
+  { t: 'Tap Turn to walk around your house.', turn: true, ok: (L) => Math.abs(cam.theta - L.theta0) > 0.25 || Math.abs(cam.phi - L.phi0) > 0.2 },
   { t: 'Open the menu (•••) and turn on Vanishing points. Every wall line runs to its point on the horizon.', ok: () => !!doc.vp },
   { t: 'Well done — that is two-point perspective, built in 3D. Share a turntable video or a practice sheet from the menu.', ok: () => false, last: true },
 ];
 let lesson = null;
-function startLesson() { lesson = { i: 0, theta0: cam.theta, phi0: cam.phi }; $('lesson').hidden = false; document.body.classList.add('has-lesson'); showLesson(); }
+function startLesson(steps = LESSON) { lesson = { i: 0, steps, theta0: cam.theta, phi0: cam.phi }; $('lesson').hidden = false; document.body.classList.add('has-lesson'); showLesson(); }
 function showLesson() {
-  const st = LESSON[lesson.i]; $('lesson-step').textContent = `Step ${lesson.i + 1} of ${LESSON.length}`; $('lesson-text').textContent = st.t;
-  $('lesson').classList.toggle('done', !!st.last); $('lesson-next').textContent = st.last ? 'Finish' : 'Next';
-  if (lesson.i === 4) { lesson.theta0 = cam.theta; lesson.phi0 = cam.phi; }
+  const st = lesson.steps[lesson.i]; $('lesson-step').textContent = `Step ${lesson.i + 1} of ${lesson.steps.length}`; $('lesson-text').textContent = st.t;
+  $('lesson').classList.toggle('done', !!st.last); $('lesson-next').textContent = st.place ? 'Place on plot ' + (PLOT + 1) + ' →' : st.last ? 'Finish' : 'Next';
+  if (st.turn) { lesson.theta0 = cam.theta; lesson.phi0 = cam.phi; lesson.taps0 = turnTaps; }
+  document.body.classList.toggle('plot-ready', !!st.place);
 }
-function lessonNext() { if (!lesson) return; if (LESSON[lesson.i].last) { endLesson(); return; } lesson.i++; showLesson(); navigator.vibrate?.(10); }
-function endLesson() { lesson = null; $('lesson').hidden = true; document.body.classList.remove('has-lesson'); }
+function lessonNext() { if (!lesson) return; if (lesson.steps[lesson.i].last) { const place = lesson.steps[lesson.i].place; endLesson(); if (place) document.querySelector('.plot-place')?.click(); return; } lesson.i++; showLesson(); navigator.vibrate?.(10); }
+function endLesson() { document.body.classList.remove('plot-ready'); lesson = null; $('lesson').hidden = true; document.body.classList.remove('has-lesson'); }
 $('lesson-next').onclick = lessonNext; $('lesson-skip').onclick = endLesson; $('lesson-close').onclick = endLesson;
-setInterval(() => { if (lesson && !LESSON[lesson.i].last && LESSON[lesson.i].ok(lesson)) lessonNext(); }, 450);
+setInterval(() => { if (lesson && !lesson.steps[lesson.i].last && lesson.steps[lesson.i].ok(lesson)) lessonNext(); }, 450);
 
 // ---------- buttons for mirror / circle / select bar ----------
 $('mirror-btn').onclick = () => { doc.mirror = !doc.mirror; $('mirror-btn').classList.toggle('on', doc.mirror); updateMirrorPlane(); updateStatus(); save(); toast(doc.mirror ? 'Mirror on — the red plane copies every line to the other side' : 'Mirror off'); };
@@ -2775,7 +2776,7 @@ function smartAxis(k) {
   toast(k === 'x' ? 'Side page — at the right edge of your drawing' : k === 'y' ? 'Ground page — under your drawing' : 'Front page');
 }
 document.querySelectorAll('[data-learn-axis]').forEach((b) => (b.onclick = () => smartAxis(b.dataset.learnAxis)));
-$('learn-turn').onclick = () => view3D(); $('learn-flat').onclick = () => faceActive(); $('dial-flat').onclick = () => faceActive();
+let turnTaps = 0; $('learn-turn').onclick = () => { turnTaps++; view3D(); }; $('learn-flat').onclick = () => faceActive(); $('dial-flat').onclick = () => faceActive();
 // Pro rail flyouts
 document.querySelectorAll('.rb[data-pop]').forEach((b) => (b.onclick = (e) => {
   e.stopPropagation(); const f = $(b.dataset.pop), was = f.hidden; closePops(); f.hidden = !was;
@@ -2984,7 +2985,14 @@ function plotSession() {
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, plots })); } catch (e) { toast('Storage is full. Delete an old drawing first.'); return; }
     location.href = '../../city/?placed=' + PLOT;
   };
-  toast(opened ? 'Editing your building for plot ' + (PLOT + 1) : 'Draw your building. Use Side and Ground pages to make it 3D.');
+  if (opened) toast('Editing your building for plot ' + (PLOT + 1));
+  else startLesson([
+    { t: 'Draw the front of your building: walls, a door and windows. Tap Straight for clean lines.', ok: () => (planeById(1)?.strokes.length || 0) >= 3 },
+    { t: 'Tap Side (X). A new page stands at the corner of your building.', ok: () => axisOf(activePlane()) === 'x' },
+    { t: 'Draw the side wall on this page. Its lines run back, away from the front.', ok: () => axisOf(activePlane()) === 'x' && activePlane().strokes.length >= 2 },
+    { t: 'Tap Turn and look around. Your building stands in 3D.', turn: true, ok: (L) => turnTaps > L.taps0 || Math.abs(cam.theta - L.theta0) > 0.25 || Math.abs(cam.phi - L.phi0) > 0.2 },
+    { t: 'Your building is ready for the city. Place it now, or close this card to add a roof and more pages first.', ok: () => false, last: true, place: true },
+  ]);
 }
 // v25 · while the view moves, the plain ink lines of each flat page are drawn as one merged mesh: one draw
 // call per page instead of one per line (the café scene went from 3,193 calls). When the view rests the real
