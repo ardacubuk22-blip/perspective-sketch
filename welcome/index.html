@@ -19,8 +19,9 @@ var cards=[document.getElementById('adult'),document.getElementById('kids')];
 cards.forEach(function(c){c.onclick=function(){kids=c.id==='kids';sel(cards,c)}});
 var opts=[].slice.call(document.querySelectorAll('.opt'));
 opts.forEach(function(o){o.onclick=function(){lvl=o.dataset.l;sel(opts,o);document.getElementById('go').href=lvl==='pro'?'/studio-hub/':'/preview/horizon/'}});
-document.getElementById('go').addEventListener('click',done);
-document.getElementById('skip').addEventListener('click',function(){try{localStorage.setItem('ps.welcome.v1',JSON.stringify({skipped:true,at:Date.now()}))}catch(e){}});
+document.getElementById('go').addEventListener('click',function(){done();window.psTrack&&psTrack('welcome-start-'+(kids?'kids':'adult')+'-'+lvl)});
+document.getElementById('skip').addEventListener('click',function(){window.psTrack&&psTrack('welcome-skip');try{localStorage.setItem('ps.welcome.v1',JSON.stringify({skipped:true,at:Date.now()}))}catch(e){}});
 })();
 </script>
 </main>
+<script src="/ps-stats.js"></script>
