@@ -682,7 +682,7 @@ const HINTS = {
   stripes: 'Draw a shape to fill it with stripes',
   text: 'Tap where the text should start',
   fill: 'Tap inside a closed shape to fill it · or draw a shape to paint it',
-  liquify: 'Drag through your lines to push and bend them · Size changes the circle',
+  liquify: 'Drag through your lines to push and bend them — in Pro, on any surface in 3D · Size changes the circle',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
   bend: 'Draw a line — the page bends smoothly along it',
@@ -875,6 +875,7 @@ function startTool(ev) {
     if (sel && sel.pl === pl && inSelBox(h0)) { snapshot(); live = { kind: 'move', pl, last: [h0.u, h0.v] }; return; }
     clearSel(); live = { kind: 'lasso', pl, pts: [[h0.u, h0.v]], line: null }; return;
   }
+  if (tool === 'liquify' && doc.mode === 'pro') { live = { kind: 'liquify3d', saved: JSON.stringify(doc), changed: false, last: [ev.clientX, ev.clientY], touched: new Set() }; showLiqRing3(ev.clientX, ev.clientY); return; }
   if (h && h.grazing) { faceActive(); toast('The page was edge-on — it now faces you, draw again'); return; }
   if (!h) return;
   if (tool === 'curve') { startCurve(pl, ev); return; }
@@ -910,6 +911,7 @@ function startTool(ev) {
 }
 function moveTool(ev) {
   if (!live) return;
+  if (live.kind === 'liquify3d') { liquify3dAt(live, ev.clientX, ev.clientY); return; }
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
   for (const e of (evs.length ? evs : [ev])) {
     const h = hitPlane(live.pl, e.clientX, e.clientY); if (!h || h.grazing) continue;
@@ -1019,6 +1021,8 @@ function endTool() {
     commitCurve();
   } else if (L.kind === 'erase') {
     if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); save(); }
+  } else if (L.kind === 'liquify3d') {
+    hideLiqRing3(); if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); for (const id of L.touched) { const pl = planeById(id); if (pl) for (const s of pl.strokes) for (const q of s.p || []) extend(pl, q[0], q[1]); } save(); }
   } else if (L.kind === 'liquify') {
     hideLiquifyRing(); if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); for (const s of L.pl.strokes) for (const q of s.p || []) extend(L.pl, q[0], q[1]); save(); }
   } else if (L.kind === 'fold') {
@@ -1064,6 +1068,36 @@ function liquifyAt(L, h) {
   L.last = [h.u, h.v]; showLiquifyRing(L.pl, h.u, h.v);
   if (any) { L.changed = true; rebuildStrokes(L.pl); }
 }
+// 3D Liquify (Pro): push lines in the 3D view, on whichever surface is under the brush — the nearest one that
+// has ink there. The push is turned into that surface's own coordinates, so bent lines stay on their surface.
+function liquify3dAt(L, x, y) {
+  const dx = x - L.last[0], dy = y - L.last[1]; showLiqRing3(x, y); if (Math.hypot(dx, dy) < 1.2) return;
+  const Rpx = 34 * Math.sqrt((doc.size || 3) / 3), hits = [];
+  for (const pl of doc.planes) {
+    if (!pl.strokes.length || !objs.get(pl.id)) continue;
+    const a = hitPlane(pl, L.last[0], L.last[1]), b = hitPlane(pl, x, y), e = hitPlane(pl, L.last[0] + Rpx, L.last[1]);
+    if (!a || !b || !e || a.grazing || b.grazing || e.grazing) continue;
+    const r = Math.hypot(e.u - a.u, e.v - a.v); if (!(r > 1e-5) || r > 50) continue;
+    let du = b.u - a.u, dv = b.v - a.v; if (pl.kind === 'prim') du = wrapNear(pl, b.u, a.u) - a.u;
+    // only a surface with ink inside the brush counts
+    let near = false; for (const s of pl.strokes) { if (near) break; for (const q of s.p || []) { let qu = q[0]; if (pl.kind === 'prim') qu = wrapNear(pl, qu, a.u); if (Math.hypot(qu - a.u, q[1] - a.v) < r) { near = true; break; } } }
+    if (near) hits.push({ pl, a, du, dv, r, d: a.P.distanceTo(camera.position) });
+  }
+  L.last = [x, y]; if (!hits.length) return;
+  hits.sort((p, q) => p.d - q.d); const { pl, a, du, dv, r } = hits[0]; let any = false;
+  for (const s of pl.strokes) {
+    if ((s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
+    let pts = s.p, shift = 0;
+    if (pl.kind === 'prim') { const P = measure(pl).P; shift = Math.round((a.u - pts[0][0]) / P) * P; if (shift) pts = pts.map((q) => [q[0] + shift, q[1], q[2]]); }
+    const out = liquifyPush(pts, a.u, a.v, du, dv, r); if (out) { s.p = out.map((q) => [Math.round((q[0] - shift) * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4, q[2]]); any = true; }
+  }
+  if (any) { L.changed = true; L.touched.add(pl.id); rebuildStrokes(pl); }
+}
+function showLiqRing3(x, y) {
+  let el = $('liq-ring'); if (!el) { el = document.createElement('div'); el.id = 'liq-ring'; document.body.appendChild(el); }
+  const R = 34 * Math.sqrt((doc.size || 3) / 3); el.style.cssText = `position:fixed;left:${x - R}px;top:${y - R}px;width:${2 * R}px;height:${2 * R}px;border:2px solid #d9773f;border-radius:50%;pointer-events:none;z-index:6;box-sizing:border-box`;
+}
+function hideLiqRing3() { $('liq-ring')?.remove(); }
 let liqRing = null;
 function showLiquifyRing(pl, u, v) {
   hideLiquifyRing(); const o = objs.get(pl.id); if (!o) return; const r = liquifyR(), pts = [];
@@ -1078,6 +1112,7 @@ function cancelTool() {
   if (L.kind === 'fold' && L.line) disposeObj(L.line);
   if (L.kind === 'lasso') clearLasso();
   if (L.kind === 'erase' && L.changed) { doc = JSON.parse(L.saved); rebuildAll(); }
+  if (L.kind === 'liquify3d') { hideLiqRing3(); if (L.changed) { doc = JSON.parse(L.saved); rebuildAll(); } }
   dirty = true;
 }
 
