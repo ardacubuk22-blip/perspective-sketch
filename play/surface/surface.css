@@ -201,3 +201,8 @@ body.dark .joy .j-bg{fill:#22305a}
 .light-cols{display:flex;gap:6px;width:100%}
 .light-cols button{flex:1;height:34px;border-radius:12px;border:1px solid var(--line);font:600 11.5px Inter,system-ui;color:#2f2b2e}
 .light-cols button.on{outline:2.5px solid var(--ink);outline-offset:1px}
+
+/* v23: paper choice */
+.paper-row{display:flex;gap:6px;margin:6px 0 2px}
+.paper-row button{flex:1;height:34px;border-radius:12px;border:1px solid var(--line);font:600 11.5px Inter,system-ui;background:var(--soft)}
+.paper-row button.on{background:var(--ink);color:var(--ui)}

@@ -8,6 +8,7 @@ import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
 import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=20';
+import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
@@ -403,6 +404,14 @@ function artMesh(s, col, op, z) {
     });
     const m = new THREE.Mesh(mergeGeos(parts), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, side: THREE.DoubleSide })); m.renderOrder = 2; grp.add(m); return grp;
   }
+  if (s.b === 'foliage') {
+    // a painted clump of leaves: dark under-layer, mid, light leaves on top (see surface-foliage.mjs)
+    const c = col.clone().convertLinearToSRGB(), unit = p.reduce((a, q) => a + q[2], 0) / p.length;
+    const G = foliageGeometry(p, unit, [c.r, c.g, c.b], z, Math.round((p[0][0] * 997 + p[0][1] * 131) % 1000));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(G.col.map((x) => new THREE.Color().setRGB(x, x, x, THREE.SRGBColorSpace).r), 3)); g.setIndex(G.idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, side: THREE.DoubleSide, depthWrite: op >= 1 })); m.renderOrder = 2; grp.add(m); return grp;
+  }
   if (s.b === 'bulbs') {
     if (p.length > 1) { const wire = new THREE.Mesh(ribbonGeometry(p.map((q) => [q[0], q[1], q[2] * 0.22]), z), new THREE.MeshBasicMaterial({ color: doc && doc.dark ? 0x8d8579 : 0x6b625b, side: THREE.DoubleSide })); wire.renderOrder = 2; grp.add(wire); }
     const halos = [], cores = [];
@@ -478,7 +487,7 @@ function flatStrokeMesh(s, order) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.88 * op, side: THREE.DoubleSide, depthWrite: false }));
     m.userData.base = col.clone(); m.userData.op = op; m.userData.order = order; m.renderOrder = 1 + order / 100000; return m;
   }
-  if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
+  if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs' || s.b === 'foliage') return artMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'chain') return chainMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'stamp') return stampMesh(s, col, op, 0.004 + order * 1e-6);
   // A stroke with depth remains legible as its drawing plane turns edge-on.
@@ -702,12 +711,13 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
-const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp' };
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', foliage: 'Foliage', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp' };
 function brushW(ev) {
   const b = doc.brush || 'pen';
   if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
   if (b === 'marker') return doc.size * 0.045;
   if (b === 'leaves') return doc.size * 0.032;
+  if (b === 'foliage') return doc.size * 0.05 * (ev.pointerType === 'pen' ? 0.6 + 0.8 * (ev.pressure || 0.5) : 1);
   if (b === 'bulbs') return doc.size * 0.014;
   if (b === 'chain') return doc.size * 0.03;
   if (b === 'stamp') return doc.size * 0.1 * (ev.pointerType === 'pen' ? 0.55 + 0.7 * (ev.pressure || 0.5) : 1);
@@ -1737,7 +1747,17 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); const mode = doc.mode; doc = newDoc(); doc.mode = mode; rebuildAll(); setMode(mode); setTool('pen','pen'); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
-  cleanRender(() => { const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click(); });
+  const id = doc.paper || 'plain';
+  cleanRender(() => {
+    let url = canvas.toDataURL('image/png');
+    if (id !== 'plain') { // the textured paper goes into the picture too, under the drawing
+      const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const g = c.getContext('2d'), tile = new Image();
+      tile.src = paperURL(id, doc.bg); const k = canvas.width / innerWidth;
+      const pat = g.createPattern(tile, 'repeat'); if (pat && pat.setTransform) pat.setTransform(new DOMMatrix().scale(k, k));
+      g.fillStyle = pat || doc.bg; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0); url = c.toDataURL('image/png'); window.__lastPaperPng = url.length;
+    }
+    const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = url; a.click();
+  }, id !== 'plain');
 }
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; document.querySelectorAll('.flyout').forEach((f) => (f.hidden = true)); }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sheet,.pop,.flyout,.rail,#layer-chip,#color-btn,#menu-btn,#ld-colour')) closePops(); });
@@ -2045,12 +2065,12 @@ $('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); }
 $('grid-btn').onclick = () => { if (doc.mode === 'pro') doc.proGrid = !doc.proGrid; else doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', gridOn()); styleActive(); dirty = true; save(); };
 
 // ---------- look: render mode, dark mode, paper colour ----------
-const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
+const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0', '#e2cea6', '#f7f4ec', '#eeebe4'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
 let shadowObj = null, shadowT = 0;
 function applyLook() {
   document.body.classList.toggle('dark', !!doc.dark);
   const L = doc.dark ? BG_DARK : BG_LIGHT; if (!L.includes(doc.bg)) doc.bg = L[0];
-  renderer.setClearColor(doc.bg, 0); document.body.style.backgroundColor = doc.bg;
+  renderer.setClearColor(doc.bg, 0); document.body.style.backgroundColor = doc.bg; applyPaper();
   for (const o of objs.values()) o.paper.material.color.set(doc.dark ? 0x2b2830 : 0xfffdf8);
   const box = boxOf(doc.planes), r = Math.max(box.getSize(new THREE.Vector3()).length(), 6);
   scene.fog = doc.render ? new THREE.Fog(doc.bg, cam.r * 0.9, cam.r + r * 3.2) : null;
@@ -2060,6 +2080,24 @@ function applyLook() {
   if ($('glow-amt')) { $('glow-amt').value = doc.glow ?? 60; $('dof-amt').value = doc.dof ?? 0; $('neon-btn').classList.toggle('on', !!doc.neon); }
   if ($('sun-az')) { const L = lightOf(); $('sun-az').value = L.az; $('sun-el').value = L.el; $('sun-str').value = L.str; fillLightCols(); }
 }
+// v23: textured paper behind the drawing (kraft, watercolour, charcoal); the drawing itself stays sharp on top
+const paperCache = new Map();
+function paperURL(id, bg) {
+  const key = id + bg; if (paperCache.has(key)) return paperCache.get(key);
+  const c = document.createElement('canvas'), n = 256; c.width = c.height = n; const hx = new THREE.Color(bg).getHexString(); // sRGB, as on screen
+  drawPaper(c.getContext('2d'), id, n, [0, 2, 4].map((k) => parseInt(hx.slice(k, k + 2), 16))); const url = c.toDataURL('image/png'); paperCache.set(key, url); return url;
+}
+function applyPaper() {
+  const id = doc.paper || 'plain', b = document.body;
+  if (id === 'plain') { b.style.backgroundImage = ''; b.style.backgroundSize = ''; }
+  else { b.style.backgroundImage = `url(${paperURL(id, doc.bg)})`; b.style.backgroundSize = '256px 256px'; }
+  document.querySelectorAll('[data-paper]').forEach((x) => x.classList.toggle('on', x.dataset.paper === id));
+}
+const PAPER_TONE = { kraft: '#e2cea6', water: '#f7f4ec', grain: '#eeebe4' };
+document.querySelectorAll('[data-paper]').forEach((x) => x.addEventListener('click', () => {
+  doc.paper = x.dataset.paper; if (!doc.dark && PAPER_TONE[doc.paper]) doc.bg = PAPER_TONE[doc.paper]; else if (!doc.dark && doc.paper === 'plain') doc.bg = BG_LIGHT[0];
+  applyLook(); save(); toast((PAPERS.find((p) => p.id === doc.paper) || {}).name + ' paper');
+}));
 // soft ground shadow: every stroke flattened onto the lowest point, offset by a sun direction
 function updateShadows() {
   if (shadowObj) { scene.remove(shadowObj); shadowObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); shadowObj = null; }
@@ -2078,8 +2116,8 @@ function updateShadows() {
   }
   scene.add(shadowObj); dirty = true;
 }
-function cleanRender(fn) {
-  const ca = renderer.getClearAlpha(); if (ca < 1) renderer.setClearColor(renderer.getClearColor(new THREE.Color()), 1);
+function cleanRender(fn, seeThrough = false) {
+  const ca = renderer.getClearAlpha(); if (ca < 1 && !seeThrough) renderer.setClearColor(renderer.getClearColor(new THREE.Color()), 1);
   const keep = doc.active, g = doc.grid; doc.active = -1; styleActive();
   for (const o of objs.values()) { if (o.photo) o.photo.visible = false; o.border.visible = false; }
   if (mirrorObj) mirrorObj.visible = false;
