@@ -70,3 +70,13 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 - **Ground shadow** now falls from the bottom of what is drawn, not the lowest empty page, so it touches the shapes.
 - **Camera lens** chip in the top pills: 14, 18, 24, 35 (default), 50, 85, 135 mm and Orthographic. A change is a dolly zoom (view narrows and steps back together), so the subject keeps its size; a big label shows the lens. Orthographic is a 1° lens from far away: parallel edges stay parallel (0.03° off in the test, 2.55° at 14mm). Saved with the drawing; Learn mode always uses 35mm. Zoom limits and near/far scale with the lens, and the depth range stays tight round the scene on long lenses (no flicker).
 - **Glow and Depth blur keep the paper**: on screen the finishing pass turns the paper colour back into see-through, so kraft, watercolour and charcoal paper show behind. Exports stay solid.
+
+## v27 · Street brushes and the Graphic look
+
+- **Wires, Pole, Railing** in the brush menu. A stroke turns into ordinary ink lines when you lift the pen (module `surface-builders.mjs`, test `surface-builders-test.mjs`), so erase, undo, Render, export and the merged drawing while moving all work as usual. One undo removes everything one stroke made; each line keeps `made: 'wire' | 'pole' | 'rail'`.
+  - Wires: drag from one pole top to the next; three cables sag (7% of the span), lower ones hang lower.
+  - Pole: drag from the foot up; tapered pole, two cross-arms with insulators, a small transformer box.
+  - Railing: draw along the ground; top rail, foot rail, posts at even steps with a stronger post every fourth. Height follows brush size.
+- **Graphic look** button in the light card: saturated blue ground, toon light, crisp shadow tinted by the ground, no dot pattern. Tap again to go back to the previous paper and light.
+- **Sharp box edges in light**: shading on a shape reads the normal just inside each paint patch, so a box face keeps its own light up to the corner.
+- **Finish pass coverage**: with Glow or Depth blur on screen, drawn things keep their real coverage (solid stays solid over textured paper); only light spilling past them turns into see-through light.

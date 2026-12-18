@@ -7,7 +7,8 @@ import { cafe } from './cafe.js';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
-import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=26';
+import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=27b';
+import { BUILDERS } from './surface-builders.mjs?v=27';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
@@ -623,8 +624,13 @@ function shadeCurved(c, S, pl) {
   if (solid) { m.opacity = op; m.transparent = op < 0.999; m.depthWrite = op >= 0.999; }
   if (!doc.render) { if (m.vertexColors) { m.vertexColors = false; m.needsUpdate = true; } m.color.copy(c.userData.base); return; }
   setSun(); const n = F.length / 3, col = new Float32Array(n * 3), out = new THREE.Color(), base = c.userData.base;
+  // v27: on a shape, read the normal a little inside this paint patch, so a box face keeps its own light
+  // right up to the corner (a sharp edge) instead of blending with the next face
+  let cu = 0, cv = 0; for (let i = 0; i < n; i++) { cu += F[i * 3]; cv += F[i * 3 + 1]; } cu /= n || 1; cv /= n || 1;
   for (let i = 0; i < n; i++) {
-    const N = normalAt(S.f, F[i * 3], F[i * 3 + 1]); const d = N ? N.dot(SUN) : 1;
+    let u = F[i * 3], v = F[i * 3 + 1];
+    if (solid) { const du = cu - u, dv = cv - v, d0 = Math.hypot(du, dv); if (d0 > 1e-6) { const k = Math.min(0.04, d0 * 0.5) / d0; u += du * k; v += dv * k; } }
+    const N = normalAt(S.f, u, v); const d = N ? N.dot(SUN) : 1;
     // a closed shape has a real outside, so its back is in shadow; an open page is lit from either side
     litColor(out, base, solid ? Math.max(0, d) : Math.abs(d)); col[i * 3] = out.r; col[i * 3 + 1] = out.g; col[i * 3 + 2] = out.b;
   }
@@ -724,7 +730,7 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
-const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', foliage: 'Foliage', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp' };
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', foliage: 'Foliage', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp', wire: 'Wires', pole: 'Pole', rail: 'Railing' };
 function brushW(ev) {
   const b = doc.brush || 'pen';
   if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
@@ -1020,9 +1026,16 @@ function endTool() {
     if (L.s.t === 'line' && !L.straight && !L.shape) L.s.p = taper(smoothPts(L.s.p, stabLevel()), L.pen, L.s.b);
     L.s.p = L.s.p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4));
     if (L.spin) { dirty = true; spinFrom(L.pl, L.s); return; }
-    snapshot(); L.pl.strokes.push(L.s);
-    for (const q of L.s.p) extend(L.pl, q[0], q[1]);
-    rebuildStrokes(L.pl); if (doc.mirror && L.pl.kind !== 'prim') mirrorStroke(L.pl, L.s); save();
+    // v27 street brushes: the stroke becomes wires, a pole or a railing made of ordinary ink lines
+    let made = [L.s];
+    if (BUILDERS[L.s.b]) {
+      const w = L.w || brushW({ pointerType: 'mouse' }), h = 0.9 * THREE.MathUtils.clamp(doc.size / 3, 0.6, 2);
+      made = BUILDERS[L.s.b](L.s.p, w, h).map((p) => ({ ...L.s, b: 'pen', made: L.s.b, p: p.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4)) }));
+      if (!made.length) { if (L.mesh) disposeObj(L.mesh); dirty = true; return; }
+    }
+    snapshot(); L.pl.strokes.push(...made);
+    for (const m of made) for (const q of m.p) extend(L.pl, q[0], q[1]);
+    rebuildStrokes(L.pl); if (doc.mirror && L.pl.kind !== 'prim') for (const m of made) mirrorStroke(L.pl, m); save();
     if (L.loft) loftEdge(L.pl, L.s);
   } else if (L.kind === 'lasso') {
     clearLasso(); selectInLasso(L.pl, L.pts);
@@ -1788,11 +1801,12 @@ function fillLightCols() {
 }
 // v26 · light card (Pro, from the sun in the quick bar): a dial seen from above with you at the bottom.
 // Drag the sun round to turn it, toward the middle to raise it. Strength, ground shadow and toon shading sit beside it.
-const LC_R = 46;
+const LC_R = 46, GRAPHIC_BG = '#4f86d8';
+const isGraphic = () => doc.bg === GRAPHIC_BG && !!lightOf().toon;
 function syncLightCard() {
   const c = $('light-card'); if (!c || c.hidden || !doc) return; const L = lightOf();
   $('lc-read').textContent = Math.round(L.az) + '° · ' + Math.round(L.el) + '°'; $('lc-str').value = L.str; $('lc-str-v').textContent = L.str;
-  $('lc-shadow').setAttribute('aria-checked', String(L.shadow !== false)); $('lc-toon').setAttribute('aria-checked', String(!!L.toon)); drawLightDial();
+  $('lc-shadow').setAttribute('aria-checked', String(L.shadow !== false)); $('lc-toon').setAttribute('aria-checked', String(!!L.toon)); $('lc-graphic').classList.toggle('on', isGraphic()); drawLightDial();
 }
 function drawLightDial() {
   const L = lightOf(), rel = THREE.MathUtils.degToRad(L.az) - cam.theta, rho = (85 - THREE.MathUtils.clamp(L.el, 8, 85)) / 77 * LC_R;
@@ -1817,6 +1831,13 @@ function lightCard(open) {
   $('lc-shadow').onclick = () => { doc.light = { ...lightOf(), shadow: lightOf().shadow === false }; lightChanged(); updateShadows(); };
   $('lc-toon').onclick = () => { doc.light = { ...lightOf(), toon: !lightOf().toon }; lightChanged(); updateShadows(); toast(lightOf().toon ? 'Toon shading: flat bands of light and shade' : 'Smooth shading'); };
   $('lc-close').onclick = () => lightCard(false);
+  // v27 · Graphic look in one tap: saturated blue ground, toon light, crisp tinted shadow (Feather's poster look). Tap again to go back.
+  $('lc-graphic').onclick = () => {
+    const on = isGraphic();
+    if (on) { const w = doc.graphicWas || {}; doc.bg = w.bg || BG_LIGHT[0]; doc.paper = w.paper || 'plain'; doc.light = { ...lightOf(), toon: !!w.toon, str: w.str ?? 70 }; delete doc.graphicWas; }
+    else { doc.graphicWas = { bg: doc.bg, paper: doc.paper, toon: !!lightOf().toon, str: lightOf().str }; doc.dark = false; doc.paper = 'plain'; doc.bg = GRAPHIC_BG; doc.render = true; doc.light = { ...lightOf(), toon: true, shadow: true, str: 85, col: 'day' }; }
+    applyLook(); lightChanged(); updateShadows(); fillLayerMenu(); toast(on ? 'Graphic look off' : 'Graphic look: blue ground, toon light, crisp shadows');
+  };
 })();
 // v26 · camera lens. Changing lens is a dolly zoom: the view narrows and steps back together, so what you
 // look at keeps its size while depth stretches or flattens. Orthographic is a 1° lens from far away: parallel lines stay parallel.
@@ -2276,7 +2297,7 @@ $('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); }
 $('grid-btn').onclick = () => { if (doc.mode === 'pro') doc.proGrid = !doc.proGrid; else doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', gridOn()); styleActive(); dirty = true; save(); };
 
 // ---------- look: render mode, dark mode, paper colour ----------
-const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0', '#e2cea6', '#f7f4ec', '#eeebe4'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
+const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0', '#e2cea6', '#f7f4ec', '#eeebe4', '#4f86d8'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
 let shadowObj = null, shadowT = 0;
 function applyLook() {
   document.body.classList.toggle('dark', !!doc.dark);
@@ -2301,7 +2322,7 @@ function paperURL(id, bg) {
 }
 function applyPaper() {
   const id = doc.paper || 'plain', b = document.body;
-  if (id === 'plain') { b.style.backgroundImage = ''; b.style.backgroundSize = ''; }
+  if (id === 'plain') { b.style.backgroundImage = doc.bg === '#4f86d8' ? 'none' : ''; b.style.backgroundSize = ''; }
   else { b.style.backgroundImage = `url(${paperURL(id, doc.bg)})`; b.style.backgroundSize = '256px 256px'; }
   document.querySelectorAll('[data-paper]').forEach((x) => x.classList.toggle('on', x.dataset.paper === id));
 }
