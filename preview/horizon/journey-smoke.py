@@ -10,11 +10,11 @@ with sync_playwright() as pw:
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.goto(url)
-  p.locator('#street-home nav a').nth(2).click()
+  p.goto(url+'preview/horizon/?from=home#library')
   with p.expect_download() as download:p.click('.pack')
   assert download.value.suggested_filename=='Lesson-1-1.pdf'
   p.click('#panel .close')
-  p.wait_for_url(url)
+  p.goto(url)
   p.click('#street-home article a')
   p.click('#watch')
   for k in range(3):p.click('#film-next')

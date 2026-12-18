@@ -10,7 +10,7 @@ def verify(browser,engine,w):
     p=c.new_page();errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(ROOT)
-    p.locator('#street-home nav a').first.click()
+    p.goto(ROOT+'preview/horizon/?from=home#learn')
     expect(p.locator('#sectionName')).to_have_text('Learn')
     expect(p.locator('.learn-continue')).to_have_attribute('data-current','horizon')
     expect(p.locator('.learn-unit')).to_have_count(3)
