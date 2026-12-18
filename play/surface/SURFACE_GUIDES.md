@@ -45,3 +45,11 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 - Light (Render menu): Sun direction, Height, Strength, and four colours (Day, Golden, Overcast, Night). Painted areas re-light at once; paint on curved pages and shapes is lit point by point; ground shadows follow the sun.
 - Fill tapped on a shape where no lines close a region paints the whole shape (one patch per face), making it a solid object that hides what is behind it.
 - Paper colour adds kraft.
+
+## v23 — Foliage brush and textured paper
+- Foliage brush: one stroke lays a painted clump of pointed leaves in three tones (dark under-layer, mid, light top), denser and wider with pen pressure, repeatable on redraw. Tests: surface-foliage-test.mjs.
+- Paper (menu): Plain, Kraft, Watercolour, Charcoal. Drawn once as a 256 px tile behind the transparent 3D page, so it costs nothing while drawing; saved images include it.
+
+## v24 — 3D Liquify and a better 360° video
+- Liquify in Pro works in the 3D view on any surface: the push is turned into the nearest inked surface's own coordinates, so bent lines stay on their face; one undo per drag. Learn keeps page Liquify.
+- Turntable video: textured paper is included; in Render the sun travels 120° during the spin so light and shadows move; the video frames only what is drawn.

@@ -8,6 +8,7 @@ import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
 import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=20';
+import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
 const STORE = cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
@@ -403,6 +404,14 @@ function artMesh(s, col, op, z) {
     });
     const m = new THREE.Mesh(mergeGeos(parts), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, side: THREE.DoubleSide })); m.renderOrder = 2; grp.add(m); return grp;
   }
+  if (s.b === 'foliage') {
+    // a painted clump of leaves: dark under-layer, mid, light leaves on top (see surface-foliage.mjs)
+    const c = col.clone().convertLinearToSRGB(), unit = p.reduce((a, q) => a + q[2], 0) / p.length;
+    const G = foliageGeometry(p, unit, [c.r, c.g, c.b], z, Math.round((p[0][0] * 997 + p[0][1] * 131) % 1000));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(G.col.map((x) => new THREE.Color().setRGB(x, x, x, THREE.SRGBColorSpace).r), 3)); g.setIndex(G.idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, side: THREE.DoubleSide, depthWrite: op >= 1 })); m.renderOrder = 2; grp.add(m); return grp;
+  }
   if (s.b === 'bulbs') {
     if (p.length > 1) { const wire = new THREE.Mesh(ribbonGeometry(p.map((q) => [q[0], q[1], q[2] * 0.22]), z), new THREE.MeshBasicMaterial({ color: doc && doc.dark ? 0x8d8579 : 0x6b625b, side: THREE.DoubleSide })); wire.renderOrder = 2; grp.add(wire); }
     const halos = [], cores = [];
@@ -478,7 +487,7 @@ function flatStrokeMesh(s, order) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.88 * op, side: THREE.DoubleSide, depthWrite: false }));
     m.userData.base = col.clone(); m.userData.op = op; m.userData.order = order; m.renderOrder = 1 + order / 100000; return m;
   }
-  if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs') return artMesh(s, col, op, 0.004 + order * 1e-6);
+  if (s.b === 'glow' || s.b === 'leaves' || s.b === 'bulbs' || s.b === 'foliage') return artMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'chain') return chainMesh(s, col, op, 0.004 + order * 1e-6);
   if (s.b === 'stamp') return stampMesh(s, col, op, 0.004 + order * 1e-6);
   // A stroke with depth remains legible as its drawing plane turns edge-on.
@@ -673,7 +682,7 @@ const HINTS = {
   stripes: 'Draw a shape to fill it with stripes',
   text: 'Tap where the text should start',
   fill: 'Tap inside a closed shape to fill it · or draw a shape to paint it',
-  liquify: 'Drag through your lines to push and bend them · Size changes the circle',
+  liquify: 'Drag through your lines to push and bend them — in Pro, on any surface in 3D · Size changes the circle',
   erase: 'Rub over lines to erase them',
   fold: 'Draw a line — the page folds along it',
   bend: 'Draw a line — the page bends smoothly along it',
@@ -702,12 +711,13 @@ function extend(pl, u, v, m = 0.35) {
   if (v - m < e[2]) { e[2] = v - m; ch = true; } if (v + m > e[3]) { e[3] = v + m; ch = true; }
   if (ch) sizePaper(pl);
 }
-const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp' };
+const BRUSH = { pen: 'Pen', pencil: 'Pencil', marker: 'Marker', glow: 'Glow', leaves: 'Leaves', foliage: 'Foliage', bulbs: 'Bulbs', chain: 'Chain', stamp: 'Stamp' };
 function brushW(ev) {
   const b = doc.brush || 'pen';
   if (b === 'pencil') return doc.size * 0.0055 * (ev.pointerType === 'pen' ? 0.6 + 0.6 * (ev.pressure || 0.5) : 1);
   if (b === 'marker') return doc.size * 0.045;
   if (b === 'leaves') return doc.size * 0.032;
+  if (b === 'foliage') return doc.size * 0.05 * (ev.pointerType === 'pen' ? 0.6 + 0.8 * (ev.pressure || 0.5) : 1);
   if (b === 'bulbs') return doc.size * 0.014;
   if (b === 'chain') return doc.size * 0.03;
   if (b === 'stamp') return doc.size * 0.1 * (ev.pointerType === 'pen' ? 0.55 + 0.7 * (ev.pressure || 0.5) : 1);
@@ -865,6 +875,7 @@ function startTool(ev) {
     if (sel && sel.pl === pl && inSelBox(h0)) { snapshot(); live = { kind: 'move', pl, last: [h0.u, h0.v] }; return; }
     clearSel(); live = { kind: 'lasso', pl, pts: [[h0.u, h0.v]], line: null }; return;
   }
+  if (tool === 'liquify' && doc.mode === 'pro') { live = { kind: 'liquify3d', saved: JSON.stringify(doc), changed: false, last: [ev.clientX, ev.clientY], touched: new Set() }; showLiqRing3(ev.clientX, ev.clientY); return; }
   if (h && h.grazing) { faceActive(); toast('The page was edge-on — it now faces you, draw again'); return; }
   if (!h) return;
   if (tool === 'curve') { startCurve(pl, ev); return; }
@@ -900,6 +911,7 @@ function startTool(ev) {
 }
 function moveTool(ev) {
   if (!live) return;
+  if (live.kind === 'liquify3d') { liquify3dAt(live, ev.clientX, ev.clientY); return; }
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
   for (const e of (evs.length ? evs : [ev])) {
     const h = hitPlane(live.pl, e.clientX, e.clientY); if (!h || h.grazing) continue;
@@ -1009,6 +1021,8 @@ function endTool() {
     commitCurve();
   } else if (L.kind === 'erase') {
     if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); save(); }
+  } else if (L.kind === 'liquify3d') {
+    hideLiqRing3(); if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); for (const id of L.touched) { const pl = planeById(id); if (pl) for (const s of pl.strokes) for (const q of s.p || []) extend(pl, q[0], q[1]); } save(); }
   } else if (L.kind === 'liquify') {
     hideLiquifyRing(); if (L.changed) { undoStack.push(L.saved); redoStack.length = 0; updateUndo(); for (const s of L.pl.strokes) for (const q of s.p || []) extend(L.pl, q[0], q[1]); save(); }
   } else if (L.kind === 'fold') {
@@ -1054,6 +1068,36 @@ function liquifyAt(L, h) {
   L.last = [h.u, h.v]; showLiquifyRing(L.pl, h.u, h.v);
   if (any) { L.changed = true; rebuildStrokes(L.pl); }
 }
+// 3D Liquify (Pro): push lines in the 3D view, on whichever surface is under the brush — the nearest one that
+// has ink there. The push is turned into that surface's own coordinates, so bent lines stay on their surface.
+function liquify3dAt(L, x, y) {
+  const dx = x - L.last[0], dy = y - L.last[1]; showLiqRing3(x, y); if (Math.hypot(dx, dy) < 1.2) return;
+  const Rpx = 34 * Math.sqrt((doc.size || 3) / 3), hits = [];
+  for (const pl of doc.planes) {
+    if (!pl.strokes.length || !objs.get(pl.id)) continue;
+    const a = hitPlane(pl, L.last[0], L.last[1]), b = hitPlane(pl, x, y), e = hitPlane(pl, L.last[0] + Rpx, L.last[1]);
+    if (!a || !b || !e || a.grazing || b.grazing || e.grazing) continue;
+    const r = Math.hypot(e.u - a.u, e.v - a.v); if (!(r > 1e-5) || r > 50) continue;
+    let du = b.u - a.u, dv = b.v - a.v; if (pl.kind === 'prim') du = wrapNear(pl, b.u, a.u) - a.u;
+    // only a surface with ink inside the brush counts
+    let near = false; for (const s of pl.strokes) { if (near) break; for (const q of s.p || []) { let qu = q[0]; if (pl.kind === 'prim') qu = wrapNear(pl, qu, a.u); if (Math.hypot(qu - a.u, q[1] - a.v) < r) { near = true; break; } } }
+    if (near) hits.push({ pl, a, du, dv, r, d: a.P.distanceTo(camera.position) });
+  }
+  L.last = [x, y]; if (!hits.length) return;
+  hits.sort((p, q) => p.d - q.d); const { pl, a, du, dv, r } = hits[0]; let any = false;
+  for (const s of pl.strokes) {
+    if ((s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
+    let pts = s.p, shift = 0;
+    if (pl.kind === 'prim') { const P = measure(pl).P; shift = Math.round((a.u - pts[0][0]) / P) * P; if (shift) pts = pts.map((q) => [q[0] + shift, q[1], q[2]]); }
+    const out = liquifyPush(pts, a.u, a.v, du, dv, r); if (out) { s.p = out.map((q) => [Math.round((q[0] - shift) * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4, q[2]]); any = true; }
+  }
+  if (any) { L.changed = true; L.touched.add(pl.id); rebuildStrokes(pl); }
+}
+function showLiqRing3(x, y) {
+  let el = $('liq-ring'); if (!el) { el = document.createElement('div'); el.id = 'liq-ring'; document.body.appendChild(el); }
+  const R = 34 * Math.sqrt((doc.size || 3) / 3); el.style.cssText = `position:fixed;left:${x - R}px;top:${y - R}px;width:${2 * R}px;height:${2 * R}px;border:2px solid #d9773f;border-radius:50%;pointer-events:none;z-index:6;box-sizing:border-box`;
+}
+function hideLiqRing3() { $('liq-ring')?.remove(); }
 let liqRing = null;
 function showLiquifyRing(pl, u, v) {
   hideLiquifyRing(); const o = objs.get(pl.id); if (!o) return; const r = liquifyR(), pts = [];
@@ -1068,6 +1112,7 @@ function cancelTool() {
   if (L.kind === 'fold' && L.line) disposeObj(L.line);
   if (L.kind === 'lasso') clearLasso();
   if (L.kind === 'erase' && L.changed) { doc = JSON.parse(L.saved); rebuildAll(); }
+  if (L.kind === 'liquify3d') { hideLiqRing3(); if (L.changed) { doc = JSON.parse(L.saved); rebuildAll(); } }
   dirty = true;
 }
 
@@ -1737,7 +1782,17 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'clear') { closePops(); if (confirm('Clear the whole drawing?')) { snapshot(); const mode = doc.mode; doc = newDoc(); doc.mode = mode; rebuildAll(); setMode(mode); setTool('pen','pen'); updateUI(); save(); faceActive(); } }
 });
 function savePng() {
-  cleanRender(() => { const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = canvas.toDataURL('image/png'); a.click(); });
+  const id = doc.paper || 'plain';
+  cleanRender(() => {
+    let url = canvas.toDataURL('image/png');
+    if (id !== 'plain') { // the textured paper goes into the picture too, under the drawing
+      const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const g = c.getContext('2d'), tile = new Image();
+      tile.src = paperURL(id, doc.bg); const k = canvas.width / innerWidth;
+      const pat = g.createPattern(tile, 'repeat'); if (pat && pat.setTransform) pat.setTransform(new DOMMatrix().scale(k, k));
+      g.fillStyle = pat || doc.bg; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0); url = c.toDataURL('image/png'); window.__lastPaperPng = url.length;
+    }
+    const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = url; a.click();
+  }, id !== 'plain');
 }
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; document.querySelectorAll('.flyout').forEach((f) => (f.hidden = true)); }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sheet,.pop,.flyout,.rail,#layer-chip,#color-btn,#menu-btn,#ld-colour')) closePops(); });
@@ -2045,12 +2100,12 @@ $('st-plane').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); }
 $('grid-btn').onclick = () => { if (doc.mode === 'pro') doc.proGrid = !doc.proGrid; else doc.grid = doc.grid === false; $('grid-btn').classList.toggle('on', gridOn()); styleActive(); dirty = true; save(); };
 
 // ---------- look: render mode, dark mode, paper colour ----------
-const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
+const BG_LIGHT = ['#f6f1e7', '#ffffff', '#e9eef2', '#f4e6cf', '#dcc6a0', '#e2cea6', '#f7f4ec', '#eeebe4'], BG_DARK = ['#14161d', '#10141c', '#24201c'];
 let shadowObj = null, shadowT = 0;
 function applyLook() {
   document.body.classList.toggle('dark', !!doc.dark);
   const L = doc.dark ? BG_DARK : BG_LIGHT; if (!L.includes(doc.bg)) doc.bg = L[0];
-  renderer.setClearColor(doc.bg, 0); document.body.style.backgroundColor = doc.bg;
+  renderer.setClearColor(doc.bg, 0); document.body.style.backgroundColor = doc.bg; applyPaper();
   for (const o of objs.values()) o.paper.material.color.set(doc.dark ? 0x2b2830 : 0xfffdf8);
   const box = boxOf(doc.planes), r = Math.max(box.getSize(new THREE.Vector3()).length(), 6);
   scene.fog = doc.render ? new THREE.Fog(doc.bg, cam.r * 0.9, cam.r + r * 3.2) : null;
@@ -2060,6 +2115,24 @@ function applyLook() {
   if ($('glow-amt')) { $('glow-amt').value = doc.glow ?? 60; $('dof-amt').value = doc.dof ?? 0; $('neon-btn').classList.toggle('on', !!doc.neon); }
   if ($('sun-az')) { const L = lightOf(); $('sun-az').value = L.az; $('sun-el').value = L.el; $('sun-str').value = L.str; fillLightCols(); }
 }
+// v23: textured paper behind the drawing (kraft, watercolour, charcoal); the drawing itself stays sharp on top
+const paperCache = new Map();
+function paperURL(id, bg) {
+  const key = id + bg; if (paperCache.has(key)) return paperCache.get(key);
+  const c = document.createElement('canvas'), n = 256; c.width = c.height = n; const hx = new THREE.Color(bg).getHexString(); // sRGB, as on screen
+  drawPaper(c.getContext('2d'), id, n, [0, 2, 4].map((k) => parseInt(hx.slice(k, k + 2), 16))); const url = c.toDataURL('image/png'); paperCache.set(key, url); return url;
+}
+function applyPaper() {
+  const id = doc.paper || 'plain', b = document.body;
+  if (id === 'plain') { b.style.backgroundImage = ''; b.style.backgroundSize = ''; }
+  else { b.style.backgroundImage = `url(${paperURL(id, doc.bg)})`; b.style.backgroundSize = '256px 256px'; }
+  document.querySelectorAll('[data-paper]').forEach((x) => x.classList.toggle('on', x.dataset.paper === id));
+}
+const PAPER_TONE = { kraft: '#e2cea6', water: '#f7f4ec', grain: '#eeebe4' };
+document.querySelectorAll('[data-paper]').forEach((x) => x.addEventListener('click', () => {
+  doc.paper = x.dataset.paper; if (!doc.dark && PAPER_TONE[doc.paper]) doc.bg = PAPER_TONE[doc.paper]; else if (!doc.dark && doc.paper === 'plain') doc.bg = BG_LIGHT[0];
+  applyLook(); save(); toast((PAPERS.find((p) => p.id === doc.paper) || {}).name + ' paper');
+}));
 // soft ground shadow: every stroke flattened onto the lowest point, offset by a sun direction
 function updateShadows() {
   if (shadowObj) { scene.remove(shadowObj); shadowObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); shadowObj = null; }
@@ -2078,8 +2151,8 @@ function updateShadows() {
   }
   scene.add(shadowObj); dirty = true;
 }
-function cleanRender(fn) {
-  const ca = renderer.getClearAlpha(); if (ca < 1) renderer.setClearColor(renderer.getClearColor(new THREE.Color()), 1);
+function cleanRender(fn, seeThrough = false) {
+  const ca = renderer.getClearAlpha(); if (ca < 1 && !seeThrough) renderer.setClearColor(renderer.getClearColor(new THREE.Color()), 1);
   const keep = doc.active, g = doc.grid; doc.active = -1; styleActive();
   for (const o of objs.values()) { if (o.photo) o.photo.visible = false; o.border.visible = false; }
   if (mirrorObj) mirrorObj.visible = false;
@@ -2137,15 +2210,26 @@ async function recordTurntable() {
   const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], type = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
   const keep = { active: doc.active, vp: doc.vp, theta: cam.theta, phi: cam.phi, r: cam.r, t: cam.target.clone() };
   doc.active = -1; doc.vp = false; drawVP(); styleActive(); for (const o of objs.values()) { o.border.visible = false; if (o.photo) o.photo.visible = false; } if (mirrorObj) mirrorObj.visible = false;
-  const box = boxOf(doc.planes); cam.target.copy(box.getCenter(new THREE.Vector3())); cam.r = sphereRadius(box) * 0.95; cam.phi = 1.2; applyCamera();
-  renderer.setClearColor(doc.bg, 1);
-  const stream = canvas.captureStream(30), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), chunks = [];
+  const inked = doc.planes.filter((p) => p.strokes.length); // frame what is drawn, not empty pages
+  const box = boxOf(inked.length ? inked : doc.planes); cam.target.copy(box.getCenter(new THREE.Vector3())); cam.r = sphereRadius(box) * 0.95; cam.phi = 1.2; applyCamera();
+  // the video is drawn on a 2D canvas: textured paper first, then the 3D drawing over it
+  const paperId = doc.paper || 'plain', comp = document.createElement('canvas'); comp.width = canvas.width; comp.height = canvas.height; const g2 = comp.getContext('2d');
+  let pat = null;
+  if (paperId !== 'plain') { const tile = new Image(); tile.src = paperURL(paperId, doc.bg); await tile.decode().catch(() => {}); pat = g2.createPattern(tile, 'repeat'); if (pat && pat.setTransform) { const k = canvas.width / innerWidth; pat.setTransform(new DOMMatrix().scale(k, k)); } }
+  renderer.setClearColor(doc.bg, pat ? 0 : 1);
+  const paint = () => { g2.globalCompositeOperation = 'copy'; g2.fillStyle = pat || doc.bg; g2.fillRect(0, 0, comp.width, comp.height); g2.globalCompositeOperation = 'source-over'; g2.drawImage(canvas, 0, 0); };
+  // in Render the sun travels a third of the way round during the spin, so light and shadows move on the shapes
+  const L0 = doc.light ? { ...doc.light } : null, sweep = !!doc.render; let fr = 0;
+  mapCurved(); renderFrame(); paint(); // the first frame is ready before recording starts
+  const stream = comp.captureStream(30), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((r) => (rec.onstop = r));
   $('rec').hidden = false; rec.start(200);
   const T = isTest ? 1200 : 6000, t0 = performance.now(), th0 = cam.theta;
-  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; applyCamera(); mapCurved(); renderFrame(); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; if (sweep) { doc.light = { ...lightOf(), az: (L0 ? L0.az : 65) + k * 120 }; shadeFills(); if (fr++ % 5 === 0) updateShadows(); } applyCamera(); mapCurved(); renderFrame(); paint(); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  paint(); await new Promise((r) => setTimeout(r, 250)); // let the recorder take the last frames
   rec.stop(); await done; $('rec').hidden = true; renderer.setClearColor(doc.bg, 0);
+  if (sweep) { if (L0) doc.light = L0; else delete doc.light; shadeFills(); updateShadows(); }
   const blob = new Blob(chunks, { type: type || 'video/webm' }); window.__lastVideo = blob.size;
   download(blob, 'surface-turntable.' + (type.includes('mp4') ? 'mp4' : 'webm'));
   doc.active = keep.active; doc.vp = keep.vp; cam.theta = keep.theta; cam.phi = keep.phi; cam.r = keep.r; cam.target.copy(keep.t); applyCamera(); styleActive(); drawVP();
