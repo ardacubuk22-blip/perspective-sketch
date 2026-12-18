@@ -190,7 +190,7 @@ ink=[];mark=null;drag=false;eye=1.6;tilt=0;ok=false;
 $('title').textContent=titles[phase];$('tag').textContent='1.1   /   LESSON 1 OF 5   ·   '+(kids()?'KIDS':'5 MIN');$('copy').textContent=(kids()?simple:words)[phase];
 $('track').innerHTML=titles.map((_,i)=>'<i class="'+(i<=phase?'on':'')+'"></i>').join('');
 $('status').textContent=phase==5?'View '+(tries+1)+' of 3':(phase+1)+' / 7';$('go').textContent=['Try drawing →','Next →','Next →','Explore →','Practice →',tries==2?'My plot →':'Next view →','Replay ↻'][phase];$('back').disabled=!phase;$('go').disabled=[1,2,3,5].includes(phase);
-$('hint').textContent='';$('controls').innerHTML=phase==0?'<button id=watch>▶  Watch first</button>':phase==4?'<label>Height <input id=height type=range min=0.7 max=3 step=.1 value=1.6></label><label>Look up <input id=tilt type=range min=-.19 max=.19 step=.01 value=0></label><button id=reset>Reset</button>':phase==6?'':'<button id=reset>Try again</button>';
+$('hint').textContent='';$('controls').innerHTML=phase==0?'<button id=watch>▶  Watch the demo first</button>':phase==4?'<label>Height <input id=height type=range min=0.7 max=3 step=.1 value=1.6></label><label>Look up <input id=tilt type=range min=-.19 max=.19 step=.01 value=0></label><button id=reset>Reset view</button>':phase==6?'':'<button id=reset>Try this step again</button>';
 if($('reset'))$('reset').onclick=render;
 if(phase==4){$('height').oninput=$('tilt').oninput=()=>{eye=+$('height').value;tilt=+$('tilt').value;$('hint').textContent=tilt?'Changing the viewing angle shifts the horizon in the frame.':'With a level view the horizon stays in the middle.';scene()}}
 if(!phase)$('watch').onclick=()=>{
