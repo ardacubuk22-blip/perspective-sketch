@@ -17,7 +17,7 @@ async def main():
     await pg.goto('http://127.0.0.1:8765/?universe=1')
     await pg.locator('.cu-world').wait_for()
     await pg.locator('.cu-portal.cu-city').click()
-    assert '/world/' in pg.url
+    await pg.wait_for_url('**/world/**')
     assert await pg.evaluate("!JSON.parse(localStorage.getItem('ps-proto-v1')||'{}').mode")
     async def open_missions():
      if not await pg.locator('#world-drawer').is_visible():
