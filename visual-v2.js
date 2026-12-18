@@ -89,6 +89,7 @@
     const old=app.querySelector('.cu-world,.legacy-lessons');
     if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
     const base='./preview/horizon/', doors=base+'?from=home';
+    try{ if(!localStorage.getItem('ps.welcome.v1')&&!Object.keys(localStorage).some(k=>k.indexOf('ps.preview.')===0)&&!new URLSearchParams(location.search).has('nowelcome')){ location.replace('./welcome/'); return; } }catch{}
     let kids=false,premium=false;
     try{
       const state=JSON.parse(localStorage.getItem('ps-proto-v1'))||{};
@@ -192,6 +193,15 @@
       #street-home dialog a,#street-home dialog button{display:flex;align-items:center;justify-content:flex-start;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 0}
       #street-home dialog button:first-child{float:right}
       #street-home dialog progress{width:100%;accent-color:#17604d}
+      #street-home .ps-draw{grid-area:doors;display:flex;flex-direction:column;gap:10px}
+      #street-home .ps-draw-head{display:flex;justify-content:space-between;align-items:baseline}
+      #street-home .ps-draw-head span{font-size:12px;color:#5d685b}
+      #street-home .ps-draw-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      #street-home .ps-draw-row a{background:#fffaf0;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:84px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+      #street-home .ps-draw-row a:hover{background:#e9eee0;border-color:#9aaa91}
+      #street-home .ps-draw-row b{font:700 16px system-ui}#street-home .ps-draw-row small{font:500 12px/1.35 system-ui;color:#506458}
+      #street-home .ps-mine{align-self:flex-start;color:#17604d;display:flex;align-items:center}
+      #street-home{padding-bottom:92px}
       #app:has(>#street-home) .ps-world-entry{display:none!important}
       body[data-screen="learn"]:has(#street-home) #tabs{display:none!important}
       @media(max-width:850px){
@@ -217,7 +227,7 @@
           <p>${current?current.goal+'.':'Review your drawings or explore your street.'}</p>
           <a href="${target}" aria-label="${current?action+' · '+current.name:action}">${action} <span aria-hidden="true">→</span></a>
         </article>
-        <nav aria-label="Explore Perspective Sketch">${doorData.map(([name,purpose,symbol])=>'<a href="'+doors+'#'+name.toLowerCase()+'" data-purpose="'+purpose+'" data-symbol="'+symbol+'">'+name+'</a>').join('')}</nav>
+        <section class="ps-draw" aria-label="Draw now"><div class="ps-draw-head"><h2>Draw now</h2><span>no lesson needed</span></div><div class="ps-draw-row"><a href="./studio/?from=home"><b>Sketch · 2D</b><small>Pencil, ruler, guides</small></a><a href="./play/surface/?from=home"><b>Surface · 3D</b><small>Draw on a plane, then turn it</small></a></div><a class="ps-mine" href="./preview/horizon/?from=home#gallery">My drawings →</a></section>
         <section class="ps-city" aria-labelledby="ps-city-title">
           <div class="ps-city-head"><h2 id="ps-city-title">My street</h2><span>Your progress</span></div>
           <div class="ps-city-view"><canvas aria-label="Your street, reflecting your saved lesson progress"></canvas><span class="ps-street-unavailable" role="status">Loading your street…</span></div>
@@ -264,6 +274,7 @@
       window.removeEventListener('pageshow',refresh);
       if(h.isConnected){h.remove();streetHome(app)}
     });
+    if(!document.getElementById('ps-nav-js')){const t=document.createElement('script');t.id='ps-nav-js';t.src='/ps-nav.js';t.dataset.active='learn';document.body.appendChild(t)}
     old.style.setProperty('display','none','important');
   }
 

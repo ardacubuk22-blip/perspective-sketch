@@ -17,7 +17,7 @@
 <div class="cafe-name"><small>ISTANBUL &nbsp; / &nbsp; 01</small><strong>Café Moda</strong></div>
 <div class="cafe-help">Drag to orbit &nbsp; · &nbsp; Pinch to zoom</div>
 <header class="top">
-  <a class="round" href="../level-2/" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <a class="round" href="../../studio-hub/" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
   <div class="seg" role="group" aria-label="Mode">
     <button id="mode-learn" class="on">Learn</button>
     <button id="mode-pro">Pro</button>
@@ -300,6 +300,7 @@
 
 <script type="module" src="./surface.js?v=34"></script>
 <script>
+if(new URLSearchParams(location.search).get('from')==='home'){const b=document.querySelector('a.round[aria-label="Back"]');if(b){b.href='../../';b.setAttribute('aria-label','Back to Home')}}
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
  const source=new URLSearchParams(location.search).get('lessonKey');
