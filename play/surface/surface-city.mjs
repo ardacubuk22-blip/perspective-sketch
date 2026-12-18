@@ -103,7 +103,7 @@ export function start(S) {
     const h = PLOT / 2, edge = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]], dash = [];
     for (let k = 0; k < 4; k++) { const [a, b] = [edge[k], edge[k + 1]]; for (let t = 0; t < 1; t += 0.125) { const t2 = t + 0.07; dash.push(l.x + a[0] + (b[0] - a[0]) * t, 0.03, l.z + a[1] + (b[1] - a[1]) * t, l.x + a[0] + (b[0] - a[0]) * t2, 0.03, l.z + a[1] + (b[1] - a[1]) * t2); } }
     marks.add(lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9));
-    const label = mine ? sign((mine.rec.name || 'My building').slice(0, 22), 'Plot ' + (i + 1) + ' · by you', '#17594e')
+    const label = mine ? sign((mine.rec.name || 'My building').slice(0, 22), /^Plot \d$/.test(mine.rec.name || '') ? 'by you' : 'Plot ' + (i + 1) + ' · by you', '#17594e')
       : isOpen ? sign('+  Build here', 'Plot ' + (i + 1), '#c86a35', 260) : sign('Locked', i - 2 < 5 ? 'Lesson 1.' + (i - 1) : 'First building', '#8b857b', 200);
     if (!isOpen && !mine) label.scale.multiplyScalar(0.75);
     label.position.set(l.x, mine ? 0 : 3.2, l.z); label.userData.plot = i; marks.add(label);
