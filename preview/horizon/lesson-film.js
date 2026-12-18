@@ -35,7 +35,7 @@ window.lessonFilm = (() => {
   const get=s=>dialog.querySelector(s),canvas=get('canvas'),ctx=canvas.getContext('2d');
   const play=get('#film-play'),sound=get('#film-sound'),next=get('#film-next'),back=get('#film-back');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let cue, cues, kid, paint, restore, running, finished, frame, generation=0, lastPaint;
+  let cue, cues, lessonId=0, kid, paint, restore, running, finished, frame, generation=0, lastPaint;
   let voice=!!(window.speechSynthesis && window.SpeechSynthesisUtterance);
   function stop(){
     ++generation;
@@ -54,7 +54,7 @@ window.lessonFilm = (() => {
     const from=cue?cues[cue-1][0]:0,to=cues[cue][0];
     const caption=cues[cue][kid?2:1];
     get('#film-caption').textContent=caption;
-    get('.film-count').textContent='PART  '+(cue+1)+'  /  3';
+    get('.film-count').textContent='Lesson 1.'+(lessonId+1)+' · Part '+(cue+1)+' of 3';
     back.disabled=!cue;
     next.textContent=cue===2?'Draw →':'Next';
     play.textContent=autoplay?'Pause':'Play';
@@ -111,8 +111,8 @@ window.lessonFilm = (() => {
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()});
   window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();stop()});
   return (id,title,child,draw,cleanup)=>{
-    cues=scripts[id];kid=child;paint=draw;restore=cleanup;
-    get('#film-title').textContent='1.'+(id+1)+'  ·  '+title;
+    cues=scripts[id];lessonId=id;kid=child;paint=draw;restore=cleanup;
+    get('#film-title').textContent='Learn › 1.'+(id+1)+'  ·  '+title;
     dialog.returnValue='';dialog.showModal();start(0);
   };
 })();
