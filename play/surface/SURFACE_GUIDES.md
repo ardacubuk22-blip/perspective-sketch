@@ -49,3 +49,7 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 ## v23 — Foliage brush and textured paper
 - Foliage brush: one stroke lays a painted clump of pointed leaves in three tones (dark under-layer, mid, light top), denser and wider with pen pressure, repeatable on redraw. Tests: surface-foliage-test.mjs.
 - Paper (menu): Plain, Kraft, Watercolour, Charcoal. Drawn once as a 256 px tile behind the transparent 3D page, so it costs nothing while drawing; saved images include it.
+
+## v24 — 3D Liquify and a better 360° video
+- Liquify in Pro works in the 3D view on any surface: the push is turned into the nearest inked surface's own coordinates, so bent lines stay on their face; one undo per drag. Learn keeps page Liquify.
+- Turntable video: textured paper is included; in Render the sun travels 120° during the spin so light and shadows move; the video frames only what is drawn.

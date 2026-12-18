@@ -2210,15 +2210,24 @@ async function recordTurntable() {
   const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], type = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
   const keep = { active: doc.active, vp: doc.vp, theta: cam.theta, phi: cam.phi, r: cam.r, t: cam.target.clone() };
   doc.active = -1; doc.vp = false; drawVP(); styleActive(); for (const o of objs.values()) { o.border.visible = false; if (o.photo) o.photo.visible = false; } if (mirrorObj) mirrorObj.visible = false;
-  const box = boxOf(doc.planes); cam.target.copy(box.getCenter(new THREE.Vector3())); cam.r = sphereRadius(box) * 0.95; cam.phi = 1.2; applyCamera();
-  renderer.setClearColor(doc.bg, 1);
-  const stream = canvas.captureStream(30), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), chunks = [];
+  const inked = doc.planes.filter((p) => p.strokes.length); // frame what is drawn, not empty pages
+  const box = boxOf(inked.length ? inked : doc.planes); cam.target.copy(box.getCenter(new THREE.Vector3())); cam.r = sphereRadius(box) * 0.95; cam.phi = 1.2; applyCamera();
+  // the video is drawn on a 2D canvas: textured paper first, then the 3D drawing over it
+  const paperId = doc.paper || 'plain', comp = document.createElement('canvas'); comp.width = canvas.width; comp.height = canvas.height; const g2 = comp.getContext('2d');
+  let pat = null;
+  if (paperId !== 'plain') { const tile = new Image(); tile.src = paperURL(paperId, doc.bg); await tile.decode().catch(() => {}); pat = g2.createPattern(tile, 'repeat'); if (pat && pat.setTransform) { const k = canvas.width / innerWidth; pat.setTransform(new DOMMatrix().scale(k, k)); } }
+  renderer.setClearColor(doc.bg, pat ? 0 : 1);
+  const paint = () => { g2.globalCompositeOperation = 'copy'; g2.fillStyle = pat || doc.bg; g2.fillRect(0, 0, comp.width, comp.height); g2.globalCompositeOperation = 'source-over'; g2.drawImage(canvas, 0, 0); };
+  // in Render the sun travels a third of the way round during the spin, so light and shadows move on the shapes
+  const L0 = doc.light ? { ...doc.light } : null, sweep = !!doc.render; let fr = 0;
+  const stream = comp.captureStream(30), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((r) => (rec.onstop = r));
   $('rec').hidden = false; rec.start(200);
   const T = isTest ? 1200 : 6000, t0 = performance.now(), th0 = cam.theta;
-  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; applyCamera(); mapCurved(); renderFrame(); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; if (sweep) { doc.light = { ...lightOf(), az: (L0 ? L0.az : 65) + k * 120 }; shadeFills(); if (fr++ % 5 === 0) updateShadows(); } applyCamera(); mapCurved(); renderFrame(); paint(); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
   rec.stop(); await done; $('rec').hidden = true; renderer.setClearColor(doc.bg, 0);
+  if (sweep) { if (L0) doc.light = L0; else delete doc.light; shadeFills(); updateShadows(); }
   const blob = new Blob(chunks, { type: type || 'video/webm' }); window.__lastVideo = blob.size;
   download(blob, 'surface-turntable.' + (type.includes('mp4') ? 'mp4' : 'webm'));
   doc.active = keep.active; doc.vp = keep.vp; cam.theta = keep.theta; cam.phi = keep.phi; cam.r = keep.r; cam.target.copy(keep.t); applyCamera(); styleActive(); drawVP();
