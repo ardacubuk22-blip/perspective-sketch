@@ -2670,7 +2670,8 @@ async function startXR() {
   session.addEventListener('selectstart', (e) => {
     if (!drawMode) return; if (!placed) placeAhead();
     const b = BUILDERS[doc.brush] || ['stamp', 'chain', 'foliage', 'leaves', 'bulbs', ...INK_BRUSHES].includes(doc.brush) ? 'pen' : doc.brush || 'pen';
-    cur = { page: pageHere(), w: brushW({ pointerType: 'touch' }), s: { t: 'line', c: doc.color, o: brushO(), ...(b !== 'pen' ? { b } : {}), p: [] }, mesh: null }; drawSrc = e.inputSource;
+    cur = { page: pageHere(), w: Math.max(brushW({ pointerType: 'touch' }) * 2, 0.007 / Math.max(k, 0.05)), // v30: AR lines were hairlines; keep at least ~7 mm wide on screen
+       s: { t: 'line', c: doc.color, o: brushO(), ...(b !== 'pen' ? { b } : {}), p: [] }, mesh: null }; drawSrc = e.inputSource;
   });
   session.addEventListener('selectend', () => {
     if (!cur) return; const c = cur; cur = null; drawSrc = null;
