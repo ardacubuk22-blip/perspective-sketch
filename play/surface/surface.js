@@ -2220,12 +2220,14 @@ async function recordTurntable() {
   const paint = () => { g2.globalCompositeOperation = 'copy'; g2.fillStyle = pat || doc.bg; g2.fillRect(0, 0, comp.width, comp.height); g2.globalCompositeOperation = 'source-over'; g2.drawImage(canvas, 0, 0); };
   // in Render the sun travels a third of the way round during the spin, so light and shadows move on the shapes
   const L0 = doc.light ? { ...doc.light } : null, sweep = !!doc.render; let fr = 0;
+  mapCurved(); renderFrame(); paint(); // the first frame is ready before recording starts
   const stream = comp.captureStream(30), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((r) => (rec.onstop = r));
   $('rec').hidden = false; rec.start(200);
   const T = isTest ? 1200 : 6000, t0 = performance.now(), th0 = cam.theta;
   await new Promise((res) => { const step = (now) => { const k = Math.min(1, (now - t0) / T); cam.theta = th0 + k * Math.PI * 2; if (sweep) { doc.light = { ...lightOf(), az: (L0 ? L0.az : 65) + k * 120 }; shadeFills(); if (fr++ % 5 === 0) updateShadows(); } applyCamera(); mapCurved(); renderFrame(); paint(); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  paint(); await new Promise((r) => setTimeout(r, 250)); // let the recorder take the last frames
   rec.stop(); await done; $('rec').hidden = true; renderer.setClearColor(doc.bg, 0);
   if (sweep) { if (L0) doc.light = L0; else delete doc.light; shadeFills(); updateShadows(); }
   const blob = new Blob(chunks, { type: type || 'video/webm' }); window.__lastVideo = blob.size;
