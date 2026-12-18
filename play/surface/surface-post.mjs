@@ -13,7 +13,7 @@ void main(){ vec4 c = texture2D(tex, vUv) * 0.227027;
   c += (texture2D(tex, vUv + dir * 3.2308) + texture2D(tex, vUv - dir * 3.2308)) * 0.070270;
   gl_FragColor = c; }`;
 const COMP = `#include <packing>
-uniform sampler2D tMain, tBlur, tDepth, tG1, tG2, tG3; uniform float glow, dof, focus, range, near, far, light; uniform vec2 px; varying vec2 vUv;
+uniform sampler2D tMain, tBlur, tDepth, tG1, tG2, tG3; uniform float glow, dof, focus, range, near, far, light, keyBg; uniform vec3 bgs; uniform vec2 px; varying vec2 vUv;
 float viewZ(float d){ return perspectiveDepthToViewZ(d, near, far); }
 void main(){
   vec4 c = texture2D(tMain, vUv);
@@ -36,6 +36,13 @@ void main(){
   }
   gl_FragColor = vec4(c.rgb, 1.0);
   #include <colorspace_fragment>
+  // v26: on screen the paper colour turns back into see-through (colour-to-alpha against it), so textured
+  // paper behind the canvas still shows with Glow or Depth blur on. Exports pass keyBg = 0 and stay solid.
+  if (keyBg > 0.5) {
+    vec3 C = gl_FragColor.rgb, dd = C - bgs, lim = mix(bgs, 1.0 - bgs, step(0.0, dd)), t = abs(dd) / max(lim, vec3(0.001));
+    float a = clamp(max(t.r, max(t.g, t.b)), 0.0, 1.0); vec3 co = a > 0.002 ? bgs + dd / a : bgs;
+    gl_FragColor = vec4(co * a, a);
+  }
 }`;
 
 export class SurfacePost {
@@ -45,7 +52,7 @@ export class SurfacePost {
     this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.blur = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2() } }, vertexShader: VS, fragmentShader: BLUR, depthTest: false, depthWrite: false });
     this.comp = new THREE.ShaderMaterial({ uniforms: { tMain: { value: null }, tBlur: { value: null }, tDepth: { value: null }, tG1: { value: null }, tG2: { value: null }, tG3: { value: null },
-      px: { value: new THREE.Vector2() }, glow: { value: 0 }, dof: { value: 0 }, focus: { value: 10 }, range: { value: 6 }, near: { value: 0.05 }, far: { value: 500 }, light: { value: 1 } }, vertexShader: VS, fragmentShader: COMP, depthTest: false, depthWrite: false });
+      px: { value: new THREE.Vector2() }, glow: { value: 0 }, dof: { value: 0 }, focus: { value: 10 }, range: { value: 6 }, near: { value: 0.05 }, far: { value: 500 }, light: { value: 1 }, keyBg: { value: 0 }, bgs: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: VS, fragmentShader: COMP, depthTest: false, depthWrite: false });
     this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     this.rts = {}; this.w = 0; this.h = 0;
   }
@@ -64,7 +71,7 @@ export class SurfacePost {
     const keepClear = r.getClearColor(new T.Color()), keepA = r.getClearAlpha(), keepBg = scene.background, keepLayers = camera.layers.mask;
     const main = this.rt('main', W, H, { samples: 4 });
     r.setClearColor(o.bg, 1); r.setRenderTarget(main); r.clear(); r.render(scene, camera);
-    const u = this.comp.uniforms; u.tMain.value = main.texture; u.glow.value = o.glow; u.dof.value = o.dof; u.light.value = o.light ? 1 : 0;
+    const u = this.comp.uniforms; u.tMain.value = main.texture; u.glow.value = o.glow; u.dof.value = o.dof; u.light.value = o.light ? 1 : 0; u.keyBg.value = o.keyBg ? 1 : 0; if (o.bgs) u.bgs.value.set(o.bgs.r, o.bgs.g, o.bgs.b);
     if (o.glow > 0) {
       const g0 = this.rt('g0', W >> 1, H >> 1), ga = this.rt('ga', W >> 2, H >> 2), g1 = this.rt('g1', W >> 2, H >> 2), gb = this.rt('gb', W >> 3, H >> 3), g2 = this.rt('g2', W >> 3, H >> 3), gc = this.rt('gc', W >> 4, H >> 4), g3 = this.rt('g3', W >> 4, H >> 4);
       camera.layers.set(GLOW_LAYER); scene.fog && (this.fog = scene.fog, scene.fog = null);

@@ -62,3 +62,11 @@ The WebGL2 path remains primary. Browsers without WebGL2 project the same Three.
 - **Brush rail.** Colour, size and opacity always shown on the rail. Drag the size or opacity number up or down to change it (a bubble shows the value); tap it for the brush menu. The eyedropper takes the colour you see from the picture.
 - **Quick toggles** at the top right: vanishing points, Render, dark canvas.
 - Controls now cover 12.4% of a phone screen after drawing (was 18.3%) and 5.1% of a tablet screen (was 8.9%).
+
+## v26 · Light card, toon shading, camera lens
+
+- **Light card** (Pro, sun button in the quick bar). A dial seen from above with you at the bottom: drag the sun round to turn it, toward the middle to raise it; the readout shows direction and height. Strength, Ground shadow and Toon shading switches, and the Day / Golden / Overcast / Night presets. Opening it turns Render on, since light shows in Render. The dial follows the view as you turn.
+- **Toon shading**: three flat bands with hard edges (cel look) on painted areas and shapes; the ground shadow turns crisp and takes the ground colour.
+- **Ground shadow** now falls from the bottom of what is drawn, not the lowest empty page, so it touches the shapes.
+- **Camera lens** chip in the top pills: 14, 18, 24, 35 (default), 50, 85, 135 mm and Orthographic. A change is a dolly zoom (view narrows and steps back together), so the subject keeps its size; a big label shows the lens. Orthographic is a 1° lens from far away: parallel edges stay parallel (0.03° off in the test, 2.55° at 14mm). Saved with the drawing; Learn mode always uses 35mm. Zoom limits and near/far scale with the lens, and the depth range stays tight round the scene on long lenses (no flicker).
+- **Glow and Depth blur keep the paper**: on screen the finishing pass turns the paper colour back into see-through, so kraft, watercolour and charcoal paper show behind. Exports stay solid.

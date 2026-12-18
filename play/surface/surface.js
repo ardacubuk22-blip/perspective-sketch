@@ -7,7 +7,7 @@ import { cafe } from './cafe.js';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
 import { STAMPS, CELL, drawStamp, stampLayout, liquifyPush } from './surface-stamps.mjs?v=19';
-import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=20';
+import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=26';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const cafeMode = new URLSearchParams(location.search).has('cafe');
@@ -325,7 +325,8 @@ const post = gl ? new SurfacePost(THREE, renderer) : null;
 function renderFrame() {
   const glow = doc && doc.render ? (doc.glow ?? 60) / 100 * 1.5 : 0, dof = doc && doc.render ? (doc.dof ?? 0) / 100 : 0;
   if (post && (glow > 0 || dof > 0)) {
-    try { post.render(scene, camera, { bg: doc.bg || 0xf6f1e7, light: !doc.dark, glow, dof, focus: camera.position.distanceTo(cam.target), range: Math.max(0.6, cam.r * (0.55 - 0.35 * dof)) }); return; }
+    const bgs = new THREE.Color(doc.bg || 0xf6f1e7).getRGB({}, THREE.SRGBColorSpace);
+    try { post.render(scene, camera, { bg: doc.bg || 0xf6f1e7, light: !doc.dark, glow, dof, keyBg: renderer.getClearAlpha() < 1, bgs, focus: camera.position.distanceTo(cam.target), range: Math.max(0.6, cam.r * (0.55 - 0.35 * dof)) }); return; }
     catch (e) { console.warn('post off', e); doc.glow = 0; doc.dof = 0; }
   }
   renderer.render(scene, camera);
@@ -338,6 +339,8 @@ function applyCamera() {
   const s = Math.sin(cam.phi);
   camera.position.set(cam.target.x + cam.r * s * Math.sin(cam.theta), cam.target.y + cam.r * Math.cos(cam.phi), cam.target.z + cam.r * s * Math.cos(cam.theta));
   camera.up.copy(UP); camera.lookAt(cam.target); camera.updateMatrixWorld(); dirty = true;
+  // v26: a long or orthographic lens stands far back; keep the depth range tight round the scene so paint and ink don't flicker
+  if (camera.fov < 20) { const n = cam.r * (camera.fov < 5 ? 0.6 : 0.3), f = cam.r * 2.2 + 200; if (Math.abs(camera.near - n) > n * 0.01 || Math.abs(camera.far - f) > f * 0.01) { camera.near = n; camera.far = f; camera.updateProjectionMatrix(); } }
 }
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -599,6 +602,7 @@ const _lit = new THREE.Color(), _shd = new THREE.Color(), _w = new THREE.Color(1
 // ndl: how squarely a surface faces the sun, 0..1. The shaded side takes the sky's colour, the lit side the sun's.
 function litColor(out, base, ndl) {
   const L = lightOf(), P = LIGHTS[L.col] || LIGHTS.day, s = L.str / 100;
+  if (L.toon) ndl = ndl > 0.42 ? 1 : ndl > 0.12 ? 0.45 : 0; // v26 toon: three flat bands with hard edges, like cel shading
   _lit.set(P.lit); _shd.set(P.shade).lerp(_w, 1 - 0.7 * s);
   const amb = 1 - 0.5 * s, dif = 0.62 * s * ndl;
   return out.setRGB(base.r * (amb * _shd.r + dif * _lit.r), base.g * (amb * _shd.g + dif * _lit.g), base.b * (amb * _shd.b + dif * _lit.b));
@@ -1523,7 +1527,7 @@ function pinchAnchor(x, y) {
   return ray.ray.at(cam.r / Math.max(0.1, ray.ray.direction.dot(f)), new THREE.Vector3());
 }
 function pinchTo(m) {
-  const lo = 0.18, k = pinch.d / Math.max(10, m.d), r = THREE.MathUtils.clamp(pinch.r0 * k, lo, 120);
+  const lo = 0.18 * lensK(), k = pinch.d / Math.max(10, m.d), r = THREE.MathUtils.clamp(pinch.r0 * k, lo, 120 * lensK());
   const f = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
   ndc.set((m.x / innerWidth) * 2 - 1, -(m.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   const w = ray.ray.direction, depth = pinch.depth * r / pinch.r0;
@@ -1582,7 +1586,7 @@ function releaseGlide() {
 function stepGoal(now) {
   if (glide && camGoal) {
     const dt = Math.min(40, now - glide.t); glide.t = now;
-    const r1 = THREE.MathUtils.clamp(camGoal.r * Math.exp(glide.vl * dt), 0.18, 120), k = r1 / camGoal.r;
+    const r1 = THREE.MathUtils.clamp(camGoal.r * Math.exp(glide.vl * dt), 0.18 * lensK(), 120 * lensK()), k = r1 / camGoal.r;
     glide.A.addScaledVector(glide.v, dt); camGoal.t.addScaledVector(glide.v, dt).sub(glide.A).multiplyScalar(k).add(glide.A); camGoal.r = r1;
     glide.v.multiplyScalar(Math.pow(0.9, dt / 16)); glide.vl *= Math.pow(0.82, dt / 16);
     if (glide.v.length() / unitPerPx() < 0.01 && Math.abs(glide.vl) < 0.00002) glide = null;
@@ -1602,7 +1606,7 @@ function pan(dx, dy) {
 }
 function zoom(f, x = innerWidth/2, y = innerHeight/2) {
   const pro = doc.mode === 'pro';
-  const r = THREE.MathUtils.clamp(cam.r * f, pro ? 0.18 : 1.5, 120);
+  const r = THREE.MathUtils.clamp(cam.r * f, (pro ? 0.18 : 1.5) * lensK(), 120 * lensK());
   if (pro) {
     // Scale about the point under the cursor, including on an oblique plane.
     const h = hitPlane(activePlane(), x, y);
@@ -1613,6 +1617,8 @@ function zoom(f, x = innerWidth/2, y = innerHeight/2) {
   cam.r = r; applyCamera();
 }
 
+// how far the camera stands back for the current lens, compared with the 35mm default (zoom limits scale with it)
+function lensK() { return Math.tan(THREE.MathUtils.degToRad(19)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); }
 // animated camera moves
 let anim = null;
 function stopAnim() { anim = null; stopGoal(); }
@@ -1668,7 +1674,7 @@ function boxOf(planes) {
 function sphereRadius(box) {
   const s = box.getBoundingSphere(new THREE.Sphere()).radius;
   const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect * (innerWidth - RAIL * 2) / innerWidth);
-  return Math.max(s / Math.sin(Math.min(vf, hf)) * 0.78, 3);
+  return Math.max(s / Math.sin(Math.min(vf, hf)) * 0.78, 3 * lensK());
 }
 function view3D() {
   const box = boxOf(doc.planes), c = box.getCenter(new THREE.Vector3()), r = sphereRadius(box);
@@ -1773,13 +1779,79 @@ function fillStampLib() {
 $('glow-amt').oninput = (e) => { doc.glow = +e.target.value; dirty = true; save(); };
 $('dof-amt').oninput = (e) => { doc.dof = +e.target.value; dirty = true; save(); };
 // light controls: everything painted re-lights at once; ground shadows follow the sun a moment later
-function lightChanged() { setSun(); shadeFills(); updatePrimGuides(); clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 120); fillLightCols(); dirty = true; save(); }
+function lightChanged() { setSun(); shadeFills(); updatePrimGuides(); clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 120); fillLightCols(); syncLightCard(); dirty = true; save(); }
 for (const [id, k] of [['sun-az', 'az'], ['sun-el', 'el'], ['sun-str', 'str']]) $(id).oninput = (e) => { doc.light = { ...lightOf(), [k]: +e.target.value }; lightChanged(); };
 function fillLightCols() {
-  const L = lightOf(), box = $('light-cols'); if (!box) return;
+  const L = lightOf(); for (const id of ['light-cols', 'lc-cols']) { const box = $(id); if (!box) continue;
   box.innerHTML = Object.entries(LIGHTS).map(([k, v]) => `<button data-light="${k}" class="${k === L.col ? 'on' : ''}" style="background:linear-gradient(135deg,${v.lit} 0 55%,${v.shade} 55%)">${v.name}</button>`).join('');
-  box.querySelectorAll('button').forEach((b) => (b.onclick = () => { doc.light = { ...lightOf(), col: b.dataset.light }; lightChanged(); toast(LIGHTS[b.dataset.light].name + ' light'); }));
+  box.querySelectorAll('button').forEach((b) => (b.onclick = () => { doc.light = { ...lightOf(), col: b.dataset.light }; lightChanged(); toast(LIGHTS[b.dataset.light].name + ' light'); })); }
 }
+// v26 · light card (Pro, from the sun in the quick bar): a dial seen from above with you at the bottom.
+// Drag the sun round to turn it, toward the middle to raise it. Strength, ground shadow and toon shading sit beside it.
+const LC_R = 46;
+function syncLightCard() {
+  const c = $('light-card'); if (!c || c.hidden || !doc) return; const L = lightOf();
+  $('lc-read').textContent = Math.round(L.az) + '° · ' + Math.round(L.el) + '°'; $('lc-str').value = L.str; $('lc-str-v').textContent = L.str;
+  $('lc-shadow').setAttribute('aria-checked', String(L.shadow !== false)); $('lc-toon').setAttribute('aria-checked', String(!!L.toon)); drawLightDial();
+}
+function drawLightDial() {
+  const L = lightOf(), rel = THREE.MathUtils.degToRad(L.az) - cam.theta, rho = (85 - THREE.MathUtils.clamp(L.el, 8, 85)) / 77 * LC_R;
+  const x = Math.sin(rel) * rho, y = Math.cos(rel) * rho, f = (v) => v.toFixed(1);
+  $('lc-svg').innerHTML = `<circle r="54" class="disc"/><circle r="${LC_R}" class="ring"/><circle r="${f(LC_R * 40 / 77)}" class="ring"/><circle r="2" class="you" />`
+    + `<path d="M-5 58l5-6 5 6z" class="you"/><text y="-49">behind</text><line x1="0" y1="0" x2="${f(x)}" y2="${f(y)}" class="ray"/><circle cx="${f(x)}" cy="${f(y)}" r="7" class="sun"/>`;
+}
+function lightCard(open) {
+  const c = $('light-card'); c.hidden = !open;
+  if (open) { closePops(); if (!doc.render) { doc.render = true; applyLook(); fillLayerMenu(); toast('Render on — light shows in Render'); } syncLightCard(); }
+  syncRail();
+}
+(() => {
+  const dial = $('lc-dial'); let on = false;
+  const set = (e) => { const r = dial.getBoundingClientRect(), k = 120 / r.width, x = (e.clientX - r.left - r.width / 2) * k, y = (e.clientY - r.top - r.height / 2) * k;
+    const az = (THREE.MathUtils.radToDeg(cam.theta + Math.atan2(x, y)) % 360 + 360) % 360, el = 85 - Math.min(1, Math.hypot(x, y) / LC_R) * 77;
+    doc.light = { ...lightOf(), az: Math.round(az), el: Math.round(el) }; lightChanged(); };
+  dial.addEventListener('pointerdown', (e) => { e.preventDefault(); dial.setPointerCapture(e.pointerId); on = true; set(e); });
+  dial.addEventListener('pointermove', (e) => { if (on) set(e); });
+  const up = () => { on = false; }; dial.addEventListener('pointerup', up); dial.addEventListener('pointercancel', up);
+  $('lc-str').oninput = (e) => { doc.light = { ...lightOf(), str: +e.target.value }; lightChanged(); };
+  $('lc-shadow').onclick = () => { doc.light = { ...lightOf(), shadow: lightOf().shadow === false }; lightChanged(); updateShadows(); };
+  $('lc-toon').onclick = () => { doc.light = { ...lightOf(), toon: !lightOf().toon }; lightChanged(); updateShadows(); toast(lightOf().toon ? 'Toon shading: flat bands of light and shade' : 'Smooth shading'); };
+  $('lc-close').onclick = () => lightCard(false);
+})();
+// v26 · camera lens. Changing lens is a dolly zoom: the view narrows and steps back together, so what you
+// look at keeps its size while depth stretches or flattens. Orthographic is a 1° lens from far away: parallel lines stay parallel.
+const LENSES = [14, 18, 24, 35, 50, 85, 135, 'ortho'];
+const BASE_HALF = THREE.MathUtils.degToRad(19);
+const fovOf = (l) => (l === 'ortho' ? 1 : 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(BASE_HALF) * 35 / l)));
+const lensName = (l) => (l === 'ortho' ? 'Ortho' : l + 'mm');
+const lensNow = () => (doc && doc.mode === 'pro' ? doc.lens || 35 : 35);
+let lensAnim = null;
+function applyFov(f) {
+  const h = cam.r * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); camera.fov = f; cam.r = h / Math.tan(THREE.MathUtils.degToRad(f / 2));
+  const k = lensK(); camera.near = 0.05 * Math.min(1, k); camera.far = 500 * Math.max(1, k); camera.updateProjectionMatrix(); applyCamera();
+}
+function syncLens() { // after loading a drawing or switching mode: the right lens at once, no animation
+  const chip = $('lens-chip'); if (chip) chip.textContent = lensName(lensNow());
+  if (!lensAnim && Math.abs(camera.fov - fovOf(lensNow())) > 1e-6) applyFov(fovOf(lensNow()));
+}
+function setLens(l) {
+  doc.lens = l; $('lens-chip').textContent = lensName(l); fillLens(); stopAnim(); save(); $('toast').hidden = true;
+  const fl = $('lens-flash') || Object.assign(document.createElement('div'), { id: 'lens-flash', className: 'lens-flash' }); fl.textContent = l === 'ortho' ? 'Orthographic' : l + 'mm'; document.body.appendChild(fl); fl.hidden = false; clearTimeout(setLens.t); setLens.t = setTimeout(() => (fl.hidden = true), 1100);
+  if (isTest) { applyFov(fovOf(l)); lensDone(); return; }
+  const lt = (f) => Math.log(Math.tan(THREE.MathUtils.degToRad(f / 2))); lensAnim = { a: lt(camera.fov), b: lt(fovOf(l)), t0: performance.now() };
+}
+function stepLens(now) {
+  if (!lensAnim) return; const k = Math.min(1, (now - lensAnim.t0) / 480), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  applyFov(2 * THREE.MathUtils.radToDeg(Math.atan(Math.exp(lensAnim.a + (lensAnim.b - lensAnim.a) * e))));
+  if (k >= 1) { lensAnim = null; applyFov(fovOf(lensNow())); lensDone(); }
+}
+function lensDone() { if (doc.render) applyLook(); if (doc.vp) drawVP(); dirty = true; }
+function fillLens() {
+  const row = $('lens-row'); if (!row) return; const cur = lensNow();
+  row.innerHTML = LENSES.map((l) => `<button data-lens="${l}" class="${l === cur ? 'on' : ''}">${l === 'ortho' ? 'Ortho' : l}</button>`).join('');
+  row.querySelectorAll('button').forEach((b) => (b.onclick = () => setLens(b.dataset.lens === 'ortho' ? 'ortho' : +b.dataset.lens)));
+}
+$('lens-chip').onclick = (e) => { e.stopPropagation(); const p = $('lens-pop'), was = p.hidden; closePops(); if (was) { fillLens(); p.hidden = false; } };
 $('neon-btn').onclick = () => { doc.neon = !doc.neon; $('neon-btn').classList.toggle('on', doc.neon); rebuildAll(); applyLook(); save(); toast(doc.neon ? 'Neon ink: every line glows in Render' : 'Neon ink off'); };
 $('transfer-btn').onclick = () => { doc.transfer = !doc.transfer; $('transfer-btn').classList.toggle('on', !!doc.transfer); toast(doc.transfer ? 'Pressure → opacity on · press lightly for soft, faint lines' : 'Pressure → opacity off'); save(); };
 $('guide-op').oninput = (e) => { doc.guideOp = +e.target.value; styleActive(); save(); };
@@ -1860,7 +1932,7 @@ let picking = false;
 function syncRail() {
   const sw = $('rail-swatch'); if (!sw || !doc) return;
   sw.style.background = doc.color; $('rv-size').textContent = doc.size; $('rv-op').textContent = doc.opacity; $('rb-pick').classList.toggle('on', picking);
-  const q = $('quick'); if (q) { q.querySelector('[data-q=vp]').classList.toggle('on', !!doc.vp); q.querySelector('[data-q=render]').classList.toggle('on', !!doc.render); q.querySelector('[data-q=theme]').classList.toggle('on', !!doc.dark); }
+  const q = $('quick'); if (q) { q.querySelector('[data-q=vp]').classList.toggle('on', !!doc.vp); q.querySelector('[data-q=render]').classList.toggle('on', !!doc.render); q.querySelector('[data-q=theme]').classList.toggle('on', !!doc.dark); q.querySelector('[data-q=light]').classList.toggle('on', !$('light-card').hidden); }
 }
 function knobTip(el, key) {
   const tip = $('knob-tip'), r = el.getBoundingClientRect(), dot = $('knob-dot');
@@ -1897,7 +1969,7 @@ function pickColour(x, y) {
   doc.color = hex; markSwatch(); updateUI(); save(); toast('Colour picked'); return hex;
 }
 // quick view toggles at the top right run the same switches as the menu
-document.querySelectorAll('#quick [data-q]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); document.querySelector('[data-act=' + b.dataset.q + ']').click(); syncRail(); }));
+document.querySelectorAll('#quick [data-q]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (b.dataset.q === 'light') { lightCard($('light-card').hidden); return; } document.querySelector('[data-act=' + b.dataset.q + ']').click(); syncRail(); }));
 // the dial and joystick fade back while you draw, and come back when you touch any control
 let calmT = 0;
 canvas.addEventListener('pointerdown', () => { clearTimeout(calmT); calmT = setTimeout(() => document.body.classList.add('calm'), 500); });
@@ -2218,6 +2290,7 @@ function applyLook() {
   document.body.classList.toggle('rendering', !!doc.render);
   if ($('glow-amt')) { $('glow-amt').value = doc.glow ?? 60; $('dof-amt').value = doc.dof ?? 0; $('neon-btn').classList.toggle('on', !!doc.neon); }
   if ($('sun-az')) { const L = lightOf(); $('sun-az').value = L.az; $('sun-el').value = L.el; $('sun-str').value = L.str; fillLightCols(); }
+  syncLens(); syncLightCard();
 }
 // v23: textured paper behind the drawing (kraft, watercolour, charcoal); the drawing itself stays sharp on top
 const paperCache = new Map();
@@ -2240,9 +2313,10 @@ document.querySelectorAll('[data-paper]').forEach((x) => x.addEventListener('cli
 // soft ground shadow: every stroke flattened onto the lowest point, offset by a sun direction
 function updateShadows() {
   if (shadowObj) { scene.remove(shadowObj); shadowObj.traverse((c) => { c.geometry?.dispose(); c.material?.dispose(); }); shadowObj = null; }
-  if (!doc.render) { dirty = true; return; }
+  if (!doc.render || lightOf().shadow === false) { dirty = true; return; }
   setSun(); const Lg = lightOf(), sx = SUN.x / Math.max(0.15, SUN.y), sz = SUN.z / Math.max(0.15, SUN.y);
-  const box = boxOf(doc.planes), gy = box.min.y - 0.01, mat = new THREE.MeshBasicMaterial({ color: doc.dark || Lg.col === 'night' ? 0x000000 : 0x5a4a3a, transparent: true, opacity: (doc.dark ? 0.35 : 0.16) * (0.25 + 0.75 * Lg.str / 100), side: THREE.DoubleSide, depthWrite: false });
+  const inked = doc.planes.filter((p) => p.strokes.length), box = boxOf(inked.length ? inked : doc.planes), gy = box.min.y - 0.01, mat = new THREE.MeshBasicMaterial({ color: doc.dark || Lg.col === 'night' ? 0x000000 : 0x5a4a3a, transparent: true, opacity: (doc.dark ? 0.35 : 0.16) * (0.25 + 0.75 * Lg.str / 100), side: THREE.DoubleSide, depthWrite: false });
+  if (Lg.toon && !doc.dark) { mat.color.set(doc.bg).multiply(new THREE.Color((LIGHTS[Lg.col] || LIGHTS.day).shade)).multiplyScalar(0.62); mat.opacity = 0.5 * (0.3 + 0.7 * Lg.str / 100); } // toon: a crisp shadow tinted by the ground colour
   shadowObj = new THREE.Group();
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue;
@@ -2456,7 +2530,7 @@ function setMode(m) {
   doc.mode = m; if (m === 'learn') showFoldbar(false); updateStatus(); document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
   $('mode-learn').classList.toggle('on', m === 'learn'); $('mode-pro').classList.toggle('on', m === 'pro');
   closePops(); if (m === 'learn' && !['pen', 'erase'].includes(tool)) setTool('pen');
-  $('grid-btn').classList.toggle('on', gridOn()); if (objs.size) styleActive(); save();
+  $('grid-btn').classList.toggle('on', gridOn()); if (objs.size) styleActive(); syncLens(); save();
 }
 $('mode-learn').onclick = () => setMode('learn'); $('mode-pro').onclick = () => setMode('pro');
 $('menu-btn').onclick = (e) => { e.stopPropagation(); $('layer-chip').click(); };
@@ -2671,13 +2745,13 @@ function setBatched(on) {
   }
   dirty = true;
 }
-function frame(now) { stepAnim(now); stepFling(now); stepGoal(now);
+function frame(now) { stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
   const mv = now - lastMove < 160;
   if (mv && !batched && gl && !sel && !live && doc && !doc.neon) setBatched(true); else if (!mv && batched) setBatched(false);
   if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
-window.__surface = { get doc() { return doc; }, cam, pickColour: (x, y) => pickColour(x, y), batch: (on) => setBatched(on), setSmooth: (on) => { smoothOn = on; stopGoal(); }, get goal() { return camGoal && { r: camGoal.r, t: camGoal.t.toArray() }; }, get gliding() { return !!glide; }, frameStats: () => { const a = performance.now(); mapCurved(); const b = performance.now(); renderFrame(); const c = performance.now(); const i = renderer.info ? renderer.info.render : {}; return { mapMs: b - a, renderMs: c - b, calls: i.calls, tris: i.triangles, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh || o.isLine) n++; }); return n; })() }; }, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
+window.__surface = { get doc() { return doc; }, cam, setLens: (l) => setLens(l), get fov() { return camera.fov; }, lightCard: (o) => lightCard(o), pickColour: (x, y) => pickColour(x, y), batch: (on) => setBatched(on), setSmooth: (on) => { smoothOn = on; stopGoal(); }, get goal() { return camGoal && { r: camGoal.r, t: camGoal.t.toArray() }; }, get gliding() { return !!glide; }, frameStats: () => { const a = performance.now(); mapCurved(); const b = performance.now(); renderFrame(); const c = performance.now(); const i = renderer.info ? renderer.info.render : {}; return { mapMs: b - a, renderMs: c - b, calls: i.calls, tris: i.triangles, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh || o.isLine) n++; }); return n; })() }; }, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,
   // test helper: every vertex drawn on a curved page sits on the surface (off it only by its small lift)
   curveCheck: (id) => { const pl = planeById(id), o = objs.get(id); mapCurved(); const S = surfOf(pl); let n = 0, maxErr = 0;
     o.strokes.traverse((c) => { const g = c.geometry; if (!g || !g.userData.flat) return; const F = g.userData.flat, a = g.attributes.position.array;

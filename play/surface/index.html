@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=25">
+<link rel="stylesheet" href="./surface.css?v=26">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -25,7 +25,8 @@
   <div class="top-r">
   <div class="quick pro-only" id="quick" role="group" aria-label="Quick view settings">
     <button data-q="vp" title="Vanishing points" aria-label="Vanishing points"><svg viewBox="0 0 24 24"><path d="M2 19L12 7l10 12M6 19l6-7 6 7"/><circle cx="12" cy="7" r="1.4" class="dot"/></svg></button>
-    <button data-q="render" title="Render: light, shadows and finish" aria-label="Render"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg></button>
+    <button data-q="render" title="Render: light, shadows and finish" aria-label="Render"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg></button>
+    <button data-q="light" title="Light: sun, shadows, toon shading" aria-label="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg></button>
     <button data-q="theme" title="Dark canvas" aria-label="Dark canvas"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
   </div>
   <button class="round" id="menu-btn" aria-label="Menu and share"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" class="dot"/><circle cx="12" cy="12" r="1.7" class="dot"/><circle cx="19" cy="12" r="1.7" class="dot"/></svg></button>
@@ -37,6 +38,7 @@
   <button class="pill" id="layer-chip" aria-haspopup="true"><i class="axdot" id="plane-dot"></i><span id="layer-name">Layer 1</span></button>
   <button class="pill" id="guide-quick" aria-pressed="false" title="Draw a hinge to start a new drawing surface"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 6l9-3 9 3v14l-9-3-9 3zM12 3v14" /></svg>Guide</button>
   <button class="pill" id="unlock-now" aria-label="Unlock surface and pick walls automatically" title="Unlock surface" hidden><svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
+  <button class="pill" id="lens-chip" title="Camera lens: wide, normal, long or orthographic" aria-haspopup="true">35mm</button>
   <button class="pill warm" id="mirror-pill" hidden>Mirror on</button>
 </div>
 <!-- old status bar kept for the code, out of sight -->
@@ -142,6 +144,25 @@
     <label class="slider wide" title="How strongly the guide sheet covers what is behind it">Sheet <input type="range" id="guide-op" min="0" max="70" value="24"></label>
     <button class="chipb" id="face"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="12" cy="12" r="1.6" class="dot"/></svg><span>Flat</span></button>
   </div>
+</div>
+
+<div class="flyout lens-pop" id="lens-pop" hidden>
+  <p class="sub" style="margin:0 2px">Camera</p>
+  <div class="lens-row" id="lens-row"></div>
+  <p class="tip">Wide lenses stretch depth, long ones flatten it. Orthographic has no vanishing points, like a plan drawing.</p>
+</div>
+
+<div class="light-card pro-only" id="light-card" hidden>
+  <div class="lc-head"><b>Light</b><span id="lc-read">65° · 33°</span><button id="lc-close" aria-label="Close light">×</button></div>
+  <div class="lc-body">
+    <div class="lc-dial" id="lc-dial" title="Drag the sun: around turns it, toward the middle raises it"><svg id="lc-svg" viewBox="-60 -60 120 120"></svg></div>
+    <div class="lc-side">
+      <label class="lc-str">Strength <b id="lc-str-v">70</b><input type="range" id="lc-str" min="0" max="100" value="70"></label>
+      <button class="lc-sw" id="lc-shadow" role="switch" aria-checked="true"><i></i>Ground shadow</button>
+      <button class="lc-sw" id="lc-toon" role="switch" aria-checked="false"><i></i>Toon shading</button>
+    </div>
+  </div>
+  <div class="light-cols" id="lc-cols"></div>
 </div>
 
 <div class="joy pro-only" id="joy" hidden title="Joystick: centre moves · ring turns · coloured handles follow X, Y, Z · corner sizes">
@@ -255,7 +276,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=25"></script>
+<script type="module" src="./surface.js?v=26"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
