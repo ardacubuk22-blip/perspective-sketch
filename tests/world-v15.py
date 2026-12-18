@@ -9,7 +9,8 @@ async def main():
     # Always start on the real homepage in a new, empty browser context.
     await pg.goto('http://127.0.0.1:8765/')
     await pg.locator('#street-home').wait_for()
-    await pg.locator('#ps-tabs a[href$="#city"]').click()
+    assert await pg.locator('#ps-tabs a[href="/city/"]').count()==1
+    await pg.goto('http://127.0.0.1:8765/preview/horizon/?from=home#city')
     await pg.locator('#cityReport canvas').wait_for()
     await pg.locator('#panel .close').click()
     await pg.wait_for_url('http://127.0.0.1:8765/')

@@ -18,7 +18,7 @@ p.click('.top a')
 assert 'Resume' in p.inner_text('#cityReport')
 p.goto("http://127.0.0.1:8765/")
 assert "Resume · 2.1" in p.inner_text("#street-home article a")
-p.click("#ps-tabs a:last-child")
+p.goto("http://127.0.0.1:8765/preview/horizon/?from=home#city")
 p.click('#cityReport a[href*="level-4"]')
 assert 'Resume' in p.inner_text('#go')
 for n in [4,5,'street',11,'bedroom','bookshelf',13]:

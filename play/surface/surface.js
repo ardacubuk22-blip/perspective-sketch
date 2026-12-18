@@ -19,6 +19,8 @@ const cafeMode = QS.has('cafe');
 const kaedeMode = cafeMode && QS.get('cafe') === 'kaede';
 const NIGHT = QS.get('light') === 'night';
 const BARE = QS.get('bare') === '1';
+const cityMode = QS.get('city') === '1'; // Artist City: a view-only scene made of artists' Surface drawings
+const PLOT = /^[0-9]$/.test(QS.get('plot') || '') ? +QS.get('plot') : -1; // building for a city plot
 const STORE = kaedeMode ? 'ps-cafe-kaede-1' + (NIGHT ? 'n' : '') + (BARE ? 'b' : '') : cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
 const UP = new THREE.Vector3(0, 1, 0);
@@ -33,11 +35,12 @@ function newDoc() {
     planes: [{ id: 1, kind: 'root', name: 'Layer 1', O: [0, 0, 0], U: [1, 0, 0], V: [0, 1, 0], ext: [-hw, hw, -hh, hh], strokes: [] }] };
 }
 function load() {
+  if (cityMode) { const d = newDoc(); d.guides = false; d.planes[0].ext = [-0.01, 0.01, -0.01, 0.01]; return d; }
   try { const s = localStorage.getItem(STORE); if (s) { const d = JSON.parse(s); if (d && d.planes && d.planes.length) return d; } } catch (e) {}
   return kaedeMode ? kaede({ night: NIGHT, bare: BARE }) : cafeMode ? cafe() : newDoc();
 }
 let saveT = 0;
-function save() { if (doc && doc.render && typeof updateShadows === 'function') { clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 250); } clearTimeout(saveT); saveT = setTimeout(flushDrawing, 300); }
+function save() { if (cityMode) return; if (doc && doc.render && typeof updateShadows === 'function') { clearTimeout(shadowT); shadowT = setTimeout(updateShadows, 250); } clearTimeout(saveT); saveT = setTimeout(flushDrawing, 300); }
 function flushDrawing() {
   if (!saveT || !doc || doc.active === -1) return;
   clearTimeout(saveT); saveT = 0;
@@ -580,12 +583,15 @@ function sizePaper(pl) {
   if (pl.id === doc.active && typeof updateGrid === 'function' && objs.size === doc.planes.length) updateGrid();
   dirty = true;
 }
+// city plots: [x, y, z, scale, turn] moves a whole drawing onto its plot without changing the drawing
+function cityMatrix(m) { return new THREE.Matrix4().compose(new THREE.Vector3(m[0], m[1], m[2]), new THREE.Quaternion().setFromAxisAngle(UP, m[4] || 0), new THREE.Vector3(m[3], m[3], m[3])); }
 function placeAll() {
   for (const pl of doc.planes) {
     const o = objs.get(pl.id); if (!o) continue;
-    if (isCurved(pl)) { o.group.matrix.identity(); o.group.matrixWorldNeedsUpdate = true; continue; }
+    if (isCurved(pl)) { o.group.matrix.identity(); if (pl.cityM) o.group.matrix.premultiply(cityMatrix(pl.cityM)); o.group.matrixWorldNeedsUpdate = true; continue; }
     const b = fullBasis(pl);
     o.group.matrix.makeBasis(b.U, b.V, b.N).setPosition(b.O); o.group.matrixWorldNeedsUpdate = true;
+    if (pl.cityM) o.group.matrix.premultiply(cityMatrix(pl.cityM));
   }
   dirty = true;
 }
@@ -1496,7 +1502,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, type: ev.pointerType });
   if (ev.pointerType === 'pen' && !penSeen) { penSeen = true; setTool(tool); }
   stopAnim(); fling = null;
-  if (document.body.classList.contains('showcase')) { gesture={mode:ev.pointerType==='touch'?'touch':'orbit'};resetPinch();return; }
+  if (document.body.classList.contains('showcase')) { gesture={mode:ev.pointerType==='touch'?'touch':cityMode&&(ev.button===2||ev.button===1||ev.shiftKey)?'pan':'orbit'};resetPinch();return; }
   if (ev.pointerType === 'mouse' && (ev.button === 2 || ev.button === 1 || ev.shiftKey || ev.altKey)) { gesture = { mode: ev.button === 1 || ev.shiftKey ? 'pan' : 'orbit' }; return; }
   if (ev.pointerType === 'touch' && [...pointers.values()].some(p => p.type === 'pen')) {
     pointers.delete(ev.pointerId); return;
@@ -2793,6 +2799,7 @@ function thumb() {
   return url;
 }
 function storeCurrent() {
+  if (cityMode) return;
   if (!doc.id) doc.id = 'd' + Date.now().toString(36);
   const has = doc.planes.some((p) => p.strokes.length);
   let list = galList().filter((e) => e.id !== doc.id);
@@ -2954,6 +2961,31 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
   applyCamera(); $('face').classList.add('on');
 }
 if(cafeMode) cafeView();
+if (cityMode) {
+  document.body.classList.add('showcase', 'city');
+  import('./surface-city.mjs?v=1').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+    get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; } }));
+} else if (PLOT >= 0) plotSession();
+// ---------- building for a city plot: draw, then place it in the Artist City ----------
+function plotSession() {
+  const KEY = 'ps-city3d-v1';
+  let rec = {}; try { rec = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  const plots = rec.plots || {}, mine = plots[PLOT];
+  let opened = false;
+  if (mine && mine.doc) { try { const nd = JSON.parse(localStorage.getItem('ps-surface-doc-' + mine.doc)); if (nd && nd.planes) { storeCurrent(); openDoc(nd); opened = true; } } catch (e) {} }
+  if (!opened) { newDrawing(); doc.name = 'Plot ' + (PLOT + 1); }
+  const bar = document.createElement('div'); bar.className = 'plot-bar';
+  bar.innerHTML = '<a href="../../city/" class="plot-back">← City</a><button class="plot-place">Place on plot ' + (PLOT + 1) + ' →</button>';
+  document.body.append(bar);
+  bar.querySelector('.plot-place').onclick = () => {
+    if (!doc.planes.some((p) => p.strokes.length)) { toast('Draw your building first'); return; }
+    storeCurrent();
+    plots[PLOT] = { doc: doc.id, name: doc.name || ('Plot ' + (PLOT + 1)), t: Date.now() };
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, plots })); } catch (e) { toast('Storage is full. Delete an old drawing first.'); return; }
+    location.href = '../../city/?placed=' + PLOT;
+  };
+  toast(opened ? 'Editing your building for plot ' + (PLOT + 1) : 'Draw your building. Use Side and Ground pages to make it 3D.');
+}
 // v25 · while the view moves, the plain ink lines of each flat page are drawn as one merged mesh: one draw
 // call per page instead of one per line (the café scene went from 3,193 calls). When the view rests the real
 // lines come back at once, so drawing, erasing, selecting and exporting always work on the real lines.

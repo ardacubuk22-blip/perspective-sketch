@@ -304,3 +304,31 @@ body.dark .lc-dial .disc{fill:rgba(255,255,255,.04)}
 
 /* v29b · keep the AR buttons above Chrome's full-screen notice and the gesture bar */
 .ar-ui{padding-bottom:calc(var(--sb) + 110px)}
+/* Artist City (?city=1): view-only scene, city UI over the canvas */
+body.city .cafe-nav,body.city .cafe-name,body.city .cafe-help{display:none!important}
+body.city>#city-ui{display:block!important}
+body.city>#ps-tabs{display:flex!important}
+body.city{background:#f3eddf}
+.city-ui{position:fixed;inset:0;pointer-events:none;font:15px/1.4 system-ui,sans-serif;color:#17483e;z-index:20}
+.city-ui>*{pointer-events:auto}
+.city-head{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.city-head small{font:700 11px system-ui;letter-spacing:.14em;color:#6b7a70}
+.city-head h1{margin:2px 0 0;font:600 28px/1.1 Georgia,serif;color:#17483e}
+.city-count{background:#fffaf0e6;border:1px solid #d9d2be;border-radius:20px;padding:7px 12px;font:600 12px system-ui;white-space:nowrap}
+.city-views{position:absolute;top:calc(env(safe-area-inset-top) + 86px);left:16px;display:flex;gap:8px;flex-wrap:wrap}
+.city-views button,.city-views a{border:1px solid #c9c0aa;background:#fffaf0;color:#17483e;border-radius:20px;padding:9px 14px;font:600 13px system-ui;text-decoration:none;min-height:40px;cursor:pointer}
+.city-card{position:absolute;left:12px;right:12px;bottom:84px;max-width:440px;margin:auto;background:#fffaf0;border:1px solid #d9d2be;border-radius:20px;padding:16px 18px;box-shadow:0 10px 30px #17483e2e}
+.city-card small{font:700 11px system-ui;letter-spacing:.12em;color:#a35a2a}
+.city-card h2{margin:4px 0 6px;font:600 24px Georgia,serif}
+.city-card p{margin:0 0 12px;color:#3d544c}
+.city-go{display:inline-block;background:#14554c;color:#fff;border-radius:22px;padding:12px 18px;font:600 15px system-ui;text-decoration:none}
+.city-go.quiet{background:#e1eee4;color:#17594e}
+.city-x{position:absolute;top:8px;right:10px;border:0;background:none;font:26px system-ui;color:#6b7a70;cursor:pointer;width:40px;height:40px}
+.city-help{position:absolute;bottom:80px;left:0;right:0;text-align:center;margin:0;font:12px system-ui;color:#6b7a70;pointer-events:none}
+.city-card:not([hidden])~.city-help{display:none}
+/* building for a plot: a slim bar above the editor */
+.plot-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:40;display:flex;gap:8px;align-items:center;background:#fffaf0f2;border:1px solid #d9d2be;border-radius:26px;padding:5px;box-shadow:0 6px 18px #17483e26}
+.plot-bar a,.plot-bar button{border:0;border-radius:20px;padding:10px 14px;font:600 14px system-ui;text-decoration:none;cursor:pointer;white-space:nowrap}
+.plot-bar a{color:#17483e;background:transparent}
+.plot-bar button{background:#14554c;color:#fff}
+body.showcase>.plot-bar{display:none!important}

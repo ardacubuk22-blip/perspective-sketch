@@ -1,0 +1,223 @@
+// Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
+// Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
+// The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
+const KEY = 'ps-city3d-v1';
+const PLOT = 16, ROAD = 8, WALK = 2.5;
+const ROW = ROAD / 2 + WALK + PLOT / 2; // plot centre distance from the avenue axis
+const XS = [-36, -12, 12, 36];
+// 8 artist plots on Artist Avenue: north row then south row
+const LOTS = [...XS.map((x) => ({ x, z: -ROW, face: 0 })), ...XS.map((x) => ({ x, z: ROW, face: Math.PI }))];
+// two showcase neighbours drawn in Surface, beyond the cross streets
+const SHOW = [
+  { id: 'kaede', x: -60, z: -ROW, size: 16, face: 0, name: 'Café Kaede', by: 'Showcase · drawn in Surface' },
+  { id: 'moda', x: 60, z: ROW, size: 16, face: Math.PI, name: 'Café Moda', by: 'Showcase · drawn in Surface' },
+];
+const INK = 0x3b3531, PENCIL = 0x958d82, PAPER = 0xf3eddf, ROADC = 0xe6dfcf, ORANGE = 0xd9773f;
+
+function readCity() { try { const r = JSON.parse(localStorage.getItem(KEY) || '{}'); return r && typeof r.plots === 'object' && r.plots ? r.plots : {}; } catch (e) { return {}; } }
+function readDoc(id) { try { const d = JSON.parse(localStorage.getItem('ps-surface-doc-' + id)); return d && Array.isArray(d.planes) ? d : null; } catch (e) { return null; } }
+function lessonsDone() {
+  try { const kid = sessionStorage.getItem('ps.horizon.kids') === '1', pre = 'ps.preview.' + (kid ? 'kd' : 'op') + '.';
+    return ['horizon', 'road', 'volume', 'windows-doors', 'first-house'].filter((k) => { try { return JSON.parse(localStorage.getItem(pre + k) || '{}').done === true; } catch (e) { return false; } }).length;
+  } catch (e) { return 0; }
+}
+// two plots are open from the first visit; each Chapter 1 lesson opens one more; the last opens with a placed building
+function unlocked(done, built) { return Math.min(LOTS.length, 2 + done + (built > 0 ? 1 : 0)); }
+
+export function start(S) {
+  const { THREE, scene, camera, canvas, cam } = S;
+  const base = new THREE.Group(); base.name = 'city-base'; scene.add(base);
+  const marks = new THREE.Group(); scene.add(marks);
+  let seed = 7; const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+
+  // ---------- pencil base ----------
+  const fill = (c) => new THREE.MeshBasicMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), fill(PAPER)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.4; base.add(ground);
+  const lineMat = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: o < 1, opacity: o });
+  const seg = { ink: [], pencil: [], faint: [] };
+  const L = (k, a, b) => seg[k].push(a[0], a[1], a[2], b[0], b[1], b[2]);
+  const roads = [];
+  const road = (x0, z0, x1, z1) => { roads.push([x0, z0, x1, z1]); };
+  road(-96, -ROAD / 2, 96, ROAD / 2); // Artist Avenue
+  for (const x of [-84, 84]) road(x - ROAD / 2, -96, x + ROAD / 2, 96); // cross streets
+  for (const z of [-48, 48]) road(-96, z - ROAD / 2, 96, z + ROAD / 2); // back streets
+  const roadGeo = [];
+  for (const [x0, z0, x1, z1] of roads) {
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, -0.2, (z0 + z1) / 2); roadGeo.push(g);
+    const horiz = x1 - x0 > z1 - z0;
+    if (horiz) { L('ink', [x0, 0, z0], [x1, 0, z0]); L('ink', [x0, 0, z1], [x1, 0, z1]); for (let x = x0 + 2; x < x1 - 2; x += 6) L('pencil', [x, 0.01, (z0 + z1) / 2], [x + 3, 0.01, (z0 + z1) / 2]); }
+    else { L('ink', [x0, 0, z0], [x0, 0, z1]); L('ink', [x1, 0, z0], [x1, 0, z1]); for (let z = z0 + 2; z < z1 - 2; z += 6) L('pencil', [(x0 + x1) / 2, 0.01, z], [(x0 + x1) / 2, 0.01, z + 3]); }
+  }
+  const mergeGeo = (list) => { // simple merge of non-indexed or indexed plane/box geometries
+    let n = 0; const parts = list.map((g) => g.index ? g.toNonIndexed() : g); for (const g of parts) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3); let o = 0; for (const g of parts) { pos.set(g.attributes.position.array, o); o += g.attributes.position.array.length; }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return out;
+  };
+  base.add(new THREE.Mesh(mergeGeo(roadGeo), fill(ROADC)));
+
+  // pencil blocks around the avenue: boxes drawn as graphite edges over paper fill
+  const boxes = [], edgeSrc = [];
+  const blk = (x, z, w, d, h) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, h / 2, z); boxes.push(g); edgeSrc.push(new THREE.EdgesGeometry(g)); };
+  const free = (x, z, r) => !(Math.abs(z) < ROAD / 2 + r || [-84, 84].some((c) => Math.abs(x - c) < ROAD / 2 + r) || [-48, 48].some((c) => Math.abs(z - c) < ROAD / 2 + r));
+  const reserved = (x, z) => (Math.abs(x) < 80 && Math.abs(z) < ROW + PLOT / 2 + 6) || LOTS.some((l) => Math.abs(x - l.x) < PLOT / 2 + 5 && Math.abs(z - l.z) < PLOT / 2 + 5) || SHOW.some((s) => Math.abs(x - s.x) < s.size / 2 + 6 && Math.abs(z - s.z) < s.size / 2 + 6);
+  for (let gx = -140; gx <= 140; gx += 14) for (let gz = -140; gz <= 140; gz += 14) {
+    const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, w = 7 + rnd() * 5, d = 7 + rnd() * 5;
+    if (!free(x, z, Math.max(w, d) / 2 + WALK) || reserved(x, z)) continue;
+    const far = Math.hypot(x, z) > 120; if (far && rnd() < 0.35) continue;
+    const near = Math.abs(z) < 60 && Math.abs(x) < 110;
+    blk(x, z, w, d, (near ? 5 : 4) + rnd() * (near ? 14 : 24));
+  }
+  base.add(new THREE.Mesh(mergeGeo(boxes), fill(0xf7f3ea)));
+  const eg = []; for (const g of edgeSrc) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i++) eg.push(p[i]); }
+  // trees: a pencil ring and trunk, kept low-poly so hundreds stay cheap
+  for (let i = 0; i < 90; i++) {
+    const x = (rnd() - 0.5) * 220, z = (rnd() < 0.5 ? -1 : 1) * (ROAD / 2 + 1.2), along = true;
+    const tx = along ? Math.round(x / 6) * 6 : x; if ([-84, 84].some((c) => Math.abs(tx - c) < 6) || Math.abs(tx) > 80 || LOTS.some((l) => Math.abs(tx - l.x) < 3) || reserved(tx, z * 3)) continue;
+    const r = 1.3 + rnd() * 0.6, h = 3.2 + rnd();
+    L('pencil', [tx, 0, z], [tx, h - r, z]);
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2; L('faint', [tx + Math.cos(a) * r, h, z + Math.sin(a) * r], [tx + Math.cos(b) * r, h, z + Math.sin(b) * r]); L('faint', [tx + Math.cos(a) * r, h + Math.sin(a) * r * 0.8, z], [tx + Math.cos(b) * r, h + Math.sin(b) * r * 0.8, z]); }
+  }
+  const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
+  base.add(lines(eg, PENCIL, 0.75), lines(seg.ink, INK, 0.55), lines(seg.pencil, PENCIL, 0.7), lines(seg.faint, 0x7f9a7c, 0.6));
+
+  // ---------- sprites: plot signs ----------
+  function sign(text, sub, color, w = 300) {
+    const c = document.createElement('canvas'); c.width = w * 2; c.height = 112; const g = c.getContext('2d'); g.scale(2, 1);
+    g.fillStyle = color; g.beginPath(); g.roundRect(4, 6, w - 8, 100, 50); g.fill();
+    g.fillStyle = '#fffaf0'; g.textAlign = 'center'; g.font = '600 34px system-ui,sans-serif'; g.fillText(text, w / 2, sub ? 52 : 68);
+    if (sub) { g.font = '24px system-ui,sans-serif'; g.globalAlpha = 0.85; g.fillText(sub, w / 2, 86); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 50; s.scale.set(w / 26, 112 / 52, 1); return s;
+  }
+
+  // ---------- plots ----------
+  const hits = [];
+  const plots = readCity();
+  const done = lessonsDone();
+  const built = LOTS.map((l, i) => { const p = plots[i]; const d = p && p.doc ? readDoc(p.doc) : null; return d && d.planes.some((q) => q.strokes && q.strokes.length) ? { rec: p, doc: d } : null; });
+  const open = unlocked(done, built.filter(Boolean).length);
+  const plotMeta = [];
+  LOTS.forEach((l, i) => {
+    const isOpen = i < open, mine = built[i];
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); base.add(pad);
+    const h = PLOT / 2, edge = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]], dash = [];
+    for (let k = 0; k < 4; k++) { const [a, b] = [edge[k], edge[k + 1]]; for (let t = 0; t < 1; t += 0.125) { const t2 = t + 0.07; dash.push(l.x + a[0] + (b[0] - a[0]) * t, 0.03, l.z + a[1] + (b[1] - a[1]) * t, l.x + a[0] + (b[0] - a[0]) * t2, 0.03, l.z + a[1] + (b[1] - a[1]) * t2); } }
+    marks.add(lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9));
+    const label = mine ? sign((mine.rec.name || 'My building').slice(0, 22), 'Plot ' + (i + 1) + ' · by you', '#17594e')
+      : isOpen ? sign('+  Build here', 'Plot ' + (i + 1), '#c86a35', 260) : sign('Locked', i - 2 < 5 ? 'Lesson 1.' + (i - 1) : 'First building', '#8b857b', 200);
+    if (!isOpen && !mine) label.scale.multiplyScalar(0.75);
+    label.position.set(l.x, mine ? 0 : 3.2, l.z); label.userData.plot = i; marks.add(label);
+    plotMeta.push({ i, l, open: isOpen, mine, label });
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 14, PLOT), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(l.x, 7, l.z); hit.userData.plot = i; scene.add(hit); hits.push(hit);
+  });
+  SHOW.forEach((s) => {
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(s.size, s.size), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(s.x, 0.005, s.z); base.add(pad);
+    const label = sign(s.name, s.by, '#2c4f63', 330); label.position.set(s.x, 0, s.z); marks.add(label); s.label = label;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(s.size, 16, s.size), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(s.x, 8, s.z); hit.userData.show = s.id; scene.add(hit); hits.push(hit);
+  });
+
+  // ---------- compose: every drawing keeps its own pages, moved onto its plot ----------
+  const entries = [];
+  const L0 = (S.doc && S.doc.planes[0]) || null;
+  const lite = matchMedia('(max-width: 700px)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  SHOW.forEach((s) => { const d = s.id === 'kaede' ? S.kaede({ bare: lite }) : S.cafe(); entries.push({ d, x: s.x, z: s.z, size: s.size - 1, real: true, face: s.face, label: s.label }); });
+  plotMeta.forEach((m) => { if (m.mine) entries.push({ d: m.mine.doc, x: m.l.x, z: m.l.z, size: PLOT - 1.5, face: m.l.face, label: m.label, mine: m.i }); });
+  let nextId = 2;
+  const planes = L0 ? [L0] : [];
+  for (const e of entries) {
+    const map = new Map(); for (const p of e.d.planes) map.set(p.id, nextId++);
+    e.ids = [];
+    for (const p of e.d.planes) { const c = JSON.parse(JSON.stringify(p)); c.id = map.get(p.id); if (c.parent != null) c.parent = map.get(c.parent) ?? c.parent; c.cityM = [e.x, 0, e.z, 1, e.face]; planes.push(c); e.ids.push(c.id); }
+  }
+  const city = Object.assign({}, S.doc, { planes, next: nextId, active: L0 ? L0.id : 1, guides: false, solidInk: true, vp: false, name: 'Artist City', mode: 'pro' });
+  S.show(city);
+  // fit each drawing: centre it, stand it on the ground, shrink it only if it is wider than its plot
+  const box = new THREE.Box3(), tmp = new THREE.Box3();
+  for (const e of entries) {
+    box.makeEmpty();
+    for (const id of e.ids) { const o = S.objs.get(id); if (!o) continue; o.group.updateMatrixWorld(true); o.strokes.traverse((c) => { if (c.isMesh && c.geometry) { c.geometry.computeBoundingBox(); if (c.geometry.boundingBox) box.union(tmp.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld)); } }); }
+    if (box.isEmpty()) continue;
+    const size = box.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z, 0.01);
+    // showcases keep real metres; an artist's small sketch is enlarged to read as a building, a huge one shrinks to its plot
+    const k = e.real ? Math.min(1, e.size / wide) : Math.min(e.size / wide, Math.max(1, 10 / wide));
+    const cx = (box.min.x + box.max.x) / 2 - e.x, cz = (box.min.z + box.max.z) / 2 - e.z, minY = box.min.y;
+    for (const p of city.planes) if (e.ids.includes(p.id)) p.cityM = [e.x - cx * k, -minY * k, e.z - cz * k, k, e.face];
+    e.top = (box.max.y - minY) * k; e.fit = { size: [+size.x.toFixed(1), +size.y.toFixed(1), +size.z.toFixed(1)], k: +k.toFixed(2) };
+    if (e.label) e.label.position.y = Math.max(3, e.top + 2.2);
+  }
+  S.placeAll(); S.redraw();
+
+  // ---------- camera ----------
+  const VIEWS = {
+    overview: { t: [0, 0, 0], r: innerWidth < innerHeight ? 290 : 170, theta: Math.PI / 2 + 0.12, phi: 0.62 },
+    avenue: { t: [-20, 3, 0], r: innerWidth < innerHeight ? 120 : 80, theta: Math.PI / 2 + 0.16, phi: 1.2 },
+  };
+  let anim = null;
+  function fly(v, ms = 900) {
+    const from = { t: cam.target.clone(), r: cam.r, theta: cam.theta, phi: cam.phi };
+    let dth = v.theta - from.theta; dth = Math.atan2(Math.sin(dth), Math.cos(dth));
+    anim = { from, to: { t: new THREE.Vector3(...v.t), r: v.r, theta: from.theta + dth, phi: v.phi }, t0: performance.now(), ms };
+  }
+  function clamp() {
+    let ch = false;
+    const phi = Math.min(1.46, Math.max(0.12, cam.phi)), r = Math.min(330, Math.max(9, cam.r));
+    if (phi !== cam.phi || r !== cam.r) { cam.phi = phi; cam.r = r; ch = true; }
+    if (Math.abs(cam.target.x) > 150 || Math.abs(cam.target.z) > 150 || cam.target.y !== Math.min(30, Math.max(0, cam.target.y))) { cam.target.x = Math.max(-150, Math.min(150, cam.target.x)); cam.target.z = Math.max(-150, Math.min(150, cam.target.z)); cam.target.y = Math.min(30, Math.max(0, cam.target.y)); ch = true; }
+    return ch;
+  }
+  function loop(now) {
+    if (anim) {
+      const u = Math.min(1, (now - anim.t0) / anim.ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      cam.target.lerpVectors(anim.from.t, anim.to.t, e); cam.r = anim.from.r + (anim.to.r - anim.from.r) * e;
+      cam.theta = anim.from.theta + (anim.to.theta - anim.from.theta) * e; cam.phi = anim.from.phi + (anim.to.phi - anim.from.phi) * e;
+      S.applyCamera(); if (u === 1) anim = null;
+    } else if (clamp()) S.applyCamera();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  const placed = new URLSearchParams(location.search).get('placed');
+  const focus = (x, z, top = 8) => ({ t: [x, Math.min(8, top * 0.45), z], r: Math.max(26, top * 2.6), theta: Math.atan2(x * 0.15 + 0.35, 1) + (z > 0 ? 0 : 0), phi: 1.2 });
+  Object.assign(cam, { theta: VIEWS.overview.theta, phi: VIEWS.overview.phi, r: VIEWS.overview.r }); cam.target.set(...VIEWS.overview.t); S.applyCamera();
+  if (placed != null && LOTS[+placed]) { const e = entries.find((x) => x.mine === +placed); setTimeout(() => fly(viewFor(LOTS[+placed], e && e.top), 1600), 400); setTimeout(() => S.toast('Your building is in the city · plot ' + (+placed + 1)), 900); }
+  else setTimeout(() => fly(VIEWS.avenue, 1800), 300);
+  function viewFor(l, top = 8) { const side = l.z < 0 ? 1 : -1, tall = innerWidth < innerHeight; return { t: [l.x, Math.min(8, top * 0.5) + (tall ? 3 : 0), l.z + side * 2], r: Math.max(tall ? 62 : 38, top * 3 + 22), theta: side > 0 ? 0.42 : Math.PI + 0.42, phi: 1.16 }; }
+
+  // ---------- UI ----------
+  const ui = document.createElement('div'); ui.className = 'city-ui'; ui.id = 'city-ui';
+  const count = built.filter(Boolean).length;
+  ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
+    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button><a href="../../preview/horizon/?from=home#city">My street &amp; missions</a></nav>
+    <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
+    <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
+  document.body.append(ui);
+  const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
+  ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
+  ui.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { card.hidden = true; fly(VIEWS[b.dataset.v]); }; });
+  function showPlot(i) {
+    const m = plotMeta[i], e = entries.find((x) => x.mine === i);
+    fly(viewFor(m.l, e && e.top));
+    if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><a class="city-go" href="../surface/?plot=${i}">Edit in Surface →</a>`;
+    else if (m.open) body.innerHTML = `<small>PLOT ${i + 1} · FREE</small><h2>Build here</h2><p>Draw your building in Surface: a front page, a side page and the ground. It appears here exactly as you draw it.</p><a class="city-go" href="../surface/?plot=${i}">Draw my building →</a>`;
+    else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../preview/horizon/">Go to lessons →</a>`;
+    card.hidden = false;
+  }
+  function showShow(id) {
+    const s = SHOW.find((x) => x.id === id), e = entries.find((x) => x.label === s.label);
+    fly(viewFor(s, e && e.top));
+    body.innerHTML = `<small>SHOWCASE</small><h2>${s.name}</h2><p>A whole building drawn as pages in Surface. Every line can be opened and edited.</p><a class="city-go" href="../surface/?cafe=${id === 'kaede' ? 'kaede' : '1'}">Open the drawing →</a>`;
+    card.hidden = false;
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // tap (not drag) picks a plot
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+  canvas.addEventListener('pointerdown', (ev) => { down = { x: ev.clientX, y: ev.clientY, t: performance.now() }; anim = null; });
+  canvas.addEventListener('pointerup', (ev) => {
+    if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 500) { down = null; return; }
+    down = null; const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(hits, false)[0];
+    if (!hit) { card.hidden = true; return; }
+    if (hit.object.userData.show) showShow(hit.object.userData.show); else showPlot(hit.object.userData.plot);
+  });
+  if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
+  window.__city = { plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
+}
