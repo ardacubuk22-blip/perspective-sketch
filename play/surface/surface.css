@@ -301,3 +301,6 @@ body.dark .lc-dial .disc{fill:rgba(255,255,255,.04)}
 
 /* v31 · colour wheel in the colour popover */
 #wheel{display:block;width:min(220px,60vw);height:auto;aspect-ratio:1;margin:10px auto 2px;border-radius:50%;touch-action:none;cursor:crosshair}
+
+/* v29b · keep the AR buttons above Chrome's full-screen notice and the gesture bar */
+.ar-ui{padding-bottom:calc(var(--sb) + 110px)}

@@ -2604,8 +2604,8 @@ async function startXR() {
   const reticle = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   reticle.matrixAutoUpdate = false; reticle.visible = false; arScene.add(reticle);
   const arCam = new THREE.PerspectiveCamera(); let hitSource = null, placed = false, hitOK = false, k = 1, turn = 0;
-  let drawMode = false, drawSrc = null, cur = null, page = null; const made = [];
-  inXR = true; ui.hidden = false; hint.textContent = 'Move your phone slowly over the floor or a table';
+  let drawMode = false, drawSrc = null, cur = null, page = null, t0 = 0; const made = [];
+  inXR = true; ui.hidden = false; hint.textContent = 'Point at the floor about a metre away · or tap to place it in front of you';
   // the way out is wired first, so Done always works even if the phone is still finding surfaces
   $('ar-exit').onclick = () => session.end().catch(() => {});
   session.addEventListener('end', () => {
@@ -2622,6 +2622,8 @@ async function startXR() {
   renderer.setAnimationLoop((t, frame) => {
     if (!frame) return; const hits = hitSource ? frame.getHitTestResults(hitSource) : [];
     hitOK = hits.length > 0;
+    if (!t0) t0 = t;
+    if (!placed && !hitOK && t - t0 > 3500) { placeAhead(); hint.textContent = 'Placed in front of you · point at the floor and tap to move it'; }
     if (hitOK) { reticle.matrix.fromArray(hits[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix); if (!placed) hint.textContent = 'Tap to place your drawing'; }
     reticle.visible = hitOK && !drawMode;
     if (cur && drawSrc) { const pose = frame.getPose(drawSrc.targetRaySpace, renderer.xr.getReferenceSpace()); if (pose) extendAR(pose.transform); }
@@ -2634,8 +2636,7 @@ async function startXR() {
   };
   session.addEventListener('select', () => {
     if (drawMode) return;
-    if (!hitOK) { if (hitSource) return; const xc = renderer.xr.getCamera(), f = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); f.y = 0; f.normalize();
-      reticle.matrix.makeTranslation(xc.position.x + f.x * 1.2, xc.position.y - 1.1, xc.position.z + f.z * 1.2); }
+    if (!hitOK) { placeAhead(); page = null; hint.textContent = 'Placed in front of you · point at the floor and tap to move it'; return; }
     place(); placed = true; page = null; hint.textContent = 'Walk around it · tap the floor to move it'; });
   $('ar-bar').addEventListener('beforexrselect', (e) => e.preventDefault());
   // ---- v29 · draw in the air: a drag draws on an invisible standing page facing you, at the drawing's depth.
