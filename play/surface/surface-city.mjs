@@ -179,7 +179,9 @@ export function start(S) {
   const placed = new URLSearchParams(location.search).get('placed');
   const focus = (x, z, top = 8) => ({ t: [x, Math.min(8, top * 0.45), z], r: Math.max(26, top * 2.6), theta: Math.atan2(x * 0.15 + 0.35, 1) + (z > 0 ? 0 : 0), phi: 1.2 });
   Object.assign(cam, { theta: VIEWS.overview.theta, phi: VIEWS.overview.phi, r: VIEWS.overview.r }); cam.target.set(...VIEWS.overview.t); S.applyCamera();
-  if (placed != null && LOTS[+placed]) { const e = entries.find((x) => x.mine === +placed); setTimeout(() => fly(viewFor(LOTS[+placed], e && e.top), 1600), 400); setTimeout(() => S.toast('Your building is in the city · plot ' + (+placed + 1)), 900); }
+  const track = (n) => { try { window.psTrack && window.psTrack(n); } catch (e) {} };
+  track('city-open');
+  if (placed != null && LOTS[+placed]) { track('city-building-placed'); track('city-buildings-' + built.filter(Boolean).length); const e = entries.find((x) => x.mine === +placed); setTimeout(() => fly(viewFor(LOTS[+placed], e && e.top), 1600), 400); setTimeout(() => S.toast('Your building is in the city · plot ' + (+placed + 1)), 900); }
   else setTimeout(() => fly(VIEWS.avenue, 1800), 300);
   function viewFor(l, top = 8) { const side = l.z < 0 ? 1 : -1, tall = innerWidth < innerHeight; return { t: [l.x, Math.min(8, top * 0.5) + (tall ? 3 : 0), l.z + side * 2], r: Math.max(tall ? 62 : 38, top * 3 + 22), theta: side > 0 ? 0.42 : Math.PI + 0.42, phi: 1.16 }; }
 
@@ -197,6 +199,7 @@ export function start(S) {
   function showPlot(i) {
     const m = plotMeta[i], e = entries.find((x) => x.mine === i);
     fly(viewFor(m.l, e && e.top));
+    if (!m.mine && m.open) track('city-plot-free-tap');
     if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><a class="city-go" href="../surface/?plot=${i}">Edit in Surface →</a>`;
     else if (m.open) body.innerHTML = `<small>PLOT ${i + 1} · FREE</small><h2>Build here</h2><p>Draw your building in Surface: a front page, a side page and the ground. It appears here exactly as you draw it.</p><a class="city-go" href="../surface/?plot=${i}">Draw my building →</a>`;
     else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../preview/horizon/">Go to lessons →</a>`;

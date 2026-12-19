@@ -2738,7 +2738,7 @@ function showLesson() {
   const st = lesson.steps[lesson.i]; $('lesson-step').textContent = `Step ${lesson.i + 1} of ${lesson.steps.length}`; $('lesson-text').textContent = st.t;
   $('lesson').classList.toggle('done', !!st.last); $('lesson-next').textContent = st.place ? 'Place on plot ' + (PLOT + 1) + ' →' : st.last ? 'Finish' : 'Next';
   if (st.turn) { lesson.theta0 = cam.theta; lesson.phi0 = cam.phi; lesson.taps0 = turnTaps; }
-  document.body.classList.toggle('plot-ready', !!st.place);
+  document.body.classList.toggle('plot-ready', !!st.place); st.enter?.();
 }
 function lessonNext() { if (!lesson) return; if (lesson.steps[lesson.i].last) { const place = lesson.steps[lesson.i].place; endLesson(); if (place) document.querySelector('.plot-place')?.click(); return; } lesson.i++; showLesson(); navigator.vibrate?.(10); }
 function endLesson() { document.body.classList.remove('plot-ready'); lesson = null; $('lesson').hidden = true; document.body.classList.remove('has-lesson'); }
@@ -2985,12 +2985,14 @@ function plotSession() {
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, plots })); } catch (e) { toast('Storage is full. Delete an old drawing first.'); return; }
     location.href = '../../city/?placed=' + PLOT;
   };
+  const track = (n) => { try { window.psTrack && window.psTrack(n); } catch (e) {} };
+  track(opened ? 'plot-edit' : 'plot-guide-start');
   if (opened) toast('Editing your building for plot ' + (PLOT + 1));
   else startLesson([
     { t: 'Draw the front of your building: walls, a door and windows. Tap Straight for clean lines.', ok: () => (planeById(1)?.strokes.length || 0) >= 3 },
     { t: 'Tap Side (X). A new page stands at the corner of your building.', ok: () => axisOf(activePlane()) === 'x' },
     { t: 'Draw the side wall on this page. Its lines run back, away from the front.', ok: () => axisOf(activePlane()) === 'x' && activePlane().strokes.length >= 2 },
-    { t: 'Tap Turn and look around. Your building stands in 3D.', turn: true, ok: (L) => turnTaps > L.taps0 || Math.abs(cam.theta - L.theta0) > 0.25 || Math.abs(cam.phi - L.phi0) > 0.2 },
+    { t: 'Tap Turn and look around. Your building stands in 3D.', turn: true, enter: () => track('plot-guide-side-done'), ok: (L) => turnTaps > L.taps0 || Math.abs(cam.theta - L.theta0) > 0.25 || Math.abs(cam.phi - L.phi0) > 0.2 },
     { t: 'Your building is ready for the city. Place it now, or close this card to add a roof and more pages first.', ok: () => false, last: true, place: true },
   ]);
 }
