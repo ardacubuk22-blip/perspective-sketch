@@ -27,7 +27,8 @@ function unlocked(done, built) { return Math.min(LOTS.length, 2 + done + (built 
 export function start(S) {
   const { THREE, scene, camera, canvas, cam } = S;
   const base = new THREE.Group(); base.name = 'city-base'; scene.add(base);
-  const webgl = !!(S.renderer && S.renderer.isWebGLRenderer); // the canvas fallback paints in depth order and has no sprites
+  const webgl = !!(S.renderer && S.renderer.isWebGLRenderer);
+  const freeSignsOnly = new URLSearchParams(location.search).get('signs') === 'free'; // filming: keep only Build here signs // the canvas fallback paints in depth order and has no sprites
   const marks = new THREE.Group(); scene.add(marks);
   let seed = 7; const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
 
@@ -107,13 +108,13 @@ export function start(S) {
     const label = mine ? sign((mine.rec.name || 'My building').slice(0, 22), /^Plot \d$/.test(mine.rec.name || '') ? 'by you' : 'Plot ' + (i + 1) + ' · by you', '#17594e')
       : isOpen ? sign('+  Build here', 'Plot ' + (i + 1), '#c86a35', 260) : sign('Locked', i - 2 < 5 ? 'Lesson 1.' + (i - 1) : 'First building', '#8b857b', 200);
     if (!isOpen && !mine) label.scale.multiplyScalar(0.75);
-    label.position.set(l.x, mine ? 0 : 3.2, l.z); label.userData.plot = i; if (webgl) marks.add(label);
+    label.position.set(l.x, mine ? 0 : 3.2, l.z); label.userData.plot = i; if (webgl && !(freeSignsOnly && (mine || !isOpen))) marks.add(label);
     plotMeta.push({ i, l, open: isOpen, mine, label });
     const hit = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 14, PLOT), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(l.x, 7, l.z); hit.userData.plot = i; scene.add(hit); hits.push(hit);
   });
   SHOW.forEach((s) => {
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(s.size, s.size), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(s.x, 0.005, s.z); pad.renderOrder = -1; base.add(pad);
-    const label = sign(s.name, s.by, '#2c4f63', 330); label.position.set(s.x, 0, s.z); if (webgl) marks.add(label); s.label = label;
+    const label = sign(s.name, s.by, '#2c4f63', 330); label.position.set(s.x, 0, s.z); if (webgl && !freeSignsOnly) marks.add(label); s.label = label;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(s.size, 16, s.size), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(s.x, 8, s.z); hit.userData.show = s.id; scene.add(hit); hits.push(hit);
   });
 
@@ -223,5 +224,5 @@ export function start(S) {
     if (hit.object.userData.show) showShow(hit.object.userData.show); else showPlot(hit.object.userData.plot);
   });
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
+  window.__city = { pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
 }
