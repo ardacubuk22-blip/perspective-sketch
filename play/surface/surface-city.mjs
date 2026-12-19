@@ -200,7 +200,7 @@ export function start(S) {
   body.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('[data-enter]'); if (!b) return;
     const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, pi = +b.dataset.plot, l = sh || LOTS[pi];
-    const open = () => import('./surface-city-studio.mjs?v=2').then((m) => {
+    const open = () => import('./surface-city-studio.mjs?v=3').then((m) => {
       card.hidden = true;
       if (sh) m.openStudio({ kind: 'show', title: sh.name, text: 'A showcase building drawn in Surface by the Perspective Sketch team.', href: '../surface/?cafe=' + (sh.id === 'kaede' ? 'kaede' : '1') });
       else m.openStudio({ kind: 'mine', plot: pi, title: (plotMeta[pi].mine && plotMeta[pi].mine.rec.name) || 'My building' });

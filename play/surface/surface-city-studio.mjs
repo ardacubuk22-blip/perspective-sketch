@@ -1,5 +1,6 @@
 // Artist City studio window: step inside a building and meet the artist, what they do and their paintings.
 // For now an artist's studio lives on their own device; the same window will show other artists once studios are shared.
+import { cloud, session, logIn, signUp, logOut } from './surface-city-cloud.mjs';
 const KEY = 'ps-city-artist-v1';
 const MEDIA = ['Graphite', 'Charcoal', 'Watercolor', 'Oil', 'Acrylic', 'Ink', 'Mixed media', 'Other'];
 const MAX_WORKS = 8;
@@ -42,6 +43,7 @@ export function readProfile() {
     return { name: txt(r.name, 40), craft: txt(r.craft, 100), bio: txt(r.bio, 300), works };
   } catch (e) { return null; }
 }
+function readRaw(key) { try { const d = JSON.parse(localStorage.getItem(key) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
 function saveProfile(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); return true; } catch (e) { return false; } }
 
 function shrink(file) { // any picture -> a JPEG small enough to keep on the device
@@ -105,7 +107,8 @@ export function openStudio(o) {
       el('h3', null, 'PAINTINGS (' + p.works.length + ')', win);
       if (p.works.length) worksGrid(p.works, win); else el('div', 'cs-empty', 'No paintings yet.', win);
     }
-    el('p', 'cs-note', 'Saved on this device. Sharing studios with the whole city is the next step.', win).style.marginTop = '14px';
+    el('p', 'cs-note', 'Saved on this device. Share it with the city below.', win).style.marginTop = '14px';
+    shared(win);
     const row = el('div', 'cs-row', null, win);
     el('button', 'cs-btn', p && (p.name || p.works.length) ? 'Edit my studio' : 'Set up my studio', row).onclick = edit;
     if (o.plot != null) { const a = el('a', 'cs-btn q', 'Edit the building', row); a.href = '../surface/?plot=' + o.plot; }
@@ -139,6 +142,107 @@ export function openStudio(o) {
       if (!saveProfile(out)) { msg.textContent = 'This device has no room left. Remove a painting and try again.'; return; } view();
     };
     el('button', 'cs-btn q', 'Cancel', row).onclick = view;
+  }
+
+  // ---- shared city (needs an email account) ----
+  function cityState() { try { const r = JSON.parse(localStorage.getItem('ps-city3d-v1') || '{}'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; } }
+  function plotRecord() { const r = cityState(); return (r.plots && r.plots[o.plot]) || {}; }
+  function saveCloudSlot(slot) {
+    const r = cityState(); if (!r.plots || !r.plots[o.plot]) return;
+    if (slot == null) delete r.plots[o.plot].cloud; else r.plots[o.plot].cloud = slot;
+    try { localStorage.setItem('ps-city3d-v1', JSON.stringify(r)); } catch (e) {}
+  }
+  function shared(parent) {
+    const box = el('div', null, null, parent); box.style.cssText = 'margin-top:20px;border-top:1px solid #d9d2be;padding-top:12px';
+    el('h3', null, 'SHARED CITY', box);
+    const s = session();
+    if (!s) {
+      el('p', null, 'Log in with your email to put your studio in the shared city, so other artists can visit it.', box);
+      el('button', 'cs-btn', 'Log in or create account', box).onclick = account;
+      el('button', 'cs-btn q', 'Visit other artists', box).onclick = visitors;
+      return;
+    }
+    el('p', null, 'Signed in as ' + (s.email || 'your account') + '.', box);
+    const ok = el('label', null, null, box); ok.style.cssText = 'display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:10px';
+    const tick = el('input', null, null, ok); tick.type = 'checkbox'; tick.style.cssText = 'width:22px;height:22px;flex:none;margin:2px 0 0';
+    el('span', null, 'I am 18 or older, and this studio and these buildings are my own work.', ok);
+    const msg = el('p', 'cs-note', '', box);
+    const row = el('div', 'cs-row', null, box);
+    const sure = () => { if (!tick.checked) { msg.textContent = 'Tick the box above first.'; return false; } return true; };
+    const studioReady = () => { const p = readProfile(); if (!p || !p.name) { msg.textContent = 'Add your name to your studio first.'; return null; } return p; };
+    el('button', 'cs-btn', 'Save my studio to the city', row).onclick = async () => {
+      if (!sure()) return; const p = studioReady(); if (!p) return;
+      msg.textContent = 'Saving…';
+      try { await cloud.saveStudio(p, true); msg.textContent = 'Your studio is in the city now.'; } catch (e) { msg.textContent = e.message; }
+    };
+    if (o.plot != null) {
+      const rec = plotRecord();
+      el('button', 'cs-btn', rec.cloud != null ? 'Update my building in the city' : 'Place this building in the city', row).onclick = async () => {
+        if (!sure()) return; const p = studioReady(); if (!p) return;
+        const cur = plotRecord(); const doc = cur.doc ? readRaw('ps-surface-doc-' + cur.doc) : null;
+        if (!doc || !Array.isArray(doc.planes)) { msg.textContent = 'Draw a building on this plot first.'; return; }
+        msg.textContent = 'Placing your building in the city…';
+        try {
+          await cloud.saveStudio(p, true);
+          const name = ((cur.name || '').trim() || 'My building').slice(0, 60);
+          const r = await cloud.publish(name, doc, cur.cloud == null ? null : cur.cloud, true);
+          saveCloudSlot(r.slot); msg.textContent = 'Your building is in the city now.';
+        } catch (e) { msg.textContent = e.message; }
+      };
+      if (rec.cloud != null) el('button', 'cs-btn q', 'Remove it from the city', row).onclick = async () => {
+        if (!sure()) return;
+        msg.textContent = 'Removing…';
+        try { await cloud.unpublish(plotRecord().cloud); saveCloudSlot(null); msg.textContent = 'Removed from the city.'; } catch (e) { msg.textContent = e.message; }
+      };
+    }
+    el('button', 'cs-btn q', 'Visit other artists', row).onclick = visitors;
+    el('button', 'cs-btn q', 'Log out', row).onclick = () => { logOut(); view(); };
+  }
+  function account() {
+    win.textContent = ''; header('SHARED CITY', 'Log in');
+    el('p', null, 'Use your email and a password of your own. When you create an account we send a link to confirm your email.', win);
+    const field = (label, type) => { const l = el('label', null, label, win), f = el('input', null, null, l); f.type = type; f.maxLength = 120; f.autocomplete = type === 'password' ? 'current-password' : 'email'; return f; };
+    const email = field('Email', 'email'), pass = field('Password (at least 6 characters)', 'password');
+    const msg = el('p', 'cs-note', '', win), row = el('div', 'cs-row', null, win);
+    const run = async (fn) => { msg.textContent = 'Please wait…'; try { return await fn(email.value.trim(), pass.value); } catch (e) { msg.textContent = e.message || 'Something went wrong.'; return undefined; } };
+    el('button', 'cs-btn', 'Log in', row).onclick = async () => { if (await run(logIn)) view(); };
+    el('button', 'cs-btn q', 'Create account', row).onclick = async () => {
+      const r = await run(signUp); if (r === undefined) return;
+      if (r) { view(); return; }
+      msg.textContent = 'We sent a link to your email. Open it to confirm, then log in here.';
+    };
+    el('button', 'cs-btn q', 'Cancel', row).onclick = view;
+  }
+  async function visitors() {
+    win.textContent = ''; header('SHARED CITY', 'Artists in the city');
+    const msg = el('p', 'cs-note', 'Loading…', win), list = el('div', null, null, win);
+    try {
+      const rows = await cloud.list(); msg.textContent = rows.length ? '' : 'No buildings are shared yet. Be the first to place one.';
+      for (const b of rows) { const btn = el('button', 'cs-btn q', (b.name || 'Building') + ' · ' + (b.artist || 'Artist'), list); btn.style.cssText = 'display:flex;width:100%;margin:6px 0'; btn.onclick = () => visit(b); }
+    } catch (e) { msg.textContent = e.message; }
+    el('div', 'cs-row', null, win); const row = win.lastElementChild; el('button', 'cs-btn q', 'Back', row).onclick = view;
+  }
+  async function visit(b) {
+    win.textContent = ''; header('VISITING', b.artist || 'Artist');
+    const body = el('div', null, null, win), msg = el('p', 'cs-note', 'Loading…', win);
+    try {
+      const p = await cloud.studio(b.studio); msg.textContent = '';
+      if (!p) msg.textContent = 'This studio is not available any more.';
+      else {
+        if (p.craft) { el('h3', null, 'WHAT I DO', body); el('p', null, String(p.craft).slice(0, 100), body); }
+        if (p.bio) { el('h3', null, 'ABOUT ME', body); el('p', null, String(p.bio).slice(0, 300), body); }
+        const works = (Array.isArray(p.works) ? p.works : []).filter((w) => w && typeof w.image === 'string' && w.image.startsWith('data:image/jpeg;base64,')).slice(0, MAX_WORKS)
+          .map((w) => ({ title: String(w.title || '').slice(0, 80), medium: MEDIA.includes(w.medium) ? w.medium : 'Other', year: /^\d{4}$/.test(w.year || '') ? w.year : '', image: w.image }));
+        el('h3', null, 'PAINTINGS (' + works.length + ')', body);
+        if (works.length) worksGrid(works, body); else el('div', 'cs-empty', 'No paintings yet.', body);
+      }
+    } catch (e) { msg.textContent = e.message; }
+    const row = el('div', 'cs-row', null, win);
+    el('button', 'cs-btn q', 'Back', row).onclick = visitors;
+    el('button', 'cs-btn q', 'Report this studio', row).onclick = async () => {
+      if (!session()) { msg.textContent = 'Log in to report a studio.'; return; }
+      try { await cloud.report(b.studio, 'Reported in the city'); msg.textContent = 'Thank you. Reported studios are reviewed.'; } catch (e) { msg.textContent = e.message; }
+    };
   }
   view(); host().append(back);
 }
