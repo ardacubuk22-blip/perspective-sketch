@@ -335,3 +335,17 @@ body.showcase>.plot-bar{display:none!important}
 body.plot-ready .plot-place{animation:plotPulse 1.4s ease-in-out infinite}
 @keyframes plotPulse{0%,100%{box-shadow:0 0 0 0 #14554c66}50%{box-shadow:0 0 0 8px #14554c00}}
 body.has-lesson>.plot-bar{display:none!important}
+
+/* vanishing points: per-direction chips + bold look for showing and filming */
+.vp-bar{position:fixed;top:calc(env(safe-area-inset-top) + 112px);left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:4px;background:#fffaf0eb;border:1px solid #d9d2be;border-radius:22px;padding:4px;box-shadow:0 4px 14px #17483e1f}
+.vp-bar button{border:0;border-radius:18px;padding:7px 10px;font:600 12px system-ui;background:transparent;color:#2f2b28;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.vp-bar button i{width:10px;height:10px;border-radius:50%;display:inline-block;box-sizing:border-box}
+.vp-bar button.off{opacity:.45}.vp-bar button.off i{background:transparent!important;border:2px solid currentColor}
+.vp-bar button[data-vpbold].on{background:#14554c;color:#fff}
+.vp-layer.bold line{stroke-width:4px;stroke-dasharray:none;opacity:.95}
+.vp-layer.bold{filter:drop-shadow(0 0 5px rgba(255,140,40,.85))}
+.vp-layer.bold text{display:none}
+/* film mode: only the drawing and its guides, for screen recording */
+body.film>*:not(#stage):not(#vp-layer):not(#film-exit):not(script):not(style){visibility:hidden!important}
+.film-exit{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:60;width:34px;height:34px;border-radius:50%;border:0;background:#2f2b2833;color:#fff;font:20px/34px system-ui;cursor:pointer;opacity:.5}
+.film-exit:hover{opacity:1}

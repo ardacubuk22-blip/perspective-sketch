@@ -1950,6 +1950,7 @@ function fillLayerMenu() {
   document.querySelector('[data-act=guides]').textContent = doc.guides ? 'Hide fold lines' : 'Show fold lines';
   document.querySelector('[data-act=render]').classList.toggle('on', !!doc.render);
   document.querySelector('[data-act=vp]').classList.toggle('on', !!doc.vp);
+  document.querySelector('[data-act=spin]')?.classList.toggle('on', turntable);
   document.querySelector('[data-act=theme]').classList.toggle('on', !!doc.dark);
   document.querySelector('[data-act=orbit1f]')?.classList.toggle('on', !!doc.orbit1F);
 }
@@ -1965,6 +1966,8 @@ $('layer-menu').addEventListener('click', (e) => {
   if (act === 'png') { closePops(); savePng(); }
   if (act === 'render') { doc.render = !doc.render; applyLook(); save(); fillLayerMenu(); toast(doc.render ? 'Render mode: depth haze and shadows, guides hidden' : 'Render mode off'); }
   if (act === 'vp') { doc.vp = !doc.vp; drawVP(); save(); fillLayerMenu(); }
+  if (act === 'film') { closePops(); setFilm(true); }
+  if (act === 'spin') { turntable = !turntable; spinT = 0; fillLayerMenu(); if (turntable) { closePops(); toast('Auto-spin on — touch the drawing to stop'); } }
   if (act === 'cafe') {flushDrawing();location.assign('?cafe');}
   if (act === 'lesson') { closePops(); startLesson(); }
   if (act === 'theme') { doc.dark = !doc.dark; if (doc.dark && doc.color === '#2f2b2e') doc.color = '#ffffff'; if (!doc.dark && doc.color === '#ffffff') doc.color = '#2f2b2e'; applyLook(); updateUI(); save(); fillLayerMenu(); }
@@ -1993,6 +1996,18 @@ function savePng() {
     const a = document.createElement('a'); a.download = 'surface-sketch.png'; a.href = url; a.click();
   }, id !== 'plain');
 }
+// film mode + turntable: record a clean video of a drawing with the phone's own screen recorder
+let turntable = false, spinT = 0;
+function setFilm(on) { document.body.classList.toggle('film', on); $('film-exit').hidden = !on; $('toast').hidden = true; dirty = true; }
+$('film-exit').onclick = () => setFilm(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('film')) setFilm(false); });
+$('stage').addEventListener('pointerdown', () => { if (turntable) { turntable = false; fillLayerMenu(); } });
+$('vp-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.vpx) { doc.vpOff = { ...(doc.vpOff || {}) }; doc.vpOff[b.dataset.vpx] = !doc.vpOff[b.dataset.vpx]; }
+  else doc.vpBold = !doc.vpBold;
+  drawVP(); save();
+});
 function closePops() { $('layer-menu').hidden = true; $('color-pop').hidden = true; document.querySelectorAll('.flyout').forEach((f) => (f.hidden = true)); }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sheet,.pop,.flyout,.rail,#layer-chip,#color-btn,#menu-btn,#ld-colour')) closePops(); });
 // any control that moves the view itself (dial, joystick, buttons) takes over from a pinch still easing
@@ -2427,7 +2442,9 @@ function vpOf(d) {
   return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, dir };
 }
 function drawVP() {
-  const L = $('vp-layer'); if (!doc || !doc.vp) { L.setAttribute('hidden', ''); return; }
+  const L = $('vp-layer'), bar = $('vp-bar'); if (!doc || !doc.vp) { L.setAttribute('hidden', ''); if (bar) bar.hidden = true; return; }
+  const off = doc.vpOff || {}; L.classList.toggle('bold', !!doc.vpBold);
+  if (bar) { bar.hidden = cafeMode || cityMode; bar.querySelectorAll('[data-vpx]').forEach((b) => b.classList.toggle('off', !!off[b.dataset.vpx])); bar.querySelector('[data-vpbold]').classList.toggle('on', !!doc.vpBold); }
   L.removeAttribute('hidden'); L.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
   const out = [], f = new THREE.Vector3(); camera.getWorldDirection(f);
   // horizon = where all horizontal directions vanish
@@ -2439,7 +2456,7 @@ function drawVP() {
       out.push(`<text x="12" y="${Math.min(Math.max(a.y + (12 - a.x) * dy / dx - 6, 70), innerHeight - 10)}" fill="#d9773f" font-size="11" font-weight="700" font-family="system-ui">HORIZON · EYE LEVEL</text>`); }
   }
   const axes = [['x', '#d64b3c'], ['z', '#3d6fd1'], ['y', '#4f9a5b']], vps = {};
-  for (const [k, c] of axes) { const v = vpOf(v3(AX[k].n)); if (v && Math.abs(v.x) < innerWidth * 6 && Math.abs(v.y) < innerHeight * 6) vps[k] = { ...v, c }; }
+  for (const [k, c] of axes) { if (off[k]) continue; const v = vpOf(v3(AX[k].n)); if (v && Math.abs(v.x) < innerWidth * 6 && Math.abs(v.y) < innerHeight * 6) vps[k] = { ...v, c }; }
   // rays: every line that runs along an axis is extended to its vanishing point
   let n = 0;
   for (const pl of doc.planes) { const f = ptFn(pl); for (const s of pl.strokes) {
@@ -3026,7 +3043,7 @@ function setBatched(on) {
   }
   dirty = true;
 }
-function frame(now) { if (inXR) { requestAnimationFrame(frame); return; } stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
+function frame(now) { if (inXR) { requestAnimationFrame(frame); return; } if (turntable) { if (spinT) { cam.theta += Math.min(0.05, (now - spinT) / 1000) * 0.32; applyCamera(); dirty = true; } spinT = now; } stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
   const mv = now - lastMove < 160;
   if (mv && !batched && gl && !sel && !live && doc && !doc.neon) setBatched(true); else if (!mv && batched) setBatched(false);
   if (dirty) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }

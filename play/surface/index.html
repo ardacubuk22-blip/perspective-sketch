@@ -218,6 +218,8 @@
   </div>
   <div class="toggles">
     <button data-act="vp">Vanishing points</button>
+    <button data-act="film">Film mode</button>
+    <button data-act="spin">Auto-spin</button>
     <button data-act="render">Render</button>
     <button data-act="theme">Dark</button>
     <button data-act="bg">Paper colour</button>
@@ -282,6 +284,8 @@
 <input type="file" id="ref-file" accept="image/*" hidden>
 <input type="file" id="proj-file" accept=".json,.surface,application/json" hidden>
 <svg id="vp-layer" class="vp-layer" hidden></svg>
+<div id="vp-bar" class="vp-bar" hidden role="group" aria-label="Vanishing point lines"><button data-vpx="x" title="Lines that run left and right"><i style="background:#d64b3c"></i>Front</button><button data-vpx="z" title="Lines that run back into depth"><i style="background:#3d6fd1"></i>Side</button><button data-vpx="y" title="Lines that run up"><i style="background:#4f9a5b"></i>Up</button><button data-vpbold title="Thick glowing lines for showing or filming">Bold</button></div>
+<button id="film-exit" class="film-exit" hidden aria-label="Exit film mode" title="Exit film mode">×</button>
 <div class="lesson" id="lesson" hidden><div class="lesson-step" id="lesson-step"></div><div class="lesson-text" id="lesson-text"></div><div class="lesson-bar"><button id="lesson-skip">Skip</button><button id="lesson-next" class="ok">Next</button><button id="lesson-close" aria-label="Close">×</button></div></div>
 <div class="rec" id="rec" hidden>● Recording…</div>
 <div class="ref" id="ref" hidden>
