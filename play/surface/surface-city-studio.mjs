@@ -89,6 +89,7 @@ export function openStudio(o) {
     }
   }
   function view() {
+    if (o.kind === 'visit') { visit(o); return; }
     win.textContent = '';
     if (o.kind === 'show') {
       header('SHOWCASE STUDIO', o.title);
@@ -238,7 +239,7 @@ export function openStudio(o) {
       }
     } catch (e) { msg.textContent = e.message; }
     const row = el('div', 'cs-row', null, win);
-    el('button', 'cs-btn q', 'Back', row).onclick = visitors;
+    el('button', 'cs-btn q', 'Back', row).onclick = () => (o.kind === 'visit' ? close() : visitors());
     el('button', 'cs-btn q', 'Report this studio', row).onclick = async () => {
       if (!session()) { msg.textContent = 'Log in to report a studio.'; return; }
       try { await cloud.report(b.studio, 'Reported in the city'); msg.textContent = 'Thank you. Reported studios are reviewed.'; } catch (e) { msg.textContent = e.message; }

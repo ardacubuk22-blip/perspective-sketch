@@ -119,35 +119,41 @@ export function start(S) {
   });
 
   // ---------- compose: every drawing keeps its own pages, moved onto its plot ----------
-  const entries = [];
-  const L0 = (S.doc && S.doc.planes[0]) || null;
-  const lite = matchMedia('(max-width: 700px)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
-  SHOW.forEach((s) => { const d = s.id === 'kaede' ? S.kaede({ bare: lite }) : S.cafe(); entries.push({ d, x: s.x, z: s.z, size: s.size - 1, real: true, face: s.face, label: s.label }); });
-  plotMeta.forEach((m) => { if (m.mine) entries.push({ d: m.mine.doc, x: m.l.x, z: m.l.z, size: PLOT - 1.5, face: m.l.face, label: m.label, mine: m.i }); });
+  let entries = [];
+  const shared = []; // artists' buildings from the shared city, filled in once they load
+  function compose() {
+    entries = [];
+    const L0 = (S.doc && S.doc.planes[0]) || null;
+    const lite = matchMedia('(max-width: 700px)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+    SHOW.forEach((s) => { const d = s.id === 'kaede' ? S.kaede({ bare: lite }) : S.cafe(); entries.push({ d, x: s.x, z: s.z, size: s.size - 1, real: true, face: s.face, label: s.label }); });
+    plotMeta.forEach((m) => { if (m.mine) entries.push({ d: m.mine.doc, x: m.l.x, z: m.l.z, size: PLOT - 1.5, face: m.l.face, label: m.label, mine: m.i }); });
+    shared.forEach((s2, i) => { const lab = webgl ? sign((s2.name || 'Building').slice(0, 22), 'by ' + s2.artist, '#17594e') : null; if (lab) { lab.position.set(s2.x, 0, s2.z); marks.add(lab); } entries.push({ d: s2.doc, x: s2.x, z: s2.z, size: PLOT - 1.5, face: 0, label: lab, shared: i }); });
   let nextId = 2;
-  const planes = L0 ? [L0] : [];
-  for (const e of entries) {
-    const map = new Map(); for (const p of e.d.planes) map.set(p.id, nextId++);
-    e.ids = [];
-    for (const p of e.d.planes) { const c = JSON.parse(JSON.stringify(p)); c.id = map.get(p.id); if (c.parent != null) c.parent = map.get(c.parent) ?? c.parent; c.cityM = [e.x, 0, e.z, 1, e.face]; planes.push(c); e.ids.push(c.id); }
+    const planes = L0 ? [L0] : [];
+    for (const e of entries) {
+      const map = new Map(); for (const p of e.d.planes) map.set(p.id, nextId++);
+      e.ids = [];
+      for (const p of e.d.planes) { const c = JSON.parse(JSON.stringify(p)); c.id = map.get(p.id); if (c.parent != null) c.parent = map.get(c.parent) ?? c.parent; c.cityM = [e.x, 0, e.z, 1, e.face]; planes.push(c); e.ids.push(c.id); }
+    }
+    const city = Object.assign({}, S.doc, { planes, next: nextId, active: L0 ? L0.id : 1, guides: false, solidInk: true, vp: false, name: 'Artist City', mode: 'pro' });
+    S.show(city);
+    // fit each drawing: centre it, stand it on the ground, shrink it only if it is wider than its plot
+    const box = new THREE.Box3(), tmp = new THREE.Box3();
+    for (const e of entries) {
+      box.makeEmpty();
+      for (const id of e.ids) { const o = S.objs.get(id); if (!o) continue; o.group.updateMatrixWorld(true); o.strokes.traverse((c) => { if (c.isMesh && c.geometry) { c.geometry.computeBoundingBox(); if (c.geometry.boundingBox) box.union(tmp.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld)); } }); }
+      if (box.isEmpty()) continue;
+      const size = box.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z, 0.01);
+      // showcases keep real metres; an artist's small sketch is enlarged to read as a building, a huge one shrinks to its plot
+      const k = e.real ? Math.min(1, e.size / wide) : Math.min(e.size / wide, Math.max(1, 10 / wide));
+      const cx = (box.min.x + box.max.x) / 2 - e.x, cz = (box.min.z + box.max.z) / 2 - e.z, minY = box.min.y;
+      for (const p of city.planes) if (e.ids.includes(p.id)) p.cityM = [e.x - cx * k, -minY * k, e.z - cz * k, k, e.face];
+      e.top = (box.max.y - minY) * k; e.fit = { size: [+size.x.toFixed(1), +size.y.toFixed(1), +size.z.toFixed(1)], k: +k.toFixed(2) };
+      if (e.label) e.label.position.y = Math.max(3, e.top + 2.2);
+    }
+    S.placeAll(); S.redraw();
   }
-  const city = Object.assign({}, S.doc, { planes, next: nextId, active: L0 ? L0.id : 1, guides: false, solidInk: true, vp: false, name: 'Artist City', mode: 'pro' });
-  S.show(city);
-  // fit each drawing: centre it, stand it on the ground, shrink it only if it is wider than its plot
-  const box = new THREE.Box3(), tmp = new THREE.Box3();
-  for (const e of entries) {
-    box.makeEmpty();
-    for (const id of e.ids) { const o = S.objs.get(id); if (!o) continue; o.group.updateMatrixWorld(true); o.strokes.traverse((c) => { if (c.isMesh && c.geometry) { c.geometry.computeBoundingBox(); if (c.geometry.boundingBox) box.union(tmp.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld)); } }); }
-    if (box.isEmpty()) continue;
-    const size = box.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z, 0.01);
-    // showcases keep real metres; an artist's small sketch is enlarged to read as a building, a huge one shrinks to its plot
-    const k = e.real ? Math.min(1, e.size / wide) : Math.min(e.size / wide, Math.max(1, 10 / wide));
-    const cx = (box.min.x + box.max.x) / 2 - e.x, cz = (box.min.z + box.max.z) / 2 - e.z, minY = box.min.y;
-    for (const p of city.planes) if (e.ids.includes(p.id)) p.cityM = [e.x - cx * k, -minY * k, e.z - cz * k, k, e.face];
-    e.top = (box.max.y - minY) * k; e.fit = { size: [+size.x.toFixed(1), +size.y.toFixed(1), +size.z.toFixed(1)], k: +k.toFixed(2) };
-    if (e.label) e.label.position.y = Math.max(3, e.top + 2.2);
-  }
-  S.placeAll(); S.redraw();
+  compose();
 
   // ---------- camera ----------
   const VIEWS = {
@@ -164,7 +170,7 @@ export function start(S) {
     let ch = false;
     const phi = Math.min(1.46, Math.max(0.12, cam.phi)), r = Math.min(330, Math.max(9, cam.r));
     if (phi !== cam.phi || r !== cam.r) { cam.phi = phi; cam.r = r; ch = true; }
-    if (Math.abs(cam.target.x) > 150 || Math.abs(cam.target.z) > 150 || cam.target.y !== Math.min(30, Math.max(0, cam.target.y))) { cam.target.x = Math.max(-150, Math.min(150, cam.target.x)); cam.target.z = Math.max(-150, Math.min(150, cam.target.z)); cam.target.y = Math.min(30, Math.max(0, cam.target.y)); ch = true; }
+    if (Math.abs(cam.target.x) > 230 || Math.abs(cam.target.z) > 230 || cam.target.y !== Math.min(30, Math.max(0, cam.target.y))) { cam.target.x = Math.max(-230, Math.min(230, cam.target.x)); cam.target.z = Math.max(-230, Math.min(230, cam.target.z)); cam.target.y = Math.min(30, Math.max(0, cam.target.y)); ch = true; }
     return ch;
   }
   function loop(now) {
@@ -199,10 +205,11 @@ export function start(S) {
   // "Go inside": the little figure walks to the door, then the studio window opens
   body.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('[data-enter]'); if (!b) return;
-    const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, pi = +b.dataset.plot, l = sh || LOTS[pi];
-    const open = () => import('./surface-city-studio.mjs?v=3').then((m) => {
+    const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, sd = b.dataset.enter === 'shared' ? shared[+b.dataset.shared] : null, pi = +b.dataset.plot, l = sh || sd || LOTS[pi];
+    const open = () => import('./surface-city-studio.mjs?v=4').then((m) => {
       card.hidden = true;
       if (sh) m.openStudio({ kind: 'show', title: sh.name, text: 'A showcase building drawn in Surface by the Perspective Sketch team.', href: '../surface/?cafe=' + (sh.id === 'kaede' ? 'kaede' : '1') });
+      else if (sd) m.openStudio({ kind: 'visit', studio: sd.studio, artist: sd.artist });
       else m.openStudio({ kind: 'mine', plot: pi, title: (plotMeta[pi].mine && plotMeta[pi].mine.rec.name) || 'My building' });
     });
     const size = sh ? sh.size : PLOT;
@@ -221,6 +228,13 @@ export function start(S) {
     else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../preview/horizon/">Go to lessons →</a>`;
     card.hidden = false;
   }
+  function showShared(i) {
+    const sd = shared[i]; if (!sd) return;
+    walkNear(sd, PLOT);
+    fly(viewFor(sd, 8));
+    body.innerHTML = `<small>SHARED CITY · BY ${esc(sd.artist)}</small><h2>${esc(sd.name)}</h2><p>A building drawn in Surface by an artist from the city. Go inside to meet them and see their paintings.</p><button class="city-go" data-enter="shared" data-shared="${i}">Go inside →</button>`;
+    card.hidden = false;
+  }
   function showShow(id) {
     const s = SHOW.find((x) => x.id === id), e = entries.find((x) => x.label === s.label);
     walkNear(s, s.size);
@@ -237,9 +251,25 @@ export function start(S) {
     down = null; const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(hits, false)[0];
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
-    if (hit.object.userData.show) showShow(hit.object.userData.show); else showPlot(hit.object.userData.plot);
+    if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
   });
+  // artists' buildings from the shared city; the first 24 get a place on the Shared Row, others wait for more room
+  const SHARED_MAX = 24;
+  (async () => {
+    try {
+      const { cloud } = await import('./surface-city-cloud.mjs');
+      const rows = await cloud.list();
+      const got = await Promise.all((Array.isArray(rows) ? rows : []).slice(0, SHARED_MAX).map((r) => cloud.building(r.id).then((d) => (d && d.doc ? { r, doc: d.doc } : null)).catch(() => null)));
+      got.filter(Boolean).forEach(({ r, doc }, i) => {
+        const x = -84 + (i % 8) * 24, z = 170 + Math.floor(i / 8) * 24;
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 14, PLOT), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, 7, z); hit.userData.shared = i; scene.add(hit); hits.push(hit);
+        const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.005, z); pad.renderOrder = -1; base.add(pad);
+        shared.push({ id: r.id, studio: r.studio, name: r.name || 'Building', artist: r.artist || 'Artist', doc, x, z });
+      });
+      if (shared.length) { compose(); S.redraw(); }
+    } catch (e) { /* the city still works without the shared district */ }
+  })();
   if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=3').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
+  window.__city = { shared: () => shared.length, pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
 }

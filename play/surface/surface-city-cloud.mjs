@@ -69,5 +69,6 @@ export const cloud = {
   mine() { return rpc('ps_city_mine_v1', {}, true); },
   list() { return rpc('ps_city_list_v1', {}, false); },
   studio(id) { return rpc('ps_city_studio_v1', { p_id: id }, false); },
+  building(id) { return rpc('ps_city_building_v1', { p_id: id }, false); },
   report(studio, reason) { return rpc('ps_city_report_v1', { p_studio: studio, p_reason: reason || 'Reported in the city' }, true); },
 };
