@@ -27,5 +27,7 @@ let shown = 0; for (let i = 0; i < 30; i++) { t += 1600; if (gate('c')) shown++;
 // walking reaches the target and never overshoots
 let w = { x: 0, z: 0, tx: 30, tz: 40 }, steps = 0; while (steps++ < 1000) { const r = stepWalk(w, 0.1); w = { ...w, x: r.x, z: r.z }; if (!r.moving) break; }
 assert.deepEqual([w.x, w.z], [30, 40]); assert.ok(steps >= 49 && steps <= 52, 'steps ' + steps);
-const r = makePersona(() => 0.999); assert.ok(r.a < 12 && r.b < 12 && r.c < 8);
+const r = makePersona(() => 0.999); assert.ok(r.a < 12 && r.b < 12 && r.c < 8 && r.s < 5 && r.h < 6 && r.t < 4 && r.k < 6);
+const q = cleanPos({ id: 'abcdef12', x: 0, z: 0, tx: 0, tz: 0, s: 77, h: -1, t: 2.5, k: 3 });
+assert.deepEqual([q.s, q.h, q.t, q.k], [0, 0, 0, 3]);
 console.log('city people core: all assertions passed');

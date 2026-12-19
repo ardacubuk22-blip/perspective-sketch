@@ -14,6 +14,9 @@ export const BEAT_MS = 6000;             // how often a resting person says "sti
 export const ADJ = ['Quiet', 'Bright', 'Gentle', 'Swift', 'Curious', 'Calm', 'Bold', 'Sunny', 'Misty', 'Clever', 'Cosy', 'Lucky'];
 export const NOUN = ['Pencil', 'Eraser', 'Sketch', 'Brush', 'Compass', 'Ruler', 'Paper', 'Charcoal', 'Easel', 'Palette', 'Line', 'Horizon'];
 export const COLORS = ['#c86a35', '#14554c', '#2c4f63', '#8a4f7d', '#b08a2e', '#4d7a3a', '#a8403a', '#5b6bb0'];
+export const SKIN = ['#f2cfae', '#e3b189', '#c98f64', '#a06a45', '#6f4630'];
+export const HAIR = ['#2a2420', '#5a3a22', '#a8683a', '#d6b25a', '#8a8a92', '#b5452f'];
+export const LOOKS = { hair: 6, hat: 4 }; // hair style 0-5 (short, long, bun, curly, ponytail, buzz), hat 0-3 (none, beret, flat cap, headband)
 export const EMOTES = ['👋', '😊', '❤️', '🎨', '👏', '😮'];
 
 const finite = (n) => typeof n === 'number' && Number.isFinite(n);
@@ -21,7 +24,8 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const int = (n, max) => (Number.isInteger(n) && n >= 0 && n < max ? n : 0);
 
 export function makePersona(rand = Math.random) {
-  return { a: Math.floor(rand() * ADJ.length), b: Math.floor(rand() * NOUN.length), c: Math.floor(rand() * COLORS.length) };
+  return { a: Math.floor(rand() * ADJ.length), b: Math.floor(rand() * NOUN.length), c: Math.floor(rand() * COLORS.length),
+    s: Math.floor(rand() * SKIN.length), h: Math.floor(rand() * LOOKS.hair), t: Math.floor(rand() * LOOKS.hat), k: Math.floor(rand() * HAIR.length) };
 }
 export const personaName = (p) => ADJ[int(p.a, ADJ.length)] + ' ' + NOUN[int(p.b, NOUN.length)];
 export function randomId(rand = Math.random) {
@@ -32,7 +36,7 @@ export function randomId(rand = Math.random) {
 export function cleanPos(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !/^[a-z0-9]{6,12}$/.test(m.id)) return null;
   if (![m.x, m.z, m.tx, m.tz].every(finite)) return null;
-  return { id: m.id, a: int(m.a, ADJ.length), b: int(m.b, NOUN.length), c: int(m.c, COLORS.length),
+  return { id: m.id, a: int(m.a, ADJ.length), b: int(m.b, NOUN.length), c: int(m.c, COLORS.length), s: int(m.s, SKIN.length), h: int(m.h, LOOKS.hair), t: int(m.t, LOOKS.hat), k: int(m.k, HAIR.length),
     x: clamp(m.x, -LIMIT, LIMIT), z: clamp(m.z, -LIMIT, LIMIT), tx: clamp(m.tx, -LIMIT, LIMIT), tz: clamp(m.tz, -LIMIT, LIMIT) };
 }
 export function cleanEmote(m) {

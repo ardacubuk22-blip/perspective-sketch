@@ -349,3 +349,5 @@ body.has-lesson>.plot-bar{display:none!important}
 body.film>*:not(#stage):not(#vp-layer):not(#film-exit):not(script):not(style){visibility:hidden!important}
 .film-exit{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:60;width:34px;height:34px;border-radius:50%;border:0;background:#2f2b2833;color:#fff;font:20px/34px system-ui;cursor:pointer;opacity:.5}
 .film-exit:hover{opacity:1}
+
+button.city-go{border:0;cursor:pointer;margin:0 8px 8px 0}

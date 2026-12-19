@@ -1,7 +1,7 @@
 // Artist City people: everyone who has the city open appears as a small pencil figure, walks where they tap,
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
-import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, COLORS, EMOTES, makePersona, personaName, randomId,
+import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, COLORS, SKIN, HAIR, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate, stepWalk } from './surface-city-people-core.mjs';
 
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -35,30 +35,73 @@ export async function start(S) {
 
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   let persona; try { persona = JSON.parse(localStorage.getItem('ps-city-me-v1')); } catch (e) {}
-  if (!persona || ![persona.a, persona.b, persona.c].every(Number.isInteger)) { persona = makePersona(); try { localStorage.setItem('ps-city-me-v1', JSON.stringify(persona)); } catch (e) {} }
+  if (!persona || ![persona.a, persona.b, persona.c, persona.s, persona.h, persona.t, persona.k].every(Number.isInteger)) { persona = Object.assign(makePersona(), persona && [persona.a, persona.b, persona.c].every(Number.isInteger) ? { a: persona.a, b: persona.b, c: persona.c } : {}); try { localStorage.setItem('ps-city-me-v1', JSON.stringify(persona)); } catch (e) {} }
   const myId = randomId(), mutedIds = new Set();
 
   // ---------- drawing the people ----------
   const group = new THREE.Group(); group.name = 'city-people'; scene.add(group);
-  function figureSprite(color, label, me) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 384; const g = c.getContext('2d');
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    if (me) { g.strokeStyle = ORANGE; g.lineWidth = 6; g.beginPath(); g.ellipse(128, 300, 52, 16, 0, 0, 7); g.stroke(); }
-    else { g.fillStyle = '#3b353122'; g.beginPath(); g.ellipse(128, 300, 44, 12, 0, 0, 7); g.fill(); }
-    g.strokeStyle = INK; g.lineWidth = 7;
-    g.beginPath(); g.moveTo(112, 222); g.lineTo(104, 292); g.moveTo(144, 222); g.lineTo(152, 292); g.stroke();
-    g.fillStyle = color; g.beginPath(); g.moveTo(98, 140); g.quadraticCurveTo(128, 128, 158, 140); g.lineTo(166, 226); g.lineTo(90, 226); g.closePath(); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(98, 148); g.lineTo(78, 200); g.moveTo(158, 148); g.lineTo(178, 200); g.stroke();
-    g.fillStyle = PAPER; g.beginPath(); g.arc(128, 98, 30, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = INK; g.beginPath(); g.arc(118, 96, 3.4, 0, 7); g.arc(138, 96, 3.4, 0, 7); g.fill();
-    g.lineWidth = 4; g.beginPath(); g.arc(128, 104, 9, 0.2, Math.PI - 0.2); g.stroke();
-    g.font = '600 30px system-ui,sans-serif'; g.textAlign = 'center';
-    const w = Math.min(244, g.measureText(label).width + 28);
-    g.fillStyle = me ? '#c86a35' : '#17594e'; g.beginPath(); g.roundRect(128 - w / 2, 326, w, 44, 22); g.fill();
-    g.fillStyle = '#fffaf0'; g.fillText(label, 128, 357);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 45;
-    s.center.set(0.5, 1 - 300 / 384); s.scale.set(6, 9, 1); return s;
+  // One little artist: skin, hair style and colour, an optional hat, a coat, a pencil behind the ear. Three poses (stand, step, step).
+  function drawFigure(g, look, pose, label, me) {
+    const skin = SKIN[look.s] || SKIN[0], hair = HAIR[look.k] || HAIR[0], coat = COLORS[look.c] || COLORS[0], accent = COLORS[(look.c + 3) % COLORS.length];
+    g.save(); g.scale(0.75, 0.75); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 6;
+    if (me) { g.strokeStyle = ORANGE; g.lineWidth = 7; g.beginPath(); g.ellipse(128, 300, 56, 17, 0, 0, 7); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
+    else { g.fillStyle = '#3b353126'; g.beginPath(); g.ellipse(128, 300, 46, 12, 0, 0, 7); g.fill(); }
+    const sw = pose === 0 ? 0 : (pose === 1 ? 1 : -1); // arm and leg swing
+    // legs and shoes
+    g.fillStyle = '#4a4540';
+    for (const side of [-1, 1]) {
+      const fx = 128 + side * 16 + side * sw * 9, top = 222, foot = 292 - (side * sw > 0 ? 8 : 0);
+      g.beginPath(); g.moveTo(128 + side * 15, top); g.lineTo(fx, foot); g.stroke();
+      g.beginPath(); g.ellipse(fx + side * 3, foot + 2, 14, 7, 0, 0, 7); g.fill(); g.stroke();
+    }
+    // arms behind the coat
+    for (const side of [-1, 1]) {
+      const hx = 128 + side * 50 - side * sw * 8, hy = 205 + (side * sw > 0 ? -12 : 4);
+      g.beginPath(); g.moveTo(128 + side * 36, 150); g.lineTo(hx, hy); g.stroke();
+      g.fillStyle = skin; g.beginPath(); g.arc(hx, hy, 8, 0, 7); g.fill(); g.stroke();
+    }
+    // coat
+    g.fillStyle = coat; g.beginPath(); g.moveTo(92, 150); g.quadraticCurveTo(128, 134, 164, 150); g.lineTo(172, 232); g.quadraticCurveTo(128, 242, 84, 232); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#ffffff30'; g.beginPath(); g.moveTo(100, 158); g.quadraticCurveTo(114, 150, 120, 154); g.lineTo(112, 226); g.lineTo(92, 224); g.closePath(); g.fill();
+    g.lineWidth = 4; g.beginPath(); g.moveTo(128, 150); g.lineTo(128, 236); g.stroke(); g.fillStyle = accent; g.beginPath(); g.arc(128, 178, 4, 0, 7); g.arc(128, 204, 4, 0, 7); g.fill(); g.lineWidth = 6;
+    g.fillStyle = accent; g.beginPath(); g.moveTo(106, 146); g.lineTo(128, 164); g.lineTo(150, 146); g.lineTo(144, 140); g.lineTo(128, 150); g.lineTo(112, 140); g.closePath(); g.fill(); g.lineWidth = 4; g.stroke(); g.lineWidth = 6;
+    // hair behind the head
+    g.fillStyle = hair;
+    if (look.h === 1) { g.beginPath(); g.moveTo(92, 92); g.quadraticCurveTo(88, 170, 104, 176); g.lineTo(152, 176); g.quadraticCurveTo(168, 170, 164, 92); g.closePath(); g.fill(); g.stroke(); }
+    if (look.h === 2) { g.beginPath(); g.arc(128, 50, 17, 0, 7); g.fill(); g.stroke(); }
+    if (look.h === 4) { g.beginPath(); g.moveTo(156, 84); g.quadraticCurveTo(190, 96, 178, 150); g.quadraticCurveTo(160, 130, 154, 110); g.closePath(); g.fill(); g.stroke(); }
+    // head
+    g.fillStyle = skin; g.beginPath(); g.ellipse(128, 96, 36, 38, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#e8847a55'; g.beginPath(); g.arc(106, 108, 7, 0, 7); g.arc(150, 108, 7, 0, 7); g.fill();
+    // hair front
+    g.fillStyle = hair;
+    if (look.h === 0 || look.h === 2 || look.h === 4) { g.beginPath(); g.moveTo(92, 92); g.quadraticCurveTo(94, 52, 128, 54); g.quadraticCurveTo(164, 52, 164, 92); g.quadraticCurveTo(150, 74, 128, 76); g.quadraticCurveTo(106, 74, 92, 92); g.fill(); g.stroke(); }
+    if (look.h === 1) { g.beginPath(); g.moveTo(90, 96); g.quadraticCurveTo(90, 50, 128, 52); g.quadraticCurveTo(166, 50, 166, 96); g.quadraticCurveTo(150, 70, 118, 72); g.quadraticCurveTo(100, 76, 90, 96); g.fill(); g.stroke(); }
+    if (look.h === 3) { for (const [cx, cy, r] of [[98, 78, 15], [116, 62, 16], [140, 62, 16], [158, 78, 15], [128, 70, 15]]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.stroke(); } }
+    if (look.h === 5) { g.beginPath(); g.moveTo(94, 88); g.quadraticCurveTo(96, 58, 128, 58); g.quadraticCurveTo(160, 58, 162, 88); g.quadraticCurveTo(128, 70, 94, 88); g.fill(); }
+    // face
+    g.fillStyle = INK; g.beginPath(); g.ellipse(114, 98, 4, 5.5, 0, 0, 7); g.ellipse(142, 98, 4, 5.5, 0, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(115.5, 96, 1.6, 0, 7); g.arc(143.5, 96, 1.6, 0, 7); g.fill();
+    g.lineWidth = 4; g.beginPath(); g.moveTo(108, 86); g.quadraticCurveTo(114, 82, 120, 86); g.moveTo(136, 86); g.quadraticCurveTo(142, 82, 148, 86); g.stroke();
+    g.beginPath(); g.arc(128, 108, 10, 0.25, Math.PI - 0.25); g.stroke(); g.lineWidth = 6;
+    // pencil behind the ear
+    g.save(); g.translate(164, 92); g.rotate(0.5); g.fillStyle = '#e6b43a'; g.fillRect(-3.5, -20, 7, 26); g.strokeStyle = INK; g.lineWidth = 2.5; g.strokeRect(-3.5, -20, 7, 26); g.fillStyle = '#f0b9a0'; g.fillRect(-3.5, -24, 7, 5); g.restore();
+    // hats
+    if (look.t === 1) { g.fillStyle = accent; g.beginPath(); g.ellipse(120, 62, 44, 17, -0.18, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(112, 46, 4, 0, 7); g.fill(); g.stroke(); }
+    if (look.t === 2) { g.fillStyle = accent; g.beginPath(); g.moveTo(90, 74); g.quadraticCurveTo(128, 38, 166, 74); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.moveTo(150, 72); g.lineTo(190, 76); g.lineTo(186, 82); g.lineTo(150, 80); g.fill(); g.stroke(); }
+    if (look.t === 3) { g.strokeStyle = accent; g.lineWidth = 10; g.beginPath(); g.moveTo(92, 78); g.quadraticCurveTo(128, 64, 164, 78); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
+    g.restore();
+    // name tag (not scaled)
+    g.font = '600 24px system-ui,sans-serif'; g.textAlign = 'center';
+    const w = Math.min(184, g.measureText(label).width + 22);
+    g.fillStyle = me ? '#c86a35' : '#17594e'; g.beginPath(); g.roundRect(96 - w / 2, 244, w, 34, 17); g.fill();
+    g.fillStyle = '#fffaf0'; g.fillText(label, 96, 268);
+  }
+  function figureSprite(look, label, me) {
+    const mk = (pose) => { const c = document.createElement('canvas'); c.width = 192; c.height = 288; drawFigure(c.getContext('2d'), look, pose, label, me); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const tex = [mk(0), mk(1), mk(2)];
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[0], depthTest: false, transparent: true })); s.renderOrder = 45; s.userData.tex = tex;
+    s.center.set(0.5, 1 - 225 / 288); s.scale.set(6.4, 9.6, 1); return s;
   }
   function bubbleSprite(text, big) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 200; const g = c.getContext('2d');
@@ -78,9 +121,9 @@ export async function start(S) {
   }
   const people = new Map(); // id -> person
   function addPerson(id, p, me) {
-    const label = me ? 'You' : personaName(p), color = COLORS[p.c] || COLORS[0];
-    const body = figureSprite(color, label, me); group.add(body);
-    const o = { id, me, label, a: p.a, b: p.b, c: p.c, x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: 0, moving: false, body, bubble: null, bubbleUntil: 0, seen: performance.now(), muted: false };
+    const label = me ? 'You' : personaName(p);
+    const body = figureSprite(p, label, me); group.add(body);
+    const o = { id, me, label, a: p.a, b: p.b, c: p.c, s: p.s, h: p.h, t: p.t, k: p.k, x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: 0, moving: false, body, bubble: null, bubbleUntil: 0, seen: performance.now(), muted: false };
     body.position.set(o.x, 0, o.z); people.set(id, o); return o;
   }
   function say(o, text, big, ms) {
@@ -89,7 +132,7 @@ export async function start(S) {
   }
   function drop(id) {
     const o = people.get(id); if (!o || o.me) return;
-    for (const s of [o.body, o.bubble]) if (s) { group.remove(s); s.material.map.dispose(); s.material.dispose(); }
+    for (const s of [o.body, o.bubble]) if (s) { group.remove(s); (s.userData.tex || [s.material.map]).forEach((t) => t.dispose()); s.material.dispose(); }
     people.delete(id); count();
   }
   function place(o, t = 0) {
@@ -107,7 +150,7 @@ export async function start(S) {
   const net = (window.__cityNetFactory || cityNet)(onNet, (s) => { state = s; setTimeout(() => { if (s === 'on') { net.send('q', { id: myId }); sendPos(true); } count(); }, 0); });
   function sendPos(force) {
     const t = performance.now(); if (!force && t - lastSend < 250) return; lastSend = t;
-    net.send('p', { id: myId, a: me.a, b: me.b, c: me.c, x: +me.x.toFixed(1), z: +me.z.toFixed(1), tx: +me.tx.toFixed(1), tz: +me.tz.toFixed(1) });
+    net.send('p', { id: myId, a: me.a, b: me.b, c: me.c, s: me.s, h: me.h, t: me.t, k: me.k, x: +me.x.toFixed(1), z: +me.z.toFixed(1), tx: +me.tx.toFixed(1), tz: +me.tz.toFixed(1) });
   }
   function onNet(ev, d) {
     if (!d || typeof d !== 'object' || mutedIds.has(d.id)) return;
@@ -138,6 +181,8 @@ export async function start(S) {
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
       const r = stepWalk(o, dt); if (r.moving) o.h = r.h; o.x = r.x; o.z = r.z; o.moving = r.moving;
+      if (o.me && o.arrive && (!o.moving || now > o.arriveBy)) { const f = o.arrive; o.arrive = null; setTimeout(f, 250); }
+      const fr = o.moving ? 1 + (Math.floor(now / 170) % 2) : 0; if (o.body.userData.tex[fr] && o.body.material.map !== o.body.userData.tex[fr]) { o.body.material.map = o.body.userData.tex[fr]; busy = true; }
       if (o.moving || o.bubble) { place(o, now); busy = true; }
       if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; busy = true; }
     }
@@ -211,7 +256,7 @@ export async function start(S) {
     ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(plane, pt)) return;
     me.tx = Math.max(-LIMIT, Math.min(LIMIT, pt.x)); me.tz = Math.max(-LIMIT, Math.min(LIMIT, pt.z)); sendPos(); S.redraw();
   }
-  function walkTo(x, z) { me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-LIMIT, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
+  function walkTo(x, z, done) { me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-LIMIT, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
   window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
   track('city-people-on');
 }

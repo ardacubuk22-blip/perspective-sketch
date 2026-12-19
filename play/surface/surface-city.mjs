@@ -196,6 +196,18 @@ export function start(S) {
   document.body.append(ui);
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
+  // "Go inside": the little figure walks to the door, then the studio window opens
+  body.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-enter]'); if (!b) return;
+    const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, pi = +b.dataset.plot, l = sh || LOTS[pi];
+    const open = () => import('./surface-city-studio.mjs?v=2').then((m) => {
+      card.hidden = true;
+      if (sh) m.openStudio({ kind: 'show', title: sh.name, text: 'A showcase building drawn in Surface by the Perspective Sketch team.', href: '../surface/?cafe=' + (sh.id === 'kaede' ? 'kaede' : '1') });
+      else m.openStudio({ kind: 'mine', plot: pi, title: (plotMeta[pi].mine && plotMeta[pi].mine.rec.name) || 'My building' });
+    });
+    const size = sh ? sh.size : PLOT;
+    if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5), open); else open();
+  });
   ui.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { card.hidden = true; fly(VIEWS[b.dataset.v]); }; });
   // tapping a building also sends your little figure to the pavement in front of it
   const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
@@ -204,7 +216,7 @@ export function start(S) {
     walkNear(m.l, PLOT);
     fly(viewFor(m.l, e && e.top));
     if (!m.mine && m.open) track('city-plot-free-tap');
-    if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><a class="city-go" href="../surface/?plot=${i}">Edit in Surface →</a>`;
+    if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><button class="city-go" data-enter="mine" data-plot="${i}">Go inside →</button><a class="city-go quiet" href="../surface/?plot=${i}">Edit in Surface →</a>`;
     else if (m.open) body.innerHTML = `<small>PLOT ${i + 1} · FREE</small><h2>Build here</h2><p>Draw your building in Surface: a front page, a side page and the ground. It appears here exactly as you draw it.</p><a class="city-go" href="../surface/?plot=${i}">Draw my building →</a>`;
     else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../preview/horizon/">Go to lessons →</a>`;
     card.hidden = false;
@@ -213,7 +225,7 @@ export function start(S) {
     const s = SHOW.find((x) => x.id === id), e = entries.find((x) => x.label === s.label);
     walkNear(s, s.size);
     fly(viewFor(s, e && e.top));
-    body.innerHTML = `<small>SHOWCASE</small><h2>${s.name}</h2><p>A whole building drawn as pages in Surface. Every line can be opened and edited.</p><a class="city-go" href="../surface/?cafe=${id === 'kaede' ? 'kaede' : '1'}">Open the drawing →</a>`;
+    body.innerHTML = `<small>SHOWCASE</small><h2>${s.name}</h2><p>A whole building drawn as pages in Surface. Every line can be opened and edited.</p><button class="city-go" data-enter="show" data-show="${id}">Go inside →</button><a class="city-go quiet" href="../surface/?cafe=${id === 'kaede' ? 'kaede' : '1'}">Open the drawing →</a>`;
     card.hidden = false;
   }
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -227,7 +239,7 @@ export function start(S) {
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
     if (hit.object.userData.show) showShow(hit.object.userData.show); else showPlot(hit.object.userData.plot);
   });
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=1').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=3').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
 }
