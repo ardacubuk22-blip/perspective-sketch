@@ -197,8 +197,11 @@ export function start(S) {
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
   ui.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { card.hidden = true; fly(VIEWS[b.dataset.v]); }; });
+  // tapping a building also sends your little figure to the pavement in front of it
+  const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
   function showPlot(i) {
     const m = plotMeta[i], e = entries.find((x) => x.mine === i);
+    walkNear(m.l, PLOT);
     fly(viewFor(m.l, e && e.top));
     if (!m.mine && m.open) track('city-plot-free-tap');
     if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><a class="city-go" href="../surface/?plot=${i}">Edit in Surface →</a>`;
@@ -208,6 +211,7 @@ export function start(S) {
   }
   function showShow(id) {
     const s = SHOW.find((x) => x.id === id), e = entries.find((x) => x.label === s.label);
+    walkNear(s, s.size);
     fly(viewFor(s, e && e.top));
     body.innerHTML = `<small>SHOWCASE</small><h2>${s.name}</h2><p>A whole building drawn as pages in Surface. Every line can be opened and edited.</p><a class="city-go" href="../surface/?cafe=${id === 'kaede' ? 'kaede' : '1'}">Open the drawing →</a>`;
     card.hidden = false;
@@ -220,9 +224,10 @@ export function start(S) {
     if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 500) { down = null; return; }
     down = null; const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(hits, false)[0];
-    if (!hit) { card.hidden = true; return; }
+    if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
     if (hit.object.userData.show) showShow(hit.object.userData.show); else showPlot(hit.object.userData.plot);
   });
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=1').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
 }
