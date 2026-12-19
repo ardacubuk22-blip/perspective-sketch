@@ -6,6 +6,7 @@ const SESSION = 'ps-city-session-v1';
 const MAX_PROFILE = 4000000, MAX_DOC = 1572864;
 
 export class CityError extends Error {}
+const ANON = 'ps-city-anon-v1';
 
 export function session() {
   try { const s = JSON.parse(localStorage.getItem(SESSION) || 'null'); return s && s.access_token && s.refresh_token ? s : null; } catch (e) { return null; }
@@ -34,7 +35,7 @@ async function http(path, body, token) {
   } catch (e) { throw new CityError('No connection. Check the internet and try again.'); }
   const text = await res.text(); let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) {}
-  if (!res.ok) throw new CityError(message(data, res.status));
+  if (!res.ok) { const err = new CityError(message(data, res.status)); err.status = res.status; throw err; }
   return data;
 }
 export async function signUp(email, password) { // returns a session, or null when the email must be confirmed first
@@ -54,6 +55,28 @@ async function rpc(name, args, login) {
   const s = login ? await fresh() : session();
   return http('/rest/v1/rpc/' + name, args, s ? s.access_token : null);
 }
+// Visitors who only chat get an anonymous session (no e-mail). It is kept apart from artist log-ins.
+function anonStore(d) {
+  if (!d || !d.access_token) throw new CityError('Chat is not available right now.');
+  const o = { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 3600) };
+  try { localStorage.setItem(ANON, JSON.stringify(o)); } catch (e) {}
+  return o;
+}
+async function anonToken(force) {
+  let s = null; try { s = JSON.parse(localStorage.getItem(ANON) || 'null'); } catch (e) {}
+  if (s && !force && s.access_token && s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+  if (s && s.refresh_token && !force) { try { return anonStore(await http('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh_token }, null)).access_token; } catch (e) {} }
+  return anonStore(await http('/auth/v1/signup', {}, null)).access_token;
+}
+async function chatCall(name, args) {
+  try { return await http('/rest/v1/rpc/' + name, args, await anonToken(false)); }
+  catch (e) { if (e.status !== 401) throw e; return http('/rest/v1/rpc/' + name, args, await anonToken(true)); }
+}
+export const chat = {
+  send(name, body, fig) { return chatCall('ps_city_chat_send_v1', { p_name: name, p_body: body, p_fig: fig || null }); },
+  recent(after) { return http('/rest/v1/rpc/ps_city_chat_recent_v1', { p_after: after || 0 }, KEY); },
+  report(id) { return chatCall('ps_city_chat_report_v1', { p_id: id }); },
+};
 const bytes = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
 
 export const cloud = {

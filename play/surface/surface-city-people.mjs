@@ -1,6 +1,7 @@
 // Artist City people: everyone who has the city open appears as a small pencil figure, walks where they tap,
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
+import { chat } from './surface-city-cloud.mjs';
 import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, COLORS, SKIN, HAIR, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate, stepWalk } from './surface-city-people-core.mjs';
 
@@ -165,14 +166,27 @@ export async function start(S) {
     } else if (ev === 'e') {
       const c = cleanEmote(d), o = c && people.get(c.id); if (!o || o.muted) return;
       o.seen = performance.now(); say(o, EMOTES[c.e], true, 3500);
-    } else if (ev === 'm') {
-      if (!chatOn || typeof d.id !== 'string') return;
-      const o = people.get(d.id); if (!o || o.me || o.muted || !gate(d.id)) return;
-      const r = cleanChat(d.s); if (!r.ok) return;
-      o.seen = performance.now(); say(o, r.text, false, 6000); log(o.label, r.text);
     } else if (ev === 'q') setTimeout(() => sendPos(true), Math.random() * 1500);
     else if (ev === 'b' && typeof d.id === 'string') drop(d.id);
   }
+
+  // ---------- chat: stored and checked on the server (city-chat-v1.sql), read here every few seconds ----------
+  const ownChat = new Set(); let chatAfter = 0, baselined = false;
+  async function pollChat() {
+    if (!chatOn || document.hidden) return;
+    let rows; try { rows = await chat.recent(chatAfter); } catch (e) { return; }
+    if (!Array.isArray(rows)) return;
+    if (!baselined) { baselined = true; if (rows.length) chatAfter = Math.max(...rows.map((r) => r.id)); return; } // what was said before you came is not replayed
+    for (const r of rows) {
+      if (typeof r.id !== 'number' || r.id <= chatAfter) continue; chatAfter = r.id;
+      if (ownChat.has(r.id)) continue;
+      const t = cleanChat(r.body); if (!t.ok) continue;
+      const fig = typeof r.fig === 'string' ? people.get(r.fig) : null;
+      if (fig && !fig.me && !fig.muted) { fig.seen = performance.now(); say(fig, t.text, false, 6000); }
+      log(typeof r.name === 'string' ? r.name.slice(0, 30) : 'Visitor', t.text, r.id);
+    }
+  }
+  if (chatOn) { pollChat(); setInterval(pollChat, 3000); }
 
   // ---------- loop ----------
   let last = performance.now();
@@ -205,8 +219,10 @@ export async function start(S) {
   side.querySelector('[data-k=emo]').onclick = () => { emo.hidden = !emo.hidden; closeChat(); };
   side.querySelector('[data-k=me]').onclick = () => { S.fly({ t: [me.x, 2, me.z], r: innerWidth < innerHeight ? 70 : 45, theta: cam.theta, phi: 1.15 }); };
   const logBox = document.createElement('div'); logBox.className = 'cp-log'; ui.append(logBox);
-  function log(name, text) {
-    const p = document.createElement('p'), b = document.createElement('b'); b.textContent = name + ': '; p.append(b, document.createTextNode(text)); logBox.append(p);
+  function log(name, text, id) {
+    const p = document.createElement('p'), b = document.createElement('b'); b.textContent = name + ': '; p.append(b, document.createTextNode(text));
+    if (id != null && !ownChat.has(id)) { const rb = document.createElement('button'); rb.textContent = '⚑'; rb.setAttribute('aria-label', 'Report this message'); rb.style.cssText = 'border:0;background:none;cursor:pointer;margin-left:6px;font-size:14px'; rb.onclick = () => { rb.disabled = true; chat.report(id).then(() => S.toast && S.toast('Thank you. Reported messages are reviewed.')).catch((e) => S.toast && S.toast(e.message || 'Could not report')); }; p.append(rb); }
+    logBox.append(p);
     while (logBox.children.length > 4) logBox.firstChild.remove(); setTimeout(() => p.remove(), 12000);
   }
   let chatBar = null;
@@ -220,7 +236,8 @@ export async function start(S) {
       ev.preventDefault(); const now = performance.now();
       if (now - sentMsg < SEND_GAP) { S.toast && S.toast('Wait a moment before the next message'); return; }
       const r = cleanChat(inp.value); if (!r.ok) { S.toast && S.toast(r.why === 'empty' ? 'Write a message first' : 'Messages cannot have links, numbers or rude words'); return; }
-      sentMsg = now; net.send('m', { id: myId, s: r.text }); say(me, r.text, false, 6000); log('You', r.text); inp.value = ''; closeChat(); track('city-chat');
+      sentMsg = now; inp.value = ''; closeChat(); track('city-chat');
+      chat.send(personaName(me), r.text, myId).then((res) => { ownChat.add(res.id); say(me, r.text, false, 6000); log('You', r.text); }).catch((e) => S.toast && S.toast(e.message || 'Message not sent'));
     };
   };
   const note = document.createElement('p'); note.className = 'cp-note'; note.hidden = true; ui.append(note);
