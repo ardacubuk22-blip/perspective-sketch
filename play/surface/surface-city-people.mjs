@@ -181,9 +181,12 @@ export async function start(S) {
       if (typeof r.id !== 'number' || r.id <= chatAfter) continue; chatAfter = r.id;
       if (ownChat.has(r.id)) continue;
       const t = cleanChat(r.body); if (!t.ok) continue;
+      const name = typeof r.name === 'string' ? r.name.slice(0, 30) : 'Visitor';
       const fig = typeof r.fig === 'string' ? people.get(r.fig) : null;
-      if (fig && !fig.me && !fig.muted) { fig.seen = performance.now(); say(fig, t.text, false, 6000); }
-      log(typeof r.name === 'string' ? r.name.slice(0, 30) : 'Visitor', t.text, r.id);
+      // the bubble only appears over a nearby figure whose name matches the message, so nobody can speak for a stranger
+      const match = !!fig && !fig.me && !fig.muted && personaName(fig) === name;
+      if (match && Math.hypot(fig.x - me.x, fig.z - me.z) < 24) { fig.seen = performance.now(); say(fig, t.text, false, 6000); }
+      log(name, t.text, r.id, match ? fig : null);
     }
   }
   if (chatOn) { pollChat(); setInterval(pollChat, 3000); }
@@ -219,8 +222,10 @@ export async function start(S) {
   side.querySelector('[data-k=emo]').onclick = () => { emo.hidden = !emo.hidden; closeChat(); };
   side.querySelector('[data-k=me]').onclick = () => { S.fly({ t: [me.x, 2, me.z], r: innerWidth < innerHeight ? 70 : 45, theta: cam.theta, phi: 1.15 }); };
   const logBox = document.createElement('div'); logBox.className = 'cp-log'; ui.append(logBox);
-  function log(name, text, id) {
-    const p = document.createElement('p'), b = document.createElement('b'); b.textContent = name + ': '; p.append(b, document.createTextNode(text));
+  function log(name, text, id, fig) {
+    const p = document.createElement('p'), b = document.createElement(fig ? 'button' : 'b'); b.textContent = name + ': ';
+    if (fig) { b.style.cssText = 'border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit'; b.setAttribute('aria-label', 'Find ' + name); b.onclick = () => { if (people.get(fig.id)) S.fly({ t: [fig.x, 2, fig.z], r: innerWidth < innerHeight ? 70 : 45, theta: cam.theta, phi: 1.15 }); }; }
+    p.append(b, document.createTextNode(text));
     if (id != null && !ownChat.has(id)) { const rb = document.createElement('button'); rb.textContent = '⚑'; rb.setAttribute('aria-label', 'Report this message'); rb.style.cssText = 'border:0;background:none;cursor:pointer;margin-left:6px;font-size:14px'; rb.onclick = () => { rb.disabled = true; chat.report(id).then(() => S.toast && S.toast('Thank you. Reported messages are reviewed.')).catch((e) => S.toast && S.toast(e.message || 'Could not report')); }; p.append(rb); }
     logBox.append(p);
     while (logBox.children.length > 4) logBox.firstChild.remove(); setTimeout(() => p.remove(), 12000);
