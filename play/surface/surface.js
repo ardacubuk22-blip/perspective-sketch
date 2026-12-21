@@ -12,6 +12,7 @@ import { SurfacePost, GLOW_LAYER } from './surface-post.mjs?v=27b';
 import { BUILDERS } from './surface-builders.mjs?v=27';
 import { INK_BRUSHES, ribbonInk, halftoneInk, rainbowInk, washDabs, WHEEL, wheelColor, hsl2rgb } from './surface-ink.mjs?v=31';
 import { usdzFromGroups, fitForAR } from './surface-ar.mjs?v=28';
+import { openCameraAR, isAppleTouch } from './surface-camar.mjs?v=35';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
 const QS = new URLSearchParams(location.search);
@@ -2607,28 +2608,38 @@ function quickLook() {
   const a = document.createElement('a'); a.rel = 'ar'; a.download = 'surface-sketch.usdz'; a.href = URL.createObjectURL(blob); a.appendChild(document.createElement('img'));
   document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000); return blob;
 }
+let camOpening = false;
 function startAR() {
+  if (inXR || camOpening) return;
+  // v35: iPhone and iPad draw over the live camera; Quick Look stays one button away (and is the fallback)
+  if (!arXR && gl && navigator.mediaDevices?.getUserMedia && (isAppleTouch() || (isTest && QS.has('camar')))) {
+    camOpening = true;
+    openCameraAR(THREE, $('ar-ui')).then((d) => startXR(d)).catch((e) => { console.warn(e); inXR = false; toast('Allow the camera to draw in AR'); }).finally(() => (camOpening = false));
+    return;
+  }
   if (arXR) { startXR().catch((e) => { inXR = false; toast('AR could not start on this phone'); console.warn(e); }); return; }
   if (!arMeshes().length) { toast('Draw something first'); return; }
   const a = document.createElement('a'); if (a.relList && a.relList.supports && a.relList.supports('ar')) { quickLook(); return; }
   toast('AR opens on Android phones in Chrome, or on iPhone and iPad in Safari — here you can save the 3D model (.glb)');
 }
-async function startXR() {
-  const ui = $('ar-ui'), hint = $('ar-hint');
-  const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ui } });
+async function startXR(drv = null) { // drv: the camera stand-in on iPhone
+  const ui = $('ar-ui'), hint = $('ar-hint'), eyeCam = () => (drv ? drv.camera : renderer.xr.getCamera());
+  const session = drv ? drv.session : await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ui } });
   // the drawing: the real stroke meshes (same look, same ink-over-paint order), scaled so the largest side is 60 cm
   const gs = arGroups(), fit = gs.length ? fitForAR(gs, 0.6) : { s: 0.1, cx: 0, cy: 0, cz: 0, span: 6 }, arScene = new THREE.Scene(), model = new THREE.Group(), inner = new THREE.Group();
   for (const c of arMeshes()) { const m = new THREE.Mesh(c.geometry, c.material); m.matrixAutoUpdate = false; m.matrix.copy(c.matrixWorld); m.renderOrder = c.renderOrder; inner.add(m); }
   inner.scale.setScalar(fit.s); inner.position.set(-fit.cx * fit.s, -fit.cy * fit.s, -fit.cz * fit.s); model.add(inner);
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
   blob.scale.setScalar(Math.max(0.15, fit.span * fit.s * 0.9)); blob.position.y = 0.002; model.add(blob);
-  model.visible = false; arScene.add(model);
+  model.visible = false; arScene.add(model); blob.visible = !drv;
   window.__ar = { model, get placed() { return placed; } }; // test hook
   const reticle = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   reticle.matrixAutoUpdate = false; reticle.visible = false; arScene.add(reticle);
   const arCam = new THREE.PerspectiveCamera(); let hitSource = null, placed = false, hitOK = false, k = 1, turn = 0;
   let drawMode = false, drawSrc = null, cur = null, page = null, t0 = 0; const made = [];
-  inXR = true; ui.hidden = false; hint.textContent = 'Point at the floor about a metre away · or tap to place it in front of you';
+  inXR = true; ui.hidden = false; hint.textContent = drv ? 'Starting the camera…' : 'Point at the floor about a metre away · or tap to place it in front of you';
+  $('ar-ql').hidden = !drv || !document.createElement('a').relList?.supports?.('ar') || !arMeshes().length;
+  $('ar-ql').onclick = () => { session.end(); quickLook(); };
   // the way out is wired first, so Done always works even if the phone is still finding surfaces
   $('ar-exit').onclick = () => session.end().catch(() => {});
   session.addEventListener('end', () => {
@@ -2636,42 +2647,42 @@ async function startXR() {
     for (const el of [document.documentElement, document.body, renderer.domElement]) el.style.touchAction = '';
     ui.hidden = true; renderer.setClearColor(doc.bg, 0); resize(); applyCamera();
     $('ar-draw').classList.remove('on'); $('ar-undo').hidden = true;
-    if (made.length) { rebuildAll(); updateUI(); save(); toast(made.length + (made.length === 1 ? ' line' : ' lines') + ' from AR are in your drawing'); }
+    if (made.length) { rebuildAll(); updateUI(); save(); toast(made.length === 1 ? '1 line from AR is in your drawing' : made.length + ' lines from AR are in your drawing'); }
     dirty = true;
   });
   // v29c: stop the browser from treating a finger drag as a page gesture, which can end the XR select after one move
   for (const el of [document.documentElement, document.body, renderer.domElement]) el.style.touchAction = 'none';
-  renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); await renderer.xr.setSession(session);
+  if (!drv) { renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); await renderer.xr.setSession(session); }
   renderer.setClearColor(0x000000, 0);
-  session.requestReferenceSpace('viewer').then((sp) => session.requestHitTestSource({ space: sp })).then((h) => (hitSource = h)).catch(() => (hint.textContent = 'This phone cannot find surfaces · tap to place it in front of you'));
+  if (!drv) session.requestReferenceSpace('viewer').then((sp) => session.requestHitTestSource({ space: sp })).then((h) => (hitSource = h)).catch(() => (hint.textContent = 'This phone cannot find surfaces · tap to place it in front of you'));
   const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
-  renderer.setAnimationLoop((t, frame) => {
+  const onFrame = (t, frame) => {
     if (!frame) return; const hits = hitSource ? frame.getHitTestResults(hitSource) : [];
     hitOK = hits.length > 0;
     if (!t0) t0 = t;
-    if (!placed && !hitOK && t - t0 > 3500) { placeAhead(); hint.textContent = 'Placed in front of you · point at the floor and tap to move it'; }
+    if (!drv && !placed && !hitOK && t - t0 > 3500) { placeAhead(); hint.textContent = 'Placed in front of you · point at the floor and tap to move it'; }
     if (hitOK) { reticle.matrix.fromArray(hits[0].getPose(renderer.xr.getReferenceSpace()).transform.matrix); if (!placed) hint.textContent = 'Tap to place your drawing'; }
     reticle.visible = hitOK && !drawMode;
-    if (cur && drawSrc) { const pose = frame.getPose(drawSrc.targetRaySpace, renderer.xr.getReferenceSpace()); if (pose) extendAR(pose.transform); }
-    renderer.render(arScene, arCam);
-  });
+    if (cur && drawSrc) { const pose = frame.getPose(drawSrc.targetRaySpace, drv ? null : renderer.xr.getReferenceSpace()); if (pose) extendAR(pose.transform); }
+    renderer.render(arScene, drv ? drv.camera : arCam);
+  };
   const place = () => {
     reticle.matrix.decompose(P, Q, S); model.position.copy(P);
-    const eye = renderer.xr.getCamera().position; // turn the side you were drawing from toward you
+    const eye = eyeCam().position; // turn the side you were drawing from toward you
     model.rotation.set(0, Math.atan2(eye.x - P.x, eye.z - P.z) - cam.theta + turn, 0); model.scale.setScalar(k); model.visible = true;
   };
   session.addEventListener('select', () => {
     if (drawMode) return;
-    if (!hitOK) { placeAhead(); page = null; hint.textContent = 'Placed in front of you · point at the floor and tap to move it'; return; }
+    if (!hitOK) { placeAhead(); page = null; hint.textContent = drv ? 'Moved in front of you · turn your phone to look around' : 'Placed in front of you · point at the floor and tap to move it'; return; }
     place(); placed = true; page = null; hint.textContent = 'Walk around it · tap the floor to move it'; });
   $('ar-bar').addEventListener('beforexrselect', (e) => e.preventDefault());
   // ---- v29 · draw in the air: a drag draws on an invisible standing page facing you, at the drawing's depth.
   // Lines drawn from one spot share a page; from a new angle a new page starts. After Done they are real pages and lines.
   const docOfAR = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
-  const placeAhead = () => { const xc = renderer.xr.getCamera(), f = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); f.y = 0; f.normalize();
-    reticle.matrix.makeTranslation(xc.position.x + f.x * 1.2, xc.position.y - 1.1, xc.position.z + f.z * 1.2); place(); placed = true; };
+  const placeAhead = () => { const xc = eyeCam(), f = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); f.y = 0; f.normalize();
+    reticle.matrix.makeTranslation(xc.position.x + f.x * 1.2, xc.position.y - (drv ? 0.3 : 1.1), xc.position.z + f.z * 1.2); place(); placed = true; };
   function pageHere() {
-    const xc = renderer.xr.getCamera(); model.updateMatrixWorld(true); docOfAR.copy(inner.matrixWorld).invert();
+    const xc = eyeCam(); model.updateMatrixWorld(true); docOfAR.copy(inner.matrixWorld).invert();
     const n = new THREE.Vector3(0, 0, -1).applyQuaternion(xc.quaternion); n.y = 0; if (n.lengthSq() < 1e-4) n.set(0, 0, -1); n.normalize();
     const D = THREE.MathUtils.clamp(Math.hypot(model.position.x - xc.position.x, model.position.z - xc.position.z), 0.25, 3);
     const P0 = xc.position.clone().addScaledVector(n, D);
@@ -2708,7 +2719,7 @@ async function startXR() {
   $('ar-draw').onclick = () => {
     drawMode = !drawMode; $('ar-draw').classList.toggle('on', drawMode); $('ar-undo').hidden = !drawMode || !made.length;
     if (drawMode && !placed) placeAhead();
-    hint.textContent = drawMode ? 'Drag to draw in the air · lines stand on a page facing you' : placed ? 'Walk around it · tap the floor to move it' : 'Tap to place your drawing';
+    hint.textContent = drawMode ? (drv ? 'Drag to draw · turn your phone, stay in one spot' : 'Drag to draw in the air · lines stand on a page facing you') : drv ? 'Tap to bring the drawing in front of you' : placed ? 'Walk around it · tap the floor to move it' : 'Tap to place your drawing';
   };
   $('ar-undo').onclick = () => {
     const m = made.pop(); if (!m) return; disposeObj(m.mesh); m.pl.strokes = m.pl.strokes.filter((x) => x !== m.s);
@@ -2719,6 +2730,11 @@ async function startXR() {
   $('ar-small').onclick = () => { k = Math.max(0.1, k / 1.4); model.scale.setScalar(k); };
   $('ar-big').onclick = () => { k = Math.min(12, k * 1.4); model.scale.setScalar(k); };
   $('ar-turn').onclick = () => { turn += Math.PI / 6; model.rotation.y += Math.PI / 6; };
+  if (!drv) { renderer.setAnimationLoop(onFrame); return; }
+  await drv.firstTurn; if (!inXR) return;
+  placeAhead(); $('ar-draw').click(); // the pencil is ready straight away
+  if (!drv.turns) hint.textContent = 'Motion access is off · keep the phone still while you draw';
+  drv.loop(onFrame);
 }
 function exportGLB() {
   setBatched(false);

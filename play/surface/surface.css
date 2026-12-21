@@ -351,3 +351,12 @@ body.film>*:not(#stage):not(#vp-layer):not(#film-exit):not(script):not(style){vi
 .film-exit:hover{opacity:1}
 
 button.city-go{border:0;cursor:pointer;margin:0 8px 8px 0}
+/* v35 · camera AR (iPhone): video under the drawing, everything else out of the way */
+#cam-ar{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:18;background:#000}
+body.camar>*:not(#stage):not(#ar-ui):not(#cam-ar){visibility:hidden!important}
+body.camar>#stage{z-index:19}
+body.camar>#ar-ui{pointer-events:auto;touch-action:none}
+/* the bar fits narrow phones */
+.ar-bar{gap:min(10px,1.6vw);max-width:calc(100vw - 12px);box-sizing:border-box}
+.ar-bar button{width:min(52px,11.2vw);flex:none}
+.ar-bar .ar-exit{padding:0 min(20px,3.6vw)}

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=32">
+<link rel="stylesheet" href="./surface.css?v=35">
 </head>
 <body class="mode-learn">
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
@@ -181,6 +181,7 @@
     <button id="ar-small" aria-label="Smaller">−</button>
     <button id="ar-turn" aria-label="Turn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></button>
     <button id="ar-big" aria-label="Bigger">+</button>
+    <button id="ar-ql" aria-label="Place on the floor" title="Place on the floor" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 4v8l-7 4-7-4V7z"/><path d="M5 7l7 4 7-4M12 11v8"/></svg></button>
     <button id="ar-exit" class="ar-exit">Done</button>
   </div>
 </div>
@@ -302,7 +303,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=34"></script>
+<script type="module" src="./surface.js?v=35"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='home'){const b=document.querySelector('a.round[aria-label="Back"]');if(b){b.href='../../';b.setAttribute('aria-label','Back to Home')}}
 if(new URLSearchParams(location.search).get('from')==='street'){

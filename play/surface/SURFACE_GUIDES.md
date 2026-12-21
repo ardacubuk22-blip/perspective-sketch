@@ -107,3 +107,6 @@ New brushes in the brush list (Pro): **Ribbon** (flat nib at a fixed angle, tran
 **Pressed flowers** stamp set (meadow mix + daisy, delphinium, hydrangea, poppy, cosmos, buttercup, petal, leaf) — drawn in their own colours, not tinted.
 **Colour wheel** in the colour popover: 24 hues × 6 tones round, grey disc in the middle.
 Geometry lives in `surface-ink.mjs` (pure, tested by `surface-ink-test.mjs`). Stroke fields: `b: 'ribbon'|'halftone'|'rainbow'|'wash'`.
+
+## v35 · Camera AR on iPhone and iPad
+Safari has no WebXR. `surface-camar.mjs` stands in for the XR session: rear camera behind, gyroscope turns the view, the same AR bar and drawing. Turning only (no walking). The cube button places the drawing on the floor with Quick Look. Test on a desktop with `?test&camar`.
