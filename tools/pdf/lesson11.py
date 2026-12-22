@@ -37,12 +37,13 @@ def para(x, y, s, width, font='Sans', size=10.5, lead=None, col=INK):
     return y
 
 def header(section, page):
+    c.setStrokeColorRGB(*(0.357, 0.553, 0.690)); c.setLineWidth(2.2); c.line(M, H - 66, M + 38, H - 66)
     text(M, H - 40, 'PERSPECTIVE SKETCH  /  MY FIRST STREET', 'SansB', 7.5, ACC)
     c.setFont('SansB', 7.5); c.setFillColorRGB(*RUST)
     c.drawRightString(W - M, H - 40, '1.1  /  ' + section)
     c.setStrokeColorRGB(*ACC); c.setLineWidth(0.6); c.line(M, H - 48, W - M, H - 48)
 
-def footer(page, total=4):
+def footer(page, total=5):
     c.setStrokeColorRGB(*GREY); c.setLineWidth(0.4); c.line(M, 52, W - M, 52)
     text(M, 38, 'ONE-POINT  ·  LESSON 1.1  ·  THE HORIZON', 'SansB', 7, ACC)
     c.setFont('SansB', 7); c.setFillColorRGB(*INK)
@@ -118,25 +119,28 @@ text(M, y, 'Find eye level', 'SerifB', 26, INK); y -= 22
 c.setFillColorRGB(*SOFT); c.rect(M, y - 44, W - 2 * M, 52, stroke=0, fill=1)
 text(M + 14, y - 14, 'ANSWER  /  B  At eye level', 'SansB', 8.5, ACC)
 para(M + 14, y - 30, 'Your eyes are in the same plane as the cover. The horizon marks this height, even indoors.', W - 2 * M - 28, size=9.5)
-y -= 82
+y -= 74
+gap = 12; cw = (W - 2 * M - 2 * gap) / 3; ch = 96
+variants = [(0.20, 1.0, True), (0.35, 1.0, True), (0.50, 1.0, True),
+            (0.65, 1.0, True), (0.80, 1.0, True), (0.50, 0.45, False)]
+for i, (eye, t, full) in enumerate(variants):
+    r, col = divmod(i, 3)
+    x = M + col * (cw + gap); yy = y - (r + 1) * (ch + 22) + 22
+    box(x, yy, cw, ch)
+    scene(x + 3, yy + 3, cw - 6, ch - 6, eye=eye, full=full, t=t, label=False, road=True)
+    text(x, yy - 13, '%02d' % (i + 1), 'SansB', 8, RUST)
+y = y - 2 * (ch + 22) - 14
 steps = [
-  ('01', 'Start with two straight edges of a level road. Follow each one from the foreground into the distance.', 0.45),
-  ('02', 'Extend the edges lightly until they meet. Mark this vanishing point (VP). Draw a horizontal line through it.', 1.0),
-  ('03', 'Keep your view level and stand taller. More ground comes into view between the curbs. Tilt your view up and the horizon moves down in the frame.', 1.0),
+  ('01', 'Start with two straight edges of a level road. Follow each one from the foreground into the distance.'),
+  ('02', 'Extend the edges lightly until they meet. Mark this vanishing point (VP). Draw a horizontal line through it.'),
+  ('03', 'Keep your view level and stand taller. Tilt your view up and the horizon moves down in the frame.'),
 ]
-for num, body, t in steps:
-    bh = 128
-    box(M, y - bh, 200, bh)
-    scene(M + 4, y - bh + 4, 192, bh - 8, eye=0.5, full=(t == 1.0), t=t, label=False, road=(num != '01'))
-    if num == '02':
-        vp = (M + 100, y - bh + bh * 0.5)
-    text(M + 220, y - 16, num, 'SansB', 11, RUST)
-    para(M + 252, y - 16, body, W - M - (M + 252), size=10.2)
-    y -= bh + 22
-y -= 2
+for num, body in steps:
+    text(M, y, num, 'SansB', 10, RUST)
+    y = para(M + 30, y, body, W - 2 * M - 30, size=10) - 10
+y -= 6
 text(M, y, 'IN YOUR SKETCHBOOK', 'SansB', 8, ACC); y -= 17
-y = para(M, y, 'Sketch a room from memory. Draw a light horizon through a shelf that is level with your eyes.', W - 2 * M)
-text(M, y - 6, 'Workbook  /  pages 01 – 02', 'Serif', 9, RUST)
+para(M, y, 'Sketch a room from memory. Draw a light horizon through a shelf that is level with your eyes.', W - 2 * M)
 footer(2)
 c.showPage()
 
@@ -178,5 +182,30 @@ text(M, 78, 'Name ____________________________________', 'Sans', 9.5)
 text(W - M - 190, 78, 'Date ______________________', 'Sans', 9.5)
 footer(4)
 c.showPage()
+# ---------- PAGE 5 · CONTENTS ----------
+header('CONTENTS', 5)
+y = H - 92
+text(M, y, 'Inside Lesson 1.1', 'SerifB', 26, INK); y -= 26
+y = para(M, y, 'One lesson, one idea: the horizon sits at your eye level. Four short pages take you from observation to your own drawing.', W - 2 * M)
+y -= 22
+rows = [('01', 'Observe', 'Look at a flat road and find the horizon.'),
+        ('02', 'Construct', 'Find eye level and place the vanishing point.'),
+        ('03', 'Guided', 'Extend the curbs yourself and try a variation.'),
+        ('04', 'Freehand', 'Draw a room from memory and check your work.')]
+for num, title, desc in rows:
+    c.setStrokeColorRGB(*GREY); c.setLineWidth(0.4); c.line(M, y + 14, W - M, y + 14)
+    text(M, y - 6, num, 'SansB', 11, RUST)
+    text(M + 40, y - 6, title, 'SerifB', 15, INK)
+    text(M + 210, y - 6, desc, 'Sans', 10)
+    y -= 46
+c.setStrokeColorRGB(*GREY); c.line(M, y + 14, W - M, y + 14)
+y -= 30
+text(M, y, 'WHAT YOU NEED', 'SansB', 8, ACC); y -= 18
+for item in ['A pencil, an eraser, and a ruler or a straight book edge.', 'A sketchbook or any sheet of plain paper.', 'About twenty minutes, one room, and a window or a shelf.']:
+    c.setFillColorRGB(*RUST); c.circle(M + 3, y + 3, 2, stroke=0, fill=1)
+    para(M + 16, y, item, W - 2 * M - 16, size=10); y -= 18
+footer(5)
+c.showPage()
+
 c.save()
 print('ok', out)
