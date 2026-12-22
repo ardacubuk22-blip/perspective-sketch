@@ -26,3 +26,12 @@
     addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('#view,canvas')){x=e.clientX;y=e.clientY}},true);
     addEventListener('pointerup',function(e){if(x!==null&&Math.hypot(e.clientX-x,e.clientY-y)>20)window.psOnce('first-line-studio');x=null},true)}
 })();
+
+/* "Send your drawing": opens an Instagram message to @perspective.sketch. Adults only (callers pass show=false for kids). */
+window.psSend=function(after,show){
+  var old=document.getElementById('ps-send');if(old)old.remove();if(!show||!after)return;
+  var box=document.createElement('p');box.id='ps-send';box.style.cssText='margin:14px 0;text-align:center';
+  box.innerHTML='<a href="https://ig.me/m/perspective.sketch" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;background:#17594e;color:#fff;font:700 16px system-ui,sans-serif;text-decoration:none">Send your drawing \u2192</a><span style="display:block;margin-top:6px;font:14px system-ui,sans-serif;color:#566860">Take a photo and message it to @perspective.sketch on Instagram for feedback.</span>';
+  box.querySelector('a').addEventListener('click',function(){window.psTrack&&window.psTrack('send-drawing'+location.pathname)});
+  after.parentNode.insertBefore(box,after.nextSibling);
+};

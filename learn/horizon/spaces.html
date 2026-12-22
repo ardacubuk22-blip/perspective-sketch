@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One-point spaces · Perspective Sketch</title><meta name="description" content="Practise one-point perspective: draw rooms, streets and objects step by step, with printable sheets."><link rel="canonical" href="https://perspective-sketch.com/learn/horizon/spaces.html"><script src="/ps-stats.js?v=2"></script>
+<title>One-point spaces · Perspective Sketch</title><meta name="description" content="Practise one-point perspective: draw rooms, streets and objects step by step, with printable sheets."><link rel="canonical" href="https://perspective-sketch.com/learn/horizon/spaces.html"><script src="/ps-stats.js?v=3"></script>
 <style>
 *{box-sizing:border-box}
 body{background:#faf7ed;color:#193e38;margin:auto;width:min(94%,720px);font:16px/1.45 system-ui;padding-bottom:30px}
@@ -104,7 +104,7 @@ function update(){
  el('cue').textContent=two&&key!=='box'&&!end&&!draw?'Compare the light and dark faces, then finish.':key==='box'?(end?'Your guided study is complete. Open My gallery to see your own lines.':draw?'Trace the orange line between the dots.':'Compare the two faces. Shade the right face darker.') :end?'Save your drawing or continue to the next lesson.':draw?'Trace the orange line. The other edges will follow.':'Check the marks, then continue.';
  el('notes').hidden=end;el('explain').textContent=s?.text||'';el('notes').open=!end&&!draw;
  el('undo').disabled=!n;el('show').hidden=!draw;el('listen').hidden=end||!window.speechSynthesis;
- el('next').hidden=!end;el('advance').hidden=end||!!draw;el('export').hidden=!end;
+ window.psSend?.(el('notes'),end&&!kid);el('next').hidden=!end;el('advance').hidden=end||!!draw;el('export').hidden=!end;
  render(pad,n,true)
 }
 function move(delta){
