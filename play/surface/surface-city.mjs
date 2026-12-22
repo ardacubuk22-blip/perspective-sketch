@@ -1,5 +1,5 @@
-import { createLook, RIVER } from './surface-city-look.mjs?v=1';
-import { createGallery, SITE } from './surface-city-gallery.mjs?v=1';
+import { createLook, RIVER } from './surface-city-look.mjs?v=2';
+import { createGallery, SITE } from './surface-city-gallery.mjs?v=2';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -96,7 +96,7 @@ export function start(S) {
     for (let x = -72; x <= 72; x += 24) lamps.push({ x, z: -ROAD / 2 - 0.8 }, { x, z: ROAD / 2 + 0.8 });
     for (const x of [-89, -79, 79, 89]) for (let z = -90; z <= 90; z += 30) if (Math.abs(z) > 8) lamps.push({ x, z });
     look = createLook({ THREE, scene, base, roads, blocks, parks, trees, lamps });
-    ground.material.color.set(0xdfe0c4); look.tint(ground.material);
+    ground.material.color.set(0xdfe0c4); look.tint(ground.material, 0x3c4872);
     gallery = createGallery({ THREE, scene, renderer: S.renderer, redraw: () => S.redraw() });
   }
   const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
@@ -342,5 +342,5 @@ export function start(S) {
   })();
   if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=5').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, gallery: showGallery, enterGallery, tour: () => tour };
+  window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

@@ -2999,7 +2999,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=7').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=8').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); } }));
 } else if (PLOT >= 0) plotSession();
 // ---------- building for a city plot: draw, then place it in the Artist City ----------

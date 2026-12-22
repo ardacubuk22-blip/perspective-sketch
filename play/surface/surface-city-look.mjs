@@ -1,7 +1,7 @@
 // Artist City scenery: sun, shade, painted ground, facades, trees, lamps, river and night.
 // Everything here is the backdrop. Artists' drawings are never recoloured or redrawn.
 const SIZE = 320, PX = 2048, K = PX / SIZE; // the painted ground covers -160..160 metres
-const SUN = [0.55, 0.38];                    // shadow metres per metre of height (one sun for the whole city)
+const SUN = [-0.75, -0.5];                    // shadow metres per metre of height (one sun for the whole city)
 export const RIVER = { z0: -152, z1: -124 };
 
 function hull(p) {
@@ -94,7 +94,7 @@ export function createLook({ THREE, scene, base, roads, blocks, parks, trees, la
   for (const b of blocks) {
     const tint = PALETTE[Math.floor(rnd() * PALETTE.length)];
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, h = b.h;
-    const sides = [[[x0, z1], [x1, z1], b.w, 1.0], [[x1, z1], [x1, z0], b.d, 0.62], [[x1, z0], [x0, z0], b.w, 0.55], [[x0, z0], [x0, z1], b.d, 0.9]];
+    const sides = [[[x0, z1], [x1, z1], b.w, 0.88], [[x1, z1], [x1, z0], b.d, 1.0], [[x1, z0], [x0, z0], b.w, 0.55], [[x0, z0], [x0, z1], b.d, 0.62]];
     for (const [p, q, len, light] of sides) {
       const nu = Math.max(1, Math.round(len / 4.4)), nv = Math.max(1, Math.round(h / 3.6));
       quad(wall.pos, [p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], h, q[1]], [p[0], h, p[1]]);
@@ -116,13 +116,13 @@ export function createLook({ THREE, scene, base, roads, blocks, parks, trees, la
   const dummy = new THREE.Object3D();
   const instanced = (geometry, material, list, place) => { const m = new THREE.InstancedMesh(geometry, material, list.length); list.forEach((it, i) => { dummy.position.set(0, 0, 0); dummy.scale.set(1, 1, 1); place(it, dummy, m, i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); base.add(m); return m; };
   const crown = new THREE.IcosahedronGeometry(1, 1);
-  { const p = crown.attributes.position, c = [], sun = new THREE.Vector3(-0.6, 0.75, 0.3).normalize(), v = new THREE.Vector3();
+  { const p = crown.attributes.position, c = [], sun = new THREE.Vector3(0.75, 1, 0.5).normalize(), v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const lum = 0.62 + 0.48 * Math.max(0, v.dot(sun)); c.push(lum, lum, lum); }
     crown.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
   const greens = [0x9fbc7c, 0x86a86f, 0xb7c884, 0x7fa383, 0xd5b074].map((c) => new THREE.Color(c));
   instanced(crown, mat({ vertexColors: true }), trees, (t, d, m, i) => { d.position.set(t.x, 2.1 + t.r, t.z); d.scale.set(t.r, t.r * 1.12, t.r); m.setColorAt(i, greens[Math.floor(rnd() * greens.length)]); });
   instanced(new THREE.CylinderGeometry(0.14, 0.2, 2.8, 5), mat({ color: 0x7c6350 }), trees, (t, d) => d.position.set(t.x, 1.4, t.z));
-  instanced(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ color: 0x33415e, transparent: true, opacity: 0.26, depthWrite: false }), trees, (t, d) => { d.position.set(t.x + 1.3, -0.05, t.z + 0.9); d.rotation.set(-Math.PI / 2, 0, 0); d.scale.set(t.r * 1.5, t.r, 1); });
+  instanced(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ color: 0x33415e, transparent: true, opacity: 0.26, depthWrite: false }), trees, (t, d) => { d.position.set(t.x - 1.7, -0.05, t.z - 1.1); d.rotation.set(-Math.PI / 2, 0, 0); d.scale.set(t.r * 1.5, t.r, 1); });
   dummy.rotation.set(0, 0, 0);
   instanced(new THREE.CylinderGeometry(0.09, 0.13, 4.2, 5), mat({ color: 0x3f4c4c }, 0x9aa4c4), lamps, (l, d) => { d.rotation.set(0, 0, 0); d.position.set(l.x, 2.1, l.z); });
   instanced(new THREE.SphereGeometry(0.34, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe7ab }), lamps, (l, d) => d.position.set(l.x, 4.35, l.z));
@@ -140,7 +140,7 @@ export function createLook({ THREE, scene, base, roads, blocks, parks, trees, la
   const under = new THREE.Group(); scene.add(under);
   function contact(list) {
     for (const c of [...under.children]) { under.remove(c); c.geometry.dispose(); }
-    for (const b of list) { const p = new THREE.Mesh(new THREE.PlaneGeometry(b.w * 1.6, b.d * 1.6), softMat); p.rotation.x = -Math.PI / 2; p.position.set(b.x + 1, 0.02, b.z + 0.7); under.add(p); }
+    for (const b of list) { const p = new THREE.Mesh(new THREE.PlaneGeometry(b.w * 1.6, b.d * 1.6), softMat); p.rotation.x = -Math.PI / 2; p.position.set(b.x - 1, 0.02, b.z - 0.7); under.add(p); }
   }
 
   function setNight(night) {
@@ -148,5 +148,5 @@ export function createLook({ THREE, scene, base, roads, blocks, parks, trees, la
     lit.visible = halos.visible = pools.visible = night;
     document.body.classList.toggle('city-night', night);
   }
-  return { setNight, contact, tint: (m) => tinted.push([m, m.color.clone(), m.color.clone().multiply(new THREE.Color(0x7885b0))]) };
+  return { setNight, contact, tint: (m, night = 0x7885b0) => tinted.push([m, m.color.clone(), m.color.clone().multiply(new THREE.Color(night))]) };
 }

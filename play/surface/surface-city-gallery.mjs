@@ -8,7 +8,7 @@ const FRAMES = 14;
 export function createGallery({ THREE, scene, renderer, redraw }) {
   const root = new THREE.Group(); root.name = 'city-gallery'; scene.add(root);
   const C = (h) => new THREE.Color(h), IVORY = C(0xfdf4e1), GOLD = C(0xe0ab4c), TEAL = C(0x1c7480), AQUA = C(0x8fd3cd), GLOW = C(0xffd48a), SHELL = C(0xf0e4cb);
-  const SUN = new THREE.Vector3(0.5, 0.72, 0.48).normalize();
+  const SUN = new THREE.Vector3(0.75, 1, 0.5).normalize();
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const texture = (c, rep) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const nightList = [];
@@ -125,11 +125,11 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
   }
   const haloC = canvas(128, 128); { const g = haloC.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,240,196,.95)'); r.addColorStop(0.35, 'rgba(255,214,140,.35)'); r.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
   const haloT = texture(haloC), add = { map: haloT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), new THREE.MeshBasicMaterial({ ...add, opacity: 0.55 })); halo.rotation.y = Math.PI / 2; halo.position.set(nave.end + 3, nave.h * 0.52, 0); halo.layers.enable(1); root.add(halo);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), new THREE.MeshBasicMaterial({ ...add, opacity: 0.55 })); halo.rotation.y = Math.PI / 2; halo.position.set(nave.end + 3, nave.h * 0.52, 0); halo.layers.enable(1); halo.userData.keep = true; root.add(halo);
   // small gold lights in the vault, like stars
   { const s = []; let sd = 9; const rnd = () => ((sd = sd * 16807 % 2147483647) / 2147483647);
     for (const r of nave.rings) for (let i = 0; i < 16; i++) { const k = 0.12 + rnd() * 0.86, sp = r.h * 0.36, z = r.w * (1 - k * k) * 0.965 * (rnd() < 0.5 ? -1 : 1); s.push(r.x - 0.3 - rnd() * (r.step - 0.5), sp + (r.h - sp) * k - 0.25, z); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: haloT, size: 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.layers.enable(1); root.add(p); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: haloT, size: 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.layers.enable(1); p.userData.keep = true; root.add(p); }
 
   // ---------- forecourt and nave floor: paving lines that run to the same point ----------
   const K = 15, W = 68 * K, H = 82 * K, fc = canvas(W, H), g = fc.getContext('2d'), X = (x) => (x - SITE.x0) * K, Z = (z) => (z + SITE.z) * K;
@@ -155,7 +155,7 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
     vertexShader: 'uniform mat4 tm; varying vec4 q; varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; q=tm*p; gl_Position=projectionMatrix*viewMatrix*p; }',
     fragmentShader: 'uniform sampler2D map; uniform vec3 deep,sky; varying vec4 q; varying vec3 w; void main(){ vec2 r=vec2(sin(w.x*5.+sin(w.z*3.))*.0018,sin(w.x*9.+w.z*2.)*.0016); vec4 c=texture2D(map,q.xy/q.w+r); vec3 v=normalize(cameraPosition-w); float f=pow(1.-max(v.y,0.),2.); vec3 b=mix(deep,sky,f); gl_FragColor=vec4(mix(b,c.rgb,c.a*(.42+.5*f)),1.);\n#include <colorspace_fragment>\n}' });
   const poolShape = new THREE.Shape(); poolShape.moveTo(-6, -4.2); poolShape.lineTo(5, -4.2); poolShape.quadraticCurveTo(7.4, -3, 8, 0); poolShape.quadraticCurveTo(7.4, 3, 5, 4.2); poolShape.lineTo(-6, 4.2);
-  const pool = new THREE.Mesh(new THREE.ShapeGeometry(poolShape, 12), water); pool.rotation.x = -Math.PI / 2; pool.position.set(-102.5, 0.16, 0); root.add(pool);
+  const pool = new THREE.Mesh(new THREE.ShapeGeometry(poolShape, 12), water); pool.rotation.x = -Math.PI / 2; pool.position.set(-102.5, 0.16, 0); pool.userData.keep = true; root.add(pool);
   const rim = new THREE.Mesh(new THREE.ShapeGeometry(poolShape, 12), tint(new THREE.MeshBasicMaterial({ color: 0xfaf0da }), 0x7885b0)); rim.rotation.x = -Math.PI / 2; rim.scale.set(1.1, 1.14, 1); rim.position.set(-102.6, 0.1, 0); root.add(rim);
   const clear = new THREE.Color();
   pool.onBeforeRender = (r, sc, cam) => {
@@ -174,7 +174,7 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
     const m = new THREE.InstancedMesh(ge, tint(new THREE.MeshBasicMaterial({ color: 0x5f8f6c, vertexColors: true }), 0x4d5c8a), at.length), o = new THREE.Object3D(); at.forEach(([x, z, k], i) => { o.position.set(x, 0, z); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.layers.enable(1); root.add(m); }
 
   // ---------- the hang: works stand on both sides of the nave, turned toward the visitor ----------
-  const hang = new THREE.Group(); root.add(hang); const spots = [], targets = [];
+  const hang = new THREE.Group(); hang.userData.keep = true; root.add(hang); const spots = [], targets = [];
   const goldM = new THREE.MeshBasicMaterial({ color: 0xc8954a }), baseM = new THREE.MeshBasicMaterial({ color: 0xf4ead4 });
   for (let i = 0; i < FRAMES; i++) {
     const side = i % 2 ? 1 : -1, x = FRONT - 4.5 - Math.floor(i / 2) * 3.7, r = nave.rings.reduce((a, b) => (b.x >= x ? b : a), nave.rings[0]), b = 0.95;
@@ -194,6 +194,50 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
     redraw();
   }
   const viewOf = (i, tall) => { const s = spots[i]; return { t: [s.x, s.y || 3.2, s.z], r: tall ? 11.5 : 9, theta: Math.atan2(s.n[0], s.n[1]), phi: 1.46 }; };
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(38, 24, 58), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(-131, 12, 0); hit.userData.gallery = true; root.add(hit);
-  return { hit, targets, hangWorks, viewOf, max: FRAMES, setNight: (n) => { nightList.forEach((f) => f(n)); water.uniforms.deep.value.set(n ? 0x14264a : 0x4f979f); water.uniforms.sky.value.set(n ? 0x33456f : 0xb7d9da); halo.material.opacity = n ? 0.95 : 0.55; } };
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(38, 24, 58), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(-131, 12, 0); hit.userData.gallery = true; hit.userData.keep = true; root.add(hit);
+
+  // ---------- the finished building ----------
+  // Modelled and lit in Blender (sun, sky, lamps and coloured glass, bounced light included). The light is stored in one picture for
+  // day and one for night, so a phone only has to show it. The simple version above stays until this has loaded, or if it cannot.
+  let isNight = false, applyLight = () => {};
+  (async () => {
+    if (typeof DecompressionStream === 'undefined') return;
+    const at = (f) => new URL('gallery/' + f + '?v=1', import.meta.url).href, small = (navigator.deviceMemory && navigator.deviceMemory <= 3) ? '-s' : '';
+    const pic = async (f, o = {}) => { const im = new Image(); im.src = at(f + '.webp'); await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.light) t.channel = 1; t.needsUpdate = true; return t; };
+    const names = ['stone', 'band', 'vault', 'roof', 'rope', 'leaf', 'glass', 'court', 'floor'];
+    const res = await fetch(at('model.bin.gz')); if (!res.ok) throw new Error('model');
+    const [raw, dayLight, ...pics] = await Promise.all([new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), pic('light-day' + small, { light: true }), ...names.map((k) => pic(k, { tile: !['glass', 'court', 'floor'].includes(k) }))]);
+    const hl = new Uint32Array(raw, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), n = head.verts; let o = 4 + hl;
+    const total = head.groups.reduce((a, q) => a + q[2], 0), index = new Uint32Array(raw, o, total); o += total * 4;
+    const P = new Int16Array(raw, o, n * 3); o += n * 6; const U = new Int16Array(raw.slice(o, o + n * 4)); o += n * 4; const M = new Uint16Array(raw.slice(o, o + n * 4)); o += n * 4; const Nn = new Int8Array(raw.slice(o, o + n * 3));
+    const A = (src, k, f) => { const a = new Float32Array(src.length); for (let i = 0; i < a.length; i++) a[i] = src[i] * f; return new THREE.BufferAttribute(a, k); };
+    const attr = { position: A(P, 3, head.pos), uv: A(U, 2, head.uv), uv1: new THREE.BufferAttribute(M, 2, true), normal: new THREE.BufferAttribute(Nn, 3, true) };
+    // what the gold and the glaze reflect: sky above, warm ground below, the sun once
+    const mirror = (night) => { const c = canvas(512, 256), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 256); (night ? [[0, '#141f45'], [0.45, '#3a4a78'], [0.5, '#ffcf8a'], [0.62, '#8a6238'], [1, '#2a2430']] : [[0, '#7fb0d8'], [0.42, '#f6f3e6'], [0.5, '#fff6dc'], [0.53, '#8d7a58'], [0.75, '#cdb98e'], [1, '#6f6248']]).forEach(([a, b]) => q.addColorStop(a, b)); g.fillStyle = q; g.fillRect(0, 0, 512, 256); for (let x = 0; x < 512; x += 64) { g.fillStyle = night ? 'rgba(255,214,150,.55)' : 'rgba(255,255,255,.55)'; g.fillRect(x + 8, 78, 18, 60); g.fillStyle = 'rgba(60,40,20,.35)'; g.fillRect(x + 34, 84, 16, 66); } const t = texture(c); t.mapping = THREE.EquirectangularReflectionMapping; return t; };
+    const env = [mirror(false), mirror(true)], LIGHT = 2 * Math.PI, group = new THREE.Group(), lit = [];
+    const map = Object.fromEntries(names.map((k, i) => [k, pics[i]]));
+    for (const [k, start, count] of head.groups) {
+      const g = new THREE.BufferGeometry(); for (const a in attr) g.setAttribute(a, attr[a]); g.setIndex(new THREE.BufferAttribute(index.slice(start, start + count), 1));
+      let m;
+      if (k === 'glass') m = new THREE.MeshBasicMaterial({ map: map.glass, side: THREE.DoubleSide });
+      else if (k === 'lamp') m = new THREE.MeshBasicMaterial({ color: 0xffe2ad });
+      else {
+        m = new THREE.MeshBasicMaterial({ map: map[k] || null, lightMap: dayLight, lightMapIntensity: LIGHT });
+        if (k === 'gold') { m.color.setRGB(1, 0.66, 0.24); m.lightMapIntensity = LIGHT * 1.3; m.envMap = env[0]; m.combine = THREE.MultiplyOperation; m.reflectivity = 0.85; }
+        if (k === 'rope' || k === 'roof') { m.envMap = env[0]; m.combine = THREE.AddOperation; m.reflectivity = k === 'rope' ? 0.12 : 0.07; }
+        lit.push(m);
+      }
+      const mesh = new THREE.Mesh(g, m); mesh.name = 'gallery-' + k; if (k !== 'court' && k !== 'floor') mesh.layers.enable(1); group.add(mesh);
+    }
+    let nightLight = null;
+    applyLight = async () => {
+      const want = isNight; if (want && !nightLight) nightLight = await pic('light-night' + small, { light: true }).catch(() => null); if (want !== isNight) return;
+      for (const m of lit) { m.lightMap = want && nightLight ? nightLight : dayLight; if (m.envMap) m.envMap = env[want ? 1 : 0]; if (want && !nightLight) m.color.multiplyScalar(0.4); }
+      redraw();
+    };
+    await applyLight();
+    for (const c of [...root.children]) if (!c.userData.keep) { root.remove(c); if (c.geometry) c.geometry.dispose(); }
+    root.add(group); root.userData.finished = true; redraw();
+  })().catch((e) => console.warn('gallery: simple version stays', e));
+  return { hit, targets, hangWorks, viewOf, max: FRAMES, finished: () => !!root.userData.finished, setNight: (n) => { isNight = n; applyLight(); nightList.forEach((f) => f(n)); water.uniforms.deep.value.set(n ? 0x14264a : 0x4f979f); water.uniforms.sky.value.set(n ? 0x33456f : 0xb7d9da); halo.material.opacity = n ? 0.95 : 0.55; } };
 }
