@@ -35,6 +35,7 @@ const CSS = `
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 const txt = (t, n) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n) : '');
 
+export const isPicture = (d) => typeof d === "string" && JPEG.test(d);
 export function readProfile() {
   try {
     const r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!r || typeof r !== 'object') return null;

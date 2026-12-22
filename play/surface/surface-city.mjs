@@ -1,4 +1,5 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=1';
+import { createGallery, SITE } from './surface-city-gallery.mjs?v=1';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -69,6 +70,7 @@ export function start(S) {
     const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, w = 7 + rnd() * 5, d = 7 + rnd() * 5;
     if (!free(x, z, Math.max(w, d) / 2 + WALK) || reserved(x, z)) continue;
     if (painted && z - d / 2 < RIVER.z1 + 6 && z + d / 2 > RIVER.z0 - 6) continue;
+    if (painted && x - w / 2 < SITE.x1 && x + w / 2 > SITE.x0 && Math.abs(z) - d / 2 < SITE.z) continue;
     if (painted && (gx * 3 + gz * 5 + 700) % 112 === 0) { parks.push({ x: gx, z: gz }); continue; }
     const far = Math.hypot(x, z) > 120; if (far && rnd() < 0.35) continue;
     const near = Math.abs(z) < 60 && Math.abs(x) < 110;
@@ -85,7 +87,7 @@ export function start(S) {
     L('pencil', [tx, 0, z], [tx, h - r, z]);
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2; L('faint', [tx + Math.cos(a) * r, h, z + Math.sin(a) * r], [tx + Math.cos(b) * r, h, z + Math.sin(b) * r]); L('faint', [tx + Math.cos(a) * r, h + Math.sin(a) * r * 0.8, z], [tx + Math.cos(b) * r, h + Math.sin(b) * r * 0.8, z]); }
   }
-  let look = null;
+  let look = null, gallery = null;
   if (painted) {
     // street trees skip the plots; parks and the river bank get their own
     for (const z of [-ROAD / 2 - 1.4, ROAD / 2 + 1.4, -48 - ROAD / 2 - 1.4, 48 + ROAD / 2 + 1.4]) for (let x = -78; x <= 78; x += 8) if (!LOTS.some((l) => Math.abs(x - l.x) < 5) && !SHOW.some((q) => Math.abs(x - q.x) < 9)) trees.push({ x: x + (rnd() - 0.5), z, r: 1.2 + rnd() * 0.5 });
@@ -94,6 +96,8 @@ export function start(S) {
     for (let x = -72; x <= 72; x += 24) lamps.push({ x, z: -ROAD / 2 - 0.8 }, { x, z: ROAD / 2 + 0.8 });
     for (const x of [-89, -79, 79, 89]) for (let z = -90; z <= 90; z += 30) if (Math.abs(z) > 8) lamps.push({ x, z });
     look = createLook({ THREE, scene, base, roads, blocks, parks, trees, lamps });
+    ground.material.color.set(0xdfe0c4); look.tint(ground.material);
+    gallery = createGallery({ THREE, scene, renderer: S.renderer, redraw: () => S.redraw() });
   }
   const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
   base.add(lines(eg, PENCIL, 0.75), lines(seg.ink, INK, 0.55), lines(seg.pencil, PENCIL, 0.7), lines(seg.faint, 0x7f9a7c, 0.6));
@@ -109,7 +113,7 @@ export function start(S) {
   }
 
   // ---------- plots ----------
-  const hits = [];
+  const hits = gallery ? [gallery.hit] : [];
   const plots = readCity();
   const done = lessonsDone();
   const built = LOTS.map((l, i) => { const p = plots[i]; const d = p && p.doc ? readDoc(p.doc) : null; return d && d.planes.some((q) => q.strokes && q.strokes.length) ? { rec: p, doc: d } : null; });
@@ -174,8 +178,9 @@ export function start(S) {
 
   // ---------- camera ----------
   const VIEWS = {
-    overview: { t: [0, 0, 0], r: innerWidth < innerHeight ? 290 : 170, theta: Math.PI / 2 + 0.12, phi: 0.62 },
-    avenue: { t: [-20, 3, 0], r: innerWidth < innerHeight ? 120 : 80, theta: Math.PI / 2 + 0.16, phi: 1.2 },
+    overview: { t: [gallery ? -42 : 0, 0, 0], r: innerWidth < innerHeight ? 325 : 200, theta: Math.PI / 2 + 0.12, phi: 0.62 },
+    avenue: gallery ? { t: [-55, 9, 0], r: innerWidth < innerHeight ? 105 : 80, theta: Math.PI / 2, phi: 1.36 } : { t: [-20, 3, 0], r: innerWidth < innerHeight ? 120 : 80, theta: Math.PI / 2 + 0.16, phi: 1.2 },
+    gallery: { t: [-116, 11, 0], r: innerWidth < innerHeight ? 96 : 62, theta: Math.PI / 2, phi: 1.4 }, // straight on: every arch closes on one point
   };
   let anim = null;
   function fly(v, ms = 900) {
@@ -213,13 +218,13 @@ export function start(S) {
   const ui = document.createElement('div'); ui.className = 'city-ui'; ui.id = 'city-ui';
   const count = built.filter(Boolean).length;
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
-    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}<a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
+    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}<a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
     <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
   document.body.append(ui);
   const nightBtn = ui.querySelector('#city-night');
   if (nightBtn) {
-    const setNight = (on) => { look.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
+    const setNight = (on) => { look.setNight(on); gallery.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
     nightBtn.onclick = () => { setNight(nightBtn.getAttribute('aria-pressed') !== 'true'); track('city-night'); };
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
@@ -229,7 +234,7 @@ export function start(S) {
   body.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('[data-enter]'); if (!b) return;
     const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, sd = b.dataset.enter === 'shared' ? shared[+b.dataset.shared] : null, pi = +b.dataset.plot, l = sh || sd || LOTS[pi];
-    const open = () => import('./surface-city-studio.mjs?v=4').then((m) => {
+    const open = () => import('./surface-city-studio.mjs?v=5').then((m) => {
       card.hidden = true;
       if (sh) m.openStudio({ kind: 'show', title: sh.name, text: 'A showcase building drawn in Surface by the Perspective Sketch team.', href: '../surface/?cafe=' + (sh.id === 'kaede' ? 'kaede' : '1') });
       else if (sd) m.openStudio({ kind: 'visit', studio: sd.studio, artist: sd.artist });
@@ -239,6 +244,44 @@ export function start(S) {
     if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5), open); else open();
   });
   ui.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { card.hidden = true; fly(VIEWS[b.dataset.v]); }; });
+  // ---------- the Vanishing Point Gallery: walk from work to work ----------
+  let tour = null;
+  const galleryWorks = async () => {
+    const own = [], add = [], m = await import('./surface-city-studio.mjs?v=5');
+    const p = m.readProfile(); if (p) p.works.forEach((w) => own.push({ ...w, artist: (p.name || 'You') + ' · you' }));
+    try {
+      const { cloud } = await import('./surface-city-cloud.mjs'), rows = await cloud.list(), ids = [...new Map((Array.isArray(rows) ? rows : []).map((r) => [r.studio, r])).values()].slice(0, 6);
+      for (const r of ids) { const st = await cloud.studio(r.studio).catch(() => null); for (const w of (st && Array.isArray(st.works) ? st.works : []).slice(0, 3)) if (w && m.isPicture(w.image)) add.push({ title: String(w.title || '').slice(0, 80), medium: String(w.medium || '').slice(0, 20), image: w.image, artist: String(r.artist || 'Artist').slice(0, 40), studio: r.studio }); }
+    } catch (e) { /* offline: the showcase and your own works still hang */ }
+    const show = [{ title: 'Café Kaede', medium: 'Drawn in Surface', artist: 'Showcase', image: 'art/kaede.jpg' }, { title: 'Café Moda', medium: 'Drawn in Surface', artist: 'Showcase', image: 'art/moda.jpg' }].map((w) => ({ ...w, image: new URL(w.image, import.meta.url).href }));
+    const seen = new Set(), all = [...own, ...add].filter((w) => !seen.has(w.image) && seen.add(w.image)).slice(0, gallery.max - 3);
+    return [...all, ...show, { empty: true, title: 'Your painting here', artist: 'This place is free' }];
+  };
+  function showGallery() {
+    fly(VIEWS.gallery, 1600); if (window.__cityPeople) window.__cityPeople.walkTo(-94, 7);
+    body.innerHTML = '<small>THE END OF THE AVENUE</small><h2>Vanishing Point Gallery</h2><p>Eleven arches, each smaller than the last, all closing on one point of light. Inside hang the paintings of the city’s artists.</p><button class="city-go" data-gallery>Enter the gallery →</button>';
+    card.hidden = false; track('gallery-view');
+  }
+  async function enterGallery() {
+    card.hidden = true; track('gallery-enter'); document.body.classList.add('in-gallery'); marks.visible = false; const pg = scene.getObjectByName('city-people'); if (pg) pg.visible = false;
+    fly({ t: [-134, 5, 0], r: innerWidth < innerHeight ? 34 : 24, theta: Math.PI / 2, phi: 1.46 }, 2200);
+    const bar = document.createElement('section'); bar.className = 'gal-bar'; bar.setAttribute('aria-label', 'Gallery tour');
+    bar.innerHTML = '<button data-g="-1" aria-label="Previous work">‹</button><div aria-live="polite"><b>Vanishing Point Gallery</b><span>Hanging the works…</span></div><button data-g="1" aria-label="Next work">›</button><button class="gal-exit">Leave</button>'; ui.append(bar);
+    const me = tour = { i: -1, works: [], bar };
+    me.leave = () => { if (tour !== me) return; tour = null; bar.remove(); document.body.classList.remove('in-gallery'); marks.visible = true; const g = scene.getObjectByName('city-people'); if (g) g.visible = true; fly(VIEWS.gallery, 1500); S.redraw(); };
+    bar.querySelector('.gal-exit').onclick = me.leave;
+    me.go = (i) => { if (!me.works.length) return; me.i = (i + me.works.length) % me.works.length; const w = me.works[me.i]; bar.querySelector('b').textContent = w.title || 'Untitled'; bar.querySelector('span').textContent = [w.artist, w.medium].filter(Boolean).join(' · ') + ' · ' + (me.i + 1) + ' / ' + me.works.length; fly(gallery.viewOf(me.i, innerWidth < innerHeight), 1300); };
+    bar.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => me.go(me.i < 0 ? (b.dataset.g === '1' ? 0 : -1) : me.i + +b.dataset.g); });
+    const works = await galleryWorks(); if (tour !== me) return;
+    me.works = works; gallery.hangWorks(works); bar.querySelector('span').textContent = works.length - 1 + ' works · tap › to walk';
+  }
+  function openWork(i) {
+    const w = tour.works[i]; if (!w) return; if (tour.i !== i) { tour.go(i); return; }
+    if (w.empty) import('./surface-city-studio.mjs?v=5').then((m) => m.openStudio({ kind: 'mine', title: 'My studio' }));
+    else if (w.studio) import('./surface-city-studio.mjs?v=5').then((m) => m.openStudio({ kind: 'visit', studio: w.studio, artist: w.artist }));
+  }
+  body.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-gallery]')) enterGallery(); });
+  if (gallery) ui.querySelector('#city-gallery').onclick = showGallery;
   // tapping a building also sends your little figure to the pavement in front of it
   const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
   function showPlot(i) {
@@ -272,9 +315,11 @@ export function start(S) {
   canvas.addEventListener('pointerup', (ev) => {
     if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 500) { down = null; return; }
     down = null; const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(hits, false)[0];
+    ray.setFromCamera(ndc, camera);
+    if (tour) { const f = ray.intersectObjects(gallery.targets, false)[0]; if (f) openWork(f.object.userData.work); return; }
+    const hit = ray.intersectObjects(hits, false)[0];
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
-    if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
+    if (hit.object.userData.gallery) showGallery(); else if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
   });
   // artists' buildings from the shared city; the first 24 get a place on the Shared Row, others wait for more room
   const SHARED_MAX = 24;
@@ -294,5 +339,5 @@ export function start(S) {
   })();
   if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=5').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { shared: () => shared.length, pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS };
+  window.__city = { shared: () => shared.length, pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, gallery: showGallery, enterGallery, tour: () => tour };
 }
