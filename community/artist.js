@@ -6,7 +6,7 @@ let token='',profile=null,busy=false,epoch=0;
 if(new URLSearchParams(location.search).get('from')==='city'){
  const back=document.querySelector('header a');
  back.href='../world/?view=city#gallery';back.textContent='← City Gallery';
- document.querySelector('header a:last-child').href='../preview/horizon/?from=city#gallery'
+ document.querySelector('header a:last-child').href='../learn/horizon/?from=city#gallery'
 }
 function kid(){
  try{return sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}

@@ -15,6 +15,7 @@
   '#ps-tabs a[aria-current="page"]{background:#e1eee4;color:#17594e}'+
   '#ps-tabs a:focus-visible{outline:3px solid #aa642c;outline-offset:-3px}'+
   'body.ps-has-tabs{padding-bottom:76px!important}';
+  css.textContent+='#ps-tabs{margin:0!important;box-sizing:border-box;align-items:stretch;border-width:1px 0 0!important}#ps-tabs a{border:0!important;padding:0!important;box-sizing:border-box;font:600 12px system-ui,sans-serif}';
   document.head.appendChild(css);
   var nav=document.createElement('nav');nav.id='ps-tabs';nav.setAttribute('aria-label','Perspective Sketch');
   nav.innerHTML=items.map(function(i){

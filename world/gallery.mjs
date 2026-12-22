@@ -16,7 +16,7 @@ export function openExhibition(state,opener,context={},selected=null,direct=fals
  <figure><canvas width="1040" height="780"></canvas><figcaption aria-live="polite"></figcaption></figure>
  <nav aria-label="View drawings"><button>← Previous</button><span></span><button>Next →</button></nav>
  <p class="empty">Your first drawing goes here. Finish a lesson and choose Draw freely to make your own study.</p>
- <a class="dg-local" href="../preview/horizon/?from=city#gallery">My private gallery →</a>
+ <a class="dg-local" href="../learn/horizon/?from=city#gallery">My private gallery →</a>
  <a class="dg-community" href="../community/?from=city">Community exhibition →<span>Sign in to see reviewed work by other adult artists.</span></a> <section class="walk" hidden>
   <div class="walk-view"></div>
   <a class="walk-return" hidden style="position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;margin:0">← Lesson</a>
@@ -36,7 +36,7 @@ export function openExhibition(state,opener,context={},selected=null,direct=fals
  if(enter){
   const href=selected==='horizon'?'./':selected==='box'?'spaces.html?lesson=box':'chapter.html?free=1#'+encodeURIComponent(selected);
   for(const link of modal.querySelectorAll('.walk-return,.study-return')){
-   link.hidden=false;link.href='../preview/horizon/'+href
+   link.hidden=false;link.href='../learn/horizon/'+href
   }
   find('.study-return').textContent='← Back to '+original.name
  }else if(direct){
@@ -69,19 +69,19 @@ export function openExhibition(state,opener,context={},selected=null,direct=fals
   paper.setAttribute('aria-label',work.name);
   find('figcaption').textContent=work.name;
   find('nav span').textContent=(index+1)+' / '+works.length;
-  find('.dg-local').href='../preview/horizon/?from=city#gallery';
+  find('.dg-local').href='../learn/horizon/?from=city#gallery';
   if(work.art){
    find('.dg-local').textContent='My private gallery →';
   }else{
    find('.dg-local').textContent='Open this study in my gallery →';
-   find('.dg-local').href='../preview/horizon/?from=city&study='+encodeURIComponent(work.key)+'#gallery'
+   find('.dg-local').href='../learn/horizon/?from=city&study='+encodeURIComponent(work.key)+'#gallery'
   }
  };
  find('nav').hidden=works.length<2;
  find('figure').hidden=!works.length;
  find('.empty').hidden=!!works.length;
  if(!works.length){
-  find('.dg-local').href='../preview/horizon/?from=city#learn';
+  find('.dg-local').href='../learn/horizon/?from=city#learn';
   find('.dg-local').textContent='Choose a lesson →'
  }else draw();
  const step=d=>{if(works.length>1){index=(index+d+works.length)%works.length;draw()}};

@@ -1,0 +1,70 @@
+#film{color:#183f3c;background:#fcf9f1;border:0;border-radius:20px;width:min(94vw,650px);max-height:94dvh;padding:clamp(12px,3vw,20px);box-sizing:border-box}
+#film::backdrop{background:#0a292adc}
+#film .film-top{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#film .film-top b{font:normal clamp(18px,4.5vw,26px) Georgia;letter-spacing:-.4px;flex:1}
+#film button,#film-open{min-height:44px;padding:9px 12px;font:600 14px system-ui;border-radius:24px;border:1px solid #bacbc1;color:#163f39;background:#fffdf5;cursor:pointer}
+#film #film-next,#film-open,#watch{background:#16584f;color:white;border-color:#16584f}
+#film canvas{display:block;aspect-ratio:4/3;width:min(100%,60dvh);height:auto;max-height:none;max-width:none;border-radius:11px;margin:12px auto;touch-action:pan-y;cursor:default}
+#film .film-track{height:4px;background:#d9e3d9;border-radius:2px;overflow:hidden}
+#film .film-track div{height:100%;background:#b9532d}
+#film .film-count{margin-top:12px;font:700 11px system-ui;color:#964425;letter-spacing:1.2px}
+#film-caption{font:normal 17px/1.35 system-ui;min-height:4.05em;margin:5px 0 14px}
+#film button:disabled{opacity:.5}
+#plot-result[hidden]{display:none}
+#growth canvas,#plot-result canvas{max-height:none;max-width:none;touch-action:pan-y}
+@media(max-width:430px){#film button{padding:8px;font-size:12px}#film .film-top{gap:4px}#film-caption{font-size:15px}.actions{gap:5px}.actions button,.actions #film-open{padding:9px;font-size:13px;min-height:44px}}
+
+.study-doors{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #d8d6c8}
+.study-doors a{display:grid;place-items:center;padding:0;min-height:44px;text-decoration:none;border:0;border-radius:0}
+.study-doors [aria-current=page],#doors button[aria-current=page]{color:#11645c;box-shadow:inset 0 -3px #11645c}
+#doors button[aria-current=false]{box-shadow:none}
+#shelf .tool-choice span{display:block;margin-top:6px;font:14px/1.45 system-ui;color:#49645d}
+#shelf .tool-choice:first-of-type{background:#e2efe5;border-color:#9abaaa}
+#shelf .back-study,.next-step{display:block;background:#164d45;color:white}
+#waypoint{font:600 13px system-ui;color:#406357;margin:12px 0}
+#trail{padding:8px 0}
+#label{margin:6px 0}
+#feedback{color:#215b52}
+#next:not([hidden]){order:-1;flex-basis:100%;min-height:46px}
+.bar:has(.next-step:not([hidden])) #go{margin:0;background:transparent;color:#164d45}
+.bar .next-step{margin-left:auto}
+@media(max-width:400px){#trail button,#trail a{padding:9px;min-height:44px}#label+ h1{font-size:29px}.study-doors a{font-size:13px}#save{font-size:11px}}
+
+#waypoint.earned{padding:12px 15px;border-radius:10px;background:#dfebdf;color:#164d45;font-size:15px}
+@media(prefers-reduced-motion:no-preference){
+ #waypoint.earned,#growth:not([hidden]),#plot-result:not([hidden]){animation:street-in .42s ease-out}
+ @keyframes street-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+#panel.from-door::backdrop{background:#173e39}
+#panel .close{margin:0 0 8px 8px;min-height:44px}
+#panel h2{font-size:28px;padding-top:5px}
+#shelf #cityReport,#shelf #art-wall{padding:0;border:0}
+#shelf .street-report{margin:0 0 10px;padding:0;background:none}
+#shelf .street-report canvas{max-height:none;max-width:100%;touch-action:pan-y}
+#shelf .street-report details p{font-size:13px}
+#shelf a span:not(.stage span){display:block;font:14px/1.45 system-ui;color:#49645d;margin-top:4px}
+#shelf .pack,#shelf #cityReport>a,#to-wall{background:#15594f;color:white}
+#shelf #cityReport>a,#art-wall a,#to-wall{display:block;text-decoration:none;padding:14px;margin:10px 0}
+#art-wall h3,#shelf>h3{font:26px Georgia;margin:8px 0;overflow-wrap:anywhere}
+#art-wall input{max-width:100%;border:1px solid #acbcba;border-radius:9px;padding:10px;font:16px system-ui;margin-bottom:8px}
+#art-wall img{display:block;max-width:100%;max-height:40dvh;margin:auto}
+#art-wall .art-frame{background:#213f3e;border-radius:13px;padding:18px;color:#fff6dc;text-align:center}
+#art-wall .art-frame canvas{display:block;width:100%;height:auto;max-height:none;aspect-ratio:4/3;touch-action:pan-y;border:5px solid #e5c390;box-shadow:0 3px 10px #021a1a80;border-radius:1px}
+#art-wall .art-controls:not([hidden]){display:flex;gap:6px}
+#shelf .art-controls button{padding:10px 4px;text-align:center;border-color:#749e97}
+#art-wall>button{margin:10px 0}
+#panel:has(.presenting){width:min(94vw,920px)}
+#art-wall.presenting>:not(h3,.art-frame,button),#panel:has(.presenting) #to-street{display:none}
+#art-wall.presenting canvas{max-width:74dvh;margin:auto}
+#map summary,#tools summary{font:600 14px system-ui;color:#176456;padding:13px 0;cursor:pointer}
+#map:not([open]){float:right}
+#map:not([open])+small{padding-top:14px;margin-top:0}
+#map~h1{clear:both}
+#tools footer{margin:0}
+#doors button,.study-doors a{min-height:44px}
+#panel .street-report summary{font-size:14px}
+#panel #shelf .back-study{background:#164d45;color:white}
+
+#shelf #art-wall a.gallery-next{border-radius:14px;background:#164d45;color:white;font-size:15px}
+#shelf #art-wall a.gallery-next span{color:#d3eee3;font-size:13px}
+#shelf #art-wall.presenting a{display:none}

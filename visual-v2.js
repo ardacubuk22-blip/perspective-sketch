@@ -47,8 +47,8 @@
     var head=app.querySelector('header.top');
     var wrap=document.createElement('section');wrap.className='v2-home';wrap.setAttribute('aria-label','Start');
     wrap.innerHTML=
-      '<a class="v2-hero" href="preview/horizon/#learn" aria-label="My First Street lessons">'+
-        '<span class="v2-hero-art"><img src="preview/horizon/istanbul.jpg" alt="" decoding="async"></span>'+
+      '<a class="v2-hero" href="learn/horizon/#learn" aria-label="My First Street lessons">'+
+        '<span class="v2-hero-art"><img src="learn/horizon/istanbul.jpg" alt="" decoding="async"></span>'+
         '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">5 lessons</span></span>'+
         '<span class="v2-hero-cap"><small>START DRAWING</small><b>My First Street</b></span>'+
         '<span class="v2-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>'+
@@ -88,7 +88,7 @@
   function streetHome(app){
     const old=app.querySelector('.cu-world,.legacy-lessons');
     if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
-    const base='./preview/horizon/', doors=base+'?from=home';
+    const base='./learn/horizon/', doors=base+'?from=home';
     try{ if(!navigator.webdriver&&!localStorage.getItem('ps.welcome.v1')&&!Object.keys(localStorage).some(k=>k.indexOf('ps.preview.')===0)&&!new URLSearchParams(location.search).has('nowelcome')){ location.replace('./welcome/'); return; } }catch{}
     let kids=false,premium=false;
     try{
@@ -159,7 +159,7 @@
       #street-home #my-path{display:flex;gap:7px;align-items:center;border:1px solid var(--line);background:transparent;border-radius:22px;padding:6px 13px;white-space:nowrap}
       #street-home #my-path b{color:#17604d;font-size:13px}
       #street-home main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:'lesson city' 'doors doors';gap:16px}
-      #street-home article{grid-area:lesson;min-height:clamp(350px,45svh,440px);border-radius:22px;overflow:hidden;position:relative;background:linear-gradient(0deg,#092d29f5 2%,#092d299e 51%,#092d291f 100%),url(preview/horizon/istanbul.jpg) center/cover #16463f;padding:clamp(20px,3.6vw,42px);color:white;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;isolation:isolate}
+      #street-home article{grid-area:lesson;min-height:clamp(350px,45svh,440px);border-radius:22px;overflow:hidden;position:relative;background:linear-gradient(0deg,#092d29f5 2%,#092d299e 51%,#092d291f 100%),url(learn/horizon/istanbul.jpg) center/cover #16463f;padding:clamp(20px,3.6vw,42px);color:white;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;isolation:isolate}
       #street-home article h1{font:normal clamp(35px,5.5vw,60px)/1.03 Georgia,'Times New Roman',serif;color:white;letter-spacing:-.045em;margin:8px 0 10px;text-align:left;text-wrap:balance}
       #street-home .ps-chapter{font:600 13px/1.35 system-ui;color:#ffedcb;letter-spacing:.02em}
       #street-home article p{color:#fff9ed;font-size:15px;margin:0 0 20px;max-width:44ch}
@@ -227,7 +227,7 @@
           <p>${current?current.goal+'.':'Review your drawings or explore your street.'}</p>
           <a href="${target}" aria-label="${current?action+' · '+current.name:action}">${action} <span aria-hidden="true">→</span></a>
         </article>
-        <section class="ps-draw" aria-label="Draw now"><div class="ps-draw-head"><h2>Draw now</h2><span>no lesson needed</span></div><div class="ps-draw-row"><a href="./studio/?from=home"><b>Sketch · 2D</b><small>Pencil, ruler, guides</small></a><a href="./play/surface/?from=home"><b>Surface · 3D</b><small>Draw on a plane, then turn it</small></a></div><a class="ps-mine" href="./preview/horizon/?from=home#gallery">My drawings →</a></section>
+        <section class="ps-draw" aria-label="Draw now"><div class="ps-draw-head"><h2>Draw now</h2><span>no lesson needed</span></div><div class="ps-draw-row"><a href="./studio/?from=home"><b>Sketch · 2D</b><small>Pencil, ruler, guides</small></a><a href="./play/surface/?from=home"><b>Surface · 3D</b><small>Draw on a plane, then turn it</small></a></div><a class="ps-mine" href="./learn/horizon/?from=home#gallery">My drawings →</a></section>
         <section class="ps-city" aria-labelledby="ps-city-title">
           <div class="ps-city-head"><h2 id="ps-city-title">My street</h2><span>Your progress</span></div>
           <div class="ps-city-view"><canvas aria-label="Your street, reflecting your saved lesson progress"></canvas><span class="ps-street-unavailable" role="status">Loading your street…</span></div>
@@ -357,7 +357,7 @@
       #app .study-links{display:flex;align-items:center;gap:8px;background:#f6f5e9;color:#164d45;padding:4px 10px;border-radius:14px;justify-content:space-between}
       #app .study-links a{display:grid;place-items:center;color:inherit;text-decoration:none;font:600 clamp(11px,3.4vw,14px) system-ui;min-height:44px}
       #app .study-links a:first-child{font-weight:800}
-      </style><div class="study-links" role="navigation" aria-label="My first street"><a href="./">← Home</a><a href="./preview/horizon/#learn">Learn</a><a href="./preview/horizon/#studio">Studio</a><a href="./preview/horizon/#library">Library</a><a href="./preview/horizon/#city">City</a></div>`;
+      </style><div class="study-links" role="navigation" aria-label="My first street"><a href="./">← Home</a><a href="./learn/horizon/#learn">Learn</a><a href="./learn/horizon/#studio">Studio</a><a href="./learn/horizon/#library">Library</a><a href="./learn/horizon/#city">City</a></div>`;
       if(['profile','pwgallery'].includes(name)&&!['legacy-home','classic','universe'].some(k=>new URLSearchParams(location.search).has(k))){
         const menu=document.getElementById('tabs');
         if(menu)menu.hidden=true;
@@ -366,7 +366,7 @@
       if(name==='pwgallery'){
         prepareExhibition(app);
         const origin=document.createElement('a');
-        origin.href='./preview/horizon/?from=home#gallery';
+        origin.href='./learn/horizon/?from=home#gallery';
         origin.textContent='← My street collection';
         origin.style.cssText='display:inline-flex;align-items:center;min-height:44px;color:#164d45;font-weight:700';
         nav.append(origin);
@@ -393,7 +393,7 @@
         Promise.resolve().then(()=>{if(app.querySelector('#street-home'))cuRoute('gallery')});
       }
       var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
-      if(title){entry.href='./preview/horizon/#learn';title.textContent='My First Street · 5 lessons';}
+      if(title){entry.href='./learn/horizon/#learn';title.textContent='My First Street · 5 lessons';}
     }
     if(name==='profile'||name==='pwgallery'||name==='learn'||name==='universe'){
       Promise.resolve().then(()=>{

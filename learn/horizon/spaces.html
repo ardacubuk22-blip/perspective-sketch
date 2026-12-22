@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One-point spaces · Perspective Sketch</title><meta name="description" content="Practise one-point perspective: draw rooms, streets and objects step by step, with printable sheets."><link rel="canonical" href="https://perspective-sketch.com/learn/horizon/spaces.html"><script src="/ps-stats.js?v=2"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#faf7ed;color:#193e38;margin:auto;width:min(94%,720px);font:16px/1.45 system-ui;padding-bottom:30px}
+nav,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+button,a{font:600 14px system-ui;color:#19584e;background:none;border:1px solid #b8cac1;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;text-decoration:none;min-height:44px;cursor:pointer}
+nav a{border:none;padding:6px}nav{border-bottom:1px solid #d7d8c9;margin-bottom:14px}
+small{color:#905124;font:700 12px system-ui;letter-spacing:.08em}
+h1{font:normal clamp(26px,5vw,38px) Georgia;margin:5px 0}
+p{margin:7px 0}canvas{background:#fffdf5;display:block;width:100%;border:1px solid #d9d5c8;border-radius:14px;touch-action:none}
+#pad{max-width:min(100%,72vh);margin:10px auto}
+progress{width:100%;accent-color:#226458;height:8px}
+.primary{color:white;background:#16584e;border:0}
+[hidden]{display:none!important}
+#cue{font-size:14px;color:#854421;min-height:22px}
+details{margin:14px 0;padding:10px;background:#efeede;border-radius:12px}
+summary{cursor:pointer;font-weight:600}#sheet canvas{margin:12px auto;width:88%}
+@page{size:A4;margin:15mm}
+@media print{nav,main,#sheet .row{display:none!important}#sheet{display:block!important}#sheet canvas{width:72%}body{width:100%;font-size:11pt}}
+</style>
+<nav><a href="./?from=home#learn">← Learn</a><a id="printLink">Worksheet</a><a href="./?from=home#city">My street →</a></nav>
+<small id="position"></small><h1 id="name"></h1>
+<main>
+<progress id="progress"></progress>
+<p id="step"></p>
+<canvas id="pad" width="1200" height="900" aria-label="Draw along the dashed line between the dots"></canvas>
+<p id="cue" role="status"></p><p id="warning"></p>
+<div class="row"><button id="undo">Back a step</button><button id="listen">Listen</button><button id="show">Show me</button><button class="primary" id="advance">Continue →</button><a id="next" class="primary"></a></div>
+<details id="notes"><summary>How to draw this step</summary><p id="explain"></p></details>
+<a id="export" download>Save study ↓</a>
+</main>
+<section id="sheet" hidden>
+<p id="goal"></p><canvas id="model" width="1600" height="1200"></canvas>
+<p>Draw it again below. Keep verticals upright. Check each receding edge against the vanishing point.</p>
+<canvas id="blank" width="1600" height="1200"></canvas>
+<div class="row"><button class="primary" onclick="window.print()">Print / Save PDF</button><a id="back">Return to drawing →</a></div>
+</section>
+<script src="street.js?v=corner2"></script><script src="space-geometry.js?v=corner2"></script>
+<script>
+const el=id=>document.getElementById(id),args=new URLSearchParams(location.search);
+let kid=true;
+try{kid=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}catch{}
+if(['house','cafe'].includes(args.get('lesson'))&&!streetStudy.premium()){
+ location.replace('./?from=home#learn')
+}
+const choices={...(streetStudy.premium()?{house,cafe}:{}),street,bedroom,bookshelf,box:cornerBox,...(args.has('paper')?{atelier:atelierPaper}:{})},key=Object.hasOwn(choices,args.get('lesson'))?args.get('lesson'):'street';
+const two=['box','atelier','house','cafe'].includes(key);
+const lessons=two?streetStudy.corners(kid):streetStudy.spaces(kid),index=lessons.findIndex(l=>l.key===key),lesson=lessons[index],next=lessons[index+1]||{href:'./?from=home#city',title:'My street'};
+const steps=choices[key](),total=steps.length,storeKey='ps.preview.'+(kid?'kd':'op')+'.'+key;
+let n=0,drag=null,frame=0,ink=[];
+try{const draft=JSON.parse(localStorage.getItem(storeKey+'.draft')),saved=draft?.i;
+ if(key==='box'&&Array.isArray(draft?.ink))ink=draft.ink;
+ if(key==='box'&&!draft){const previous=JSON.parse(localStorage.getItem(storeKey));if(previous?.ink){let j=0;ink=steps.map((_,i)=>target(i)?.k==='ink'?previous.ink[j++]:null)}}
+ if(Number.isInteger(saved)&&saved>=0&&saved<total)n=saved;else if(lesson.done)n=total;
+}catch{}
+const pad=el('pad'),paper=args.has('paper');
+if(two){
+ el('sheet').querySelectorAll('p')[1].textContent='Keep the nearest corner vertical. Check the left and right edges against their own vanishing points.';
+ el('advance').textContent='Shade & finish';
+ if(key==='box'){
+ const gallery=document.createElement('a');gallery.id='gallery';gallery.href='./?from=home#gallery';gallery.textContent='My gallery →';el('export').after(gallery)}
+}
+el('position').textContent=two?'TWO-POINT PERSPECTIVE  /  CHAPTER 3':'ONE-POINT SPACES  /  CHAPTER 2';
+document.title=el('name').textContent=lesson.title;
+el('printLink').href=lesson.href+'&paper=1';el('back').href=lesson.href;
+el('next').href=next.href;el('next').textContent=key==='cafe'?'See my street →':'Next · '+next.title+' →';
+el('export').download=key+'.png';
+function target(i){
+ return steps[i]?.shapes.filter(s=>s.t==='l'&&!s.silent&&s.k!=='erase'&&Math.hypot(s.a[0]-s.b[0],s.a[1]-s.b[1])>20)
+ .sort((a,b)=>lengthOf(b)-lengthOf(a))[0]
+}
+function lengthOf(s){return Math.hypot(s.a[0]-s.b[0],s.a[1]-s.b[1])}
+function render(canvas,count,guide=false,t=1){
+ const g=canvas.getContext('2d'),scale=canvas.width/424;
+ g.setTransform(scale,0,0,scale,12*scale,9*scale);g.fillStyle='#fffdf5';g.fillRect(-12,-9,424,318);
+ g.lineJoin=g.lineCap='round';
+ function line(a,b,color,w=1.5,dash=[]){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color;g.lineWidth=w;g.setLineDash(dash);g.stroke();g.setLineDash([])}
+ function dot(p,r,c){g.fillStyle=c;g.beginPath();g.arc(...p,r,0,7);g.fill()}
+ const shapes=steps.slice(0,count).flatMap(step=>step.shapes).filter(s=>s.k!=='erase'&&!(s.until!=null&&count-1>=s.until));
+ for(const s of shapes){
+  if(s.t==='p'){g.fillStyle=two&&s.k!=='shadeLight'?'#20645966':'#26776b30';g.beginPath();for(const p of s.pts)g.lineTo(...p);g.fill()}
+  if(s.t==='l'&&s.k!=='guide')line(s.a,s.b,'#213f3b',s.k==='thin'?1:1.65);
+  if(s.t==='l'&&s.k==='guide'&&(count<total||s===shapes[0]))line(s.a,s.b,'#50988b',1,[4,4]);
+  if(s.t==='d')dot(s.p,3.4,'#d46931');
+  if(s.t==='e'){g.strokeStyle='#213f3b';g.beginPath();g.ellipse(...s.c,s.rx,s.ry,0,0,7);g.stroke()}
+ }
+ if(!guide||count===total)return;
+ const s=target(count);
+ for(const other of steps[count].shapes){
+  if(other.t==='m')line(other.a,other.b,'#a45a24',1);
+  if(other.t==='l'&&other!==s)line(other.a,other.b,other.k==='erase'?'#c65733':'#729c91',1,[2,3])
+ }
+ if(s){line(s.a,s.b,'#af461b',2,[5,4]);dot(s.a,5,'#be4b1a');dot(s.b,5,'#be4b1a');dot(s.b,3,'white');
+ if(t<1){const p=lerp(s.a,s.b,t);line(s.a,p,'#173d38',3);dot(p,5,'#193e38')}}
+ if(drag)for(let j=1;j<drag.points.length;j++)line(drag.points[j-1],drag.points[j],'#104e4a',2)
+}
+function update(){
+ cancelAnimationFrame(frame);drag=null;const end=n===total,s=steps[n],draw=target(n);
+ el('progress').max=total;el('progress').value=n;
+ el('step').textContent=end?'✓ Study complete · '+lesson.goal:(n+1)+' / '+total+' · '+s.title;
+ if(key==='box')el('gallery').hidden=!end;
+ el('cue').textContent=two&&key!=='box'&&!end&&!draw?'Compare the light and dark faces, then finish.':key==='box'?(end?'Your guided study is complete. Open My gallery to see your own lines.':draw?'Trace the orange line between the dots.':'Compare the two faces. Shade the right face darker.') :end?'Save your drawing or continue to the next lesson.':draw?'Trace the orange line. The other edges will follow.':'Check the marks, then continue.';
+ el('notes').hidden=end;el('explain').textContent=s?.text||'';el('notes').open=!end&&!draw;
+ el('undo').disabled=!n;el('show').hidden=!draw;el('listen').hidden=end||!window.speechSynthesis;
+ el('next').hidden=!end;el('advance').hidden=end||!!draw;el('export').hidden=!end;
+ render(pad,n,true)
+}
+function move(delta){
+ window.speechSynthesis?.cancel();n=Math.min(total,Math.max(0,n+delta));
+ if(key==='box')ink.length=Math.min(ink.length,n);
+ try{
+ if(n===1)window.psOnce?.('lesson-start-space-'+key);if(n===total)window.psOnce?.('lesson-done-space-'+key);if(n===total){localStorage.setItem(storeKey,JSON.stringify({completed:true,at:Date.now(),...(key==='box'?{ink:ink.filter((stroke,j)=>stroke&&target(j)?.k==='ink')}:{} )}));localStorage.removeItem(storeKey+'.draft')}
+ else localStorage.setItem(storeKey+'.draft',JSON.stringify({i:n,ink}));
+ }catch{el('warning').textContent='Storage unavailable. Save the finished study before leaving.'}
+ update()
+}
+function point(e){const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*424/r.width-12,(e.clientY-r.top)*318/r.height-9]}
+pad.onpointerdown=e=>{if(!target(n)||!e.isPrimary)return;cancelAnimationFrame(frame);pad.setPointerCapture(e.pointerId);drag={id:e.pointerId,points:[point(e)]}};
+pad.onpointermove=e=>{if(drag?.id===e.pointerId){drag.points.push(point(e));render(pad,n,true)}};
+pad.onpointercancel=update;
+pad.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
+ const pts=drag.points;pts.push(point(e));let {a,b}=target(n);
+ const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]),len=dist(a,b),tol=Math.min(kid?23:17,len*.39);
+ if(dist(pts[0],b)<dist(pts[0],a))[a,b]=[b,a];
+ if(dist(pts[0],a)<=tol&&dist(pts.at(-1),b)<=tol&&pts.every(p=>{
+ const t=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/len**2;
+ return dist(p,lerp(a,b,Math.min(1,Math.max(0,t))))<=tol
+  })){
+ if(key==='box')ink[n]=pts.filter((_,i)=>i%Math.ceil(pts.length/256)===0||i===pts.length-1).map(([x,y])=>[(x+12)*520/424,(y+9)*390/318]);
+ move(1)
+ }else{update();el('cue').textContent='Try again. Draw straight from one orange dot to the other.'}
+};
+el('advance').onclick=()=>move(1);el('undo').onclick=()=>move(-1);
+el('listen').onclick=()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(steps[n].text);u.lang='en-US';speechSynthesis.speak(u)};
+el('show').onclick=()=>{cancelAnimationFrame(frame);const start=performance.now();function tick(now){const t=Math.min(1,(now-start)/1550);render(pad,n,true,t);if(t<1)frame=requestAnimationFrame(tick)}frame=requestAnimationFrame(tick)};
+el('export').onclick=()=>el('export').href=pad.toDataURL();
+document.querySelector('main').hidden=paper;el('sheet').hidden=!paper;el('printLink').hidden=paper;
+el('goal').textContent=lesson.goal;render(el('model'),total);render(el('blank'),1);update();
+</script></html>
+<script src="/ps-nav.js" data-active="learn"></script>

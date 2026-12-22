@@ -310,7 +310,7 @@ if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
  const source=new URLSearchParams(location.search).get('lessonKey');
  const query=['road','volume','windows-doors','first-house'].includes(source)?'?returnTo='+source:'';
- if(back){back.href='../../preview/horizon/'+query+'#studio';back.setAttribute('aria-label','Back to Studio')}
+ if(back){back.href='../../learn/horizon/'+query+'#studio';back.setAttribute('aria-label','Back to Studio')}
 }
 </script><script src="/ps-stats.js?v=2"></script></body>
 </html>

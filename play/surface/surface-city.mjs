@@ -196,7 +196,7 @@ export function start(S) {
   const ui = document.createElement('div'); ui.className = 'city-ui'; ui.id = 'city-ui';
   const count = built.filter(Boolean).length;
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
-    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button><a href="../../preview/horizon/?from=home#city">My street &amp; missions</a></nav>
+    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button><a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
     <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
   document.body.append(ui);
@@ -225,7 +225,7 @@ export function start(S) {
     if (!m.mine && m.open) track('city-plot-free-tap');
     if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><button class="city-go" data-enter="mine" data-plot="${i}">Go inside →</button><a class="city-go quiet" href="../surface/?plot=${i}">Edit in Surface →</a>`;
     else if (m.open) body.innerHTML = `<small>PLOT ${i + 1} · FREE</small><h2>Build here</h2><p>Draw your building in Surface: a front page, a side page and the ground. It appears here exactly as you draw it.</p><a class="city-go" href="../surface/?plot=${i}">Draw my building →</a>`;
-    else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../preview/horizon/">Go to lessons →</a>`;
+    else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../learn/horizon/">Go to lessons →</a>`;
     card.hidden = false;
   }
   function showShared(i) {

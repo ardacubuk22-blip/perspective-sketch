@@ -29,7 +29,7 @@ function check(state,chapter,key,link){
   const h=render(state);assert.equal(h.dataset.chapter,String(chapter));assert.equal(h.dataset.current,key);
   assert.ok(h.innerHTML.includes(link),link);return h.innerHTML;
 }
-check({},1,'horizon','href="./preview/horizon/"');
+check({},1,'horizon','href="./learn/horizon/"');
 check({[op+'horizon.draft.v1']:{phase:2}},1,'horizon','Resume · 1.1');
 check({[op+'horizon']:{done:true},[op+'last']:'volume',[op+'volume']:{n:2}},1,'volume','Resume · 1.3');
 const first=completed(key1,'done'),second=completed(key2,'completed'),third=completed(key3,'completed');

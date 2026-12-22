@@ -8,7 +8,7 @@
 <div class="two" role="group" aria-label="Who is drawing"><button class="card" id="adult" aria-pressed="true"><b>Adult</b><span>Precise lines, real projects</span></button><button class="card" id="kids" aria-pressed="false"><b>Kids</b><span>Short, playful steps</span></button></div>
 <div class="kick q">HAVE YOU DRAWN IN PERSPECTIVE?</div>
 <div role="group" aria-label="Your level"><button class="opt" data-l="zero" aria-pressed="true">Never — start from zero</button><button class="opt" data-l="little" aria-pressed="false">A little — I know the horizon</button><button class="opt" data-l="pro" aria-pressed="false">Yes — take me to the tools</button></div>
-<a class="go" id="go" href="/preview/horizon/">Draw my first line →</a>
+<a class="go" id="go" href="/learn/horizon/">Draw my first line →</a>
 <div class="note">Your drawings stay on this device until you choose to share.</div>
 <a class="skip" id="skip" href="/">Skip for now</a>
 <script>
@@ -18,7 +18,7 @@ function sel(g,el){g.forEach(function(x){x.setAttribute('aria-pressed',x===el)})
 var cards=[document.getElementById('adult'),document.getElementById('kids')];
 cards.forEach(function(c){c.onclick=function(){kids=c.id==='kids';sel(cards,c)}});
 var opts=[].slice.call(document.querySelectorAll('.opt'));
-opts.forEach(function(o){o.onclick=function(){lvl=o.dataset.l;sel(opts,o);document.getElementById('go').href=lvl==='pro'?'/studio-hub/':'/preview/horizon/'}});
+opts.forEach(function(o){o.onclick=function(){lvl=o.dataset.l;sel(opts,o);document.getElementById('go').href=lvl==='pro'?'/studio-hub/':'/learn/horizon/'}});
 document.getElementById('go').addEventListener('click',function(){done();window.psTrack&&psTrack('welcome-start-'+(kids?'kids':'adult')+'-'+lvl)});
 document.getElementById('skip').addEventListener('click',function(){window.psTrack&&psTrack('welcome-skip');try{localStorage.setItem('ps.welcome.v1',JSON.stringify({skipped:true,at:Date.now()}))}catch(e){}});
 })();
