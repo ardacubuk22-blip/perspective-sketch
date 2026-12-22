@@ -412,7 +412,7 @@ function showResult() {
   $('stars').innerHTML = [0, 1, 2].map(i => star(i < stars)).join('');
   $('result').classList.remove('hide');
   [...$('stars').children].forEach((s, i) => setTimeout(() => { s.classList.add('in'); if (i < stars) Audio.star(i); }, 450 + i * 380));
-  try { localStorage.setItem('ps-play-l1', JSON.stringify({ stars, at: Date.now() })); } catch (_) {}
+  try { window.psOnce?.('lesson-done/play/'); localStorage.setItem('ps-play-l1', JSON.stringify({ stars, at: Date.now() })); } catch (_) {}
 }
 
 /* ----------------------------------------------------------------- input */
@@ -435,7 +435,7 @@ const end = () => { if (!pointer) return; const p = pointer; pointer = null; Aud
   if (p.kind === 'line') finishLine(p); redrawInk(); };
 ink.addEventListener('pointerup', end); ink.addEventListener('pointercancel', () => { pointer = null; Audio.pencil(0); redrawInk(); });
 
-$('start').onclick = () => { Audio.resume(); Audio.tick(); $('title').classList.add('hide'); startFind(); };
+$('start').onclick = () => { window.psOnce?.('lesson-start/play/'); Audio.resume(); Audio.tick(); $('title').classList.add('hide'); startFind(); };
 $('again').onclick = () => { $('result').classList.add('hide'); startFind(); };
 
 /* ----------------------------------------------------------------- loop */

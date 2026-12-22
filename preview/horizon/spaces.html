@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One-point spaces · Perspective Sketch</title>
+<title>One-point spaces · Perspective Sketch</title><meta name="description" content="Practise one-point perspective: draw rooms, streets and objects step by step, with printable sheets."><link rel="canonical" href="https://perspective-sketch.com/preview/horizon/spaces.html"><script src="/ps-stats.js?v=2"></script>
 <style>
 *{box-sizing:border-box}
 body{background:#faf7ed;color:#193e38;margin:auto;width:min(94%,720px);font:16px/1.45 system-ui;padding-bottom:30px}
@@ -111,7 +111,7 @@ function move(delta){
  window.speechSynthesis?.cancel();n=Math.min(total,Math.max(0,n+delta));
  if(key==='box')ink.length=Math.min(ink.length,n);
  try{
- if(n===total){localStorage.setItem(storeKey,JSON.stringify({completed:true,at:Date.now(),...(key==='box'?{ink:ink.filter((stroke,j)=>stroke&&target(j)?.k==='ink')}:{} )}));localStorage.removeItem(storeKey+'.draft')}
+ if(n===1)window.psOnce?.('lesson-start-space-'+key);if(n===total)window.psOnce?.('lesson-done-space-'+key);if(n===total){localStorage.setItem(storeKey,JSON.stringify({completed:true,at:Date.now(),...(key==='box'?{ink:ink.filter((stroke,j)=>stroke&&target(j)?.k==='ink')}:{} )}));localStorage.removeItem(storeKey+'.draft')}
  else localStorage.setItem(storeKey+'.draft',JSON.stringify({i:n,ink}));
  }catch{el('warning').textContent='Storage unavailable. Save the finished study before leaving.'}
  update()

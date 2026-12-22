@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>The Horizon · Perspective Sketch</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>The Horizon: one-point perspective lesson · Perspective Sketch</title><meta name="description" content="Lesson 1.1: find the horizon and eye level, then draw your first one-point perspective street."><link rel="canonical" href="https://perspective-sketch.com/preview/horizon/"><script src="/ps-stats.js?v=2"></script>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f8f5ec;color:#203e3b;font:16px/1.45 system-ui;max-width:1100px;padding:0 4vw 24px}header,footer,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:18px 0;border-bottom:1px solid #ccc8ba}b{margin-right:auto;font: bold 21px Georgia;letter-spacing:-.7px}button,select,a{font:600 14px system-ui;color:inherit;cursor:pointer;border:1px solid #c5ccc2;background:transparent;padding:11px 15px;border-radius:30px;text-decoration:none}button:hover,a:hover{background:#e7e9dc}button:disabled{opacity:.45;cursor:default}small{display:block;font:bold 11px system-ui;letter-spacing:2px;color:#9a4929;margin-top:20px}h1{font:normal clamp(34px,5vw,55px)/1 Georgia;margin:9px 0}p{margin:10px 0 16px}canvas{width:100%;display:block;touch-action:none;border-radius:14px;background:#e9e4d2;cursor:crosshair}#go{background:#164d45;color:white;margin-left:auto;padding:14px 24px}nav{padding:14px 0}label{display:flex;gap:8px;align-items:center;font-size:14px}input{accent-color:#176860;width:125px}footer{margin-top:16px;border-top:1px solid #cdcfc2;padding-top:16px}#status{flex:1;min-width:130px;font-size:14px}#track{display:flex;gap:5px;margin-top:14px}i{height:4px;background:#deddd2;flex:1;border-radius:5px}.on{background:#167366}#hint{color:#824023;font-size:14px} @media(max-width:600px){body{padding:0 14px 20px}header{padding:12px 0;gap:6px}b{font-size:17px}button,select,a{font-size:13px;padding:10px}p{font-size:15px}small{margin-top:14px}nav{gap:6px}input{width:100px}#go{padding:12px 16px}footer{margin-top:10px}}
 
@@ -199,7 +199,7 @@ if(!phase)$('watch').onclick=()=>{
   eye=step===2?1.6+1.1*t:1.6;
   scene(step===0?0:step===1?t:1,step===0?t:1,true);
   ctx.drawImage(c,0,0)
- },begin=>{eye=1.6;c.hidden=true;$('cover').hidden=$('caption').hidden=false;if(begin&&phase===0){phase=1;render();checkpoint()}})
+ },begin=>{eye=1.6;c.hidden=true;$('cover').hidden=$('caption').hidden=false;if(begin&&phase===0){phase=1;render();checkpoint();psLesson()}})
 };
 $('plot-result').hidden=phase!==6;
 if(phase==6)try{localStorage.setItem('ps.preview.'+(kids()?'kd':'op')+'.horizon',JSON.stringify({done:true,plot:1,study}));$('hint').textContent='Plot saved privately on this device.'}catch{$('hint').textContent='Storage unavailable. This plot is temporary.'}
@@ -220,7 +220,8 @@ if(prior?.done){$('streetButton').hidden=$('roadLink').hidden=false;
 }
 }catch{}
 scene()}
-$('go').onclick=()=>{if(phase==5&&tries<2)tries++;else{phase=(phase+1)%7;tries=0}render()};$('back').onclick=()=>{if(phase==5&&tries)tries--;else phase--;render()};$('mode').onchange=()=>{phase=tries=0;study=null;render()};
+const psLesson=()=>{const n=(kids()?'kd':'op')+'-1.1';if(phase===1)window.psOnce?.('lesson-start-'+n);if(phase===6)window.psOnce?.('lesson-done-'+n)};
+$('go').onclick=()=>{if(phase==5&&tries<2)tries++;else{phase=(phase+1)%7;tries=0}render();psLesson()};$('back').onclick=()=>{if(phase==5&&tries)tries--;else phase--;render()};$('mode').onchange=()=>{phase=tries=0;study=null;render()};
 
 $('sound').onclick=()=>{
  if($('sound').textContent==='Stop'){quiet();return}
