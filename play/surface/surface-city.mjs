@@ -1,3 +1,4 @@
+import { createLook, RIVER } from './surface-city-look.mjs?v=1';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -35,6 +36,8 @@ export function start(S) {
   // ---------- pencil base ----------
   const fill = (c) => new THREE.MeshBasicMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), fill(PAPER)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.4; ground.renderOrder = -3; base.add(ground);
+  const painted = webgl; // the canvas fallback keeps the plain pencil base
+  if (painted) ground.position.y = -2.5; // far below the painted ground, so the two never flicker in the map view
   const lineMat = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: o < 1, opacity: o });
   const seg = { ink: [], pencil: [], faint: [] };
   const L = (k, a, b) => seg[k].push(a[0], a[1], a[2], b[0], b[1], b[2]);
@@ -55,29 +58,42 @@ export function start(S) {
     const pos = new Float32Array(n * 3); let o = 0; for (const g of parts) { pos.set(g.attributes.position.array, o); o += g.attributes.position.array.length; }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return out;
   };
-  { const r = new THREE.Mesh(mergeGeo(roadGeo), fill(ROADC)); r.renderOrder = -2; base.add(r); }
+  if (!painted) { const r = new THREE.Mesh(mergeGeo(roadGeo), fill(ROADC)); r.renderOrder = -2; base.add(r); }
 
   // pencil blocks around the avenue: boxes drawn as graphite edges over paper fill
-  const boxes = [], edgeSrc = [];
-  const blk = (x, z, w, d, h) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, h / 2, z); boxes.push(g); edgeSrc.push(new THREE.EdgesGeometry(g)); };
+  const boxes = [], edgeSrc = [], blocks = [], parks = [], trees = [], lamps = [];
+  const blk = (x, z, w, d, h) => { blocks.push({ x, z, w, d, h }); const g = new THREE.BoxGeometry(w, h, d); g.translate(x, h / 2, z); boxes.push(g); edgeSrc.push(new THREE.EdgesGeometry(g)); };
   const free = (x, z, r) => !(Math.abs(z) < ROAD / 2 + r || [-84, 84].some((c) => Math.abs(x - c) < ROAD / 2 + r) || [-48, 48].some((c) => Math.abs(z - c) < ROAD / 2 + r));
   const reserved = (x, z) => (Math.abs(x) < 80 && Math.abs(z) < ROW + PLOT / 2 + 6) || LOTS.some((l) => Math.abs(x - l.x) < PLOT / 2 + 5 && Math.abs(z - l.z) < PLOT / 2 + 5) || SHOW.some((s) => Math.abs(x - s.x) < s.size / 2 + 6 && Math.abs(z - s.z) < s.size / 2 + 6);
   for (let gx = -140; gx <= 140; gx += 14) for (let gz = -140; gz <= 140; gz += 14) {
     const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, w = 7 + rnd() * 5, d = 7 + rnd() * 5;
     if (!free(x, z, Math.max(w, d) / 2 + WALK) || reserved(x, z)) continue;
+    if (painted && z - d / 2 < RIVER.z1 + 6 && z + d / 2 > RIVER.z0 - 6) continue;
+    if (painted && (gx * 3 + gz * 5 + 700) % 112 === 0) { parks.push({ x: gx, z: gz }); continue; }
     const far = Math.hypot(x, z) > 120; if (far && rnd() < 0.35) continue;
     const near = Math.abs(z) < 60 && Math.abs(x) < 110;
     blk(x, z, w, d, (near ? 5 : 4) + rnd() * (near ? 14 : 24));
   }
-  if (webgl) base.add(new THREE.Mesh(mergeGeo(boxes), fill(0xf7f3ea))); else for (const g of boxes) base.add(new THREE.Mesh(g, fill(0xf7f3ea)));
+  if (!painted) for (const g of boxes) base.add(new THREE.Mesh(g, fill(0xf7f3ea)));
   const eg = []; for (const g of edgeSrc) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i++) eg.push(p[i]); }
   // trees: a pencil ring and trunk, kept low-poly so hundreds stay cheap
   for (let i = 0; i < 90; i++) {
     const x = (rnd() - 0.5) * 220, z = (rnd() < 0.5 ? -1 : 1) * (ROAD / 2 + 1.2), along = true;
     const tx = along ? Math.round(x / 6) * 6 : x; if ([-84, 84].some((c) => Math.abs(tx - c) < 6) || Math.abs(tx) > 80 || LOTS.some((l) => Math.abs(tx - l.x) < 3) || reserved(tx, z * 3)) continue;
     const r = 1.3 + rnd() * 0.6, h = 3.2 + rnd();
+    if (painted) continue;
     L('pencil', [tx, 0, z], [tx, h - r, z]);
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2; L('faint', [tx + Math.cos(a) * r, h, z + Math.sin(a) * r], [tx + Math.cos(b) * r, h, z + Math.sin(b) * r]); L('faint', [tx + Math.cos(a) * r, h + Math.sin(a) * r * 0.8, z], [tx + Math.cos(b) * r, h + Math.sin(b) * r * 0.8, z]); }
+  }
+  let look = null;
+  if (painted) {
+    // street trees skip the plots; parks and the river bank get their own
+    for (const z of [-ROAD / 2 - 1.4, ROAD / 2 + 1.4, -48 - ROAD / 2 - 1.4, 48 + ROAD / 2 + 1.4]) for (let x = -78; x <= 78; x += 8) if (!LOTS.some((l) => Math.abs(x - l.x) < 5) && !SHOW.some((q) => Math.abs(x - q.x) < 9)) trees.push({ x: x + (rnd() - 0.5), z, r: 1.2 + rnd() * 0.5 });
+    for (const p of parks) for (const [dx, dz] of [[-4.6, -4.2], [4.4, -4.6], [-4.2, 4.4], [4.8, 4.1], [0.5, -5.2]]) trees.push({ x: p.x + dx, z: p.z + dz, r: 1.1 + rnd() * 1.1 });
+    for (let x = -150; x <= 150; x += 7) trees.push({ x: x + rnd() * 3, z: RIVER.z1 + 4.5, r: 1.4 + rnd() * 0.8 }, { x: x + rnd() * 3, z: RIVER.z0 - 4.5, r: 1.4 + rnd() * 0.8 });
+    for (let x = -72; x <= 72; x += 24) lamps.push({ x, z: -ROAD / 2 - 0.8 }, { x, z: ROAD / 2 + 0.8 });
+    for (const x of [-89, -79, 79, 89]) for (let z = -90; z <= 90; z += 30) if (Math.abs(z) > 8) lamps.push({ x, z });
+    look = createLook({ THREE, scene, base, roads, blocks, parks, trees, lamps });
   }
   const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
   base.add(lines(eg, PENCIL, 0.75), lines(seg.ink, INK, 0.55), lines(seg.pencil, PENCIL, 0.7), lines(seg.faint, 0x7f9a7c, 0.6));
@@ -101,7 +117,7 @@ export function start(S) {
   const plotMeta = [];
   LOTS.forEach((l, i) => {
     const isOpen = i < open, mine = built[i];
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); pad.renderOrder = -1; base.add(pad);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); pad.renderOrder = -1; base.add(pad); if (look) look.tint(pad.material);
     const h = PLOT / 2, edge = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]], dash = [];
     for (let k = 0; k < 4; k++) { const [a, b] = [edge[k], edge[k + 1]]; for (let t = 0; t < 1; t += 0.125) { const t2 = t + 0.07; dash.push(l.x + a[0] + (b[0] - a[0]) * t, 0.03, l.z + a[1] + (b[1] - a[1]) * t, l.x + a[0] + (b[0] - a[0]) * t2, 0.03, l.z + a[1] + (b[1] - a[1]) * t2); } }
     marks.add(lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9));
@@ -151,6 +167,7 @@ export function start(S) {
       e.top = (box.max.y - minY) * k; e.fit = { size: [+size.x.toFixed(1), +size.y.toFixed(1), +size.z.toFixed(1)], k: +k.toFixed(2) };
       if (e.label) e.label.position.y = Math.max(3, e.top + 2.2);
     }
+    if (look) look.contact(entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, turned = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: turned ? b : a, d: turned ? a : b }; }));
     S.placeAll(); S.redraw();
   }
   compose();
@@ -196,10 +213,16 @@ export function start(S) {
   const ui = document.createElement('div'); ui.className = 'city-ui'; ui.id = 'city-ui';
   const count = built.filter(Boolean).length;
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
-    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button><a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
+    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}<a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
     <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
   document.body.append(ui);
+  const nightBtn = ui.querySelector('#city-night');
+  if (nightBtn) {
+    const setNight = (on) => { look.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
+    nightBtn.onclick = () => { setNight(nightBtn.getAttribute('aria-pressed') !== 'true'); track('city-night'); };
+    try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
+  }
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
   // "Go inside": the little figure walks to the door, then the studio window opens

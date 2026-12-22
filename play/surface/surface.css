@@ -360,3 +360,8 @@ body.camar>#ar-ui{pointer-events:auto;touch-action:none}
 .ar-bar{gap:min(10px,1.6vw);max-width:calc(100vw - 12px);box-sizing:border-box}
 .ar-bar button{width:min(52px,11.2vw);flex:none}
 .ar-bar .ar-exit{padding:0 min(20px,3.6vw)}
+
+/* Artist City sky, by day and by night */
+body.city{background-image:linear-gradient(180deg,#a9cbd3 0%,#dbe6da 30%,#f6e8c9 62%,#f3eddf 100%)}
+body.city.city-night{background-color:#1b2a47!important;background-image:linear-gradient(180deg,#141f3a 0%,#2c3f63 45%,#5b6282 100%)}
+body.city-night .city-head h1,body.city-night .city-head small,body.city-night .city-help{color:#f6ead0}
