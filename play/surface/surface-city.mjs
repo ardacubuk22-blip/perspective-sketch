@@ -184,24 +184,27 @@ export function start(S) {
   };
   let anim = null;
   function fly(v, ms = 900) {
+    S.stopGoal();
     const from = { t: cam.target.clone(), r: cam.r, theta: cam.theta, phi: cam.phi };
     let dth = v.theta - from.theta; dth = Math.atan2(Math.sin(dth), Math.cos(dth));
     anim = { from, to: { t: new THREE.Vector3(...v.t), r: v.r, theta: from.theta + dth, phi: v.phi }, t0: performance.now(), ms };
   }
-  function clamp() {
-    let ch = false;
-    const phi = Math.min(1.46, Math.max(0.12, cam.phi)), r = Math.min(330, Math.max(9, cam.r));
-    if (phi !== cam.phi || r !== cam.r) { cam.phi = phi; cam.r = r; ch = true; }
-    if (Math.abs(cam.target.x) > 230 || Math.abs(cam.target.z) > 230 || cam.target.y !== Math.min(30, Math.max(0, cam.target.y))) { cam.target.x = Math.max(-230, Math.min(230, cam.target.x)); cam.target.z = Math.max(-230, Math.min(230, cam.target.z)); cam.target.y = Math.min(30, Math.max(0, cam.target.y)); ch = true; }
-    return ch;
-  }
+  // bounds are applied inside applyCamera, so a finger pushing past the limit cannot make the view shake
+  cam.maxR = 330;
+  cam.limit = () => {
+    const m = (v, a, b) => Math.min(b, Math.max(a, v));
+    cam.phi = m(cam.phi, 0.12, 1.46); cam.r = m(cam.r, 9, 330);
+    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, 0, 30), m(cam.target.z, -230, 230));
+    // a near plane that follows the distance keeps far, almost-touching surfaces from flickering
+    const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 800) { camera.near = near; camera.far = 800; camera.updateProjectionMatrix(); }
+  };
   function loop(now) {
     if (anim) {
       const u = Math.min(1, (now - anim.t0) / anim.ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       cam.target.lerpVectors(anim.from.t, anim.to.t, e); cam.r = anim.from.r + (anim.to.r - anim.from.r) * e;
       cam.theta = anim.from.theta + (anim.to.theta - anim.from.theta) * e; cam.phi = anim.from.phi + (anim.to.phi - anim.from.phi) * e;
       S.applyCamera(); if (u === 1) anim = null;
-    } else if (clamp()) S.applyCamera();
+    }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -339,5 +342,5 @@ export function start(S) {
   })();
   if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=5').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { shared: () => shared.length, pose(v) { anim = null; cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, gallery: showGallery, enterGallery, tour: () => tour };
+  window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, gallery: showGallery, enterGallery, tour: () => tour };
 }

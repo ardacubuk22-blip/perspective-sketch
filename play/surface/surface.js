@@ -348,6 +348,7 @@ const cam = { target: new THREE.Vector3(), r: 18, theta: 0, phi: Math.PI / 2 };
 let dirty = true;
 function applyCamera() {
   lastMove = performance.now();
+  if (cam.limit) cam.limit(); // the city keeps the view in bounds before it is drawn, never a frame later
   const s = Math.sin(cam.phi);
   camera.position.set(cam.target.x + cam.r * s * Math.sin(cam.theta), cam.target.y + cam.r * Math.cos(cam.phi), cam.target.z + cam.r * s * Math.cos(cam.theta));
   camera.up.copy(UP); camera.lookAt(cam.target); camera.updateMatrixWorld(); dirty = true;
@@ -1579,7 +1580,7 @@ function pinchAnchor(x, y) {
   return ray.ray.at(cam.r / Math.max(0.1, ray.ray.direction.dot(f)), new THREE.Vector3());
 }
 function pinchTo(m) {
-  const lo = 0.18 * lensK(), k = pinch.d / Math.max(10, m.d), r = THREE.MathUtils.clamp(pinch.r0 * k, lo, 120 * lensK());
+  const lo = 0.18 * lensK(), k = pinch.d / Math.max(10, m.d), r = THREE.MathUtils.clamp(pinch.r0 * k, lo, (cam.maxR || 120) * lensK());
   const f = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
   ndc.set((m.x / innerWidth) * 2 - 1, -(m.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   const w = ray.ray.direction, depth = pinch.depth * r / pinch.r0;
@@ -1638,12 +1639,13 @@ function releaseGlide() {
 function stepGoal(now) {
   if (glide && camGoal) {
     const dt = Math.min(40, now - glide.t); glide.t = now;
-    const r1 = THREE.MathUtils.clamp(camGoal.r * Math.exp(glide.vl * dt), 0.18 * lensK(), 120 * lensK()), k = r1 / camGoal.r;
+    const r1 = THREE.MathUtils.clamp(camGoal.r * Math.exp(glide.vl * dt), 0.18 * lensK(), (cam.maxR || 120) * lensK()), k = r1 / camGoal.r;
     glide.A.addScaledVector(glide.v, dt); camGoal.t.addScaledVector(glide.v, dt).sub(glide.A).multiplyScalar(k).add(glide.A); camGoal.r = r1;
     glide.v.multiplyScalar(Math.pow(0.9, dt / 16)); glide.vl *= Math.pow(0.82, dt / 16);
     if (glide.v.length() / unitPerPx() < 0.01 && Math.abs(glide.vl) < 0.00002) glide = null;
   }
   if (!camGoal) return;
+  if (cam.limit) { const shown = camState(); setCam(camGoal); camGoal = camState(); setCam(shown); }
   const dt = Math.min(50, now - (stepGoal.t || now)); stepGoal.t = now;
   const a = 1 - Math.exp(-Math.max(dt, 1) / 42), g = camGoal;
   cam.target.lerp(g.t, a); cam.r = Math.exp(THREE.MathUtils.lerp(Math.log(cam.r), Math.log(g.r), a));
@@ -1658,7 +1660,7 @@ function pan(dx, dy) {
 }
 function zoom(f, x = innerWidth/2, y = innerHeight/2) {
   const pro = doc.mode === 'pro';
-  const r = THREE.MathUtils.clamp(cam.r * f, (pro ? 0.18 : 1.5) * lensK(), 120 * lensK());
+  const r = THREE.MathUtils.clamp(cam.r * f, (pro ? 0.18 : 1.5) * lensK(), (cam.maxR || 120) * lensK());
   if (pro) {
     // Scale about the point under the cursor, including on an oblique plane.
     const h = hitPlane(activePlane(), x, y);
@@ -2997,8 +2999,8 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=6').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
-    get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; } }));
+  import('./surface-city.mjs?v=7').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+    get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); } }));
 } else if (PLOT >= 0) plotSession();
 // ---------- building for a city plot: draw, then place it in the Artist City ----------
 function plotSession() {
