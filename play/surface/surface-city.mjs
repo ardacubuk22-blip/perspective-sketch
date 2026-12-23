@@ -1,7 +1,7 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=6';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
 import { createTown } from './surface-city-town.mjs?v=5';
-import { MUSEUMS } from './surface-city-museum.mjs?v=2';
+import { MUSEUMS } from './surface-city-museum.mjs?v=3';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
@@ -394,7 +394,13 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=14').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  // an app that stays open for days: when a newer version is on the site, take it on coming back, or offer it while you are here
+  (function fresh() {
+    const at = (t) => (/surface\.js\?v=([\w.-]+)/.exec(t) || [])[1], mine = at(document.documentElement.innerHTML); if (!mine) return; let shown = false, asked = 0;
+    const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
+  })();
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=15').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

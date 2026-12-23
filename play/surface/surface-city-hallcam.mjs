@@ -1,7 +1,7 @@
 // The camera inside a museum. It works like a person with a film camera: it glides along the hall behind (or in front of) you,
 // and when you stand at a painting it steps back until the whole painting is in the picture, with you beside it.
 // It moves the eye itself, not a point around the walker, so it can never end up inside a wall.
-import { ease } from './surface-city-walk.mjs?v=6';
+import { ease } from './surface-city-walk.mjs?v=7';
 export const HALF = 6.4, END = 49.45, START = 0.55, SLABS = [16.5, 33.5], ARCH = 1.95;
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // how far to the side the eye may be at this place: narrow in the arches, wide in the rooms, without a step in between
@@ -24,8 +24,8 @@ export function shot(s, tan, aspect, k = 1) {
   return { x, y: clamp(s.y - (wide ? 0.06 : 0.17) * D * tan, 1.05, 3.2), z, th: Math.atan2(s.nx, s.nz), ph: Math.PI / 2 };
 }
 // where the eye goes while you walk: behind you or in front of you, turned aside when a wall is too near
-export function trail(p, mode, dist) {
-  const back = mode === 'front' ? p.h : p.h + Math.PI; let best = null;
+export function trail(p, mode, dist, th = p.h) { // from the front the camera keeps the side it is on: it is you who turns to it
+  const back = mode === 'front' ? th : p.h + Math.PI; let best = null;
   for (let i = 0; i <= 12; i++) for (const q of i ? [1, -1] : [1]) { const a = back + q * i * 0.2, d = air(p.x, p.z, Math.sin(a), Math.cos(a), dist), cost = i * 0.2 + Math.max(0, dist - d) * 1.1; if (!best || cost < best.cost - 0.02) best = { a, d, cost }; }
   const d = Math.max(0.9, best.d - 0.15), y = 1.62 + d * 0.13; return { x: p.x + Math.sin(best.a) * d, y, z: p.z + Math.cos(best.a) * d, th: best.a, ph: Math.PI / 2 - Math.atan2(y - 1.42, d) };
 }
@@ -49,7 +49,7 @@ export function makeHallCam({ cam, camera, apply, touching, base, calm }) {
       }
       if (n && held) { const q = side(E.z); E.x = clamp(E.x, -q, q); E.z = clamp(E.z, START, END); put(p); return true; }
       if (held && p.moving) held = Math.max(0, held - dt); if (held) { if (was) { E.x += p.x - was.x; E.z += p.z - was.z; E.x = clamp(E.x, -side(E.z), side(E.z)); E.z = clamp(E.z, START, END); } const moved = !was || p.x !== was.x || p.z !== was.z; was = { x: p.x, z: p.z }; if (moved) put(p); return moved; }
-      was = { x: p.x, z: p.z }; const s = p.spot, near = s && roomOf(clamp(s.z + s.nz * 0.6, 0.1, 49)) === roomOf(p.z), G = near ? shot(s, tan, camera.aspect, p.k) : trail(p, p.mode, 3.5 * scale), T = near ? 1.25 : 0.95, V = near ? 3.6 : 4.4;
+      was = { x: p.x, z: p.z }; const s = p.spot, near = s && roomOf(clamp(s.z + s.nz * 0.6, 0.1, 49)) === roomOf(p.z), G = near ? shot(s, tan, camera.aspect, p.k) : trail(p, p.mode, 3.5 * scale, E.th), T = near ? 1.25 : 0.95, V = near ? 3.6 : 4.4;
       if (near && scale !== 1) { G.x = s.x + (G.x - s.x) * scale; G.z = s.z + (G.z - s.z) * scale; G.y = s.y + (G.y - s.y) * scale; }
       if (jump || calm) { E = { ...G, th: E.th + turn(G.th - E.th) }; rest(); } else {
         const o = { ...E }; E.x = ease(spring('x'), E.x, G.x, T, dt, V); E.y = ease(spring('y'), E.y, G.y, T, dt, 3); E.z = ease(spring('z'), E.z, G.z, T, dt, V);

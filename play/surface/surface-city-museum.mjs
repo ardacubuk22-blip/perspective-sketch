@@ -1,13 +1,15 @@
 // The museums across the river. One set of halls, hung anew for every painter: walk through it, touch a painting, see it on the whole screen.
 import { marked, inked } from './surface-city-paint.mjs?v=4';
-import { makeMap } from './surface-city-walk.mjs?v=6';
-import { stand } from './surface-city-hallcam.mjs?v=1';
+import { makeMap } from './surface-city-walk.mjs?v=7';
+import { stand } from './surface-city-hallcam.mjs?v=2';
 export const ROOM_Z = 1000;
 export const MUSEUMS = [null,
-  { id: 'vangogh', x: -66, name: 'Van Gogh Museum', painter: 'Vincent van Gogh', years: '1853–1890', text: 'Yellow houses, cypresses like flames and a sky that turns. He painted for only ten years.', wall: 0x2b4a86, floor: 0xffffff, bench: 0x7a4a22, color: '#2b4a86', door: [-66, 201], view: [[-52, 7, 232], [-66, 8, 186]] },
-  { id: 'davinci', x: -22, name: 'Leonardo da Vinci Museum', painter: 'Leonardo da Vinci', years: '1452–1519', text: 'He looked at everything and drew it: faces, water, wings, and the lines that meet at one point.', wall: 0x7c3a28, floor: 0xf0d8c0, bench: 0x4a2c1c, color: '#8a4630', door: [-22, 196], view: [[-10, 6, 230], [-22, 10, 186]] },
-  { id: 'vermeer', x: 22, name: 'Vermeer Museum', painter: 'Johannes Vermeer', years: '1632–1675', text: 'Quiet rooms with light from the left. Follow the floor tiles: they are perfect perspective.', wall: 0x4f7480, floor: 0xe6e2dc, bench: 0x5a4630, color: '#4f7480', door: [22, 193], view: [[33, 5, 230], [22, 8, 186]] },
-  { id: 'monet', x: 66, name: 'Monet Museum', painter: 'Claude Monet', years: '1840–1926', text: 'Not things but the light on them: morning, fog, snow and a pond full of lilies.', wall: 0x8fa08c, floor: 0xfff0dc, bench: 0x6a5238, color: '#7d957c', door: [66, 197], view: [[50, 6, 232], [66, 7, 186]] }];
+  { id: 'vangogh', x: -66, name: 'Van Gogh Museum', painter: 'Vincent van Gogh', years: '1853–1890', text: 'Yellow houses, cypresses like flames and a sky that turns. He painted for only ten years.', wall: 0x2b4a86, floor: 0xffffff, bench: 0x7a4a22, color: '#2b4a86', door: [-66, 201], gate: 200, view: [[-52, 7, 232], [-66, 8, 186]] },
+  { id: 'davinci', x: -22, name: 'Leonardo da Vinci Museum', painter: 'Leonardo da Vinci', years: '1452–1519', text: 'He looked at everything and drew it: faces, water, wings, and the lines that meet at one point.', wall: 0x7c3a28, floor: 0xf0d8c0, bench: 0x4a2c1c, color: '#8a4630', door: [-22, 196], gate: 196.6, view: [[-10, 6, 230], [-22, 10, 186]] },
+  { id: 'vermeer', x: 22, name: 'Vermeer Museum', painter: 'Johannes Vermeer', years: '1632–1675', text: 'Quiet rooms with light from the left. Follow the floor tiles: they are perfect perspective.', wall: 0x4f7480, floor: 0xe6e2dc, bench: 0x5a4630, color: '#4f7480', door: [22, 193], gate: 194, view: [[33, 5, 230], [22, 8, 186]] },
+  { id: 'monet', x: 66, name: 'Monet Museum', painter: 'Claude Monet', years: '1840–1926', text: 'Not things but the light on them: morning, fog, snow and a pond full of lilies.', wall: 0x8fa08c, floor: 0xfff0dc, bench: 0x6a5238, color: '#7d957c', door: [66, 197], gate: 195.4, bridge: 205.2, view: [[50, 6, 232], [66, 7, 186]] }];
+// walking up to a museum's door is enough to go in (at Monet's, stepping onto the green bridge)
+export function gateAt(x, z, h) { if (Math.cos(h) > -0.3) return 0; return Math.max(0, MUSEUMS.findIndex((m) => m && ((Math.abs(x - m.door[0]) < 2.6 && z < m.gate && z > m.gate - 9) || (m.bridge && Math.abs(x - m.door[0]) < 1.8 && z < m.bridge && z > m.bridge - 2)))); }
 const CSS = `
 .mu-bar{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);display:flex;align-items:center;gap:6px;background:#fffaf0f2;color:#17483e;border:1px solid #d9d2be;border-radius:26px;padding:6px 6px 6px 18px;box-shadow:0 8px 24px #00000030;max-width:560px;margin:auto}
 .mu-bar div{flex:1;min-width:0}.mu-bar b{display:block;font:600 17px Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mu-bar span{font:12.5px system-ui;color:#4f6b62;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -31,7 +33,7 @@ export function createMuseums(S) {
   const { THREE, scene, ui, cam, me, toast, track, group, town } = S, base = new URL('museum/', import.meta.url);
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const el = (t, c, x, to) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; if (to) to.append(e); return e; };
-  let chips = null, list = null, hall = null, now = 0, busy = false, hid = [], bar = null, at = -1, spots = [], view = null, side = 1, floor = 0, targets = []; const hang = new THREE.Group();
+  let chips = null, list = null, hall = null, now = 0, busy = false, hid = [], bar = null, at = -1, spots = [], view = null, leaving = false, side = 1, floor = 0, targets = []; const hang = new THREE.Group();
   const data = fetch(new URL('works.json?v=2', base)).then((r) => r.json()).then((d) => (list = d)).catch(() => null);
   const fade = el('div', 'mu-fade', '', document.body); fade.id = 'mu-fade'; fade.setAttribute('aria-hidden', 'true'); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const pics = (w) => ({ small: new URL('t/' + w.f + '.webp', base).href, full: new URL('f/' + w.f + '.webp', base).href });
@@ -45,7 +47,11 @@ export function createMuseums(S) {
     hang.position.z = ROOM_Z; root.add(hang); root.visible = false; scene.add(root); const H = m.head;
     const map = makeMap(null, { x: 6.35, z0: ROOM_Z + 0.7, z1: ROOM_Z + 49.3 }, { w: 18, h: 56, ox: -9, oz: ROOM_Z - 3, at: [0, ROOM_Z + 2] }), Z = ROOM_Z; for (const x of [-1, 1]) map.block(Math.min(x * 7.2, x * 9), Z - 3, Math.max(x * 7.2, x * 9), Z + 52, 7); map.block(-9, Z - 3, 9, Z - 0.6, 7); map.block(-9, Z + 50.2, 9, Z + 52.9, 7);
     for (const [a, b] of [[16, 16.95], [33, 33.95]]) for (const x of [-1, 1]) map.block(Math.min(x * 2.6, x * 7), Z + a, Math.max(x * 2.6, x * 7), Z + b, 7); for (const c of [8, 25, 42]) map.block(-0.45, Z + c - 1.6, 0.45, Z + c + 1.6, 0.5);
-    return (hall = { root, mats, slots: H.slots, map });
+    // the front door: two leaves that open to the light outside when you come near
+    const sky = document.createElement('canvas'); sky.width = 32; sky.height = 128; const sg = sky.getContext('2d'), gr = sg.createLinearGradient(0, 0, 0, 128); [[0, '#a9cfe0'], [0.5, '#f3ead0'], [0.62, '#8fa765'], [0.75, '#c9b184'], [1, '#d8c39a']].forEach(([k, c]) => gr.addColorStop(k, c)); sg.fillStyle = gr; sg.fillRect(0, 0, 32, 128); const sT = new THREE.CanvasTexture(sky); sT.colorSpace = THREE.SRGBColorSpace; const park = new Image(); park.onload = () => { const t = new THREE.Texture(park); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; out.material.map = t; out.material.needsUpdate = true; S.redraw(); }; park.src = new URL('outside.webp?v=1', base).href;
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.7), marked(new THREE.MeshBasicMaterial({ map: sT }))); out.position.set(0, 1.85, ROOM_Z + 0.105); root.add(out); const wood = (c) => marked(new THREE.MeshBasicMaterial({ color: c })), W1 = wood(0x4a2a18), W2 = wood(0x6a3d22), Wg = wood(0xd9a03a), leaves = [];
+    for (const e of [-1, 1]) { const g = new THREE.Group(), add = (w, h, d, m, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); }; add(1.59, 3.68, 0.06, W1, -e * 0.795, 1.85, 0); for (const zz of [-0.035, 0.035]) { add(1.1, 1.25, 0.02, W2, -e * 0.8, 0.95, zz); add(1.1, 1.6, 0.02, W2, -e * 0.8, 2.6, zz); } add(0.06, 0.5, 0.07, Wg, -e * 1.46, 1.62, 0.06); g.position.set(e * 1.59, 0, ROOM_Z + 0.16); g.userData.e = e; root.add(g); leaves.push(g); }
+    return (hall = { root, mats, slots: H.slots, map, leaves, ajar: 0 });
   }
   // the order of a walk: down the left side of the halls, past the great wall at the end, and back along the right side to the door
   const WALK = [0, 1, 2, 18, 20, 6, 7, 8, 22, 24, 12, 13, 14, 28, 17, 16, 15, 25, 23, 11, 10, 9, 21, 19, 5, 4, 3], DROP = [24, 20, 25, 21, 18, 22, 19, 23, 13, 16, 7, 10, 1, 4, 12, 15, 8, 11, 6, 9, 2, 5];
@@ -67,7 +73,7 @@ export function createMuseums(S) {
     fade.classList.remove('on'); busy = false; S.redraw();
   }
   function out() { hid.forEach((c) => { c.visible = true; }); hid = []; hall.root.visible = false; cam.room = null; document.body.classList.remove('in-museum'); if (bar) { bar.remove(); bar = null; } if (chips) { chips.remove(); chips = null; } now = 0; view = null; }
-  async function leave() { if (busy || !now) return; busy = true; const M = MUSEUMS[now]; fade.textContent = ''; fade.classList.add('on'); await wait(400); out(); S.move(0, null, M.door[0], M.door[1] + 4.5, 0); await wait(200); fade.classList.remove('on'); busy = false; S.redraw(); }
+  async function leave() { if (busy || !now) return; leaving = false; busy = true; const M = MUSEUMS[now]; fade.textContent = ''; fade.classList.add('on'); await wait(400); out(); S.move(0, null, M.door[0], M.door[1] + 4.5, 0); await wait(200); fade.classList.remove('on'); busy = false; S.redraw(); }
   // another floor: the same halls with other works
   async function climb(i) { if (busy || i === floor || !now) return; busy = true; const M = MUSEUMS[now]; fade.textContent = list[M.id][i].n; fade.classList.add('on'); await wait(420); floor = i; show(now); at = -1; view = null; S.move(now, hall.map, 0, ROOM_Z + 5.4, 0); bar.note.textContent = spots.length + ' works · touch one to see it whole'; for (const [k, b] of [...chips.children].entries()) b.setAttribute('aria-pressed', String(k === i)); track('city-museum-floor'); await wait(260); fade.classList.remove('on'); busy = false; S.redraw(); }
   function topBar(M) {
@@ -95,10 +101,17 @@ export function createMuseums(S) {
     const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') n.click(); else if (e.key === 'ArrowLeft') p.click(); else return; e.preventDefault(); e.stopPropagation(); }, close = () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; if (now) go(at); }; addEventListener('keydown', key, true); x.onclick = close; full = { close: () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; } }; x.focus({ preventScroll: true }); track('city-work-open');
   }
   data.then(() => { if (list) S.ready && S.ready(); });
-  return { enter, leave, go, open, inside: () => now, targets: () => targets, cover(id) { const M = MUSEUMS.find((m) => m && m.id === id), w = M && list && (list[id][0].w.find((q) => q.hero) || list[id][0].w[0]); return { color: M ? M.color : '#14554c', image: w ? pics(w).small : '', note: M ? (list ? list[id].reduce((n, q) => n + q.w.length, 0) + ' works · ' : '') + M.years : '' }; },
+  const api = { enter, leave, go, open, inside: () => now, targets: () => targets, cover(id) { const M = MUSEUMS.find((m) => m && m.id === id), w = M && list && (list[id][0].w.find((q) => q.hero) || list[id][0].w[0]); return { color: M ? M.color : '#14554c', image: w ? pics(w).small : '', note: M ? (list ? list[id].reduce((n, q) => n + q.w.length, 0) + ' works · ' : '') + M.years : '' }; },
     // stand still and turn: to the painting, or away from it when the camera looks at you
-    frame(dt) { if (!now || !view || me.moving) return false; const p = view.at, front = S.mode() === 'front', a = (front ? Math.atan2(p.nx, p.nz) - side * 0.12 : S.mode() === 'eyes' ? Math.atan2(-p.nx, -p.nz) : Math.atan2(p.x + p.nx * 0.2 - me.x - p.nx * 0.9, p.z + p.nz * 0.2 + ROOM_Z - me.z - p.nz * 0.9)) - me.h, t = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(t) < 0.01) return false; me.h += t * (1 - Math.exp(-dt * 4)); me.aim = me.h; return true; },
+    frame(dt) {
+      if (!now) return false; const z = me.z - ROOM_Z, by = Math.abs(me.x) < 2.6 && z < 3.8, d = (by || (z < 5 && leaving) ? 1 : 0) - hall.ajar; let swung = false; if (Math.abs(d) > 0.002) { hall.ajar += d * (1 - Math.exp(-dt * 4)); for (const g of hall.leaves) g.rotation.y = g.userData.e * hall.ajar * 1.75; swung = true; }
+      if (by && z < 1.75 && me.moving && Math.abs(me.x) < 2 && (leaving || Math.cos(me.h) < -0.3)) { leaving = false; leave(); return true; }
+      return api.turn(dt) || swung; },
+    // a tap on the door: walk out
+    tapDoor(ray) { if (!now || ray.direction.z >= 0) return false; const k = (ROOM_Z + 0.16 - ray.origin.z) / ray.direction.z, x = ray.origin.x + ray.direction.x * k, y = ray.origin.y + ray.direction.y * k; if (Math.abs(x) > 1.75 || y < 0 || y > 3.8) return false; view = null; leaving = true; S.go(0, ROOM_Z + 1.2); if (bar) bar.note.textContent = 'To the door…'; return true; },
+    turn(dt) { if (!view || me.moving) return false; const p = view.at, front = S.mode() === 'front', a = (front ? Math.atan2(p.nx, p.nz) - side * 0.12 : S.mode() === 'eyes' ? Math.atan2(-p.nx, -p.nz) : Math.atan2(p.x + p.nx * 0.2 - me.x - p.nx * 0.9, p.z + p.nz * 0.2 + ROOM_Z - me.z - p.nz * 0.9)) - me.h, t = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(t) < 0.01) return false; me.h += t * (1 - Math.exp(-dt * 4)); me.aim = me.h; return true; },
     // what the camera should show: the work you went to, and on which side of it you stand
     shot: () => (now && view ? { spot: view.at, k: side } : null), look() { if (!view) return 0; const p = view.at; return Math.PI / 2 + Math.atan2(p.y - 1.64, Math.max(1, Math.hypot(p.x - me.x, p.z + ROOM_Z - me.z))); },
-    restage() { if (now && view) go(at); }, walked() { view = null; }, state: () => ({ now, works: spots.length, floors: list && now ? list[MUSEUMS[now].id].length : 0, floor, at, view: !!view, full: !!full }) };
+    restage() { if (now && view) go(at); }, walked() { view = null; leaving = false; }, state: () => ({ now, works: spots.length, floors: list && now ? list[MUSEUMS[now].id].length : 0, floor, at, view: !!view, full: !!full, ajar: hall ? hall.ajar : 0 }) };
+  return api;
 }
