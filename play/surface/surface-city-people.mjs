@@ -6,6 +6,8 @@ import { toScene, toScreen } from './surface-city-paint.mjs?v=1';
 import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, COLORS, SKIN, HAIR, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate, stepWalk } from './surface-city-people-core.mjs';
 
+import { makeMap, makeFollow, loadMap } from './surface-city-walk.mjs?v=1';
+
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
 const CSS = `
@@ -44,7 +46,7 @@ export async function start(S) {
   // ---------- drawing the people ----------
   const group = new THREE.Group(); group.name = 'city-people'; scene.add(group);
   // One little artist: skin, hair style and colour, an optional hat, a coat, a pencil behind the ear. Three poses (stand, step, step).
-  function drawFigure(g, look, pose, me) {
+  function drawFigure(g, look, pose, me, back) {
     const skin = SKIN[look.s] || SKIN[0], hair = HAIR[look.k] || HAIR[0], coat = COLORS[look.c] || COLORS[0], accent = COLORS[(look.c + 3) % COLORS.length];
     g.save(); g.scale(0.75, 0.75); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 6;
     if (me) { g.strokeStyle = ORANGE; g.lineWidth = 7; g.beginPath(); g.ellipse(128, 300, 56, 17, 0, 0, 7); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
@@ -66,8 +68,10 @@ export async function start(S) {
     // coat
     g.fillStyle = coat; g.beginPath(); g.moveTo(92, 150); g.quadraticCurveTo(128, 134, 164, 150); g.lineTo(172, 232); g.quadraticCurveTo(128, 242, 84, 232); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#ffffff30'; g.beginPath(); g.moveTo(100, 158); g.quadraticCurveTo(114, 150, 120, 154); g.lineTo(112, 226); g.lineTo(92, 224); g.closePath(); g.fill();
-    g.lineWidth = 4; g.beginPath(); g.moveTo(128, 150); g.lineTo(128, 236); g.stroke(); g.fillStyle = accent; g.beginPath(); g.arc(128, 178, 4, 0, 7); g.arc(128, 204, 4, 0, 7); g.fill(); g.lineWidth = 6;
+    if (back) { g.lineWidth = 4; g.beginPath(); g.moveTo(128, 196); g.lineTo(128, 236); g.moveTo(106, 194); g.lineTo(150, 194); g.stroke(); g.lineWidth = 6; } // the belt and the slit of the coat
+    else { g.lineWidth = 4; g.beginPath(); g.moveTo(128, 150); g.lineTo(128, 236); g.stroke(); g.fillStyle = accent; g.beginPath(); g.arc(128, 178, 4, 0, 7); g.arc(128, 204, 4, 0, 7); g.fill(); g.lineWidth = 6; }
     g.fillStyle = accent; g.beginPath(); g.moveTo(106, 146); g.lineTo(128, 164); g.lineTo(150, 146); g.lineTo(144, 140); g.lineTo(128, 150); g.lineTo(112, 140); g.closePath(); g.fill(); g.lineWidth = 4; g.stroke(); g.lineWidth = 6;
+    if (back) { drawBack(g, look, skin, hair, accent); g.restore(); return; }
     // hair behind the head
     g.fillStyle = hair;
     if (look.h === 1) { g.beginPath(); g.moveTo(92, 92); g.quadraticCurveTo(88, 170, 104, 176); g.lineTo(152, 176); g.quadraticCurveTo(168, 170, 164, 92); g.closePath(); g.fill(); g.stroke(); }
@@ -95,6 +99,23 @@ export async function start(S) {
     if (look.t === 3) { g.strokeStyle = accent; g.lineWidth = 10; g.beginPath(); g.moveTo(92, 78); g.quadraticCurveTo(128, 64, 164, 78); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
     g.restore();
   }
+  // the same head seen from behind, for someone who walks away from you
+  function drawBack(g, look, skin, hair, accent) {
+    if (look.h === 2) { g.fillStyle = hair; g.beginPath(); g.arc(128, 50, 17, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = skin; g.beginPath(); g.ellipse(128, 98, 36, 36, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = hair; g.beginPath();
+    if (look.h === 1) { g.moveTo(90, 96); g.quadraticCurveTo(88, 50, 128, 50); g.quadraticCurveTo(168, 50, 166, 96); g.quadraticCurveTo(170, 166, 156, 182); g.quadraticCurveTo(128, 190, 100, 182); g.quadraticCurveTo(86, 166, 90, 96); }
+    else { g.moveTo(91, 100); g.quadraticCurveTo(88, 52, 128, 52); g.quadraticCurveTo(168, 52, 165, 100); g.quadraticCurveTo(160, 124, 128, 128); g.quadraticCurveTo(96, 124, 91, 100); }
+    g.fill(); g.stroke();
+    if (look.h === 3) { for (const [x, y, r] of [[98, 78, 15], [116, 62, 16], [140, 62, 16], [158, 78, 15], [96, 102, 14], [160, 102, 14], [112, 118, 13], [144, 118, 13], [128, 92, 18]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); } }
+    if (look.h === 4) { g.beginPath(); g.moveTo(118, 88); g.quadraticCurveTo(104, 140, 126, 176); g.quadraticCurveTo(152, 140, 138, 88); g.closePath(); g.fill(); g.stroke(); g.fillStyle = accent; g.beginPath(); g.ellipse(128, 90, 12, 6, 0, 0, 7); g.fill(); }
+    g.lineWidth = 3; g.globalAlpha = 0.45; g.beginPath(); for (const x of [112, 128, 144]) { g.moveTo(128 + (x - 128) * 0.5, 62); g.quadraticCurveTo(x, 84, x, look.h === 1 ? 168 : 112); } g.stroke(); g.globalAlpha = 1; g.lineWidth = 6;
+    g.save(); g.translate(92, 92); g.rotate(-0.5); g.fillStyle = '#e6b43a'; g.fillRect(-3.5, -20, 7, 26); g.lineWidth = 2.5; g.strokeRect(-3.5, -20, 7, 26); g.restore();
+    g.fillStyle = accent;
+    if (look.t === 1) { g.beginPath(); g.ellipse(136, 62, 44, 17, 0.18, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(144, 46, 4, 0, 7); g.fill(); g.stroke(); }
+    if (look.t === 2) { g.beginPath(); g.moveTo(90, 78); g.quadraticCurveTo(128, 36, 166, 78); g.quadraticCurveTo(128, 88, 90, 78); g.closePath(); g.fill(); g.stroke(); }
+    if (look.t === 3) { g.strokeStyle = accent; g.lineWidth = 10; g.beginPath(); g.moveTo(92, 82); g.quadraticCurveTo(128, 92, 164, 82); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
+  }
   // Real size: buildings are drawn in metres, so a person is about 1.8 m tall and can stand in a doorway.
   const TALL = 1.8 * 288 / 196;
   // sprites that keep one size on the screen, so a small person far away can still be found and read
@@ -109,9 +130,9 @@ export async function start(S) {
     g.fillStyle = '#fffaf0'; g.fillText(label, w / 2, 45, w - 24); return onScreen(c, 0.036, 47);
   }
   function figureSprite(look, me) {
-    const mk = (pose) => { const c = document.createElement('canvas'); c.width = 192; c.height = 288; drawFigure(c.getContext('2d'), look, pose, me); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const mk = (pose, back) => { const c = document.createElement('canvas'); c.width = 192; c.height = 288; drawFigure(c.getContext('2d'), look, pose, me, back); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
     const tex = [mk(0), mk(1), mk(2)];
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[0], transparent: true, alphaTest: 0.08 })); s.renderOrder = 45; s.userData.tex = tex;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[0], transparent: true, alphaTest: 0.08 })); s.renderOrder = 45; s.userData.tex = tex; s.userData.behind = () => { while (tex.length < 6) tex.push(mk(tex.length - 3, true)); };
     s.center.set(0.5, 1 - 225 / 288); s.scale.set(TALL * 192 / 288, TALL, 1); return s;
   }
   function bubbleSprite(text, big) {
@@ -132,7 +153,7 @@ export async function start(S) {
   function addPerson(id, p, me) {
     const label = me ? 'You' : personaName(p);
     const body = figureSprite(p, me), tag = nameTag(label, me); group.add(body, tag);
-    const o = { id, me, label, a: p.a, b: p.b, c: p.c, s: p.s, h: p.h, t: p.t, k: p.k, x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: 0, moving: false, body, tag, bubble: null, bubbleUntil: 0, seen: performance.now(), muted: false };
+    const o = { id, me, label, a: p.a, b: p.b, c: p.c, s: p.s, h: p.h, t: p.t, k: p.k, x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: 0, moving: false, body, tag, bubble: null, bubbleUntil: 0, back: false, seen: performance.now(), muted: false };
     people.set(id, o); place(o); return o;
   }
   function say(o, text, big, ms) {
@@ -147,6 +168,20 @@ export async function start(S) {
   function place(o, t = 0) {
     const bob = o.moving ? Math.abs(Math.sin(t * 0.011)) * 0.1 : 0;
     o.body.position.set(o.x, 0.06 + bob, o.z); o.tag.position.set(o.x, 2.05 + bob, o.z); o.tag.visible = !o.bubble; if (o.bubble) o.bubble.position.set(o.x, 2.05 + bob, o.z);
+  }
+
+  // ---------- the way round the houses, and the camera that walks along ----------
+  let map = null;
+  loadMap(new URL('city3d/walk.gz?v=1', import.meta.url)).then((b) => { map = makeMap(b, { x: LIMIT, z0: -HILL, z1: LIMIT }); for (const e of S.houses ? S.houses() : []) map.block(e.x - e.w * 0.4, e.z - e.d * 0.4, e.x + e.w * 0.4, e.z + e.d * 0.4, e.h); }).catch(() => {}); // without the map people walk straight, as before
+  const follow = cam.follow = S.carry ? makeFollow({ cam, carry: S.carry, apply: S.applyCamera, touching: S.touching, map: () => map, tall: () => innerWidth < innerHeight, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) : null;
+  // one step along the way; the way is worked out again when the wanted place changes
+  function walk(o, dt) {
+    if (map && (o.forX !== o.tx || o.forZ !== o.tz)) { o.forX = o.tx; o.forZ = o.tz; o.way = Math.hypot(o.tx - o.x, o.tz - o.z) < 0.05 ? [] : map.path(o.x, o.z, o.tx, o.tz); }
+    if (!map || !o.way) { const r = stepWalk(o, dt, 6.5); o.far = Math.hypot(o.tx - r.x, o.tz - r.z); return r; }
+    let r = { x: o.x, z: o.z, moving: false, h: o.h }, t = dt;
+    while (o.way.length && t > 1e-4) { const q = o.way[0], d = Math.hypot(q.x - r.x, q.z - r.z); r = { ...stepWalk({ x: r.x, z: r.z, tx: q.x, tz: q.z, h: r.h }, t, 6.5) }; if (d > 0.01) r.h = Math.atan2(q.x - o.x, q.z - o.z); if (r.moving) break; t -= d / 6.5; o.way.shift(); r.moving = o.way.length > 0; }
+    o.far = 0; let x = r.x, z = r.z; for (const q of o.way) { o.far += Math.hypot(q.x - x, q.z - z); x = q.x; z = q.z; }
+    return r;
   }
 
   // ---------- me ----------
@@ -169,7 +204,7 @@ export async function start(S) {
       if (!o) { if (people.size > MAX_PEERS) return; o = addPerson(c.id, c, false); count(); }
       if (o.muted) return;
       o.seen = performance.now(); o.tx = c.tx; o.tz = c.tz;
-      if (Math.hypot(o.x - c.x, o.z - c.z) > 2.5) { o.x = c.x; o.z = c.z; }
+      if (Math.hypot(o.x - c.x, o.z - c.z) > 2.5) { o.x = c.x; o.z = c.z; o.forX = null; }
       S.redraw();
     } else if (ev === 'e') {
       const c = cleanEmote(d), o = c && people.get(c.id); if (!o || o.muted) return;
@@ -205,9 +240,11 @@ export async function start(S) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; let busy = false;
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
-      const r = stepWalk(o, dt, 6.5); if (r.moving) o.h = r.h; o.x = r.x; o.z = r.z; o.moving = r.moving;
+      const ox = o.x, oz = o.z, r = walk(o, dt); if (r.moving) o.h = r.h; o.x = r.x; o.z = r.z; o.moving = r.moving;
+      if (o.me && follow && follow.step({ x: o.x, z: o.z, moving: o.moving, h: o.h, far: o.far || 0, dx: o.x - ox, dz: o.z - oz }, dt)) busy = true;
+      if (o.moving) { const vx = o.x - camera.position.x, vz = o.z - camera.position.z, away = (vx * Math.sin(o.h) + vz * Math.cos(o.h)) / (Math.hypot(vx, vz) || 1); if (away > 0.25 && !o.back) { o.back = true; o.body.userData.behind(); } else if (away < -0.1) o.back = false; }
       if (o.me && o.arrive && (!o.moving || now > o.arriveBy)) { const f = o.arrive; o.arrive = null; setTimeout(f, 250); }
-      const fr = o.moving ? 1 + (Math.floor(now / 170) % 2) : 0; if (o.body.userData.tex[fr] && o.body.material.map !== o.body.userData.tex[fr]) { o.body.material.map = o.body.userData.tex[fr]; busy = true; }
+      const fr = (o.back ? 3 : 0) + (o.moving ? 1 + (Math.floor(now / 170) % 2) : 0); if (o.body.userData.tex[fr] && o.body.material.map !== o.body.userData.tex[fr]) { o.body.material.map = o.body.userData.tex[fr]; busy = true; }
       if (o.moving || o.bubble) { place(o, now); busy = true; }
       if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; place(o, now); busy = true; }
     }
@@ -284,9 +321,11 @@ export async function start(S) {
     }
     const r = canvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     if (document.body.classList.contains('city-painted')) toScene(ndc); ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(plane, pt)) return;
-    me.tx = Math.max(-LIMIT, Math.min(LIMIT, pt.x)); me.tz = Math.max(-HILL, Math.min(LIMIT, pt.z)); sendPos(); S.redraw();
+    me.arrive = null; me.tx = Math.max(-LIMIT, Math.min(LIMIT, pt.x)); me.tz = Math.max(-HILL, Math.min(LIMIT, pt.z));
+    if (map) { const q = map.nearest(me.tx, me.tz); if (q) { me.tx = q.x; me.tz = q.z; } }
+    if (follow) { S.stopGoal(); follow.start(); } sendPos(); S.redraw();
   }
   function walkTo(x, z, done) { me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-HILL, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
-  window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
+  window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, back: me.back, moving: me.moving, follow: !!(follow && follow.on), map: !!map }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
   track('city-people-on');
 }
