@@ -1,5 +1,5 @@
 // The museums across the river. One set of halls, hung anew for every painter: walk through it, touch a painting, see it on the whole screen.
-import { marked, inked } from './surface-city-paint.mjs?v=5';
+import { marked, inked } from './surface-city-paint.mjs?v=6';
 import { makeMap } from './surface-city-walk.mjs?v=9';
 import { stand } from './surface-city-hallcam.mjs?v=4';
 export const ROOM_Z = 1000;

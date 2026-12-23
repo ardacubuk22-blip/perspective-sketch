@@ -1,11 +1,11 @@
-import { createLook, RIVER } from './surface-city-look.mjs?v=7';
-import { createGallery, SITE } from './surface-city-gallery.mjs?v=7';
-import { createTown } from './surface-city-town.mjs?v=6';
-import { WORLDS } from './surface-city-worlds.mjs?v=7';
-import { MUSEUMS } from './surface-city-museum.mjs?v=6';
-import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=5';
+import { createLook, RIVER } from './surface-city-look.mjs?v=8';
+import { createGallery, SITE } from './surface-city-gallery.mjs?v=8';
+import { createTown } from './surface-city-town.mjs?v=7';
+import { WORLDS } from './surface-city-worlds.mjs?v=9';
+import { MUSEUMS } from './surface-city-museum.mjs?v=7';
+import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { startLiving } from './surface-city-living.mjs?v=3';
-import { start as startExpedition } from './surface-city-expedition.mjs?v=6';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=7';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -199,7 +199,9 @@ export function start(S) {
   // ---------- camera ----------
   const tall = innerWidth < innerHeight;
   const from = (eye, t) => { const d = eye.map((v, i) => v - t[i]), r = Math.hypot(...d); return { t, r, theta: Math.atan2(d[0], d[2]), phi: Math.acos(d[1] / r) }; };
+  const arriving = !!document.getElementById('city-enter'); // the entrance drawing is in front (surface-city-enter.js)
   const VIEWS = {
+    dawn: from([196, 70, 12], [-30, 10, -4]), // exactly what the entrance drawing shows: change it and tools/city-enter has to run again
     overview: { t: [-42, 0, 0], r: tall ? 205 : 125, theta: Math.PI / 2 + 0.12, phi: 0.66 },
     avenue: from([148, 41, 15], [-30, 3, -7]), // from the roofs at the far end: the avenue leads the eye to the gallery
     gallery: { t: [-116, 11, 0], r: tall ? 58 : 38, theta: Math.PI / 2, phi: 1.42 }, // straight on: every arch closes on one point
@@ -257,11 +259,18 @@ export function start(S) {
   requestAnimationFrame(loop);
   const placed = new URLSearchParams(location.search).get('placed');
   const focus = (x, z, top = 8) => ({ t: [x, Math.min(8, top * 0.45), z], r: Math.max(26, top * 2.6) * NEARER * 1.1, theta: Math.atan2(x * 0.15 + 0.35, 1) + (z > 0 ? 0 : 0), phi: 1.2 });
-  Object.assign(cam, { theta: VIEWS.overview.theta, phi: VIEWS.overview.phi, r: VIEWS.overview.r }); cam.target.set(...VIEWS.overview.t); S.applyCamera();
+  const first = arriving ? VIEWS.dawn : VIEWS.overview; Object.assign(cam, { theta: first.theta, phi: first.phi, r: first.r }); cam.target.set(...first.t); S.applyCamera();
   const track = (n) => { try { window.psTrack && window.psTrack(n); } catch (e) {} };
   track('city-open');
-  if (placed != null && LOTS[+placed]) { track('city-building-placed'); track('city-buildings-' + built.filter(Boolean).length); const e = entries.find((x) => x.mine === +placed); setTimeout(() => fly(viewFor(LOTS[+placed], e && e.top), 1600), 400); setTimeout(() => S.toast('Your building is in the city · plot ' + (+placed + 1)), 900); }
-  else setTimeout(() => fly(VIEWS.avenue, 1800), 300);
+  if (placed != null && LOTS[+placed]) { track('city-building-placed'); track('city-buildings-' + built.filter(Boolean).length); }
+  // the drawing comes alive because the view starts to move: down from the hill, onto the avenue or to the building that was just placed
+  let entered = false;
+  function enter() {
+    if (entered) return; entered = true;
+    if (placed != null && LOTS[+placed]) { const e = entries.find((x) => x.mine === +placed); setTimeout(() => fly(viewFor(LOTS[+placed], e && e.top), arriving ? 3000 : 1600), 400); setTimeout(() => S.toast('Your building is in the city · plot ' + (+placed + 1)), arriving ? 2600 : 900); }
+    else setTimeout(() => fly(VIEWS.avenue, arriving ? 3800 : 1800), arriving ? 250 : 300);
+  }
+  if (!arriving) enter();
   function viewFor(l, top = 8) { const side = l.z < 0 ? 1 : -1, tall = innerWidth < innerHeight; return { t: [l.x, Math.min(8, top * 0.5) + (tall ? 3 : 0), l.z + side * 2], r: Math.max(tall ? 62 : 38, top * 3 + 22), theta: side > 0 ? 0.42 : Math.PI + 0.42, phi: 1.16 }; }
 
   // ---------- UI ----------
@@ -287,7 +296,7 @@ export function start(S) {
       onBuild: !own && free ? () => showPlot(free.i) : undefined,
       onGallery: gallery && !document.body.classList.contains('in-museum') && !document.body.classList.contains('in-gallery') ? showGallery : undefined });
   }).catch(() => S.toast('Could not open your studio. Please try again.'));
-  const expedition = startExpedition({ ui, canvas, toast: S.toast, actions: {
+  const expedition = startExpedition({ ui, canvas, toast: S.toast, profile: () => import('./surface-city-studio.mjs?v=6').then(m=>m.readProfile()), actions: {
     Studio: { available: () => true, run: openMyStudio },
     Gallery: { available: () => !!gallery, run: () => showGallery() },
     Bus: { available: () => !!cam.quarter?.bus, run: () => cam.quarter?.bus?.() },
@@ -433,8 +442,8 @@ export function start(S) {
     const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=26').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=29').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
+  window.__city = { enter, plain: !webgl, redraw: () => S.redraw(), warm: () => (painter ? painter.warm() : Promise.resolve()), sound: expedition.sound, shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
 

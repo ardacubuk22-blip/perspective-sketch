@@ -14,3 +14,9 @@
 
 ## Next
 - Verify and unify the archived private exhibition and learning avatar only after confirming the canonical flow and youth/adult distinction. Social and public exhibition staging require separate permissions and actual role tests; do not ship staging code by accident.
+
+### Existing artist identity
+- The Passport shows the existing anonymous city persona, current commission credits and the count of private local studio works. The wardrobe edits the original `ps-city-me-v1` fields; the anonymous name, XP, sketchbook and studio identity are not replaced.
+- Save is explicit; Cancel keeps the original. Valid fields in older personas are preserved when missing/invalid fields are repaired. A new appearance refreshes the existing local figure in the city when safe, or is saved for the next visit. Existing peer presence messages reuse the same appearance fields; already-connected peers may not reflect the update until they encounter the character again.
+- Appearance and portfolio remain device-local. No new account, public publication, credits, or gallery. Existing older prototype avatar records are not migrated.
+- Regression coverage: identity core, phone and desktop no-WebGL workflow, and real WebGL avatar-to-studio-to-gallery flow.

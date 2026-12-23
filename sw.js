@@ -43,5 +43,7 @@ self.addEventListener('fetch',e=>{
   if(r.mode==='navigate'||u.pathname.endsWith('/')||u.pathname.endsWith('.html')){
     e.respondWith(offlinePage(r));return;
   }
+  // the city's models and entrance drawing carry their version in the address, so a stored copy is always the right one
+  if(/[?&]v=/.test(u.search)&&(u.pathname.endsWith('.bin.gz')||u.pathname.includes('/surface/enter/'))){e.respondWith(offlineAsset(r));return;}
   if(u.pathname.includes('/audio/')||u.pathname.includes('/worksheets/')||/\.(png|jpg|jpeg|webp|svg|woff2?)$/i.test(u.pathname)||u.pathname.includes('/lib/'))e.respondWith(offlineAsset(r));
 });

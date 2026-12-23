@@ -1,8 +1,8 @@
 // The Lost Letters on the screen: a letter that floats where its story belongs, the sheet that tells it, and the little ear that helps you look.
 import { LETTERS, EPILOGUE, left, clueTo, says, where, ROOM_Z, REACH, place, load, save, current, find, near, bars, side, line, spent } from './surface-city-letters-core.mjs?v=4';
 import { createSound } from './surface-city-sound.mjs?v=4';
-import { createTrail } from './surface-city-trail.mjs?v=1';
-import { marked, soft } from './surface-city-paint.mjs?v=5';
+import { createTrail } from './surface-city-trail.mjs?v=2';
+import { marked, soft } from './surface-city-paint.mjs?v=6';
 const CSS = `
 .lt-ear{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 222px);display:flex;align-items:center;gap:9px;min-height:48px;padding:0 14px 0 12px;border-radius:24px;border:1px solid #c9b27a;background:#fff6dcf5;color:#4a2c12;font:600 14px system-ui;box-shadow:0 6px 18px #17483e33;cursor:pointer}
 .lt-ear svg{width:22px;height:22px}.lt-bars{display:flex;align-items:flex-end;gap:3px;height:20px}.lt-bars i{width:4px;border-radius:2px;background:#d9c79a;transition:background .25s}.lt-bars i.on{background:#c8642a}
@@ -91,7 +91,7 @@ export function createLetters(S) {
       let s = 0; if (l) { const [a, c] = place(l); s = side(cam.theta, me.x, me.z, a, c); if (!sheet && !document.hidden) { st.sec += dt; if ((tick += dt) > 10) { tick = 0; keep(); } } }
       if (!sheet) { let d = -1, turn = 0; if (l && l.room === r) { const [a, c] = place(l), u = a - me.x, w = c - me.z, fx = -Math.sin(cam.theta), fz = -Math.cos(cam.theta); d = Math.hypot(u, w); turn = Math.atan2(u * -fz + w * fx, u * fx + w * fz) * 180 / Math.PI; } pip(l, v, d, turn); } sound.hear({ room: r, z: me.z, near: v, away: document.body.classList.contains('in-gallery'), side: s, song: st.n + 1, speed: me.v || 0, phase: away ? 0 : me.fig.phase(), amp: away ? 0 : me.fig.amp(), ground: r === 7 || (r > 0 && r < 5) ? 2 : r === 6 || (!r && me.z > 220) ? 1 : 0, music: r === 7 }, now);
       for (let i = 0; i < LETTERS.length; i++) { const q = LETTERS[i], show = st.on && q.room === r && Math.hypot(place(q)[0] - me.x, place(q)[1] - me.z) < 90; if (show) prop(q).visible = true; else if (pictures[q.id]) pictures[q.id].visible = false; }
-      if (!greeted && r === 0 && !away && S.ready() && (greeted = true)) { setTimeout(() => { if (!st.on && !card && !sheet && S.room() === 0 && !document.body.matches('.riding,.city-painting,.in-gallery')) tell(); }, 5000); }
+      if (!greeted && !document.getElementById('city-enter') && r === 0 && !away && S.ready() && (greeted = true)) { setTimeout(() => { if (!st.on && !card && !sheet && S.room() === 0 && !document.body.matches('.riding,.city-painting,.in-gallery')) tell(); }, 5000); }
       if (r === 7 && !st.room && !sheet && me.z > ROOM_Z + 27.5) { S.halt(); arrive(); } const run = trail.frame(dt, now, l && l.room === r && !busy && !sheet && !away ? { id: l.id, x: place(l)[0], z: place(l)[1] } : null, r); if (busy) return true; if (!l || l.room !== r || sheet) { leaf.visible = false; return run; } const [a, c] = place(l), d = Math.hypot(a - me.x, c - me.z); leaf.visible = d < 90; if (d < REACH + 0.6 && !away) { got(l); return true; } if (d < 55 && now - drawn > (d < 25 ? 45 : 95)) { drawn = now; float(l, now / 1000); return true; } return run;
     } };
 }

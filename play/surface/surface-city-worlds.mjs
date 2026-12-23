@@ -1,7 +1,7 @@
 // Beyond the last metres of the road: two doors, two worlds that follow other rules.
 // 5 = the Upside-Down City (strict symmetry, arches that shrink, the real town hanging from the sky), 6 = inside The Starry Night.
 // Nothing of the town is changed: the doors stand where walking used to stop.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=5';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=6';
 import { makeMap } from './surface-city-walk.mjs?v=9';
 import { ROOM_Z } from './surface-city-people-core.mjs?v=5';
 export const WORLDS = {
@@ -157,7 +157,12 @@ export function createWorlds(S) {
     if (!L || L.length !== total * 3) L = new Uint8Array(total * 3).fill(128);
     let at = 0; for (const g of geos) { const n = g.attributes.position.count * 3; g.setAttribute('lit', new THREE.BufferAttribute(L.subarray(at, at + n), 3, true)); at += n; }
   }
-  const litify = (m) => { m.vertexShader = m.vertexShader.replace('attribute float glow;', 'attribute float glow; attribute vec3 lit; varying vec3 vLit;').replace('vC=color;', 'vC=color; vLit=lit*(255./128.);'); m.fragmentShader = 'varying vec3 vLit;\n' + m.fragmentShader.replace('gl_FragColor=', 'k=min(k*mix(vLit,vec3(1.),smoothstep(.75,1.,vG)),vec3(1.)); gl_FragColor='); return m; };
+  // Up close the paint keeps moving: every stroke is carried round small whirls, and soft rings of colour travel out of them.
+  // Slow and low in contrast; it stands still for those who ask their phone for less motion.
+  const LIVE = `uniform float calm; vec3 live(vec2 c){ vec2 q=c*10.; vec2 f=vec2(sin(q.y+.7*sin(q.x*.6)),cos(q.x+.7*sin(q.y*.6)))*.085*calm; float h=time*.2*calm, a=fract(h), b=fract(h+.5); return mix(texture2D(oil,c-f*(a-.5)).rgb, texture2D(oil,c+vec2(.5,.25)-f*(b-.5)).rgb, abs(a-.5)*2.); }
+    vec3 trance(vec3 k){ vec2 g=vec2(vW.x+vW.z*.8,vW.y+vW.z*.5)*.8; g+=.45*sin(g.yx*1.3); float w=sin((sin(g.x)+sin(g.y))*5.5-time*1.7)*calm; return k*(1.+.11*w)+vec3(.035,.0,-.035)*w; }
+    `;
+  const litify = (m) => { m.vertexShader = m.vertexShader.replace('attribute float glow;', 'attribute float glow; attribute vec3 lit; varying vec3 vLit;').replace('vC=color;', 'vC=color; vLit=lit*(255./128.);'); m.uniforms.calm = { value: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1 }; m.fragmentShader = 'varying vec3 vLit;\n' + m.fragmentShader.replace('vec3 stroke(', LIVE + 'vec3 stroke(').replace('vec3 t=texture2D(oil,c).rgb;', 'vec3 t=live(c);').replace('gl_FragColor=', 'k=clamp(trance(k*mix(vLit,vec3(1.),smoothstep(.75,1.,vG))),0.,1.); gl_FragColor='); return m; };
   async function bedroom() {
     seeded = 7; // the same room every time, whatever was built before it: its light depends on that
     const far = [0, 1, 2, 3].map(() => V3(0, -400, 0)), [oil, sky, flow] = await Promise.all([img('oil'), img('starsky', { sky: true }), img('flow', { sky: true })]), { paint, solid, mk, quad, tri, geom, hx } = oils(oil, far), root = new THREE.Group(), B = mk(), WL = mk(), solids = []; const RZ = ROOM_Z + 9; root.position.z = RZ;
@@ -203,7 +208,7 @@ export function createWorlds(S) {
       // two feather pillows, leaning on the board, pressed in where a head has been
       for (const s of [-1, 1]) for (const up of [1, -1]) surf(26, 22, (u, v) => { const a = u * 2 - 1, b = v * 2 - 1, pinch = 1 - 0.10 * (1 - a * a) * Math.abs(b) - 0.10 * (1 - b * b) * Math.abs(a), th = Math.pow(Math.max(0, (1 - Math.pow(Math.abs(a), 2.6)) * (1 - Math.pow(Math.abs(b), 2.6))), 0.55), cr = 0.045 * Math.sin(a * 9 + b * 5 + s * 2) * Math.max(Math.abs(a), Math.abs(b)) * th, px = a * 1.28 * pinch, pz = b * 1.02 * pinch, py = up * (0.50 * th + cr) - (up > 0 ? 0.20 * Math.exp(-(a * a * 3 + (b - 0.1) * (b - 0.1) * 4)) : 0), tl = 0.52, tw = s * 0.10, qx = px * Math.cos(tw) + pz * Math.sin(tw), qz = -px * Math.sin(tw) + pz * Math.cos(tw); return [X + s * 1.27 + qx, 3.72 + py * Math.cos(tl) + qz * Math.sin(tl), 33.5 + qz * Math.cos(tl) - py * Math.sin(tl)]; }, (u, v) => { const k = 0.96 + 0.06 * Math.sin(u * 14 + v * 8); return [0.97 * k, 0.89 * k, 0.50 * k]; }, 0.36);
       solids.push([X - W / 2 - 0.4, zf - 0.4, X + W / 2 + 0.4, zh + 2, 5]); }
-    const lit = [geom(fineB(B)), geom(fineB(WL))]; root.add(new THREE.Mesh(lit[0], litify(solid.clone()))); lit[0].userData.mesh = root.children.at(-1);
+    const lit = [geom(fineB(B)), geom(fineB(WL))]; root.add(new THREE.Mesh(lit[0], litify(Object.assign(solid.clone(), { uniforms: { ...solid.uniforms } })))); lit[0].userData.mesh = root.children.at(-1);
     // the walls: their strokes drift like slow water, and at the top the paint lets go and the night comes in
     root.add(new THREE.Mesh(lit[1], litify(paint('vec2 dr=vec2(sin(time*.21+vW.y*.45+vW.x*.2),cos(time*.17+vW.x*.35+vW.z*.3))*.035; vec2 cc=c*vec2(.10,.13)+dr; vec3 tx=texture2D(oil,c*vec2(.05,.09)+dr*.6).rgb; float up=vW.y+.75*sin(vW.x*.62+vW.z*.48+time*.23)+.42*sin(vW.x*1.45-vW.z*1.1-time*.31)+(tx.r-.5)*.5; if(up>11.) discard; vec3 k=stroke(vC,cc,n,vG); float ed=smoothstep(8.8,11.,up); k=mix(k,vec3(.16,.30,.62)*(.7+.7*tx.g),ed*.85); k+=vec3(1.,.82,.42)*exp(-pow((up-10.85)*3.,2.))*.45; k*=1.+.05*sin(time*.6+vW.x*.3);', '', { both: true }))));
     // his own pictures above the bed: two portraits, a landscape, two prints

@@ -11,7 +11,7 @@ def test(browser,w,h,tag):
     ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=w<600,device_scale_factor=1,accept_downloads=True)
     pg=ctx.new_page(); errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
     if not INTEGRATION: pg.route('**/fixture-expedition.html',lambda route:route.fulfill(status=200,content_type='text/html',body=FIXTURE))
-    pg.goto(BASE+('?city=1&people=off' if INTEGRATION else 'fixture-expedition.html'),wait_until='domcontentloaded')
+    pg.goto(BASE+('?city=1&people=off&enter=off' if INTEGRATION else 'fixture-expedition.html'),wait_until='domcontentloaded')
     pg.get_by_role('button',name='Artist Passport, 0 XP').wait_for(timeout=60000)
     pg.get_by_role('button',name='Artist Passport, 0 XP').click();pg.get_by_role('dialog',name='Artist Passport').wait_for(); assert pg.get_by_text('0 / 7 missions completed').is_visible()
     pg.screenshot(path=f'/tmp/expedition-{tag}-passport.png'); assert pg.get_by_text('First street sketch').is_visible()

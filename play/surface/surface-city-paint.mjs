@@ -117,5 +117,7 @@ export function createPainter({ THREE, renderer, scene, camera, redraw }) {
     clearTimeout(timer); if (low) timer = setTimeout(() => { low = false; streak = 0; redraw(); }, 170);
   }
   renderer.render = draw;
-  return { start() { on = true; redraw(); }, skyReady() { U.dome.value = 1; }, setNight(n) { paint.night.value = n ? 1 : 0; }, active: () => on, low: () => low };
+  // let the graphics card prepare every material without stopping the page (three waits for it in the background)
+  function warm() { const was = renderer.getRenderTarget(); renderer.getDrawingBufferSize(size); if (still.width < 8) still.setSize(Math.max(8, size.x), Math.max(8, size.y)); renderer.setRenderTarget(still); let p; try { p = renderer.compileAsync(scene, camera); } catch (e) { p = Promise.resolve(); } renderer.setRenderTarget(was); return p; }
+  return { warm, start() { on = true; redraw(); }, skyReady() { U.dome.value = 1; }, setNight(n) { paint.night.value = n ? 1 : 0; }, active: () => on, low: () => low };
 }

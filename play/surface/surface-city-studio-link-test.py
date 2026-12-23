@@ -2,7 +2,7 @@
 import os, shutil
 from playwright.sync_api import sync_playwright
 
-URL = 'http://127.0.0.1:8765/play/surface/?city=1&people=off'
+URL = 'http://127.0.0.1:8765/play/surface/?city=1&people=off&enter=off'
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
 SEED = """() => {
  const c=document.createElement('canvas'); c.width=80;c.height=60;const g=c.getContext('2d');
@@ -21,6 +21,28 @@ def run(browser,w,h):
     passport=pg.get_by_role('button',name='Artist Passport, 0 XP');passport.wait_for()
     seed=pg.evaluate(SEED)
     read=lambda key:pg.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',key)
+    original={'a':2,'b':3,'c':0,'s':1,'h':2,'t':0,'k':3}
+    pg.evaluate("(p)=>{localStorage.setItem('ps-city-me-v1',JSON.stringify(p));localStorage.setItem('ps-city-living-v1',JSON.stringify({done:['avenue'],active:null}));}",original)
+    passport.click()
+    pg.get_by_text('Gentle Brush',exact=True).wait_for()
+    pg.get_by_text('1 commissions · 45 credits',exact=True).wait_for()
+    pg.get_by_text('1 private studio works',exact=True).wait_for()
+    pg.get_by_role('button',name='Customize artist').click()
+    pg.get_by_role('button',name='Coat color: Indigo').click()
+    pg.get_by_label('Hairstyle',exact=True).select_option('4')
+    pg.get_by_role('button',name='Cancel',exact=True).click()
+    assert read('ps-city-me-v1')==original
+    pg.get_by_role('button',name='Customize artist').click()
+    pg.get_by_role('button',name='Coat color: Indigo').click()
+    pg.get_by_label('Hairstyle',exact=True).select_option('4')
+    pg.get_by_label('Hat',exact=True).select_option('1')
+    pg.screenshot(path=f'/tmp/studio-link-{w}-wardrobe.png')
+    pg.get_by_role('button',name='Save appearance').click()
+    changed={**original,'c':7,'h':4,'t':1}
+    assert read('ps-city-me-v1')==changed
+    assert read('ps-city-artist-v1')==seed['profile']
+    assert read('ps-city-sketchbook-v1')==seed['book']
+    pg.get_by_role('dialog',name='Artist Passport').get_by_role('button',name='Close',exact=True).click()
     def open_book():
         passport.click();pg.get_by_role('button',name='Sketchbook',exact=True).click()
     def close_studio():
@@ -83,6 +105,12 @@ def run(browser,w,h):
     assert read('ps-city-artist-v1')['bio']=='Updated elsewhere'
     close_studio()
     pg.reload(wait_until='domcontentloaded')
+    passport.click()
+    pg.get_by_role('button',name='Customize artist').click()
+    assert pg.get_by_role('button',name='Coat color: Indigo').get_attribute('aria-pressed')=='true'
+    assert pg.get_by_label('Hairstyle',exact=True).input_value()=='4'
+    pg.get_by_role('button',name='Cancel',exact=True).click()
+    pg.get_by_role('dialog',name='Artist Passport').get_by_role('button',name='Close',exact=True).click()
     passport.click();pg.get_by_role('button',name='My studio',exact=True).click()
     pg.get_by_text('The Avenue Café',exact=True).wait_for()
     pg.get_by_text('Updated elsewhere',exact=True).wait_for()

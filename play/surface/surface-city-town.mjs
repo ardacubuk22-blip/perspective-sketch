@@ -1,7 +1,7 @@
 // The town around Artist Avenue: streets, houses, gardens, river, trees and sky.
 // Modelled and lit in Blender (tools/city-blender); the light is stored in pictures, one set for day and one for night.
 // It only ever draws the backdrop: plots and artists' buildings are never touched. Until it has loaded, or if it cannot, the simple city stays.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=5';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=6';
 const FACADE = { shutter: 2, classic: 2, brick: 2, timber: 2, atelier: 2, stone: 1, home: 1, shop: 1, shop2: 1, shop3: 1, shop4: 1 };
 
 export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, painted = false }) {
@@ -30,7 +30,7 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     if (typeof DecompressionStream === 'undefined') return;
     const names = ['shutter', 'classic', 'brick', 'timber', 'atelier', 'stone', 'home', 'shop', 'shop2', 'shop3', 'shop4', 'clay', 'slate', 'paver', 'cobble', 'grass', 'trim', 'hedge', 'asphalt', 'awning'];
     const s = small ? '-s' : '';
-    const [houses, ground, lb, lg, leaf, skyT, ...pics] = await Promise.all([model('build'), model('ground'), pic('light-build-day' + s, { light: true }), pic('light-ground-day' + s, { light: true }), pic('leafcard', { clamp: true }), pic('sky', { clamp: true }), ...names.map((k) => pic(k))]), holes = painted ? await Promise.all(Object.keys(FACADE).map((k) => pic(k + '-wall').then((t) => { t.colorSpace = THREE.NoColorSpace; return [k, t]; }).catch(() => [k, null]))).then(Object.fromEntries) : {};
+    const [houses, ground, lb, lg, leaf, skyT, ...pics] = await Promise.all([model('build'), model('ground'), pic('light-build-day-s', { light: true }), pic('light-ground-day' + s, { light: true }), pic('leafcard', { clamp: true }), pic('sky', { clamp: true }), ...names.map((k) => pic(k))]), holes = painted ? await Promise.all(Object.keys(FACADE).map((k) => pic(k + '-wall').then((t) => { t.colorSpace = THREE.NoColorSpace; return [k, t]; }).catch(() => [k, null]))).then(Object.fromEntries) : {};
     const map = Object.fromEntries(names.map((k, i) => [k, pics[i]])), LIGHT = 4 * Math.PI; // twice the stored range, because colours are stored at half strength
     const lit = { build: [], ground: [], quarter: [] }, glows = {};
     const addSet = (set, m3, light) => { for (const [k, g] of m3.groups) {
@@ -131,6 +131,9 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
       uNight.value = want ? 1 : 0; nightList.forEach((f) => f(want)); redraw();
     };
     await apply(); scene.add(root); ready = true; onReady && onReady(); redraw();
+    // the houses come with a small light picture (0.8 MB less to wait for); the sharp one follows when the first look around is over
+    const later = (f) => setTimeout(f, document.getElementById('city-enter') ? 6500 : 1500);
+    if (!small) later(() => pic('light-build-day', { light: true }).then((t) => { const old = lights.day.build; lights.day.build = t; return apply().then(() => old.dispose()); }).catch(() => {}));
     // the museum quarter across the river comes in a moment later
     Promise.all([model('quarter'), pic('light-quarter-day' + s, { light: true })]).then(([m, l]) => { addSet('quarter', m, l); lights.day.quarter = l; quarter = true; return apply(); }).catch((e) => console.warn('quarter', e));
   }
