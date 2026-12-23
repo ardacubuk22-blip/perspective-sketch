@@ -3,7 +3,7 @@
 .bar{background:transparent;padding:6px 8px;gap:6px}
 .bar.top{border:0}
 .bar.bottom{border:0;margin:0 auto max(8px,env(safe-area-inset-bottom));padding:4px;gap:2px;background:var(--bar);border-radius:20px;box-shadow:var(--lift);max-width:calc(100% - 12px)}
-.grp,.bar.top .home,.bar.top [data-sheet=file],.bar.top #open-project-shortcut{background:var(--bar);border:0;border-radius:18px;box-shadow:var(--lift)}
+.grp,.bar.top .home,.bar.top [data-sheet=file],.bar.top #zoom-chip{background:var(--bar);border:0;border-radius:18px;box-shadow:var(--lift)}
 .grp{display:flex;flex:0 0 auto}
 .bar button,.bar .home{border-radius:16px}
 .bar button[aria-expanded=true]:not([aria-pressed]){background:var(--sel)}
@@ -63,28 +63,51 @@
 .sheet{overscroll-behavior:contain}
 #sheet-brush,#sheet-tools{max-height:min(76%,600px)}
 
+.pair{display:flex;flex-direction:column}
+.zoom-strip{position:absolute;z-index:4;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;width:min(340px,calc(100% - 16px));padding:3px;background:var(--bar);border-radius:18px;box-shadow:var(--lift)}
+.zoom-strip[hidden]{display:none}.zoom-strip input{flex:1;min-width:0}.zoom-strip button{font-size:18px;border-radius:14px}#zoom-fit{font-size:14px;font-weight:700}
+#zoom-chip{background:var(--bar);border-radius:18px;box-shadow:var(--lift);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;min-width:54px}
+.top .lit{color:#A8492B}.top .lit:after{content:'';position:absolute;width:5px;height:5px;border-radius:50%;background:#A8492B;transform:translate(13px,-13px)}
+.app.clean>.bar,.app.clean>.rail{display:none}
+.app.drawing .zoom-strip{opacity:.12;pointer-events:none}
+.dock-only{display:none!important}
 @media(max-width:1180px){.bar.bottom .lbl{display:none}}
-/* Phones: one row each, every button at least 44 px. What does not fit moves to Tools, it is never cut off. */
-.tile.small-only,.tile.tiny-only{display:none}
+/* Phones: two short rows under the thumb. Above: undo, redo, size, opacity. Below: seven named tools. */
+.tile.small-only{display:none}.tile.tiny-only{display:none}
+@media(max-width:900px){.pair{flex-direction:row}.rail .pair button{flex:0 0 44px}.rail-assist{display:none}}
 @media(max-width:759px){
  .bar.bottom .wide,.bar.bottom .sep{display:none}
  .bar.top,.bar.bottom{flex-wrap:nowrap}
- .bar.bottom{width:calc(100% - 4px);max-width:none;padding:3px 2px;gap:0;justify-content:space-between}
- .bar.bottom>button{flex:1 1 44px!important;min-width:44px!important;max-width:60px!important;padding:0}
- .street-tools.bar.bottom>button{min-width:0!important;max-width:none!important}
+ .rail{padding:2px 6px 0}
+ .bar.bottom{width:calc(100% - 8px);max-width:none;padding:4px;gap:2px;justify-content:space-between}
+ .bar.bottom>button{flex:1 1 44px!important;min-width:44px!important;max-width:none!important;min-height:54px;padding:4px 0 3px;flex-direction:column;gap:2px}
+ .bar.bottom .lbl{display:block;font-size:11px;line-height:1.1;white-space:nowrap}
+ .bar.bottom .dock-only{display:block!important}
+ .bar.bottom .chip{width:22px;height:22px}
+ .bar.bottom:not(.street-tools) .own{display:none}
+ .bar.bottom:not(.street-tools) [data-sheet=brush]{order:-3}.bar.bottom:not(.street-tools) [data-tool=eraser]{order:-2}.bar.bottom:not(.street-tools) [data-sheet=color]{order:-1}
+ .street-tools.bar.bottom>button{min-width:0!important}
  .street-tools.expanded.bar.bottom .wide{display:flex}
 }
 @media(max-width:550px){
  .bar.top{justify-content:space-between;gap:3px;padding:6px 4px}
  .bar.top button,.bar.top .home{padding-inline:0!important;flex:0 0 44px!important;min-width:44px!important;max-width:none!important}
- .bar.top #open-project-shortcut,.bar.top [data-sheet=file],.bar.top #city-back-shortcut,.bar.top #city-send-shortcut{flex:0 0 auto!important;width:auto!important;padding-inline:5px!important}
+ .bar.top [data-sheet=file],.bar.top #city-back-shortcut,.bar.top #city-send-shortcut{flex:0 0 auto!important;width:auto!important;padding-inline:5px!important}
+ .bar.top #zoom-chip{flex:0 0 50px!important}
  .bar.top [data-sheet=file] svg{display:none!important}
  .city-context .bar.top [data-sheet=file] svg{display:block!important}
 }
-@media(max-width:391px){.bar.top #studio-fullscreen{display:none}.tile.small-only{display:flex}}
-@media(max-width:351px){.bar.top{gap:0;padding-inline:1px}.bar.top #open-project-shortcut,.bar.top [data-sheet=file]{padding-inline:0!important;font-size:12px}
- .bar.bottom:not(.street-tools) [data-tool=area]{display:none}.tile.tiny-only{display:flex}
+@media(max-width:391px){.bar.top #studio-fullscreen{display:none}.tile.small-only{display:flex}
+ .city-context .bar.top{gap:1px;padding-inline:2px}.city-context #city-send-shortcut{font-size:11px!important;padding-inline:4px!important}.city-context .bar.top [data-sheet=file]{padding-inline:0!important;width:44px!important}}
+@media(max-width:351px){.bar.top{gap:0;padding-inline:1px}.bar.top [data-sheet=file]{padding-inline:0!important;font-size:12px}.bar.top #new-page{display:none}
+ .bar.bottom{padding:3px 1px;gap:0;width:calc(100% - 4px)}.bar.bottom .lbl{font-size:10.5px}
+ .rail .knob{flex-basis:36px;width:36px}
  .lib{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.papers{grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* Lesson mode keeps its labelled buttons; city mode fits its send button in the same row. */
-.street-tools.bar.bottom .lbl{display:block}
-@media(max-width:391px){.city-context .bar.top{gap:1px;padding-inline:2px}.city-context #city-send-shortcut{font-size:11px!important;padding-inline:4px!important}.city-context .bar.top [data-sheet=file]{padding-inline:0!important;width:44px!important}}
+/* svh is the height that is always visible: Chrome on Android can report 100dvh one address bar (56 px) too tall,
+   which pushed the tools under the system bar. */
+html,body{overflow:hidden}
+@supports(height:100svh){.app{height:100svh}.app:fullscreen{height:100%}}
+.grp #open-project-shortcut{background:transparent!important;border-color:transparent}
+.app.clean{grid-template-rows:minmax(0,1fr)!important}
+.city-context #page-group{display:none}
+@media(max-width:450px){.city-context .bar.top #studio-fullscreen{display:none}.city-context .tile.small-only{display:flex}}

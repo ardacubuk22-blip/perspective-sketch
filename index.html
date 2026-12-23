@@ -4249,7 +4249,7 @@ function cuRoute(route){
  if(route==='start'){if(fdSaved()<5){fdStart();render(true);document.getElementById('fd-title')?.focus()}else location.assign('./studio/');return}
  if(route==='studio'){location.assign('./studio-hub/');return}
  if(route==='spatial-preview'){location.assign('./play/surface/?v=15-spatial');return}
- if(route==='resume'){if(cuLatest){try{sessionStorage.setItem('psst-library-active-v1',cuLatest)}catch(_){toast('Saved drawing could not be selected.');return}}location.assign('./studio/');return}
+ if(route==='resume'){if(cuLatest){try{sessionStorage.setItem('psst-library-active-v1',cuLatest)}catch(_){toast('Saved drawing could not be selected.');return}}location.assign('./studio/'+(cuLatest?'?resume=1':''));return}
  const target={learn:'learn',gallery:'pwgallery',play:'games',profile:'profile'}[route];
  if(target){view={name:target};render(true);cuFocus()}
 }

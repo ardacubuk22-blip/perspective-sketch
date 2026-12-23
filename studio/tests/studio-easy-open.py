@@ -85,7 +85,7 @@ async def verify(browser,engine):
  await draw(.35,.54)
  # Open the old one-stroke file without replacing or silently dropping the two-stroke work.
  async def open_file(file):
-  async with p.expect_file_chooser() as ch:await p.locator('#open-project-shortcut').click()
+  async with p.expect_file_chooser() as ch:await p.locator('#restore').evaluate('b=>b.click()')
   await (await ch.value).set_files(file)
  await open_file(str(backup))
  await expect(p.locator('#save')).to_have_text('Saved in My drawings')

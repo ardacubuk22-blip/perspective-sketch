@@ -28,7 +28,7 @@ with sync_playwright() as p:
         assert pg.evaluate('__studio.studio.selectedLayerMeta().opacity')==.4
         brush();pg.locator('#bucket-start').click()
         assert not pg.locator('#area-controls').is_visible()
-        pg.locator('.bottom [data-sheet=brush]').click();pg.locator('[data-card=soft]').click();pg.keyboard.press('Escape');draw(300,500,700,800)
+        pg.locator('.bottom [data-sheet=brush]').click();pg.locator('#sheet-brush').is_visible() or pg.locator('.bottom [data-sheet=brush]').click();pg.locator('[data-card=soft]').click();pg.keyboard.press('Escape');draw(300,500,700,800)
         assert count()==9 and kind()=='soft'
         saved=pg.evaluate('__studio.exportHash(.5)')
         pg.locator('#undo').click();assert count()==8

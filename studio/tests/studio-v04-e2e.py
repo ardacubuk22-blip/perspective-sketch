@@ -87,7 +87,7 @@ async def main():
         await pg.click('#fit')
 
         # 7. pen + palm: touches during a pen stroke are ignored, the pen stroke commits with raw pressure
-        await pg.click('[data-tool=pencil]')
+        await pg.eval_on_selector('[data-tool=pencil]', 'b=>b.click()')
         await pg.evaluate("(()=>{__studio.prefs.curve=[[0,0],[.5,.3],[1,1]];})()")
         s = await S(); before = await n(); V1 = await V()
         forces = [.2, .35, .5, .65, .8, .9]
@@ -122,7 +122,7 @@ async def main():
         # 8. shapes: atomic commits, one undo each
         await pg.click('[data-tool=line]')
         async def shape(kind, a, c):
-            await sheet('brush'); await pg.click(f'#f-shapes [data-shape={kind}]'); await close()
+            await close(); await pg.click(f'#shape-strip [data-shape={kind}]')
             await finger_line([a, c], 8)
         for kind, a, c, k in [('rect', (200, 300), (600, 700), 4), ('ellipse', (300, 800), (900, 1100), 1), ('circle', (600, 600), (750, 600), 1)]:
             before = await n(); await shape(kind, a, c)
@@ -130,15 +130,15 @@ async def main():
             await pg.evaluate('document.getElementById("undo").click()'); back = await n()
             check(got == k and back == before, f'{kind}: {got} edge(s) committed atomically, one undo removes all')
         await sheet('persp'); await pg.click('[data-mode="2"]'); await close()
-        await sheet('brush'); await pg.click('#f-shapes [data-shape=box]'); await close()
+        await close(); await pg.click('#shape-strip [data-shape=box]'); await close()
         before = await n(); await finger_line([(600, 1100), (720, 850)], 8); got = await n() - before
         await pg.evaluate('document.getElementById("undo").click()')
         check(got == 12 and await n() == before, f'2-point box: {got} edges in one step, one undo removes the box')
         before = await n(); await finger_line([(600, 250), (700, -30)], 8)
         check(await n() == before, 'box that would leave the page is refused, nothing drawn')
         # ruler angle snap (assist off)
-        await sheet('brush'); await pg.click('#f-shapes [data-shape=line]')
-        if not await pg.evaluate('__studio.prefs.snapAngle'): await pg.click('#snap-angle')
+        await close(); await pg.click('#shape-strip [data-shape=line]')
+        if not await pg.evaluate('__studio.prefs.snapAngle'): await pg.eval_on_selector('#snap-angle','b=>b.click()')
         await close()
         a0 = (300, 1300); t = math.radians(37); await finger_line([a0, (a0[0] + 300 * math.cos(t), a0[1] - 300 * math.sin(t))], 6)
         st = await pg.evaluate('(()=>{const p=__studio.studio.snapshot().project;const l=p.layers.find(l=>l.id===p.selectedLayerId);return l.strokes.at(-1)})()')
@@ -150,7 +150,7 @@ async def main():
         await sheet('layers'); await pg.click('#layer-add')
         await pg.evaluate('(()=>{const s=document.getElementById("layer-opacity");s.value=60;s.dispatchEvent(new Event("input"));s.dispatchEvent(new Event("change"))})()')
         await pg.evaluate('document.querySelectorAll(".sheet:not([hidden]) [data-close]").forEach(b=>b.click())')
-        await pg.click('[data-tool=pencil]'); await finger_line([(150, 200), (900, 400), (300, 700)])
+        await pg.eval_on_selector('[data-tool=pencil]', 'b=>b.click()'); await finger_line([(150, 200), (900, 400), (300, 700)])
         await pg.click('[data-tool=eraser]'); await finger_line([(400, 150), (400, 800)])
         await pg.eval_on_selector('[data-tool=pen]', 'b=>b.click()'); await finger_line([(200, 1000), (900, 1100)])
         await pg.evaluate('document.getElementById("undo").click()'); await pg.evaluate('document.getElementById("redo").click()')

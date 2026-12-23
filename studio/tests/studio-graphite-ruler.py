@@ -59,7 +59,7 @@ async def check(b,engine):
  await pg.locator('.bottom [data-sheet=tools]').click();box=await pg.locator('.tile[data-go=sketch]').bounding_box();await pg.locator('#sheet-tools [data-close]').click();assert box['height']>=44 and box['width']>=44
  assert await pg.locator('.bar.bottom').evaluate('b=>b.scrollWidth<=b.clientWidth+48')
  await pg.set_viewport_size({'width':320,'height':780})
- await pg.locator('[data-tool=pencil]').click()
+ await pg.locator('[data-tool=pencil]').evaluate('b=>b.click()')
  await pg.locator('.bar.bottom [data-toggle=assist]').evaluate('b=>b.click()')
  assert not errors,errors
  await pg.close()

@@ -102,9 +102,13 @@ function paintPencil(c, st, X) {
   };
   // Coverage map: the whole shape at partial cover (the grain then breaks up the edge),
   // then a dense core whose width grows with pressure. Opaque passes, so joints never double up.
-  pass(wAt);
-  s.globalCompositeOperation = 'destination-out'; s.globalAlpha = .55; s.fillRect(bx, by, bw, bh);
-  s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
+  // A broad lead fades out in several steps, like the side of a real pencil; a thin line needs only one.
+  const steps = widthOf(st) > 14 ? 7 : 1, keep = steps > 1 ? .8 : .45;
+  for (let k = 0; k < steps; k++) {
+    pass((p) => wAt(p) * (1 - (1 - (.25 + .55 * p.pressure)) * k / steps));
+    s.globalCompositeOperation = 'destination-out'; s.globalAlpha = 1 - keep; s.fillRect(bx, by, bw, bh);
+    s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
+  }
   pass((p) => Math.max(X.minW * .8, wAt(p) * (.25 + .55 * p.pressure)));
   // Grain: keep the stroke shape, take colour and alpha from the paper-anchored tile.
   s.globalCompositeOperation = 'source-in';
