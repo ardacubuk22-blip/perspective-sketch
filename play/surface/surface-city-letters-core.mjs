@@ -253,12 +253,20 @@ export const EPILOGUE = {
 };
 export const FIRST_CLUE = 'Somewhere near the avenue a pen is scratching on paper. Walk until it gets louder.';
 export const place = (l) => [l.x, l.z + (l.room ? ROOM_Z : 0)];
-export function clean(raw) { const s = { v: 1, on: false, n: 0, sec: 0, room: false }; if (!raw || raw.v !== 1) return s; s.on = !!raw.on; s.n = Number.isInteger(raw.n) ? Math.max(0, Math.min(LETTERS.length, raw.n)) : 0; s.sec = Number.isFinite(raw.sec) && raw.sec > 0 ? Math.min(raw.sec, 1e6) : 0; s.room = !!raw.room && s.n === LETTERS.length; return s; }
+const IDS = LETTERS.map((l) => l.id);
+// got = the letters found so far; the first version only kept how many (n), always in order
+export function clean(raw) { const s = { v: 1, on: false, got: [], n: 0, sec: 0, room: false }; if (!raw || raw.v !== 1) return s; s.on = !!raw.on; s.got = Array.isArray(raw.got) ? IDS.filter((i) => raw.got.includes(i)) : IDS.slice(0, Number.isInteger(raw.n) ? Math.max(0, raw.n) : 0); s.n = s.got.length; s.sec = Number.isFinite(raw.sec) && raw.sec > 0 ? Math.min(raw.sec, 1e6) : 0; s.room = !!raw.room && s.n === LETTERS.length; return s; }
 export function load(store) { try { return clean(JSON.parse(store.getItem(KEY))); } catch { return clean(null); } }
 export function save(store, s) { try { store.setItem(KEY, JSON.stringify(clean(s))); return true; } catch { return false; } }
-export const current = (s) => (s.on && s.n < LETTERS.length ? LETTERS[s.n] : null);
-// the letters are found one after another, as he lived them
-export function find(s, id) { const l = current(s); return l && l.id === id ? { ...s, n: s.n + 1 } : s; }
+export const left = (s) => (s.on ? LETTERS.filter((l) => !s.got.includes(l.id)) : []);
+// which one to look for: the nearest in the place where you are, otherwise the next one of his life
+export function current(s, room = -1, x = 0, z = 0) { const a = left(s), d = (l) => Math.hypot(place(l)[0] - x, place(l)[1] - z); return a.filter((l) => l.room === room).sort((p, q) => d(p) - d(q))[0] || a[0] || null; }
+// they can be found in any order
+export function find(s, id) { if (!s.on || !IDS.includes(id) || s.got.includes(id)) return s; const got = IDS.filter((i) => i === id || s.got.includes(i)); return { ...s, got, n: got.length }; }
+export const clueTo = (l) => { const i = LETTERS.indexOf(l); return i > 0 ? LETTERS[i - 1].clue : FIRST_CLUE; };
+// what a letter says at its end is only true if the letter it points to is still out there
+export function says(s, l) { const i = LETTERS.indexOf(l), a = left(s); return i < 0 ? false : i === LETTERS.length - 1 ? !a.length : a.includes(LETTERS[i + 1]) && (i !== LETTERS.length - 2 || a.length === 1); }
+export const where = (l) => ({ 0: 'in the town', 1: 'in the Van Gogh Museum', 5: 'in the Upside-Down City', 6: 'in The Starry Night' })[l.room];
 // how well you hear the pen: 0 = nothing, 1 = you stand next to it
 export function near(l, room, x, z) { if (!l || l.room !== room) return 0; const [a, b] = place(l), d = Math.hypot(a - x, b - z), ear = l.room ? 60 : EAR; return d > ear ? 0 : Math.pow(1 - d / ear, 1.7); }
 export const bars = (v) => (v <= 0 ? 0 : v < 0.1 ? 1 : v < 0.28 ? 2 : v < 0.5 ? 3 : v < 0.8 ? 4 : 5);
