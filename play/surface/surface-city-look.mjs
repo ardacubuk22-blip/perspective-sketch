@@ -2,7 +2,7 @@
 // Everything here is the backdrop. Artists' drawings are never recoloured or redrawn.
 const SIZE = 320, PX = 2048, K = PX / SIZE; // the painted ground covers -160..160 metres
 const SUN = [-0.75, -0.5];                    // shadow metres per metre of height (one sun for the whole city)
-import { soft as softBlend } from './surface-city-paint.mjs?v=1';
+import { soft as softBlend } from './surface-city-paint.mjs?v=2';
 export const RIVER = { z0: -152, z1: -124 };
 
 function hull(p) {

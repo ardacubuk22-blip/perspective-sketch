@@ -1537,6 +1537,7 @@ function endPointer(ev) {
 // With a pen in use one finger turns the view, and a double tap snaps it to the nearest straight view.
 let lastTap = 0;
 function tapShortcut(g) {
+  if (cam.limit) { if (cam.brush && g.maxN === 2 && (g.moved || 0) < 22 && performance.now() - g.t0 < 380) cam.brush.undo(); return; } // in the city a tap walks or paints
   if (g.mode !== 'touch' || !g.t0 || (g.moved || 0) > 22 || performance.now() - g.t0 > 380) return;
   if (g.maxN === 2) { if (undoStack.length) { undo(); toast('Undo'); } return; }
   if (g.maxN === 3) { if (redoStack.length) { redo(); toast('Redo'); } return; }
@@ -1653,7 +1654,7 @@ function stepGoal(now) {
   const close = cam.target.distanceTo(g.t) < cam.r * 1e-4 && Math.abs(cam.r / g.r - 1) < 1e-4 && Math.abs(cam.theta - g.th) < 1e-4 && Math.abs(cam.phi - g.ph) < 1e-4;
   if (close && !glide && !pointers.size && !fling) { setCam(g); camGoal = null; } else applyCamera();
 }
-function orbit(dx, dy) { cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
+function orbit(dx, dy) { if (cam.brush) return; /* one finger paints */ if (cam.look === -1) { dx = -dx * 0.62; dy = -dy * 0.62; } /* through someone's eyes the street moves with the finger */ cam.theta -= dx * 0.0075; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06); applyCamera(); }
 function pan(dx, dy) {
   const k = unitPerPx(), right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
   cam.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); applyCamera();
@@ -2999,7 +3000,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=14').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=15').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));

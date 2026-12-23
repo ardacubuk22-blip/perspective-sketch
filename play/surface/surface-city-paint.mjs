@@ -12,18 +12,26 @@ export function toScreen(p) { const n = norm(), X = p.x, Y = p.y; let x = X * n,
 const NOISE = `float pH(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
 float pN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(pH(i),pH(i+vec2(1,0)),f.x),mix(pH(i+vec2(0,1)),pH(i+vec2(1,1)),f.x),f.y); }`;
 
-// give one town material its hand-drawn surface. kind: wall | roof | ground | leaf | plain
+// Paint that visitors put on the town (surface-city-brush.mjs): a sharp picture of the streets round the viewer, a coarse one of the whole town,
+// and a small table with 24 x 10 patches for every tree crown.
+export const AREA = { x: -100, z: -85, size: 200 }, CROWN = { az: 24, up: 10, row: 21, w: 504, h: 280, y: 4.4 };
+export const street = { near: { value: null }, far: { value: null }, win: { value: { x: 0, y: 0, z: 22, w: 0 } }, dabs: { value: null }, on: { value: 0 } };
+const STREET = `uniform sampler2D stNear,stFar; uniform vec4 stWin;
+vec4 streetPaint(vec2 p){ vec4 a=textureLod(stFar,(p-vec2(${AREA.x}.,${AREA.z}.))/${AREA.size}.,0.); vec2 n=(p-stWin.xy)/(stWin.z*2.)+.5, e=min(n,1.-n); float k=smoothstep(0.,.04,min(e.x,e.y)); if(k>0.) a=mix(a,textureLod(stNear,n,0.),k); return a; }`;
+
+// give one town material its hand-drawn surface. kind: wall | roof | ground | leaf | crown | plain
 export function inked(m, kind, extra) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     if (before) before(sh, r);
-    sh.vertexShader = 'varying vec3 pW; varying float pZ;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 pw=vec4(transformed,1.);\n #ifdef USE_INSTANCING\n pw=instanceMatrix*pw;\n #endif\n pW=(modelMatrix*pw).xyz; pZ=gl_Position.w;');
+    sh.vertexShader = 'varying vec3 pW; varying float pZ;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 pw=vec4(transformed,1.);\n #ifdef USE_INSTANCING\n pw=instanceMatrix*pw;\n #endif\n pW=(modelMatrix*pw).xyz; pZ=gl_Position.w;' + (kind === 'crown' ? '\n pL=position; vT=aTree; vB=pow(max(dot(instanceColor,vec3(.3,.59,.11)),.0),.4545);' : ''));
+    if (kind === 'crown') sh.vertexShader = 'attribute float aTree; varying vec3 pL; varying float vT,vB;\n' + sh.vertexShader;
     const wall = kind === 'wall' ? `
       float big=pN(c*.33+7.)*.6+pN(c*1.1)*.4, fine=pN(c*4.3); float wear=smoothstep(.60,.66,big*.82+fine*.18)*mask;
       col=mix(col,col*vec3(.80,.66,.52)+vec3(.03,.01,0.),wear*.85);
       float rim=smoothstep(.565,.60,big*.82+fine*.18)*(1.-smoothstep(.60,.63,big*.82+fine*.18))*mask; col*=1.-rim*.34;
       float drip=pN(vec2(c.x*2.7,c.y*.16))*pN(vec2(c.x*.7+3.,c.y*.07)); col*=1.-smoothstep(.34,.72,drip)*.30*mask;` : '';
-    sh.fragmentShader = 'varying vec3 pW; varying float pZ;\n' + NOISE + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+    sh.fragmentShader = 'varying vec3 pW; varying float pZ;\n' + (kind === 'crown' ? 'varying vec3 pL; varying float vT,vB; uniform sampler2D dabs;\n' : STREET) + NOISE + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
     { vec3 col=gl_FragColor.rgb; vec3 gn=normalize(cross(dFdx(pW),dFdy(pW))); vec2 c=abs(gn.y)>.62?pW.xz:(abs(gn.x)>abs(gn.z)?pW.zy:pW.xy);
       #ifdef USE_LIGHTMAP
       float L=dot(lightMapTexel.rgb,vec3(.3,.55,.15))*2.;
@@ -32,10 +40,14 @@ export function inked(m, kind, extra) {
       #endif
       float lum=dot(col,vec3(.3,.59,.11)); float mask=smoothstep(.30,.50,lum/max(.22,L*.9));
       ${wall}
+      ${kind === 'crown' ? `if(stOn>.5){ vec3 dL=normalize(pL-vec3(0.,${CROWN.y},0.)+vec3(1e-4)); vec2 lf=floor(vMapUv*7.)+vT, jt=vec2(pH(lf),pH(lf+5.))-.5; int id=int(vT+.5), cx=int(mod(floor((atan(dL.z,dL.x)/6.28319+1.)*${CROWN.az}.+jt.x*1.3),${CROWN.az}.)), cy=int(clamp(floor((dL.y*.5+.5)*${CROWN.up}.+jt.y*1.2),0.,${CROWN.up - 1}.));
+        vec4 q=texelFetch(dabs,ivec2((id%${CROWN.row})*${CROWN.az}+cx,(id/${CROWN.row})*${CROWN.up}+cy),0); col=mix(col,q.rgb*clamp(.20+.98*lum/max(vB,.2),.12,1.25),q.a); }`
+      : `if(stWin.w>.5&&abs(gn.y)>.6&&pW.y<1.3&&pW.y>-.9){ vec4 q=streetPaint(pW.xz); if(q.a>.004){ float li=mix(.42,1.06,smoothstep(.10,.85,L))*mix(1.,.62,paintNight), ed=smoothstep(.10,.40,q.a)*(1.-smoothstep(.40,.88,q.a));
+        col=mix(col,q.rgb/q.a*li*(.90+.18*pN(pW.xz*13.))*(1.-.14*ed),min(1.,q.a*1.02)); } }`}
       col*=.93+.14*pN(c*.9+3.);
       float shade=1.-smoothstep(.16,.62,L);
       // hatching keeps its spacing on paper: the finer set of lines fades in as you come closer
-      float lod=log2(clamp(pZ/${kind === 'leaf' ? '26.' : '20.'},.25,64.)), l0=floor(lod), lf=lod-l0; vec2 w=c+vec2(pN(c*.8),pN(c*.8+9.))*.35*exp2(l0);
+      float lod=log2(clamp(pZ/${kind === 'leaf' || kind === 'crown' ? '26.' : '20.'},.25,64.)), l0=floor(lod), lf=lod-l0; vec2 w=c+vec2(pN(c*.8),pN(c*.8+9.))*.35*exp2(l0);
       float f0=9./exp2(l0), a0=abs(fract((w.x+w.y*.72)*f0)-.5)*2., a1=abs(fract((w.x+w.y*.72)*f0*.5)-.5)*2., b0=abs(fract((w.x*.62-w.y)*f0*.5)-.5)*2.;
       float brk=.45+.75*pN(c*f0*.32); float ln=mix(smoothstep(.62,.95,a0),smoothstep(.72,.97,a1),lf)*brk, ln2=smoothstep(.72,.98,b0)*brk;
       float dayInk=1.-paintNight*.65; col*=1.-(ln*shade*.36+ln2*smoothstep(.55,1.,shade)*.26)*dayInk;
@@ -43,7 +55,7 @@ export function inked(m, kind, extra) {
       vec3 sh2=mix(vec3(.80,.90,1.10),vec3(.94,.97,1.06),paintNight), lt=mix(vec3(1.07,1.005,.90),vec3(1.05,1.,.92),paintNight); col*=mix(sh2,lt,smoothstep(.22,.85,L));
       ${extra || ''}
       gl_FragColor.rgb=col; gl_FragColor.a=min(.42,1./max(pZ,1.1)); }`);
-    sh.uniforms.paintNight = paint.night; sh.fragmentShader = 'uniform float paintNight;\n' + sh.fragmentShader;
+    sh.uniforms.paintNight = paint.night; if (kind === 'crown') { sh.uniforms.dabs = street.dabs; sh.uniforms.stOn = street.on; } else { sh.uniforms.stNear = street.near; sh.uniforms.stFar = street.far; sh.uniforms.stWin = street.win; } sh.fragmentShader = 'uniform float paintNight;\n' + (kind === 'crown' ? 'uniform float stOn;\n' : '') + sh.fragmentShader;
   };
   const key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => ''; const own = m.customProgramCacheKey !== undefined && Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? key() : '';
   m.customProgramCacheKey = () => 'inked-' + kind + own + (extra ? extra.length : 0); m.needsUpdate = true; return m;

@@ -1,7 +1,7 @@
 // The people of the city as small solid figures: a coat, a head with hair and hat, arms and legs that really walk.
 // The step length follows the distance covered, so the feet do not slide.
 import { COLORS, SKIN, HAIR } from './surface-city-people-core.mjs';
-import { soft } from './surface-city-paint.mjs?v=1';
+import { soft } from './surface-city-paint.mjs?v=2';
 
 export const EYES = 1.64; // height of the eyes above the street
 export function createFigures(THREE) {
@@ -66,8 +66,21 @@ export function createFigures(THREE) {
       k.add(part([[ball(0.062, 9, 7), trousers, at(0, 0, 0)], [rod(0.062, 0.05, 0.38), trousers, at(0, 0, 0)], [ball(0.062, 10, 7), shoe, at(0, -0.418, 0.045, 0.82, 0.72, 1.75)], [new THREE.BoxGeometry(0.095, 0.022, 0.215), '#e9dcc0', at(0, -0.452, 0.045)]])); hips.add(l); legs.push([l, k, s]);
     }
     const sh = new THREE.Mesh(shG, shM); sh.renderOrder = 3; const ring = me ? new THREE.Mesh(ringG, ringM) : null; const ground = new THREE.Group(); ground.add(sh); if (ring) { ring.position.y = 0.02; ring.renderOrder = 4; ground.add(ring); }
-    const all = new THREE.Group(); all.add(root, ground); let ph = Math.random() * 6, amp = 0, run = 0, wave = 0, lean = 0;
-    return { obj: all, solid: root, ground, phase: () => ph, amp: () => amp,
+    const all = new THREE.Group(); all.add(root, ground); let ph = Math.random() * 6, amp = 0, run = 0, wave = 0, lean = 0, work = 0, up = 0, busy = 0, held = null; const hand = arms[1][1];
+    return { obj: all, solid: root, ground, phase: () => ph, amp: () => amp, working: () => (held ? work < 0.99 : work > 0.01) || busy > 0.01,
+      // put a tool in the right hand: brush, roller, pencil, spray, bucket, eraser, or nothing
+      hold(kind, color) {
+        if (held) { hand.remove(held); held.geometry.dispose(); held = null; } if (!kind) return; const wood = '#c08a4a', iron = '#8d9298', L = [], y = -0.27;
+        if (kind === 'spray') L.push([rod(0.036, 0.036, 0.17, 14), color, at(0, y - 0.02, 0.02)], [rod(0.036, 0.036, 0.03, 14), '#ded8cc', at(0, y - 0.19, 0.02)], [rod(0.012, 0.012, 0.03, 8), '#3a3634', at(0, y - 0.22, 0.02)]);
+        else if (kind === 'bucket') L.push([rod(0.12, 0.09, 0.2, 16), iron, at(0, y - 0.12, 0.02)], [rod(0.108, 0.1, 0.02, 16), color, at(0, y - 0.115, 0.02)], [new THREE.TorusGeometry(0.115, 0.006, 5, 16, Math.PI), iron, at(0, y - 0.12, 0.02)]);
+        else if (kind === 'pencil') L.push([rod(0.034, 0.034, 1.0, 6), '#e6b43a', at(0, y + 0.42, 0.02)], [rod(0.034, 0.012, 0.09, 6), '#efcfa4', at(0, y - 0.58, 0.02)], [rod(0.012, 0.001, 0.035, 6), color, at(0, y - 0.67, 0.02)], [rod(0.035, 0.035, 0.05, 8), '#d98a86', at(0, y + 0.47, 0.02)]);
+        else if (kind === 'roller') L.push([rod(0.014, 0.014, 1.02, 8), wood, at(0, y + 0.42, 0.02)], [rod(0.055, 0.055, 0.36, 14), color, at(-0.18, y - 0.66, 0.02, 1, 1, 1, 0, 0, Math.PI / 2)], [rod(0.008, 0.008, 0.1, 6), iron, at(0, y - 0.58, 0.02)]);
+        else if (kind === 'eraser') L.push([rod(0.014, 0.014, 0.98, 8), wood, at(0, y + 0.42, 0.02)], [new THREE.BoxGeometry(0.24, 0.1, 0.12), '#e7a9a4', at(0, y - 0.62, 0.02)]);
+        else L.push([rod(0.017, 0.022, 0.94, 8), wood, at(0, y + 0.42, 0.02)], [rod(0.034, 0.04, 0.07, 12), iron, at(0, y - 0.5, 0.02)], [rod(0.042, 0.05, 0.1, 12), '#3b2f28', at(0, y - 0.56, 0.02)], [rod(0.05, 0.012, 0.1, 12), color, at(0, y - 0.65, 0.02)]);
+        held = part(L); held.userData.kind = kind; hand.add(held);
+      },
+      // the arm works while a stroke is drawn; high: the brush is up in a tree
+      paint(high) { busy = 1; up += ((high ? 1 : 0) - up) * 0.2; },
       // pose for this frame: heading, speed (m/s), distance walked, waving
       pose(x, z, h, v, dist, dt, waving, bend = 0) {
         all.position.set(x, 0.05, z); root.rotation.y = h; const e = 1 - Math.exp(-dt * 7);
@@ -75,6 +88,9 @@ export function createFigures(THREE) {
         ph += dist / (1.42 + run * 1.05) * Math.PI * 2; const s = Math.sin(ph), c = Math.cos(ph), T = (0.44 + run * 0.28) * amp, t = performance.now() / 1000;
         for (const [l, k, sd] of legs) { const S = s * sd, D = c * sd; l.rotation.x = -T * S - 0.05 * amp - run * 0.12; k.rotation.x = 0.04 + amp * (0.12 + (0.78 + run * 0.75) * Math.pow(Math.max(0, D), 1.4)); }
         for (const [a, f, sd] of arms) { const S = s * sd, w = sd < 0 ? wave : 0; a.rotation.x = (T * 0.85 * S) * (1 - w); a.rotation.z = sd * (0.10 + run * 0.06) * (1 - w) - w * 2.55; f.rotation.x = -(0.16 + amp * 0.18 + run * 1.05 + amp * 0.16 * Math.max(0, -S)) * (1 - w); f.rotation.z = w * Math.sin(t * 9) * 0.45; }
+        work += ((held ? 1 : 0) - work) * e; busy *= Math.exp(-dt * 2.2);
+        if (work > 0.002) { const [a, f] = arms[1], w = work * (1 - wave), k = held && (held.userData.kind === 'spray' || held.userData.kind === 'bucket') ? 1 : 0, sw = Math.sin(t * 8.5) * busy, mixTo = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * w; };
+          mixTo(a, 'x', -(k ? 0.35 + busy * 0.75 : 0.28 + busy * 0.12) - up * busy * 1.75 + sw * 0.13); mixTo(a, 'z', -0.10 + sw * 0.16); mixTo(f, 'x', -(k ? 0.5 : 0.42) - up * busy * 0.25); mixTo(f, 'z', 0); }
         hips.position.y = 0.9 - amp * (0.012 + 0.032 * s * s) + run * 0.05 * Math.pow(Math.abs(c), 1.5) + (1 - amp) * 0.004 * Math.sin(t * 1.7); hips.rotation.y = -s * 0.07 * amp; hips.rotation.z = c * 0.022 * amp;
         body.rotation.y = s * 0.13 * amp; body.rotation.x = 0.03 * amp + run * 0.13; body.rotation.z = -lean * 0.12; head.rotation.y = -s * 0.06 * amp + lean * 0.35; head.rotation.x = -run * 0.08 - 0.02 * amp * c * c;
       },

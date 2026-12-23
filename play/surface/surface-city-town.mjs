@@ -1,7 +1,7 @@
 // The town around Artist Avenue: streets, houses, gardens, river, trees and sky.
 // Modelled and lit in Blender (tools/city-blender); the light is stored in pictures, one set for day and one for night.
 // It only ever draws the backdrop: plots and artists' buildings are never touched. Until it has loaded, or if it cannot, the simple city stays.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=1';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=2';
 const FACADE = { shutter: 2, classic: 2, brick: 2, timber: 2, atelier: 2, stone: 1, home: 1, shop: 1, shop2: 1, shop3: 1, shop4: 1 };
 
 export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, painted = false }) {
@@ -76,10 +76,10 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     // a tree standing between the viewer and what they look at melts away, so it never fills the screen
     for (const m of [leafM, woodM]) m.onBeforeCompile = (sh) => { sh.uniforms.uClear = uClear; sh.vertexShader = 'varying float vFar;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFar=-(modelViewMatrix*instanceMatrix*vec4(0.,3.,0.,1.)).z;'); sh.fragmentShader = 'varying float vFar; uniform float uClear;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if(vFar<uClear) discard;'); };
     for (let v = 0; v < 3; v++) {
-      const list = trees.filter((t) => t[3] === v), a = new THREE.InstancedMesh(crown(), leafM, list.length), b = new THREE.InstancedMesh(bark, woodM, list.length);
+      const list = trees.filter((t) => t[3] === v), cg = crown(); cg.setAttribute('aTree', new THREE.InstancedBufferAttribute(new Float32Array(list.map((t) => trees.indexOf(t))), 1)); const a = new THREE.InstancedMesh(cg, leafM, list.length), b = new THREE.InstancedMesh(bark, woodM, list.length);
       list.forEach(([x, z, k, , , kind, gy], i) => { o3.position.set(x, gy - 0.03, z); o3.scale.setScalar(k); o3.updateMatrix(); a.setMatrixAt(i, o3.matrix); b.setMatrixAt(i, o3.matrix); a.setColorAt(i, HUE[kind][i % 3]); }); a.frustumCulled = b.frustumCulled = false; root.add(b, a);
     }
-    if (painted) { inked(leafM, 'leaf'); inked(woodM, 'leaf'); }
+    crowns = trees.map((t) => ({ x: t[0], z: t[1], k: t[2], y: t[6] })); if (painted) { inked(leafM, 'crown'); inked(woodM, 'leaf'); }
     nightList.push((n) => { leafM.color.set(n ? 0x64739c : 0xffffff); woodM.color.set(n ? 0x4c4a5c : 0x8a6f58); });
 
     // ---------- lamp light after dark ----------
@@ -130,7 +130,7 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     };
     await apply(); scene.add(root); ready = true; onReady && onReady(); redraw();
   }
-  let apply = () => {};
+  let apply = () => {}, crowns = [];
   build().catch((e) => console.warn('town: simple city stays', e));
-  return { ready: () => ready, setNight: (n) => { night = n; apply(); } };
+  return { ready: () => ready, trees: () => crowns, melt: () => uClear.value, setNight: (n) => { night = n; apply(); } };
 }

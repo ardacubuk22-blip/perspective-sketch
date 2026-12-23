@@ -49,7 +49,9 @@ export function makeMap(bytes, bounds = { x: 95, z0: -64, z1: 95 }) {
     for (let d = 1.2; d < r + 1; d += 0.5) { const u = x + dx * d, w = z + dz * d; if (Math.abs(u) >= 109 || Math.abs(w) >= 109) break; const h = top[cell(w) * N + cell(u)]; if (h > 2.2 && h > y + dy * d - 0.3) return Math.max(3, d - 1.2); }
     return r;
   }
-  return { open, clear, block, path, reach, nearest };
+  // the first house wall a line of sight meets, in metres from the eye
+  function wall(o, d, max) { for (let t = 0.5; t < max; t += 0.35) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < 0) return max; if (Math.abs(x) >= 109 || Math.abs(z) >= 109) continue; const h = top[cell(z) * N + cell(x)]; if (h > 2.2 && y < h) return t; } return max; }
+  return { open, clear, wall, block, path, reach, nearest };
 }
 
 export async function loadMap(url) {
@@ -114,7 +116,7 @@ export function makeFollow({ cam, carry, apply, touching, map, tall, calm, eyes 
       const E = mode === 'eyes', was = [cam.theta, cam.phi, cam.r, cam.target.x, cam.target.y, cam.target.z];
       if (!free && !n) {
         if (!calm || E || !last) { const want = mode === 'front' ? p.aim : p.aim + Math.PI; if (p.moving || !p.still || t < 3) cam.theta = ease(sp.th, cam.theta, cam.theta + turn(want - cam.theta), E ? 0.42 : t < 2.5 ? 0.85 : 0.62, dt, E ? 2.4 : 2); }
-        cam.phi = ease(sp.ph, cam.phi, E ? 1.535 : mode === 'front' ? 1.42 : 1.37, 0.7, dt);
+        cam.phi = ease(sp.ph, cam.phi, cam.brush ? (E ? 1.22 : 1.06) : E ? 1.535 : mode === 'front' ? 1.42 : 1.37, 0.7, dt);
       }
       e = ease(sp.e, e, E ? 1 : 0, 0.42, dt); if (E && e > 0.9985) e = 1; if (!E && e < 0.0015) e = 0;
       const r = E ? 5 : near(mode), c = E || !map() ? r : map().reach(p.x, 1.6, p.z, r, cam.theta, cam.phi); clearR = c < clearR ? c : clearR + (c - clearR) * (1 - Math.exp(-dt * 1.4));

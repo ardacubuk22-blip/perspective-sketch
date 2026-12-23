@@ -2,12 +2,12 @@
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
-import { toScene, toScreen } from './surface-city-paint.mjs?v=1';
+import { toScene, toScreen } from './surface-city-paint.mjs?v=2';
 import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs';
 
-import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=2';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=1';
+import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=3';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=2';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -216,13 +216,14 @@ export async function start(S) {
   }
 
   // ---------- loop ----------
-  let last = performance.now(), wasDriving = false;
+  let last = performance.now(), wasDriving = false, brush = null;
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000), long = Math.min(0.1, (now - last) / 1000); last = now; let busy = false; figures.setLight();
     const drive = follow ? steer(now) : null;
     if (drive) { if (tour) strollOn(false); if (!follow.on) { S.stopGoal(); follow.start(); } me.arrive = null; awake = now + 14000; wasDriving = true; if (now - lastDrive > 700) { lastDrive = now; const s = Math.min(2.5, me.v || 0) * (drive.back ? -1 : 1), q = map ? map.nearest(me.x + Math.sin(me.h) * s, me.z + Math.cos(me.h) * s) : me; me.tx = q.x; me.tz = q.z; sendPos(true); } }
     else if (wasDriving) { wasDriving = false; me.tx = me.forX = me.x + Math.sin(me.h) * 0.01; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }
     if (tour) { awake = now + 14000; if (me.far < 5) aim(); if (tour.auto && now > tour.until) { tour.shot = (tour.shot + 1) % SHOTS.length; tour.until = now + SHOTS[tour.shot][1] * 1000; follow.set(SHOTS[tour.shot][0]); } }
+    const turned = brush ? brush.frame(long) : false; if (turned) busy = true;
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
       const was = o.moving; walk(o, long, o.me ? { drive, pace: tour ? 1.75 : 2.1, hurry: tour ? 1.75 : 4 } : undefined);
@@ -231,7 +232,7 @@ export async function start(S) {
       if (o.me && o.moving) awake = Math.max(awake, now + 9000);
       if (o.me && follow && follow.step({ x: o.x, z: o.z, aim: o.aim ?? o.h, v: o.v, moving: o.moving, busy: !!(tour || drive), bob: Math.cos(o.fig.phase() * 2) * 0.017 * o.fig.amp() }, long)) busy = true;
       const eye = Math.hypot(o.x - camera.position.x, (EYES - camera.position.y) * 0.7, o.z - camera.position.z); o.hidden = eye < 1.15; o.fig.solid.visible = !o.hidden; o.fig.ground.visible = !(o.me && follow && follow.eye > 0.6);
-      if (o.moving || was || o.bubble || o.fig.amp() > 0.004 || o.wave > now - 600) { place(o, long); busy = true; } else o.tag.visible = !o.bubble && !o.hidden;
+      if (o.moving || was || o.bubble || o.fig.working() || (o.me && turned) || o.fig.amp() > 0.004 || o.wave > now - 600) { place(o, long); busy = true; } else o.tag.visible = !o.bubble && !o.hidden;
       if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; place(o); busy = true; }
     }
     if (group.visible && townsfolk(long, now)) busy = true;
@@ -248,7 +249,7 @@ export async function start(S) {
   const side = document.createElement('div'); side.className = 'cp-side';
   side.innerHTML = '<div class="cp-emo" hidden></div>' + (chatOn ? '<button class="cp-btn" data-k="chat" aria-label="Say something">💬</button>' : '') +
     '<button class="cp-btn" data-k="emo" aria-label="Wave or react">😊</button><button class="cp-btn" data-k="me" aria-label="Find me">📍</button>' +
-    (follow ? '<button class="cp-btn" data-k="stroll" aria-label="Stroll through the town" aria-pressed="false">🚶</button><div class="cp-view" role="group" aria-label="Camera"><button data-m="behind">Behind</button><button data-m="front">Front</button><button data-m="eyes">Eyes</button></div>' : '');
+    (follow ? '<button class="cp-btn" data-k="paint" aria-label="Paint the town" hidden>🎨</button><button class="cp-btn" data-k="stroll" aria-label="Stroll through the town" aria-pressed="false">🚶</button><div class="cp-view" role="group" aria-label="Camera"><button data-m="behind">Behind</button><button data-m="front">Front</button><button data-m="eyes">Eyes</button></div>' : '');
   ui.append(side);
   const showMode = (m) => side.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); showMode('behind');
   if (follow) {
@@ -326,5 +327,13 @@ export async function start(S) {
   }
   function walkTo(x, z, done) { if (tour) strollOn(false); me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-HILL, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
   window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, h: me.h, v: me.v, moving: me.moving, follow: !!(follow && follow.on), view: follow && follow.mode, eye: follow && follow.eye, strolling: !!tour, map: !!map, crowd: crowd.length }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
+  // the paint box: comes once the town and its trees are there
+  if (follow) (function ready() {
+    if (!map || !S.trees || !S.trees().length) { setTimeout(ready, 500); return; }
+    import('./surface-city-brush.mjs?v=1').then((m) => {
+      brush = m.start({ THREE, renderer: S.renderer, scene, camera, canvas, cam, ui, toast: S.toast, redraw: S.redraw, track, me, follow, fly: S.fly, stopGoal: S.stopGoal, trees: S.trees, melt: S.melt, map: () => map, figure: () => me.fig, stroll: strollOn, halt: () => { me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }, tag: (v) => { for (const o of people.values()) o.tag.visible = v && !o.hidden; }, go: (x, z) => { const q = map.nearest(x, z); if (q) { me.arrive = null; me.tx = q.x; me.tz = q.z; sendPos(); wake(); } } });
+      if (!brush) return; const b = side.querySelector('[data-k=paint]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; brush.open(); }; window.__cityBrush = brush;
+    }).catch((e) => console.warn('paint box', e));
+  })();
   track('city-people-on');
 }

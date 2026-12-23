@@ -5,7 +5,7 @@ const FRONT = -112, N = 11, RATIO = 0.925;
 export const SITE = { x0: -158, x1: -90, z: 41 }; // the city keeps this ground free
 const FRAMES = 14;
 
-import { inked, marked, soft } from './surface-city-paint.mjs?v=1';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=2';
 
 export function createGallery({ THREE, scene, renderer, redraw, painted = false }) {
   const root = new THREE.Group(); root.name = 'city-gallery'; scene.add(root);

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { clean, hitTree, dab, whole, points, spacing, CROWN, COLORS, WIDTH, KINDS } from './surface-city-brush-core.mjs';
+assert.deepEqual(clean(null), []); assert.deepEqual(clean({ v: 2, ops: [] }), []); assert.deepEqual(clean({ v: 1, ops: 'x' }), []);
+const ok = clean({ v: 1, ops: [{ g: 1, k: 'brush', w: 0.3, c: '#e4572e', p: [0, 0, 100, 50] }, { g: 2, k: 'brush', w: 0.3, c: 'red', p: [0, 0] }, { g: 2, k: 'brush', w: NaN, c: '#e4572e', p: [0, 0] }, { k: 'brush', w: 1, c: '#e4572e', p: [1, 2, 3] }, { k: 'eraser', w: 1, c: '', p: [1, 2] }, { k: 'eraser', w: 1, c: '#e4572e', p: [1, 2] }, { k: 'tree', t: 3, c: '#e4572e' }, { k: 'tree', t: 99, c: '#e4572e' }, { k: 'dab', t: 1, c: '', w: 0.3, p: [500, 500] }, { k: 'rm', c: '', p: [] }, null] }, 10);
+assert.deepEqual(ok.map((o) => o.k), ['brush', 'eraser', 'tree', 'dab']); assert.equal(points(ok), 5); assert.deepEqual(clean(JSON.parse(JSON.stringify({ v: 1, ops: ok })), 10), ok);
+const T = [{ x: 0, z: 0, k: 1, y: 0 }, { x: 0, z: -10, k: 1, y: 0 }], n = (x, y, z) => { const l = Math.hypot(x, y, z); return { x: x / l, y: y / l, z: z / l }; };
+let h = hitTree(T, { x: 0, y: 4.4, z: 12 }, n(0, 0, -1), 60); assert.equal(h.i, 0); assert.ok(Math.abs(h.az - 0.25) < 0.01 && Math.abs(h.up - 0.5) < 0.01, 'front of the crown');
+h = hitTree(T, { x: 0, y: 4.4, z: 12 }, n(0, 0, -1), 60, 14, n(0, 0, -1)); assert.equal(h.i, 1, 'a melted tree lets the brush through'); assert.equal(hitTree(T, { x: 0, y: 1, z: 12 }, n(0, -0.05, -1), 60), null);
+const t = new Uint8Array(CROWN.w * CROWN.h * 4), sum = () => { let c = 0; for (let i = 3; i < t.length; i += 4) c += t[i] ? 1 : 0; return c; };
+dab(t, 25, 0.99, 0.5, 0.6, '#e4572e'); const a = sum(); assert.ok(a > 4 && a < 80, 'patch ' + a); dab(t, 25, 0.01, 0.5, 0.03, '#ffffff'); assert.ok(sum() >= a); whole(t, 25, '#7fb069'); assert.equal(sum(), CROWN.az * CROWN.up); whole(t, 580, '#7fb069'); assert.equal(sum(), 2 * CROWN.az * CROWN.up); dab(t, 25, 0.5, 0.5, 9, ''); whole(t, 580, ''); assert.equal(sum(), 0);
+for (const k of KINDS) assert.equal(WIDTH[k].length, 3); assert.ok(COLORS.every((c) => /^#[0-9a-f]{6}$/.test(c))); assert.ok(spacing(0.03) < 0.05 && spacing(3) === 0.3);
+console.log('city paint: all checks passed');
