@@ -1,4 +1,4 @@
-import {start,THREE} from '../lessons/street-path.mjs?v=3';
+import {start,THREE} from '../lessons/street-path.mjs?v=order1';
 const X=-1.2,F=-5,R=.5,D=1,VP={vp:[0,0,-1]},NEAR=-4;
 const lev=k=>[X,k*R,NEAR],nose=k=>[X,k*R,F-(k-1)*D];
 start({

@@ -35,7 +35,7 @@ function onward(kid,all=false){
  (follow?link(follow):'<p>✓ All available studies complete · See your work in My gallery.</p>')+
  (all?'<details><summary>Chapter 3 · All lessons</summary>'+third.map(link).join('')+'</details>':''))+
  (all?'<details><summary>All seven lessons</summary>'+list.map(link).join('')+'</details>':
- !next?'<a href="./?from=home#learn">Review lessons →</a>':'')
+ !next?'<a href="../../">All lessons →</a>':'')
 }
 function report(kid){
  const pre='ps.preview.'+(kid?'kd':'op')+'.';

@@ -303,14 +303,14 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=city-walk1"></script>
+<script type="module" src="./surface.js?v=city-walk1-o1"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='home'){const b=document.querySelector('a.round[aria-label="Back"]');if(b){b.href='../../';b.setAttribute('aria-label','Back to Home')}}
 if(new URLSearchParams(location.search).get('from')==='street'){
  const back=document.querySelector('a.round[aria-label="Back"]');
  const source=new URLSearchParams(location.search).get('lessonKey');
  const query=['road','volume','windows-doors','first-house'].includes(source)?'?returnTo='+source:'';
- if(back){back.href='../../learn/horizon/'+query+'#studio';back.setAttribute('aria-label','Back to Studio')}
+ if(back){back.href='../../studio-hub/';back.setAttribute('aria-label','Back to Studio')}
 }
 </script><script src="/ps-stats.js?v=3"></script></body>
 </html>

@@ -1,4 +1,4 @@
-import {start,THREE} from '../lessons/street-path.mjs?v=corner2';
+import {start,THREE} from '../lessons/street-path.mjs?v=order1';
 const X=-2.2,H=3,F=-9,B=-17,C=-13,AP=4.5;
 const top=z=>[X,H,z],foot=z=>[X,0,z],VP={vp:[0,0,-1]},apex=[X,AP,C],roofDir=[0,AP-H,C-F];
 start({

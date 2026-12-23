@@ -47,7 +47,7 @@
     var head=app.querySelector('header.top');
     var wrap=document.createElement('section');wrap.className='v2-home';wrap.setAttribute('aria-label','Start');
     wrap.innerHTML=
-      '<a class="v2-hero" href="learn/horizon/#learn" aria-label="My First Street lessons">'+
+      '<a class="v2-hero" href="learn/horizon/" aria-label="My First Street lessons">'+
         '<span class="v2-hero-art"><img src="learn/horizon/istanbul.jpg" alt="" decoding="async"></span>'+
         '<span class="v2-hero-top"><span class="v2-chip">World 01</span><span class="v2-chip v2-chip-dim">5 lessons</span></span>'+
         '<span class="v2-hero-cap"><small>START DRAWING</small><b>My First Street</b></span>'+
@@ -88,7 +88,7 @@
   function streetHome(app){
     const old=app.querySelector('.cu-world,.legacy-lessons');
     if(!old||app.querySelector('#street-home')||new URLSearchParams(location.search).has('universe'))return;
-    const base='./learn/horizon/', doors=base+'?from=home';
+    const base='./learn/horizon/';
     try{ if(!navigator.webdriver&&!localStorage.getItem('ps.welcome.v1')&&!Object.keys(localStorage).some(k=>k.indexOf('ps.preview.')===0)&&!new URLSearchParams(location.search).has('nowelcome')){ location.replace('./welcome/'); return; } }catch{}
     let kids=false,premium=false;
     try{
@@ -137,17 +137,13 @@
     const current=activeChapter.available.find(l=>l.key===last&&l.started)||
       activeChapter.available.find(l=>l.started)||activeChapter.available.find(l=>!l.done);
     const chapterNo=chapters.indexOf(activeChapter)+1;
-    const target=current?current.href:doors+'#city';
-    const action=current?(current.started?'Resume · ':'Start · ')+current.number:'View my street';
+    const target=current?current.href:'./city/';
+    const action=current?(current.started?'Resume · ':'Start · ')+current.number:'Walk in the City';
     const totalDone=chapters.reduce((n,c)=>n+c.count,0);
     const totalAvailable=chapters.reduce((n,c)=>n+c.available.length,0);
     const h=document.createElement('section');h.id='street-home';h.dataset.chapter=String(chapterNo);
     if(current)h.dataset.current=current.key;
-    const doorData=[
-      ['Learn','Guided lessons','✎'],['Studio','2D & 3D drawing','◇'],
-      ['Library','Books & practice sheets','▤'],['City','Your world & gallery','⌂']
-    ];
-    // The link labels stay stable for accessibility and existing clients.
+
     h.innerHTML=`<style>
       #street-home{--ink:#153c35;--paper:#f7f3e9;--line:#d9d4c4;--green:#164e43;--gold:#f2cf8b;background:var(--paper);color:var(--ink);min-height:100svh;padding:0 clamp(14px,4vw,42px) 28px;font:15px/1.45 system-ui;text-align:left}
       #street-home *{box-sizing:border-box}
@@ -158,7 +154,7 @@
       #street-home .ps-brand{font:bold clamp(18px,3vw,28px)/1.15 Georgia,'Times New Roman',serif;color:var(--ink);letter-spacing:-.03em}
       #street-home #my-path{display:flex;gap:7px;align-items:center;border:1px solid var(--line);background:transparent;border-radius:22px;padding:6px 13px;white-space:nowrap}
       #street-home #my-path b{color:#17604d;font-size:13px}
-      #street-home main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:'lesson city' 'doors doors';gap:16px}
+      #street-home main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:'lesson course';gap:16px}
       #street-home article{grid-area:lesson;min-height:clamp(350px,45svh,440px);border-radius:22px;overflow:hidden;position:relative;background:linear-gradient(0deg,#092d29f5 2%,#092d299e 51%,#092d291f 100%),url(learn/horizon/istanbul.jpg) center/cover #16463f;padding:clamp(20px,3.6vw,42px);color:white;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;isolation:isolate}
       #street-home article h1{font:normal clamp(35px,5.5vw,60px)/1.03 Georgia,'Times New Roman',serif;color:white;letter-spacing:-.045em;margin:8px 0 10px;text-align:left;text-wrap:balance}
       #street-home .ps-chapter{font:600 13px/1.35 system-ui;color:#ffedcb;letter-spacing:.02em}
@@ -217,29 +213,42 @@
         #street-home nav a::after{font-size:11px}
         #street-home .ps-city{border-radius:18px}
       }
+      html:has(#street-home),body:has(#street-home){background:#f7f3e9!important}
+      #street-home .ps-course{grid-area:course;min-width:0}
+      #street-home .ps-course h2{margin:4px 0 12px}
+      #street-home .ps-course details{background:#fffaf0;border:1px solid var(--line);border-radius:18px;margin:0 0 10px;overflow:hidden}
+      #street-home .ps-course summary{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;cursor:pointer;list-style:none}
+      #street-home .ps-course summary::-webkit-details-marker{display:none}
+      #street-home .ps-course i{flex:0 0 36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#e8ebdf;font:700 13px system-ui;color:var(--green)}
+      #street-home .ps-course span{flex:1;min-width:0}#street-home .ps-course b{display:block;font:600 16px/1.25 system-ui}
+      #street-home .ps-course small{display:block;font:400 13px/1.35 system-ui;color:#5d685b;margin-top:2px}
+      #street-home .ps-course em{font:600 13px system-ui;color:#4b6559;white-space:nowrap}
+      #street-home .ps-course ol{list-style:none;margin:0;padding:0 8px 8px}
+      #street-home .ps-course li a,#street-home .ps-course li .later{display:flex;align-items:center;gap:12px;min-height:56px;padding:7px;border-radius:12px;border-top:1px solid #efe9da}
+      #street-home .ps-course li a:hover,#street-home .ps-course a[aria-current]{background:#e6eee2}
+      #street-home .ps-course li b{font-size:15px}#street-home .ps-course .done i{background:var(--green);color:#fff}#street-home .ps-course .later{opacity:.55}
+      @media(max-width:760px){#street-home main{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'lesson' 'course'!important}}
       @media(max-width:355px){#street-home{padding-inline:10px}#street-home .ps-brand{font-size:17px}#street-home #my-path{padding:5px 9px}#street-home nav a{padding-left:40px}#street-home nav a::before{left:5px}}
     </style><div>
       <header><span class="ps-brand">Perspective Sketch</span><button id="my-path" aria-label="My progress" aria-haspopup="dialog">Progress <b>${totalDone}/${totalAvailable}</b></button></header>
       <main>
         <article>
           <span class="ps-chapter">Chapter ${chapterNo} · ${activeChapter.topic}${current?' · '+current.number:''}</span>
-          <h1>${current?current.name:'Your street is ready'}</h1>
-          <p>${current?current.goal+'.':'Review your drawings or explore your street.'}</p>
+          <h1>${current?current.name:'Your course is complete'}</h1>
+          <p>${current?current.goal+'.':'Review any lesson below, or visit the City.'}</p>
           <a href="${target}" aria-label="${current?action+' · '+current.name:action}">${action} <span aria-hidden="true">→</span></a>
         </article>
-        <section class="ps-draw" aria-label="Draw now"><div class="ps-draw-head"><h2>Draw now</h2><span>no lesson needed</span></div><div class="ps-draw-row"><a href="./studio/?from=home"><b>Sketch · 2D</b><small>Pencil, ruler, guides</small></a><a href="./play/surface/?from=home"><b>Surface · 3D</b><small>Draw on a plane, then turn it</small></a></div><a class="ps-mine" href="./learn/horizon/?from=home#gallery">My drawings →</a></section>
-        <section class="ps-city" aria-labelledby="ps-city-title">
-          <div class="ps-city-head"><h2 id="ps-city-title">My street</h2><span>Your progress</span></div>
-          <div class="ps-city-view"><canvas aria-label="Your street, reflecting your saved lesson progress"></canvas><span class="ps-street-unavailable" role="status">Loading your street…</span></div>
-          <div class="ps-lesson-count"><b>${activeChapter.name}</b><span>${activeChapter.count} / ${activeChapter.available.length} complete</span></div>
-          <div class="ps-segments" role="progressbar" aria-label="Current chapter progress" aria-valuemin="0" aria-valuemax="${activeChapter.available.length}" aria-valuenow="${activeChapter.count}">${activeChapter.available.map(l=>'<i class="'+(l.done?'done':l===current?'current':'')+'" aria-hidden="true"></i>').join('')}</div>
-          <p>${totalDone?'Your completed lessons shape this street.':'Complete The Horizon to claim your first plot.'}</p>
+        <section class="ps-course" aria-labelledby="ps-course-title"><h2 id="ps-course-title">Your course</h2>${chapters.map((c,ci)=>{
+          const open=ci===0||chapters.slice(0,ci).every(p=>p.count>=p.available.length);
+          return '<details'+(c===activeChapter?' open':'')+'><summary><i>'+(ci+1)+'</i><span><b>'+c.name+'</b><small>'+(open?c.topic:'Opens after chapter '+ci)+'</small></span><em>'+(open?c.count+' / '+c.available.length:'')+'</em></summary><ol>'+c.lessons.map(l=>{
+            const body='<i>'+(l.done?'✓':l.number)+'</i><span><b>'+l.name+'</b><small>'+l.goal+'</small></span><em>'+(l.locked?'Pro':!open?'':l.done?'Review':l.started?'Resume':'')+'</em>';
+            return '<li>'+(open&&!l.locked?'<a href="'+l.href+'"'+(l===current?' aria-current="step"':'')+(l.done?' class="done"':'')+'>'+body+'</a>':'<span class="later">'+body+'</span>')+'</li>'}).join('')+'</ol></details>'}).join('')}
+          ${kids?'':'<details class="ps-more"><summary><span><b>More practice</b><small>Extra lessons and levels</small></span></summary><ol><li><a href="./play/"><span><b>20 practice levels</b><small>Short drawing games</small></span></a></li><li><a href="./?legacy-home=1"><span><b>First guided lessons</b><small>19 step-by-step drawings</small></span></a></li></ol></details>'}
         </section>
       </main>
       <dialog aria-labelledby="my-path-title"><button type="button">Close</button><h2 id="my-path-title">My progress</h2>
         <p>${kids?'Kids':'Adult'} · <span id="artist-name"></span></p>
         ${chapters.map(c=>'<p>'+c.name+' · '+c.count+' of '+c.available.length+' lessons</p><progress value="'+c.count+'" max="'+c.available.length+'" aria-label="'+c.name+'"></progress>').join('')}
-        <a href="${doors}#learn">All lessons →</a>
         ${kids?'':'<button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
       </dialog>
     </div>`;
@@ -249,26 +258,6 @@
     panel.querySelector('button').onclick=()=>panel.close();
     panel.addEventListener('click',e=>{if(e.target.closest('a,[data-route]'))panel.close()});
     old.before(h);
-    // Re-use the real City painter and its existing storage reader, not a simulated score.
-    const paintStreet=()=>{
-      if(!h.isConnected)return;
-      const canvas=h.querySelector('.ps-city-view canvas');
-      try{
-        window.streetStudy.paint(canvas,window.streetStudy.report(kids));
-        canvas.dataset.ready='true';
-      }catch{
-        h.querySelector('.ps-street-unavailable').textContent='Street preview unavailable. Open City to see your saved street.';
-      }
-    };
-    if(window.streetStudy)paintStreet();
-    else{
-      const script=document.createElement('script');
-      script.src=base+'street.js?v=exhibit2';
-      script.async=true;
-      script.onload=()=>{script.remove();paintStreet()};
-      script.onerror=()=>{script.remove();if(h.isConnected)h.querySelector('.ps-street-unavailable').textContent='Street preview unavailable. Open City to see your saved street.'};
-      document.head.append(script);
-    }
     window.addEventListener('pageshow',function refresh(event){
       if(!event.persisted)return;
       window.removeEventListener('pageshow',refresh);
@@ -357,7 +346,7 @@
       #app .study-links{display:flex;align-items:center;gap:8px;background:#f6f5e9;color:#164d45;padding:4px 10px;border-radius:14px;justify-content:space-between}
       #app .study-links a{display:grid;place-items:center;color:inherit;text-decoration:none;font:600 clamp(11px,3.4vw,14px) system-ui;min-height:44px}
       #app .study-links a:first-child{font-weight:800}
-      </style><div class="study-links" role="navigation" aria-label="My first street"><a href="./">← Home</a><a href="./learn/horizon/#learn">Learn</a><a href="./learn/horizon/#studio">Studio</a><a href="./learn/horizon/#library">Library</a><a href="./learn/horizon/#city">City</a></div>`;
+      </style><div class="study-links" role="navigation" aria-label="My first street"><a href="./">← Home</a><a href="./studio-hub/">Studio</a><a href="./library/">Library</a><a href="./city/">City</a></div>`;
       if(['profile','pwgallery'].includes(name)&&!['legacy-home','classic','universe'].some(k=>new URLSearchParams(location.search).has(k))){
         const menu=document.getElementById('tabs');
         if(menu)menu.hidden=true;
@@ -371,7 +360,7 @@
         origin.style.cssText='display:inline-flex;align-items:center;min-height:44px;color:#164d45;font-weight:700';
         nav.append(origin);
         const gallery=document.createElement('a');
-        gallery.href='./world/?view=city#gallery';gallery.textContent='City Gallery →';
+        gallery.href='./city/';gallery.textContent='City Gallery →';
         gallery.style.cssText=origin.style.cssText+';margin-left:16px';
         nav.append(gallery);
         const kicker=app.querySelector('.ag-kicker');
@@ -393,7 +382,7 @@
         Promise.resolve().then(()=>{if(app.querySelector('#street-home'))cuRoute('gallery')});
       }
       var entry=app.querySelector('a.cu-play'), title=entry&&entry.querySelector('.cu-play-txt');
-      if(title){entry.href='./learn/horizon/#learn';title.textContent='My First Street · 5 lessons';}
+      if(title){entry.href='./learn/horizon/';title.textContent='My First Street · 5 lessons';}
     }
     if(name==='profile'||name==='pwgallery'||name==='learn'||name==='universe'){
       Promise.resolve().then(()=>{

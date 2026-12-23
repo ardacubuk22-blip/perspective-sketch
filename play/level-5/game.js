@@ -1,4 +1,4 @@
-import {start,THREE} from '../lessons/street-path.mjs?v=3';
+import {start,THREE} from '../lessons/street-path.mjs?v=order1';
 const RX=2,RH=2.8,BACK=-9,NEAR=-6.5,SILL=1,TOPW=2.1,W1=-6.8,W2=-8.2;
 const VP={vp:[0,0,-1]};
 start({

@@ -1,4 +1,4 @@
-import {start,THREE} from '../lessons/street-path.mjs?v=corner2';
+import {start,THREE} from '../lessons/street-path.mjs?v=order1';
 import {lights,tree,grow,pop} from '../lessons/scene.mjs';
 const Q=Math.SQRT1_2,D1=[-Q,0,-Q],D2=[Q,0,-Q],C0=[0,0,-4],A=2.2,HB=1.6,EYE=2.4;
 const add=(p,d,s)=>[p[0]+d[0]*s,p[1]+d[1]*s,p[2]+d[2]*s],up=p=>[p[0],HB,p[2]];

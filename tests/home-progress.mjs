@@ -11,7 +11,7 @@ function render(initial={},session={}){
   const old=node();
   old.before=n=>section=n;
   const app={querySelector(s){return s==='.cu-world,.legacy-lessons'?old:null}};
-  const document={body:{classList:{toggle(){}},dataset:{}},createElement(){const x=node();x.querySelector=()=>node();return x}};
+  const document={body:{classList:{toggle(){}},dataset:{}},getElementById(){return node()},createElement(){const x=node();x.querySelector=()=>node();return x}};
   const window={addEventListener(){},streetStudy:{paint(){},report(){return {}}}};
   const localStorage={getItem:k=>items.get(k)??null,setItem(){writes++},removeItem(){writes++}};
   const context={window,document,localStorage,sessionStorage:{getItem:k=>session[k]??null},URLSearchParams,location:{search:''},Promise,Date,console};
@@ -39,7 +39,7 @@ check({...first,...second},3,'box','spaces.html?lesson=box');
 check({...first,...second,[op+'box']:{completed:true},[op+'atelier']:{completed:true},[op+'kiosk']:{completed:true}},3,'gables','./play/level-8/?from=street');
 const freeFinished=render({...first,...second,...third});
 assert.equal(freeFinished.dataset.current,undefined);
-assert.ok(freeFinished.innerHTML.includes('View my street'));
+assert.ok(freeFinished.innerHTML.includes('Walk in the City'));
 check({...first,...second,...third,'ps-proto-v1':{pro:true}},3,'house','spaces.html?lesson=house');
 const kids=render({...first,...second,[kd+'horizon']:{done:true}},{'ps.horizon.kids':'1'});
 assert.equal(kids.dataset.current,'road');assert.equal(kids.dataset.chapter,'1');

@@ -41,6 +41,13 @@ Arda's direction applies to all four sections. Treat new suggestions as refineme
 - Social learning belongs with the artwork in City. Local comparison uses a guest-provided file. The planned online path is to discover other learners' opt-in work, join a study group, give feedback and visit exhibitions. Public profiles, online groups and live publishing remain unconnected. Preserve the separate child and adult experiences.
 - Review every change against the whole journey, including transitions back to the same task on a phone. A new menu is not a substitute for a working transition.
 
+### One page per section · 23 December 2026 (Arda's request: order the site, simplest routes)
+
+- Learn is `/`: current lesson plus the course list. Studio is `/studio-hub/`: Sketch, Surface and My drawings. Library is `/library/`. City is `/city/` (the 3D Artist City).
+- The same bottom menu (`ps-nav.js`) is the only menu. The second Studio, Library and City that lived inside `learn/horizon/` are gone; old addresses forward to the real pages.
+- Archived from navigation, files and saved data untouched: My street (2D city report), `create/` (forwards to Studio; `?all` opens it), `community/`, `artist-avenue/`, `shared-street/`, `car-mission/`, `world/` and `first-stroke/`.
+- `tests/site-order.py` follows every visible link and fails if one leads back to an archived section.
+
 ## 2. Audit — what exists today (2026-12-16, `main` @ 1a20f85+)
 
 Status key: **Live+linked** = reachable from the home screen · **Live, hidden** = works at its address but no menu leads there · **Prototype** · **Staging** (not for real users) · **Old version**.

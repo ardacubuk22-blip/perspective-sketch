@@ -1,4 +1,4 @@
-import {start,THREE} from '../lessons/street-path.mjs?v=3';
+import {start,THREE} from '../lessons/street-path.mjs?v=order1';
 import {lights,ground,strip,tree,box,windowPane,pop,dolly} from '../lessons/scene.mjs';
 const X=2.2,F=-8,B=-14,H=4,T=.4,VP={vp:[0,0,-1]};
 const top=z=>[X,H,z],foot=z=>[X,0,z],tick=j=>[X-j*T,0,F],zj=j=>F+(B-F)*j/4,MP={vp:[X-tick(4)[0],0,B-F]};

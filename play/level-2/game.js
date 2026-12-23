@@ -21,12 +21,12 @@ if(course){
  document.title='3.2 · The Corner Atelier — Perspective Sketch';
  document.querySelector('#result .kicker').textContent='3.2 · Two-point perspective';
  for(const link of document.querySelectorAll('a[href="../"]')){
-  link.href='../../learn/horizon/?from=home#city';link.textContent='← My street';
+  link.href='../../';link.textContent='← All lessons';
  }
  const next=document.querySelector('#result a.btn');
  next.href='../level-14/?from=street';next.textContent='3.3 · The Corner Kiosk →';
  const studio=document.querySelector('#result a[href*="studio"]');
- if(young)studio.remove();else studio.href='../../learn/horizon/?from=home#studio';
+ if(young)studio.remove();else studio.href='../../studio-hub/';
  addEventListener('pagehide',()=>{if(ready&&!done&&S.stage>0)persistDraft()});
 }
 function storeDraft(){clearTimeout(saveTimer);if(!ready||done)return;saveTimer=setTimeout(persistDraft,350)}

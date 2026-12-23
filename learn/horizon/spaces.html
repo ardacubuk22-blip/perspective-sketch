@@ -20,7 +20,7 @@ summary{cursor:pointer;font-weight:600}#sheet canvas{margin:12px auto;width:88%}
 @page{size:A4;margin:15mm}
 @media print{nav,main,#sheet .row{display:none!important}#sheet{display:block!important}#sheet canvas{width:72%}body{width:100%;font-size:11pt}}
 </style>
-<nav><a href="./?from=home#learn">← Learn</a><a id="printLink">Worksheet</a><a href="./?from=home#city">My street →</a></nav>
+<nav><a href="../../">← All lessons</a><a id="printLink">Worksheet</a></nav>
 <small id="position"></small><h1 id="name"></h1>
 <main>
 <progress id="progress"></progress>
@@ -43,11 +43,11 @@ const el=id=>document.getElementById(id),args=new URLSearchParams(location.searc
 let kid=true;
 try{kid=sessionStorage.getItem('ps.horizon.kids')==='1'||['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode)}catch{}
 if(['house','cafe'].includes(args.get('lesson'))&&!streetStudy.premium()){
- location.replace('./?from=home#learn')
+ location.replace('../../')
 }
 const choices={...(streetStudy.premium()?{house,cafe}:{}),street,bedroom,bookshelf,box:cornerBox,...(args.has('paper')?{atelier:atelierPaper}:{})},key=Object.hasOwn(choices,args.get('lesson'))?args.get('lesson'):'street';
 const two=['box','atelier','house','cafe'].includes(key);
-const lessons=two?streetStudy.corners(kid):streetStudy.spaces(kid),index=lessons.findIndex(l=>l.key===key),lesson=lessons[index],next=lessons[index+1]||{href:'./?from=home#city',title:'My street'};
+const lessons=two?streetStudy.corners(kid):streetStudy.spaces(kid),index=lessons.findIndex(l=>l.key===key),lesson=lessons[index],next=lessons[index+1]||{href:'../../',title:'All lessons'};
 const steps=choices[key](),total=steps.length,storeKey='ps.preview.'+(kid?'kd':'op')+'.'+key;
 let n=0,drag=null,frame=0,ink=[];
 try{const draft=JSON.parse(localStorage.getItem(storeKey+'.draft')),saved=draft?.i;
@@ -60,12 +60,12 @@ if(two){
  el('sheet').querySelectorAll('p')[1].textContent='Keep the nearest corner vertical. Check the left and right edges against their own vanishing points.';
  el('advance').textContent='Shade & finish';
  if(key==='box'){
- const gallery=document.createElement('a');gallery.id='gallery';gallery.href='./?from=home#gallery';gallery.textContent='My gallery →';el('export').after(gallery)}
+ const gallery=document.createElement('a');gallery.id='gallery';gallery.href='./?from=home#gallery';gallery.textContent='Lesson drawings →';el('export').after(gallery)}
 }
 el('position').textContent=two?'TWO-POINT PERSPECTIVE  /  CHAPTER 3':'ONE-POINT SPACES  /  CHAPTER 2';
 document.title=el('name').textContent=lesson.title;
 el('printLink').href=lesson.href+'&paper=1';el('back').href=lesson.href;
-el('next').href=next.href;el('next').textContent=key==='cafe'?'See my street →':'Next · '+next.title+' →';
+el('next').href=next.href;el('next').textContent=key==='cafe'?'All lessons →':'Next · '+next.title+' →';
 el('export').download=key+'.png';
 function target(i){
  return steps[i]?.shapes.filter(s=>s.t==='l'&&!s.silent&&s.k!=='erase'&&Math.hypot(s.a[0]-s.b[0],s.a[1]-s.b[1])>20)

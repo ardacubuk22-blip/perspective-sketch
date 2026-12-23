@@ -245,7 +245,7 @@ export function start(S) {
   const ui = document.createElement('div'); ui.className = 'city-ui'; ui.id = 'city-ui';
   const count = built.filter(Boolean).length;
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
-    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button><button id="city-scenes" aria-label="Next viewpoint">✦ Views</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}<a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
+    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button><button id="city-scenes" aria-label="Next viewpoint">✦ Views</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}</nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
     <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
   document.body.append(ui);
