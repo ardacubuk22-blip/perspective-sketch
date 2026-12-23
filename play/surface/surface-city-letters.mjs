@@ -1,6 +1,6 @@
 // The Lost Letters on the screen: a letter that floats where its story belongs, the sheet that tells it, and the little ear that helps you look.
 import { LETTERS, EPILOGUE, left, clueTo, says, where, ROOM_Z, REACH, place, load, save, current, find, near, bars, side, line, spent } from './surface-city-letters-core.mjs?v=4';
-import { createSound } from './surface-city-sound.mjs?v=4';
+import { createSound } from './surface-city-sound.mjs?v=5';
 import { createTrail } from './surface-city-trail.mjs?v=2';
 import { marked, soft } from './surface-city-paint.mjs?v=6';
 const CSS = `
@@ -84,7 +84,7 @@ export function createLetters(S) {
   function arrive() { if (st.room || sheet) return; st.room = true; keep(); track('letters-room'); open(EPILOGUE, false, { done: 'Stay a while', note: true }); }
 
   if (st.n === LETTERS.length) S.finished(); let greeted = st.on;
-  return { boost: () => trail.boost(), tell, arrive, start: begin, open: (id) => open(LETTERS.find((l) => l.id === id) || EPILOGUE, false), door: () => sound.shot('door', 0.7), state: () => ({ ...st, near: shown, card: !!card, sheet: !!sheet, sound: sound.state(), trail: trail.state(), reading: sound.reading() }), hide: shut,
+  return { shot: (f, v) => sound.shot(f, v), boost: () => trail.boost(), tell, arrive, start: begin, open: (id) => open(LETTERS.find((l) => l.id === id) || EPILOGUE, false), door: () => sound.shot('door', 0.7), state: () => ({ ...st, near: shown, card: !!card, sheet: !!sheet, sound: sound.state(), trail: trail.state(), reading: sound.reading() }), hide: shut,
     frame(dt, now) {
       const r = S.room(), l = current(st, r, me.x, me.z), v = l && !busy ? near(l, r, me.x, me.z) : 0, b = S.bus(), away = document.body.classList.contains('riding'); ear.hidden = !greeted; if (card && away) shut();
       if (b !== busWas) { if (b === 'board') sound.shot('busbell', 0.8); busWas = b; }
