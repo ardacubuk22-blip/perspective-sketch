@@ -1,7 +1,9 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=6';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
 import { createTown } from './surface-city-town.mjs?v=5';
-import { MUSEUMS } from './surface-city-museum.mjs?v=3';
+import { MUSEUMS } from './surface-city-museum.mjs?v=4';
+import { startLiving } from './surface-city-living.mjs?v=2';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=2';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
@@ -17,7 +19,7 @@ const SHOW = [
   { id: 'kaede', x: -60, z: -ROW, size: 16, face: 0, name: 'Café Kaede', by: 'Showcase · drawn in Surface' },
   { id: 'moda', x: 60, z: ROW, size: 16, face: Math.PI, name: 'Café Moda', by: 'Showcase · drawn in Surface' },
 ];
-const INK = 0x3b3531, PENCIL = 0x958d82, PAPER = 0xf3eddf, ROADC = 0xe6dfcf, ORANGE = 0xd9773f;
+const INK = 0x3b3531, PENCIL = 0x958d82, PAPER = 0xf3eddf, ROADC = 0xa3a39b, ORANGE = 0xd9773f;
 
 function readCity() { try { const r = JSON.parse(localStorage.getItem(KEY) || '{}'); return r && typeof r.plots === 'object' && r.plots ? r.plots : {}; } catch (e) { return {}; } }
 function readDoc(id) { try { const d = JSON.parse(localStorage.getItem('ps-surface-doc-' + id)); return d && Array.isArray(d.planes) ? d : null; } catch (e) { return null; } }
@@ -84,7 +86,10 @@ export function start(S) {
     const near = Math.abs(z) < 60 && Math.abs(x) < 110;
     blk(x, z, w, d, (near ? 5 : 4) + rnd() * (near ? 14 : 24));
   }
-  if (!painted) for (const g of boxes) base.add(new THREE.Mesh(g, fill(0xf7f3ea)));
+  if (!painted) {
+    const tones=[0xe4c5ad,0xe8d7b7,0xd0bead,0xd9c8ae,0xbfcfc1,0xd5b6a5,0xc8d0c9];
+    for (let i=0;i<boxes.length;i++) { const mesh=new THREE.Mesh(boxes[i],fill(tones[i%tones.length]));mesh.userData.citySolid={height:blocks[i].h,width:blocks[i].w,depth:blocks[i].d};base.add(mesh); }
+  }
   const eg = []; for (const g of edgeSrc) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i++) eg.push(p[i]); }
   // trees: a pencil ring and trunk, kept low-poly so hundreds stay cheap
   for (let i = 0; i < 90; i++) {
@@ -114,7 +119,7 @@ export function start(S) {
     } });
   }
   const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
-  base.add(lines(eg, PENCIL, 0.75), lines(seg.ink, INK, 0.55), lines(seg.pencil, PENCIL, 0.7), lines(seg.faint, 0x7f9a7c, 0.6));
+  base.add(...(painted?[lines(eg, PENCIL, 0.75)]:[]), lines(seg.ink, INK, 0.55), lines(seg.pencil, PENCIL, 0.7), lines(seg.faint, 0x7f9a7c, 0.6));
 
   // ---------- sprites: plot signs ----------
   function sign(text, sub, color, w = 300) {
@@ -258,7 +263,7 @@ export function start(S) {
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
     <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button><button id="city-scenes" aria-label="Next viewpoint">✦ Views</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}</nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
-    <p class="city-help">Tap the street to walk · drag to look · 🚶 to stroll</p>`;
+    <p class="city-help">${webgl?"Tap the street to walk · drag to look · 🚶 to stroll":"Drag to orbit · pinch or scroll to zoom · lightweight mode"}</p>`;
   document.body.append(ui);
   const nightBtn = ui.querySelector('#city-night');
   if (nightBtn) {
@@ -267,6 +272,14 @@ export function start(S) {
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
+  const expedition = startExpedition({ ui, canvas, toast: S.toast, actions: {
+    Gallery: { available: () => !!gallery, run: () => showGallery() },
+    Bus: { available: () => !!cam.quarter?.bus, run: () => cam.quarter?.bus?.() },
+    Museums: { available: () => !!cam.quarter?.enter, run: () => { const i = expedition.state().stamps.findIndex(s => !s.visited); showMuseum(i < 0 ? 1 : i + 1); } },
+    Build: { available: () => true, run: () => { const m = plotMeta.find(p => p.open && !p.mine); showPlot(m ? m.i : 0); } }
+  }});
+  startLiving({ui,canvas,cam,scenes:SCENES,fly,expedition,toast:S.toast,nightBtn});
+  built.forEach((b, i) => { if (b) expedition.earn('building', String(i), true); });
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
   // "Go inside": the little figure walks to the door, then the studio window opens
   body.addEventListener('click', (ev) => {
@@ -311,7 +324,7 @@ export function start(S) {
     me.go = (i) => { if (!me.works.length) return; me.i = (i + me.works.length) % me.works.length; const w = me.works[me.i]; bar.querySelector('b').textContent = w.title || 'Untitled'; bar.querySelector('span').textContent = [w.artist, w.medium].filter(Boolean).join(' · ') + ' · ' + (me.i + 1) + ' / ' + me.works.length; fly(gallery.viewOf(me.i, innerWidth < innerHeight), 1300); };
     bar.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => me.go(me.i < 0 ? (b.dataset.g === '1' ? 0 : -1) : me.i + +b.dataset.g); });
     const works = await galleryWorks(); if (tour !== me) return;
-    me.works = works; gallery.hangWorks(works); bar.querySelector('span').textContent = works.length - 1 + ' works · tap › to walk';
+    me.works = works; gallery.hangWorks(works); expedition.earn('gallery','vanishing-point'); bar.querySelector('span').textContent = works.length - 1 + ' works · tap › to walk';
   }
   function openWork(i) {
     const w = tour.works[i]; if (!w) return; if (tour.i !== i) { tour.go(i); return; }
@@ -400,7 +413,8 @@ export function start(S) {
     const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=15').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=16').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
+

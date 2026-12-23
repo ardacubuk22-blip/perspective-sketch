@@ -258,7 +258,7 @@ function canvasRenderer(canvas) {
   const ctx = canvas.getContext('2d'), bg = new THREE.Color(), pv = new THREE.Matrix4();
   if (!ctx) throw Error('No drawing context');
   let ratio = 1, alpha = 0;
-  function paint(obj) {
+  function paint(obj,camera) {
     const g = obj.geometry, m = obj.material, a = g.attributes.position;
     const matrix = new THREE.Matrix4().multiplyMatrices(pv, obj.matrixWorld);
     const v = new THREE.Vector3(), pts = [];
@@ -281,6 +281,30 @@ function canvasRenderer(canvas) {
       }
       if(obj.isLineLoop) ctx.closePath();
       ctx.stroke();
+    } else if (obj.userData.citySolid && pts.length===24) {
+      // BoxGeometry in lightweight city mode: opaque shaded faces, visible facade windows.
+      const f=obj.userData.citySolid, faces=[], v=new THREE.Vector3();
+      for(let k=0;k<6;k++){
+        const o=k*4, q=[pts[o],pts[o+1],pts[o+3],pts[o+2]];
+        if(q.some(x=>!x))continue;
+        const z=[0,1,2,3].reduce((n,j)=>n+v.fromBufferAttribute(a,o+j).applyMatrix4(obj.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z,0)/4;
+        const area=q.reduce((n,p,i)=>{const r=q[(i+1)%4];return n+p[0]*r[1]-r[0]*p[1]},0);if(Math.abs(area)<3)continue;
+        faces.push({k,q,z,area});
+      }
+      faces.sort((a,b)=>a.z-b.z);
+      const path=q=>{ctx.beginPath();ctx.moveTo(...q[0]);q.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath()};
+      const base=m.color.clone(), light=[.83,1,1.08,.55,.92,.68];
+      for(const {k,q,area} of faces){
+        const shade=base.clone().multiplyScalar(light[k]);if(k===2)shade.lerp(new THREE.Color(0xb87d61),.28);
+        path(q);ctx.fillStyle=shade.getStyle();ctx.fill();ctx.strokeStyle='#75665455';ctx.lineWidth=Math.max(.45,ratio*.65);ctx.stroke();
+        if(k===2||k===3||Math.abs(area)<650*ratio*ratio)continue;
+        const cols=Math.max(2,Math.min(5,Math.round((k<2?f.depth:f.width)/2.9))), rows=Math.max(1,Math.min(6,Math.round(f.height/3.9)));
+        const at=(u,v)=>[(1-v)*((1-u)*q[0][0]+u*q[1][0])+v*((1-u)*q[3][0]+u*q[2][0]),(1-v)*((1-u)*q[0][1]+u*q[1][1])+v*((1-u)*q[3][1]+u*q[2][1])];
+        for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+          const u=(col+.24)/cols, v=(row+.22)/rows, w=.53/cols,h=.5/rows;
+          const r=[at(u,v),at(u+w,v),at(u+w,v+h),at(u,v+h)];path(r);ctx.fillStyle='#6e8b8c';ctx.fill();ctx.strokeStyle='#5a635e66';ctx.stroke();
+        }
+      }
     } else if (obj.userData.photo && m.map?.image && pts.every(Boolean)) {
       const [a,b,c,d] = pts;
       function half(p,q,r,flip) {
@@ -323,7 +347,7 @@ function canvasRenderer(canvas) {
         items.push({obj,z,rank});
       });
       items.sort((a,b)=>(a.rank ?? a.obj.renderOrder*1000)-(b.rank ?? b.obj.renderOrder*1000) || a.obj.renderOrder-b.obj.renderOrder || a.z-b.z);
-      for(const item of items) paint(item.obj);
+      for(const item of items) paint(item.obj,camera);
     }
   };
 }
@@ -3000,7 +3024,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=20').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=22').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));
@@ -3077,3 +3101,4 @@ window.__surface = { get doc() { return doc; }, cam, pose: (t, r, theta, phi) =>
       for (let i = 0; i < F.length; i += 3) { const d = S.f(F[i], F[i + 1]).distanceTo(new THREE.Vector3(a[i], a[i + 1], a[i + 2])); maxErr = Math.max(maxErr, Math.abs(d - Math.abs(F[i + 2]))); n++; } });
     return { n, maxErr }; },
   render: () => { mapCurved(); renderFrame(); } };
+

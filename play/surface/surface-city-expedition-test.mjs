@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {clean, record, stats, load, save, KEY, MUSEUM_IDS} from './surface-city-expedition-core.mjs';
+let tests=0; const check=(condition,label)=>{assert.ok(condition,label);tests++;};
+let state=clean(null);check(stats(state).xp===0,'initial XP');check(stats(state).done===0,'initial missions');
+const add=(type,id)=>{const r=record(state,type,id);state=r.state;return r.changed;};
+check(add('sketch','one'),'record first sketch');check(stats(state).xp===60,'sketch earns 60 XP');check(!add('sketch','one'),'duplicate sketch ignored');check(add('sketch','two')&&stats(state).xp===60,'no farming XP');
+check(!add('museum','unknown'),'unknown museum rejected');check(!add('hack','a'),'unknown event rejected');check(!add('__proto__','a'),'prototype keys rejected');check(!add('work','x'.repeat(221)),'oversize identifier rejected');
+MUSEUM_IDS.forEach(id=>check(add('museum',id),id));check(!add('museum','monet'),'duplicate museum ignored');check(stats(state).stamps.every(s=>s.visited),'stamps reflect real visits');check(stats(state).xp===160,'museum completion XP');
+check(add('gallery','vanishing-point')&&stats(state).xp===190,'gallery event');check(add('bus','riverside')&&stats(state).xp===220,'bus event');
+for(let i=0;i<3;i++)check(add('work','work-'+i),'unique painting');check(!add('work','work-1')&&!add('work','work-4'),'work count capped');check(stats(state).xp===280,'work XP');
+check(add('building','0'),'valid building');check(stats(state).done===6&&stats(state).xp===360,'completed all missions');
+const storage={s:{},getItem(k){return this.s[k]||null;},setItem(k,v){this.s[k]=v;}};check(save(storage,state),'save');check(stats(load(storage)).xp===360,'persistence');storage.s[KEY]='broken';check(stats(load(storage)).xp===0,'damaged local data safe');check(save({setItem(){throw new Error('full')}},state)===false,'quota failure');check(clean({v:1,events:{museum:['monet','monet','fake'],work:[null,3,'ok'],sketch:'x'}}).events.museum.length===1,'sanitize state');
+console.log(tests+' expedition checks passed');

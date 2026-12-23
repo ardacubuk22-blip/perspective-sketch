@@ -61,7 +61,7 @@ export function createBus(S) {
     if (trip.phase !== was) {
       if (trip.phase === 'board' && going === 0) note('The bus is waiting for you', false, true);
       if (trip.phase === 'ride') { document.body.classList.add('riding'); S.board(true); note('Next stop: ' + dest.name, true); }
-      if (trip.phase === 'off') { document.body.classList.remove('riding'); clear(); S.board(false, dest); }
+      if (trip.phase === 'off') { document.body.classList.remove('riding'); clear(); S.board(false, dest); S.record?.('bus',dest.id); }
       if (trip.phase === 'gone') { obj.visible = false; trip = null; }
     }
     return true;
@@ -76,3 +76,4 @@ export function createBus(S) {
     block(o) { if (!trip || !obj.visible || trip.phase === 'ride') return; const p = aside(trip, o.x, o.z); if (!p) return; const w = o.way && o.way.length ? o.way[o.way.length - 1] : null; if (w && !o.way.round) { const c = around(trip, o.x, o.z, w.x, w.z); if (c.length) { o.way = c.map(([x, z]) => ({ x, z })).concat(w); o.way.round = true; } } o.x = p[0]; o.z = p[1]; } };
   return api;
 }
+
