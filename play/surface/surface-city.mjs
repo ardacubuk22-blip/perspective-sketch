@@ -1,5 +1,6 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=2';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=2';
+import { createTown } from './surface-city-town.mjs?v=1';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -87,7 +88,7 @@ export function start(S) {
     L('pencil', [tx, 0, z], [tx, h - r, z]);
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2; L('faint', [tx + Math.cos(a) * r, h, z + Math.sin(a) * r], [tx + Math.cos(b) * r, h, z + Math.sin(b) * r]); L('faint', [tx + Math.cos(a) * r, h + Math.sin(a) * r * 0.8, z], [tx + Math.cos(b) * r, h + Math.sin(b) * r * 0.8, z]); }
   }
-  let look = null, gallery = null;
+  let look = null, gallery = null, town = null; const pads = [];
   if (painted) {
     // street trees skip the plots; parks and the river bank get their own
     for (const z of [-ROAD / 2 - 1.4, ROAD / 2 + 1.4, -48 - ROAD / 2 - 1.4, 48 + ROAD / 2 + 1.4]) for (let x = -78; x <= 78; x += 8) if (!LOTS.some((l) => Math.abs(x - l.x) < 5) && !SHOW.some((q) => Math.abs(x - q.x) < 9)) trees.push({ x: x + (rnd() - 0.5), z, r: 1.2 + rnd() * 0.5 });
@@ -98,6 +99,11 @@ export function start(S) {
     look = createLook({ THREE, scene, base, roads, blocks, parks, trees, lamps });
     ground.material.color.set(0xdfe0c4); look.tint(ground.material, 0x3c4872);
     gallery = createGallery({ THREE, scene, renderer: S.renderer, redraw: () => S.redraw() });
+    // the finished town replaces every simple piece except the plots; plots become paved, and free ones keep a soft light
+    town = createTown({ THREE, scene, reach: () => cam.r, redraw: () => S.redraw(), onReady() {
+      for (const c of [...base.children]) if (!c.userData.pad) { base.remove(c); if (c.geometry) c.geometry.dispose(); }
+      for (const p of pads) { p.visible = p.userData.pad === 'open'; p.material.transparent = true; p.material.opacity = 0.42; p.material.depthWrite = false; }
+    } });
   }
   const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
   base.add(lines(eg, PENCIL, 0.75), lines(seg.ink, INK, 0.55), lines(seg.pencil, PENCIL, 0.7), lines(seg.faint, 0x7f9a7c, 0.6));
@@ -121,7 +127,7 @@ export function start(S) {
   const plotMeta = [];
   LOTS.forEach((l, i) => {
     const isOpen = i < open, mine = built[i];
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); pad.renderOrder = -1; base.add(pad); if (look) look.tint(pad.material);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); pad.renderOrder = -1; pad.userData.pad = mine ? 'mine' : isOpen ? 'open' : 'locked'; pads.push(pad); base.add(pad); if (look) look.tint(pad.material);
     const h = PLOT / 2, edge = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]], dash = [];
     for (let k = 0; k < 4; k++) { const [a, b] = [edge[k], edge[k + 1]]; for (let t = 0; t < 1; t += 0.125) { const t2 = t + 0.07; dash.push(l.x + a[0] + (b[0] - a[0]) * t, 0.03, l.z + a[1] + (b[1] - a[1]) * t, l.x + a[0] + (b[0] - a[0]) * t2, 0.03, l.z + a[1] + (b[1] - a[1]) * t2); } }
     marks.add(lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9));
@@ -133,7 +139,7 @@ export function start(S) {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(PLOT, 14, PLOT), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(l.x, 7, l.z); hit.userData.plot = i; scene.add(hit); hits.push(hit);
   });
   SHOW.forEach((s) => {
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(s.size, s.size), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(s.x, 0.005, s.z); pad.renderOrder = -1; base.add(pad);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(s.size, s.size), fill(0xfffbf2)); pad.rotation.x = -Math.PI / 2; pad.position.set(s.x, 0.005, s.z); pad.renderOrder = -1; pad.userData.pad = 'show'; pads.push(pad); base.add(pad);
     const label = sign(s.name, s.by, '#2c4f63', 330); label.position.set(s.x, 0, s.z); if (webgl && !freeSignsOnly) marks.add(label); s.label = label;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(s.size, 16, s.size), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(s.x, 8, s.z); hit.userData.show = s.id; scene.add(hit); hits.push(hit);
   });
@@ -196,7 +202,7 @@ export function start(S) {
     cam.phi = m(cam.phi, 0.12, 1.46); cam.r = m(cam.r, 9, 330);
     cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, 0, 30), m(cam.target.z, -230, 230));
     // a near plane that follows the distance keeps far, almost-touching surfaces from flickering
-    const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 800) { camera.near = near; camera.far = 800; camera.updateProjectionMatrix(); }
+    const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 2200) { camera.near = near; camera.far = 2200; camera.updateProjectionMatrix(); }
   };
   function loop(now) {
     if (anim) {
@@ -227,7 +233,7 @@ export function start(S) {
   document.body.append(ui);
   const nightBtn = ui.querySelector('#city-night');
   if (nightBtn) {
-    const setNight = (on) => { look.setNight(on); gallery.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
+    const setNight = (on) => { look.setNight(on); gallery.setNight(on); town.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
     nightBtn.onclick = () => { setNight(nightBtn.getAttribute('aria-pressed') !== 'true'); track('city-night'); };
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
@@ -342,5 +348,5 @@ export function start(S) {
   })();
   if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=6').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
-  window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
+  window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
