@@ -29,6 +29,7 @@ jobs:
           python play/surface/surface-city-expedition-browser-test.py
           CITY_INTEGRATION=1 python play/surface/surface-city-expedition-browser-test.py
           python play/surface/surface-city-living-browser-test.py
+          python play/surface/surface-city-studio-link-test.py
           python play/surface/surface-city-webgl-expedition-test.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -37,3 +38,4 @@ jobs:
           path: |
             /tmp/expedition-*.png
             /tmp/living-*.png
+            /tmp/studio-link-*.png

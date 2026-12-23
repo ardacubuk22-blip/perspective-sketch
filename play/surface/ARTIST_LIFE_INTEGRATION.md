@@ -1,0 +1,16 @@
+# Artist Life — consolidation, not another city
+
+## Existing functionality audited (23–24 Dec 2026)
+- Canonical City: surface city, real building plots, profile/studio (ps-city-artist-v1), gallery, cloud studio account, visits/reporting, four museums, bus, walking figures, existing chat.
+- Living City: Passport missions/XP, sketchbook, four fictional clients and commission credits, ambience and weather. Latest main adds the Lost Letters mission (seven letters), narrative rooms and improved city audio; retain all of these.
+- Legacy/staged work: V54 learning rank/avatar and the old artist journey; chatgpt-artist-life-world already has an offline exhibition draft for older World, V59 artist network and V63 exhibition staging already cover public creator workflows. Do not create a second city, account, portfolio, points system or exhibition backend. The beta repository is currently focused on learning verification.
+- Product architecture: Learn, Studio, Library, City. Keep old archived routes intact; don't reintroduce them as extra doors.
+
+## This increment
+- My studio is reachable directly from the existing Passport, including on lightweight devices and before a plot has been built.
+- Use the existing profile and studio editor, with the same eight-work cap. From Sketchbook, transfer a selected PNG as a JPEG draft to the existing portfolio. Commission names are saved as sketch titles; old entries default to Urban sketch. Existing name, craft, bio, prior works and source sketch stay unchanged until explicit Save. No duplicate JPEG; at capacity, reject rather than replace. Reject an unreadable or concurrently modified profile.
+- Gallery already reads the same profile: after Save, View in gallery leads to the existing Vanishing Point Gallery on WebGL devices. The artist may also use the existing building placement flow. Lightweight devices keep the studio/portfolio even when the 3D gallery is unavailable.
+- Passport Studio is local-only; no auto-publication, account creation, payment, migration or new storage key. Existing building-studio sharing and moderation controls are untouched. Existing educational XP and City XP remain their distinct existing measures; no third ranking is added.
+
+## Next
+- Verify and unify the archived private exhibition and learning avatar only after confirming the canonical flow and youth/adult distinction. Social and public exhibition staging require separate permissions and actual role tests; do not ship staging code by accident.

@@ -23,7 +23,7 @@ with sync_playwright() as p:
       for offset in (0.1,0.3):
         x,y=box['x']+box['width']*offset,box['y']+box['height']*.3
         pg.mouse.move(x,y);pg.mouse.down();pg.mouse.move(x+box['width']*.4,y+box['height']*.35,steps=26);pg.mouse.up()
-      sk.get_by_role('button',name='Save sketch').click();assert pg.evaluate("JSON.parse(localStorage.getItem('ps-city-living-v1')).done.includes('avenue')")
+      sk.get_by_role('button',name='Save sketch').click();assert pg.evaluate("JSON.parse(localStorage.getItem('ps-city-living-v1')).done.includes('avenue')");assert pg.evaluate("JSON.parse(localStorage.getItem('ps-city-sketchbook-v1'))[0].title")=='The Avenue Café'
       sk.get_by_role('button',name='Close').click();btn.click();assert d.get_by_text('45 C',exact=True).is_visible()
       pg.reload(wait_until='domcontentloaded');btn.click(timeout=60000);assert d.get_by_text('45 C',exact=True).is_visible();assert not errors,errors
       ctx.close();print(f'Living city {w} passed')

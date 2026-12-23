@@ -30,7 +30,10 @@ const CSS = `
 .cs-big{position:fixed;inset:0;z-index:70;background:#000000d0;display:grid;place-items:center;padding:16px}
 .cs-big img{max-width:100%;max-height:82vh;border-radius:8px;background:#fff}
 .cs-big p{color:#fff;text-align:center;margin-top:10px}
-.cs-note{font-size:13px;color:#52625a}
+.cs-note{font-size:13px;color:#52625a}.cs-note[role=status]{margin-top:10px}
+.cs-edit-work .f{min-width:0}.cs-edit-work .f input,.cs-edit-work .f select{min-width:0}
+@media(max-width:520px){.cs-back{padding:8px 8px 76px}.cs-win{padding:16px;box-sizing:border-box;max-height:calc(100dvh - 92px)}.cs-win h2{font-size:23px}.cs-edit-work{grid-template-columns:56px minmax(0,1fr);gap:8px}.cs-edit-work img{width:56px;height:56px}.cs-edit-work .f{grid-template-columns:minmax(0,1fr) minmax(0,76px)}.cs-edit-work .f input:first-child{grid-column:1/-1}.cs-edit-work>.cs-btn{grid-column:2;justify-self:end}.cs-row .cs-btn{padding:0 14px}}
+
 `;
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 const txt = (t, n) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n) : '');
@@ -47,24 +50,36 @@ export function readProfile() {
 function readRaw(key) { try { const d = JSON.parse(localStorage.getItem(key) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
 function saveProfile(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); return true; } catch (e) { return false; } }
 
-function shrink(file) { // any picture -> a JPEG small enough to keep on the device
+// Same conversion for uploads and a private city sketch. The original PNG stays untouched.
+function shrinkSource(url, release = () => {}) {
   return new Promise((res, rej) => {
-    const url = URL.createObjectURL(file), im = new Image();
+    const im = new Image();
     im.onload = () => {
-      URL.revokeObjectURL(url); const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-      let q = 0.82, d = c.toDataURL('image/jpeg', q); while (d.length > 420000 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
-      JPEG.test(d) && d.length <= 600000 ? res(d) : rej(new Error('too big'));
+      release();
+      try {
+        if (!im.naturalWidth || !im.naturalHeight) throw Error('not a picture');
+        const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        let q = 0.82, d = c.toDataURL('image/jpeg', q); while (d.length > 420000 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+        JPEG.test(d) && d.length <= 600000 ? res(d) : rej(new Error('too big'));
+      } catch(e) { rej(e); }
     };
-    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('not a picture')); };
+    im.onerror = () => { release(); rej(new Error('not a picture')); };
     im.src = url;
   });
 }
+function shrink(file) {
+  const url = URL.createObjectURL(file);
+  return shrinkSource(url, () => URL.revokeObjectURL(url));
+}
+const isSketchPNG = image => typeof image === 'string' && image.length <= 1400000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image);
 
 let styled = false;
 const host = () => document.getElementById('city-ui') || document.body; // the city page hides every other body child
 export function openStudio(o) {
   if (!styled) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); styled = true; }
+  if (document.querySelector('.cs-back')) return;
   const opener = document.activeElement;
   const back = document.createElement('div'); back.className = 'cs-back';
   const win = document.createElement('div'); win.className = 'cs-win'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-modal', 'true'); back.append(win);
@@ -78,6 +93,7 @@ export function openStudio(o) {
     const im = el('img', null, null, b); im.src = w.image; im.alt = w.title || 'Painting'; el('p', null, [w.title, w.medium, w.year].filter(Boolean).join(' · '), b); host().append(b);
   }
   function header(kicker, title) {
+    win.setAttribute('aria-label', title);
     const top = el('div', 'cs-top', null, win), left = el('div', null, null, top); el('small', null, kicker, left); el('h2', null, title, left);
     const x = el('button', 'cs-x', '×', top); x.setAttribute('aria-label', 'Close'); x.onclick = close; setTimeout(() => x.focus(), 0);
   }
@@ -109,19 +125,25 @@ export function openStudio(o) {
       el('h3', null, 'PAINTINGS (' + p.works.length + ')', win);
       if (p.works.length) worksGrid(p.works, win); else el('div', 'cs-empty', 'No paintings yet.', win);
     }
-    el('p', 'cs-note', 'Saved on this device. Share it with the city below.', win).style.marginTop = '14px';
-    shared(win);
+    el('p', 'cs-note', o.localOnly ? 'Your private studio. Saved works also appear in your local Vanishing Point Gallery. Nothing is published online here.' : 'Saved on this device. Share it with the city below.', win).style.marginTop = '14px';
+    if (!o.localOnly) shared(win);
     const row = el('div', 'cs-row', null, win);
-    el('button', 'cs-btn', p && (p.name || p.works.length) ? 'Edit my studio' : 'Set up my studio', row).onclick = edit;
+    el('button', 'cs-btn', p && (p.name || p.works.length) ? 'Edit my studio' : 'Set up my studio', row).onclick = () => edit();
+    if (o.onGallery && p?.works.length) el('button', 'cs-btn q', 'View in gallery', row).onclick = () => { close(); o.onGallery(); };
+    if (o.onBuild) el('button', 'cs-btn q', 'Build my studio', row).onclick = () => { close(); o.onBuild(); };
     if (o.plot != null) { const a = el('a', 'cs-btn q', 'Edit the building', row); a.href = '../surface/?plot=' + o.plot; }
     el('button', 'cs-btn q', 'Close', row).onclick = close;
   }
-  function edit() {
-    const p = readProfile() || { name: '', craft: '', bio: '', works: [] }; win.textContent = '';
+  function edit(sketch = null) {
+    let original = null, readable = true;
+    try { original = localStorage.getItem(KEY); } catch(e) { readable = false; }
+    const profile = readProfile();
+    if (original !== null && !profile) readable = false;
+    const p = profile || { name: '', craft: '', bio: '', works: [] }; win.textContent = '';
     header('MY STUDIO', 'Edit my studio');
     const field = (label, tag, key, max, hint) => { const l = el('label', null, label, win), f = document.createElement(tag); f.value = p[key]; f.maxLength = max; if (tag === 'textarea') f.rows = 3; if (hint) f.placeholder = hint; l.append(f); return f; };
     const name = field('Name', 'input', 'name', 40, 'How visitors will know you'), craft = field('What I do', 'input', 'craft', 100, 'For example: perspective drawing, ink, urban sketching'), bio = field('About me', 'textarea', 'bio', 300);
-    el('h3', null, 'PAINTINGS (UP TO ' + MAX_WORKS + ')', win); const list = el('div', null, null, win), msg = el('p', 'cs-note', '', win);
+    el('h3', null, 'PAINTINGS (UP TO ' + MAX_WORKS + ')', win); const list = el('div', null, null, win), msg = el('p', 'cs-note', '', win); msg.setAttribute('role','status');
     function paint() {
       list.textContent = '';
       p.works.forEach((w, i) => {
@@ -136,14 +158,39 @@ export function openStudio(o) {
     const pick = el('input', null, null, win); pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true;
     const add = el('button', 'cs-btn q', 'Add a painting', win); add.style.marginTop = '10px';
     add.onclick = () => { if (p.works.length >= MAX_WORKS) { msg.textContent = 'You can show up to ' + MAX_WORKS + ' paintings.'; return; } pick.click(); };
-    pick.onchange = async () => { const f = pick.files && pick.files[0]; pick.value = ''; if (!f) return; msg.textContent = 'Preparing the picture…';
-      try { p.works.push({ title: '', medium: 'Graphite', year: '', image: await shrink(f) }); msg.textContent = ''; paint(); } catch (e) { msg.textContent = 'That file could not be used. Try a JPG or PNG picture.'; } };
     const row = el('div', 'cs-row', null, win);
-    el('button', 'cs-btn', 'Save', row).onclick = () => {
-      const out = { name: txt(name.value, 40), craft: txt(craft.value, 100), bio: txt(bio.value, 300), works: p.works.map((w) => ({ title: txt(w.title, 80), medium: MEDIA.includes(w.medium) ? w.medium : 'Other', year: /^\d{4}$/.test(w.year) ? w.year : '', image: w.image })) };
-      if (!saveProfile(out)) { msg.textContent = 'This device has no room left. Remove a painting and try again.'; return; } view();
+    const save = el('button', 'cs-btn', 'Save', row);
+    const cancel = el('button', 'cs-btn q', 'Cancel', row); cancel.onclick = view;
+    function busy(on) { add.disabled = on; save.disabled = on || !readable; }
+    async function addWork(imagePromise, title = '', fromBook = false) {
+      if (!readable) { msg.textContent = 'The existing studio could not be read. Nothing was changed.'; return; }
+      if (p.works.length >= MAX_WORKS) { msg.textContent = 'Studio is full (8 works). Your sketch remains in the sketchbook. Remove a studio work first if you want to add it.'; return; }
+      busy(true); msg.textContent = 'Preparing the picture…';
+      try {
+        const image = await imagePromise();
+        if (!back.isConnected || !list.isConnected) return;
+        if (p.works.some(w => w.image === image)) { msg.textContent = 'This artwork is already in your studio. No duplicate was added.'; return; }
+        if(p.works.length >= MAX_WORKS) { msg.textContent = 'Studio is full. No artwork was removed.'; return; }
+        p.works.push({title: txt(title,80), medium: fromBook ? 'Mixed media' : 'Graphite', year: '', image});
+        paint(); msg.textContent = fromBook ? 'Sketch ready. Save to add it to your private studio and local gallery. The original stays in the sketchbook.' : '';
+      } catch(e) { if (list.isConnected) msg.textContent = 'That file could not be used. Your previous works are unchanged.'; }
+      finally { if (list.isConnected) busy(false); }
+    }
+    pick.onchange = () => { const f = pick.files && pick.files[0]; pick.value = ''; if (f) addWork(() => shrink(f)); };
+    save.onclick = () => {
+      if (!readable) return;
+      try { if(localStorage.getItem(KEY) !== original) { msg.textContent = 'The studio changed in another window. Close and reopen it before saving.'; return; } }
+      catch(e) { msg.textContent = 'Studio storage is unavailable. Nothing was changed.'; return; }
+      const out = { name: txt(name.value, 40), craft: txt(craft.value, 100), bio: txt(bio.value, 300), works: p.works.map((w) => ({ title: txt(w.title, 80), medium: MEDIA.includes(w.medium) ? w.medium : 'Other', year: /^\d{4}$/.test(w.year || '') ? w.year : '', image: w.image })) };
+      if (!saveProfile(out)) { msg.textContent = 'This device has no room left. Nothing was overwritten. Free some space or download your sketch.'; return; } view();
     };
-    el('button', 'cs-btn q', 'Cancel', row).onclick = view;
+    busy(false);
+    if (!readable) msg.textContent = 'The existing studio could not be read. Nothing was changed.';
+    else if (sketch) {
+      if(!isSketchPNG(sketch.image)) msg.textContent = 'This sketch could not be read. Nothing was changed.';
+      else addWork(() => shrinkSource(sketch.image), sketch.title || 'Urban sketch', true);
+    }
+
   }
 
   // ---- shared city (needs an email account) ----
@@ -246,5 +293,5 @@ export function openStudio(o) {
       try { await cloud.report(b.studio, 'Reported in the city'); msg.textContent = 'Thank you. Reported studios are reviewed.'; } catch (e) { msg.textContent = e.message; }
     };
   }
-  view(); host().append(back);
+  host().append(back); if (o.kind === 'mine' && o.sketch) edit(o.sketch); else view();
 }

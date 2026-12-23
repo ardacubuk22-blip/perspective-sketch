@@ -5,7 +5,7 @@ import { WORLDS } from './surface-city-worlds.mjs?v=7';
 import { MUSEUMS } from './surface-city-museum.mjs?v=6';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=5';
 import { startLiving } from './surface-city-living.mjs?v=3';
-import { start as startExpedition } from './surface-city-expedition.mjs?v=5';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=6';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -279,7 +279,16 @@ export function start(S) {
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
+  // One studio/profile for buildings, gallery and passport. No new account or storage.
+  const openMyStudio = (sketch) => import('./surface-city-studio.mjs?v=6').then((m) => {
+    const own = plotMeta.find(p => p.mine), free = plotMeta.find(p => p.open && !p.mine);
+    card.hidden = true;
+    m.openStudio({ kind: 'mine', title: 'My studio', plot: own?.i, sketch, localOnly: true,
+      onBuild: !own && free ? () => showPlot(free.i) : undefined,
+      onGallery: gallery && !document.body.classList.contains('in-museum') && !document.body.classList.contains('in-gallery') ? showGallery : undefined });
+  }).catch(() => S.toast('Could not open your studio. Please try again.'));
   const expedition = startExpedition({ ui, canvas, toast: S.toast, actions: {
+    Studio: { available: () => true, run: openMyStudio },
     Gallery: { available: () => !!gallery, run: () => showGallery() },
     Bus: { available: () => !!cam.quarter?.bus, run: () => cam.quarter?.bus?.() },
     Museums: { available: () => !!cam.quarter?.enter, run: () => { const i = expedition.state().stamps.findIndex(s => !s.visited); showMuseum(i < 0 ? 1 : i + 1); } },
@@ -293,7 +302,7 @@ export function start(S) {
   body.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('[data-enter]'); if (!b) return;
     const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, sd = b.dataset.enter === 'shared' ? shared[+b.dataset.shared] : null, pi = +b.dataset.plot, l = sh || sd || LOTS[pi];
-    const open = () => import('./surface-city-studio.mjs?v=5').then((m) => {
+    const open = () => import('./surface-city-studio.mjs?v=6').then((m) => {
       card.hidden = true;
       if (sh) m.openStudio({ kind: 'show', title: sh.name, text: 'A showcase building drawn in Surface by the Perspective Sketch team.', href: '../surface/?cafe=' + (sh.id === 'kaede' ? 'kaede' : '1') });
       else if (sd) m.openStudio({ kind: 'visit', studio: sd.studio, artist: sd.artist });
@@ -306,7 +315,7 @@ export function start(S) {
   // ---------- the Vanishing Point Gallery: walk from work to work ----------
   let tour = null;
   const galleryWorks = async () => {
-    const own = [], add = [], m = await import('./surface-city-studio.mjs?v=5');
+    const own = [], add = [], m = await import('./surface-city-studio.mjs?v=6');
     const p = m.readProfile(); if (p) p.works.forEach((w) => own.push({ ...w, artist: (p.name || 'You') + ' · you' }));
     try {
       const { cloud } = await import('./surface-city-cloud.mjs'), rows = await cloud.list(), ids = [...new Map((Array.isArray(rows) ? rows : []).map((r) => [r.studio, r])).values()].slice(0, 6);
@@ -336,8 +345,8 @@ export function start(S) {
   }
   function openWork(i) {
     const w = tour.works[i]; if (!w) return; if (tour.i !== i) { tour.go(i); return; }
-    if (w.empty) import('./surface-city-studio.mjs?v=5').then((m) => m.openStudio({ kind: 'mine', title: 'My studio' }));
-    else if (w.studio) import('./surface-city-studio.mjs?v=5').then((m) => m.openStudio({ kind: 'visit', studio: w.studio, artist: w.artist }));
+    if (w.empty) import('./surface-city-studio.mjs?v=6').then((m) => m.openStudio({ kind: 'mine', title: 'My studio' }));
+    else if (w.studio) import('./surface-city-studio.mjs?v=6').then((m) => m.openStudio({ kind: 'visit', studio: w.studio, artist: w.artist }));
   }
   body.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-gallery]')) enterGallery(); });
   if (gallery) ui.querySelector('#city-gallery').onclick = showGallery;
