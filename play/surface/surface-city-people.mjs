@@ -2,9 +2,11 @@
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
+import { toScene, toScreen } from './surface-city-paint.mjs?v=1';
 import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, COLORS, SKIN, HAIR, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate, stepWalk } from './surface-city-people-core.mjs';
 
+const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
 const CSS = `
 .cp-pill{position:absolute;top:calc(env(safe-area-inset-top) + 54px);right:16px;background:#fffaf0e6;border:1px solid #d9d2be;border-radius:20px;padding:6px 12px;font:600 12px system-ui;color:#17483e;pointer-events:none}
@@ -226,11 +228,11 @@ export async function start(S) {
   const emo = side.querySelector('.cp-emo');
   EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.textContent = e; b.setAttribute('aria-label', 'Emote ' + (i + 1)); b.onclick = () => { emo.hidden = true; say(me, e, true, 3500); net.send('e', { id: myId, e: i }); track('city-emote'); }; emo.append(b); });
   side.querySelector('[data-k=emo]').onclick = () => { emo.hidden = !emo.hidden; closeChat(); };
-  side.querySelector('[data-k=me]').onclick = () => { S.fly({ t: [me.x, 1.6, me.z], r: innerWidth < innerHeight ? 24 : 17, theta: cam.theta, phi: 1.3 }); };
+  side.querySelector('[data-k=me]').onclick = () => { S.fly({ t: [me.x, 1.6, me.z], r: innerWidth < innerHeight ? 15 : 11, theta: cam.theta, phi: 1.3 }); };
   const logBox = document.createElement('div'); logBox.className = 'cp-log'; ui.append(logBox);
   function log(name, text, id, fig) {
     const p = document.createElement('p'), b = document.createElement(fig ? 'button' : 'b'); b.textContent = name + ': ';
-    if (fig) { b.style.cssText = 'border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit'; b.setAttribute('aria-label', 'Find ' + name); b.onclick = () => { if (people.get(fig.id)) S.fly({ t: [fig.x, 1.6, fig.z], r: innerWidth < innerHeight ? 24 : 17, theta: cam.theta, phi: 1.3 }); }; }
+    if (fig) { b.style.cssText = 'border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit'; b.setAttribute('aria-label', 'Find ' + name); b.onclick = () => { if (people.get(fig.id)) S.fly({ t: [fig.x, 1.6, fig.z], r: innerWidth < innerHeight ? 15 : 11, theta: cam.theta, phi: 1.3 }); }; }
     p.append(b, document.createTextNode(text));
     if (id != null && !ownChat.has(id)) { const rb = document.createElement('button'); rb.textContent = '⚑'; rb.setAttribute('aria-label', 'Report this message'); rb.style.cssText = 'border:0;background:none;cursor:pointer;margin-left:6px;font-size:14px'; rb.onclick = () => { rb.disabled = true; chat.report(id).then(() => S.toast && S.toast('Thank you. Reported messages are reviewed.')).catch((e) => S.toast && S.toast(e.message || 'Could not report')); }; p.append(rb); }
     logBox.append(p);
@@ -266,7 +268,7 @@ export async function start(S) {
   function personAt(cx, cy) {
     const r = canvas.getBoundingClientRect(); let best = null, bd = 36;
     for (const o of people.values()) {
-      if (o.me) continue; const v = new THREE.Vector3(o.x, 1.4, o.z).project(camera); if (v.z > 1) continue;
+      if (o.me) continue; const v = new THREE.Vector3(o.x, 1.4, o.z).project(camera); if (v.z > 1) continue; if (document.body.classList.contains('city-painted')) toScreen(v);
       const d = Math.hypot(r.left + (v.x + 1) / 2 * r.width - cx, r.top + (1 - v.y) / 2 * r.height - cy); if (d < bd) { bd = d; best = o; }
     }
     return best;
@@ -281,10 +283,10 @@ export async function start(S) {
       pop.append(span, b); ui.append(pop); return;
     }
     const r = canvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(plane, pt)) return;
-    me.tx = Math.max(-LIMIT, Math.min(LIMIT, pt.x)); me.tz = Math.max(-LIMIT, Math.min(LIMIT, pt.z)); sendPos(); S.redraw();
+    if (document.body.classList.contains('city-painted')) toScene(ndc); ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(plane, pt)) return;
+    me.tx = Math.max(-LIMIT, Math.min(LIMIT, pt.x)); me.tz = Math.max(-HILL, Math.min(LIMIT, pt.z)); sendPos(); S.redraw();
   }
-  function walkTo(x, z, done) { me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-LIMIT, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
+  function walkTo(x, z, done) { me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-HILL, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
   window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
   track('city-people-on');
 }

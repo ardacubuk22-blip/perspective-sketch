@@ -1,13 +1,14 @@
 // The town around Artist Avenue: streets, houses, gardens, river, trees and sky.
 // Modelled and lit in Blender (tools/city-blender); the light is stored in pictures, one set for day and one for night.
 // It only ever draws the backdrop: plots and artists' buildings are never touched. Until it has loaded, or if it cannot, the simple city stays.
+import { inked, marked, soft } from './surface-city-paint.mjs?v=1';
 const FACADE = { shutter: 2, classic: 2, brick: 2, timber: 2, atelier: 2, stone: 1, home: 1, shop: 1, shop2: 1, shop3: 1, shop4: 1 };
 
-export function createTown({ THREE, scene, redraw, onReady, reach = () => 100 }) {
+export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, painted = false }) {
   const root = new THREE.Group(); root.name = 'city-town';
   const small = navigator.deviceMemory && navigator.deviceMemory <= 3, C = (h) => new THREE.Color(h);
   const uNight = { value: 0 }, uClear = { value: 0 }, nightList = []; let night = false, ready = false, lights = null;
-  const at = (f) => new URL('city3d/' + f + '?v=1', import.meta.url).href;
+  const at = (f) => new URL('city3d/' + f + '?v=2', import.meta.url).href;
   const pic = async (f, o = {}) => {
     const im = new Image(); im.src = at(f + '.webp'); await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace;
     if (o.light) { t.channel = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else { t.anisotropy = 8; if (!o.clamp) t.wrapS = t.wrapT = THREE.RepeatWrapping; }
@@ -23,7 +24,7 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100 })
     return { head, groups: head.groups.map(([k, s, c]) => { const g = new THREE.BufferGeometry(); for (const a in attr) g.setAttribute(a, attr[a]); g.setIndex(new THREE.BufferAttribute(index.slice(s, s + c), 1)); return [k, g]; }) };
   }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const hazeGLSL = 'uniform float night; vec3 haze(){ return mix(vec3(.62,.72,.76),vec3(.030,.045,.105),night); }';
+  const hazeGLSL = 'uniform float night; vec3 haze(){ return mix(vec3(.60,.70,.64),vec3(.030,.045,.105),night); }';
 
   async function build() {
     if (typeof DecompressionStream === 'undefined') return;
@@ -48,11 +49,12 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100 })
         }
         lit[set].push(m);
       }
+      if (painted) { if (k === 'bulb') marked(m); else inked(m, FACADE[k] || k === 'plain' ? 'wall' : k === 'hedge' || k === 'grass' ? 'leaf' : 'plain'); }
       const mesh = new THREE.Mesh(g, m); mesh.name = 'town-' + k; root.add(mesh);
     }
 
     // ---------- trees: leaves on cards around six soft clumps, shaded by the same sun ----------
-    const { trees, lamps } = houses.head, SUN = new THREE.Vector3(0.75, 1, 0.5).normalize();
+    const { trees, lamps } = houses.head, SUN = new THREE.Vector3(0.78, 0.66, 0.6).normalize();
     const CL = [[0, 5.0, 0, 1.25], [0.95, 4.2, 0.2, 0.95], [-0.8, 4.3, 0.55, 0.95], [0.1, 4.1, -0.95, 0.95], [-0.35, 3.9, 0.95, 0.85], [0.5, 5.0, 0.6, 0.85]];
     let sd = 77; const rnd = () => ((sd = sd * 16807 % 2147483647) / 2147483647);
     const crown = () => {
@@ -61,7 +63,7 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100 })
         const y = 1 - 2 * (i + 0.5) / N, t = i * 2.4 + rnd(), q = Math.sqrt(1 - y * y); v.set(Math.cos(t) * q, y, Math.sin(t) * q);
         n.copy(v).add(a.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(1.1)).normalize(); a.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(n).normalize(); b.copy(n).cross(a);
         const z = r * (0.62 + rnd() * 0.22), c = [cx + v.x * r * 0.72, cy + v.y * r * 0.70, cz + v.z * r * 0.72], pt = (i2, j2) => [c[0] + (a.x * i2 + b.x * j2) * z, c[1] + (a.y * i2 + b.y * j2) * z, c[2] + (a.z * i2 + b.z * j2) * z];
-        const shade = (p) => { const dx = p[0], dy = (p[1] - 4.4) * 0.9, dz = p[2], l = Math.hypot(dx, dy, dz) || 1; return Math.max(0.30, 0.52 + 0.55 * (dx * SUN.x + dy * SUN.y + dz * SUN.z) / l * Math.min(1, l / 1.3)) * (0.9 + rnd() * 0.16); };
+        const shade = (p) => { const dx = p[0], dy = (p[1] - 4.4) * 0.9, dz = p[2], l = Math.hypot(dx, dy, dz) || 1; return Math.max(0.20, 0.44 + 0.66 * (dx * SUN.x + dy * SUN.y + dz * SUN.z) / l * Math.min(1, l / 1.3)) * (0.9 + rnd() * 0.16); };
         const Q = [pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)], U = [[0, 0], [1, 0], [1, 1], [0, 1]], S = Q.map(shade); for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...Q[k]); T.push(...U[k]); K.push(S[k], S[k], S[k] * 0.93); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); return g;
@@ -69,27 +71,35 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100 })
     const wood = () => { const P = [], K = [], limb = (a, b, r0, r1) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(1, 0, 0.3).cross(d).normalize(), w = d.clone().cross(u); for (let i = 0; i < 6; i++) { const q = (t, p, r) => { const c = Math.cos(t), s = Math.sin(t); return [p[0] + (u.x * c + w.x * s) * r, p[1] + (u.y * c + w.y * s) * r, p[2] + (u.z * c + w.z * s) * r]; }, t0 = i / 6 * 6.2832, t1 = (i + 1) / 6 * 6.2832, A = q(t0, a, r0), B = q(t1, a, r0), D = q(t1, b, r1), E = q(t0, b, r1), n = u.clone().multiplyScalar(Math.cos(t0 + 0.5)).add(w.clone().multiplyScalar(Math.sin(t0 + 0.5))), l = 0.55 + 0.5 * Math.max(0, n.dot(SUN)); P.push(...A, ...B, ...D, ...A, ...D, ...E); for (let k = 0; k < 6; k++) K.push(l, l, l); } };
       limb([0, -0.1, 0], [0.05, 2.7, 0], 0.17, 0.11); limb([0.05, 2.6, 0], [0, 4.7, 0], 0.11, 0.04); for (const [x, y, z] of CL.slice(1)) limb([0.04, 2.3 + Math.abs(x) * 0.3, 0], [x * 0.85, y, z * 0.85], 0.07, 0.025);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); return g; };
-    const HUE = [[0x7fae4e, 0x90b95a, 0x6f9f4c], [0x5d8f4a, 0x6b9a55, 0x4f8248], [0xb9c25a, 0xd9b04c, 0xa8bb58], [0xffc4cf, 0xffb3c4, 0xffd9dc]].map((l) => l.map(C));
+    const HUE = [[0x9fa63f, 0xa9ac4a, 0x8c9a3c], [0x66803a, 0x73863f, 0x5a7336], [0xe09a35, 0xd8842c, 0xc9a23a], [0xf0b7a8, 0xe9a795, 0xf2c9b4], [0x5b6a34, 0x6d7236, 0x4d6136]].map((l) => l.map(C));
     const leafM = new THREE.MeshBasicMaterial({ map: leaf, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42 }), woodM = new THREE.MeshBasicMaterial({ color: 0x8a6f58, vertexColors: true, side: THREE.DoubleSide }), o3 = new THREE.Object3D(), bark = wood();
     // a tree standing between the viewer and what they look at melts away, so it never fills the screen
-    for (const m of [leafM, woodM]) m.onBeforeCompile = (sh) => { sh.uniforms.uClear = uClear; sh.vertexShader = 'varying float vFar;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFar=-mvPosition.z;'); sh.fragmentShader = 'varying float vFar; uniform float uClear;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if(vFar<uClear*(.72+.28*fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.99,78.23)))*43758.5))) discard;'); };
+    for (const m of [leafM, woodM]) m.onBeforeCompile = (sh) => { sh.uniforms.uClear = uClear; sh.vertexShader = 'varying float vFar;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFar=-(modelViewMatrix*instanceMatrix*vec4(0.,3.,0.,1.)).z;'); sh.fragmentShader = 'varying float vFar; uniform float uClear;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if(vFar<uClear) discard;'); };
     for (let v = 0; v < 3; v++) {
       const list = trees.filter((t) => t[3] === v), a = new THREE.InstancedMesh(crown(), leafM, list.length), b = new THREE.InstancedMesh(bark, woodM, list.length);
-      list.forEach(([x, z, k, , , kind], i) => { o3.position.set(x, -0.03, z); o3.scale.setScalar(k); o3.updateMatrix(); a.setMatrixAt(i, o3.matrix); b.setMatrixAt(i, o3.matrix); a.setColorAt(i, HUE[kind][i % 3]); }); a.frustumCulled = b.frustumCulled = false; root.add(b, a);
+      list.forEach(([x, z, k, , , kind, gy], i) => { o3.position.set(x, gy - 0.03, z); o3.scale.setScalar(k); o3.updateMatrix(); a.setMatrixAt(i, o3.matrix); b.setMatrixAt(i, o3.matrix); a.setColorAt(i, HUE[kind][i % 3]); }); a.frustumCulled = b.frustumCulled = false; root.add(b, a);
     }
+    if (painted) { inked(leafM, 'leaf'); inked(woodM, 'leaf'); }
     nightList.push((n) => { leafM.color.set(n ? 0x64739c : 0xffffff); woodM.color.set(n ? 0x4c4a5c : 0x8a6f58); });
 
     // ---------- lamp light after dark ----------
     const hc = canvas(64, 64), hg = hc.getContext('2d'), rg = hg.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,232,170,1)'); rg.addColorStop(0.25, 'rgba(255,206,120,.45)'); rg.addColorStop(1, 'rgba(255,190,90,0)'); hg.fillStyle = rg; hg.fillRect(0, 0, 64, 64);
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap(([x, z]) => [x, 4.0, z]), 3)); const halos = new THREE.Points(pg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(hc), size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halos.visible = false; root.add(halos); nightList.push((n) => { halos.visible = n; });
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap(([x, z, gy]) => [x, 4.0 + gy, z]), 3)); const halos = new THREE.Points(pg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(hc), size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halos.visible = false; if (painted) soft(THREE, halos.material, true); root.add(halos); nightList.push((n) => { halos.visible = n; });
 
     // ---------- river, far land and hills ----------
     const vs = 'varying vec3 w; varying float h; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; h=position.y; gl_Position=projectionMatrix*viewMatrix*p; }';
-    const shader = (fs, u = {}) => new THREE.ShaderMaterial({ uniforms: { night: uNight, ...u }, vertexShader: vs, fragmentShader: hazeGLSL + 'varying vec3 w; varying float h;\n' + fs });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(2200, 28), shader('void main(){ vec3 v=normalize(cameraPosition-w); float d=length(cameraPosition-w), a=clamp(140./d,0.,1.); vec3 n=normalize(vec3((sin(w.x*1.7+w.z*2.3)+sin(w.x*3.9-w.z*1.3)*.6)*.045*a,1.,(sin(w.z*3.1+w.x*.9)+sin(w.x*2.7+w.z*4.7)*.6)*.055*a)); float f=pow(1.-max(dot(v,n),0.),3.); vec3 r=reflect(-v,n); vec3 deep=mix(vec3(.045,.20,.23),vec3(.006,.016,.045),night), sky=mix(mix(vec3(.62,.74,.76),vec3(.20,.42,.62),clamp(r.y*1.6,0.,1.)),vec3(.03,.05,.12),night); float g=pow(max(dot(r,normalize(vec3(.75,1.,.5))),0.),90.); vec3 c=mix(deep,sky,.16+.8*f)+g*mix(vec3(1.,.9,.66),vec3(.25,.3,.45),night)*.7; gl_FragColor=vec4(mix(c,haze(),smoothstep(220.,900.,d)),1.);\n#include <colorspace_fragment>\n}'));
-    water.rotation.x = -Math.PI / 2; water.position.set(0, -1.7, -138); root.add(water);
-    const landFS = 'float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }\n void main(){ float d=length(cameraPosition.xz-w.xz), n=ns(w.xz*.02)*.6+ns(w.xz*.11)*.4, field=ns(floor(w.xz*vec2(.012,.018))+3.); vec3 c=mix(vec3(.17,.28,.07),vec3(.33,.38,.12),n); c=mix(c,vec3(.46,.41,.17),step(.62,field)*.6); c=mix(c,vec3(.10,.19,.07),smoothstep(.62,.75,ns(w.xz*.035+9.))*.8); c=mix(c,c*vec3(.10,.14,.30),night); gl_FragColor=vec4(mix(c,haze(),clamp(smoothstep(150.,1050.,d)*.93,0.,1.)),1.);\n#include <colorspace_fragment>\n}';
-    const land = shader(landFS); for (const [z0, z1] of [[-1100, -152], [-124, 1100]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2200, z1 - z0), land); p.rotation.x = -Math.PI / 2; p.position.set(0, -0.28, (z0 + z1) / 2); root.add(p); }
+    const shader = (fs, u = {}) => new THREE.ShaderMaterial({ extensions: { derivatives: true }, uniforms: { night: uNight, ...u }, vertexShader: vs, fragmentShader: hazeGLSL + 'varying vec3 w; varying float h;\n' + fs.replace('MARK', painted ? 'min(.42,gl_FragCoord.w)' : '1.') });
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(2200, 28), shader('void main(){ vec3 v=normalize(cameraPosition-w); float d=length(cameraPosition-w), a=clamp(140./d,0.,1.); vec3 n=normalize(vec3((sin(w.x*1.7+w.z*2.3)+sin(w.x*3.9-w.z*1.3)*.6)*.045*a,1.,(sin(w.z*3.1+w.x*.9)+sin(w.x*2.7+w.z*4.7)*.6)*.055*a)); float f=pow(1.-max(dot(v,n),0.),3.); vec3 r=reflect(-v,n); vec3 deep=mix(vec3(.045,.20,.23),vec3(.006,.016,.045),night), sky=mix(mix(vec3(.62,.74,.76),vec3(.20,.42,.62),clamp(r.y*1.6,0.,1.)),vec3(.03,.05,.12),night); float g=pow(max(dot(r,normalize(vec3(.75,1.,.5))),0.),90.); vec3 c=mix(deep,sky,.16+.8*f)+g*mix(vec3(1.,.9,.66),vec3(.25,.3,.45),night)*.7; gl_FragColor=vec4(mix(c,haze(),smoothstep(300.,1100.,d)*.7),MARK);\n#include <colorspace_fragment>\n}'));
+    water.rotation.x = -Math.PI / 2; water.position.set(0, -1.7, 138); root.add(water);
+    // farmland as a patchwork: crooked fields with furrows, dark hedges between them, woods on the slopes
+    const landFS = 'float hs(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }' +
+      'void main(){ float d=length(cameraPosition.xz-w.xz); vec2 p=w.xz+(vec2(ns(w.xz*.012),ns(w.xz*.012+40.))-.5)*70.; vec2 g=p/vec2(62.,44.); g.x+=.5*mod(floor(g.y),2.); vec2 i=floor(g),f=fract(g); float id=hs(i+3.7), n=ns(w.xz*.07)*.6+ns(w.xz*.3)*.4;' +
+      ' vec3 c=id<.24?vec3(.52,.44,.10):id<.44?vec3(.30,.34,.07):id<.60?vec3(.58,.28,.12):id<.78?vec3(.42,.42,.13):vec3(.20,.28,.08); c*=.78+.44*n;' +
+      ' float an=floor(hs(i+9.1)*4.)*.785; float fw=abs(fract(dot(w.xz,vec2(cos(an),sin(an)))*.22)-.5)*2.; c*=1.-smoothstep(.55,.95,fw)*.34*(1.-smoothstep(200.,620.,d))*step(.2,id);' +
+      ' vec2 e=min(f,1.-f)*vec2(62.,44.); float hedge=1.-smoothstep(1.6,3.4,min(e.x,e.y)+ns(w.xz*.25)*2.6-1.); c=mix(c,vec3(.075,.095,.025),hedge*.92);' +
+      ' float wood=smoothstep(.56,.66,ns(w.xz*.009+7.)+h*.0035); float tr=ns(w.xz*.16)*.6+ns(w.xz*.42)*.4; c=mix(c,mix(vec3(.055,.085,.025),vec3(.30,.25,.05),smoothstep(.35,.8,tr)),wood);' +
+      ' c=mix(c,c*vec3(.10,.14,.30),night); gl_FragColor=vec4(mix(c,haze(),clamp(smoothstep(260.,1300.,d)*.72,0.,1.)),MARK);\n#include <colorspace_fragment>\n}';
+    const land = shader(landFS); for (const [z0, z1] of [[152, 1100], [-1100, 124]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2200, z1 - z0), land); p.rotation.x = -Math.PI / 2; p.position.set(0, -0.28, (z0 + z1) / 2); root.add(p); }
     { const P = [], I = [], N = 160, rows = [[600, 0], [700, 0.42], [800, 0.8], [900, 1]]; const hill = (a) => 44 + 26 * Math.sin(a * 3 + 1) + 17 * Math.sin(a * 7 + 2.4) + 9 * Math.sin(a * 17) + 5 * Math.sin(a * 31 + 1);
       for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (const [r, k] of rows) P.push(Math.cos(a) * r, -1 + Math.max(8, hill(a + k * 0.25)) * k, Math.sin(a) * r); if (i < N) for (let j = 0; j < 3; j++) { const q = i * 4 + j; I.push(q, q + 1, q + 5, q, q + 5, q + 4); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = land.clone(); m.uniforms.night = uNight; m.side = THREE.DoubleSide; root.add(new THREE.Mesh(g, m)); }
@@ -99,8 +109,12 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100 })
     for (let i = 0; i < 900; i++) { const y = Math.pow(rnd(), 0.8) * 500; g.fillStyle = `rgba(255,${240 + (rnd() * 15 | 0)},${215 + (rnd() * 40 | 0)},${(0.25 + rnd() * 0.75) * (1 - y / 620)})`; const r = rnd() < 0.06 ? 1.7 : 0.55 + rnd() * 0.6; g.beginPath(); g.arc(rnd() * 2048, y, r, 0, 7); g.fill(); }
     { const x = 1010, y = 300, m = g.createRadialGradient(x, y, 8, x, y, 90); m.addColorStop(0, 'rgba(230,236,255,.55)'); m.addColorStop(1, 'rgba(160,180,240,0)'); g.fillStyle = m; g.fillRect(x - 90, y - 90, 180, 180); g.fillStyle = '#f7f3e2'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.fillStyle = 'rgba(190,190,190,.35)'; for (const [a, b, r] of [[-5, -4, 3.5], [4, 3, 4], [1, -7, 2.2], [-6, 5, 2.4]]) { g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fill(); } }
     const starT = new THREE.CanvasTexture(sc); starT.colorSpace = THREE.SRGBColorSpace; starT.wrapS = skyT.wrapS = THREE.RepeatWrapping; skyT.needsUpdate = true;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.54), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, depthWrite: false, depthTest: false })); dome.renderOrder = -20; dome.frustumCulled = false; dome.rotation.y = 0.9; dome.layers.enable(1);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.54), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, depthWrite: false, depthTest: false })); if (painted) marked(dome.material, true); dome.renderOrder = -20; dome.frustumCulled = false; dome.rotation.y = 0.9; dome.layers.enable(1);
     dome.onBeforeRender = (r, sc2, cam) => { dome.position.setFromMatrixPosition(cam.matrixWorld); dome.updateMatrixWorld(true); uClear.value = Math.min(17, reach() * 0.62); }; root.add(dome); nightList.push((n) => { dome.material.map = n ? starT : skyT; });
+
+    // birds over the roofs
+    { const P = []; for (const [cx, cy, cz, n] of [[-60, 62, -40, 11], [40, 48, 60, 8], [-130, 70, 60, 9], [90, 55, -90, 7], [-20, 40, 110, 9]]) for (let i = 0; i < n; i++) { const x = cx + (rnd() - 0.5) * 46, y = cy + (rnd() - 0.5) * 16, z = cz + (rnd() - 0.5) * 46, a = rnd() * 6.28, s1 = 0.9 + rnd() * 0.7, c = Math.cos(a) * s1, q = Math.sin(a) * s1, u = 0.25 + rnd() * 0.5; for (const k of [-1, 1]) P.push(x, y, z, x + c * k, y + u, z + q * k, x + c * k * 0.75 - q * 0.28, y + u * 0.7, z + q * k * 0.75 + c * 0.28); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const m = new THREE.MeshBasicMaterial({ color: 0x3a3230, side: THREE.DoubleSide }); if (painted) marked(m); const b = new THREE.Mesh(g, m); root.add(b); nightList.push((n) => { b.visible = !n; }); }
 
     lights = { day: { build: lb, ground: lg }, night: null };
     apply = async () => {

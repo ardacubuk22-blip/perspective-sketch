@@ -376,3 +376,8 @@ body.in-gallery .city-head,body.in-gallery .city-views,body.in-gallery .city-hel
 body.city .city-head::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:-60px;height:210px;background:linear-gradient(180deg,#fbf3e2 0%,#fbf3e2e0 45%,#fbf3e200 100%)}
 body.city.city-night .city-head::before{background:linear-gradient(180deg,#101a33 0%,#101a33d9 45%,#101a3300 100%)}
 .city-card:not([hidden])~.cp-side,.city-card:not([hidden])~.cp-log{display:none}
+
+/* the name of a composed viewpoint, shown for a moment */
+.city-cap{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:62vw;background:#fffaf0ee;border:1px solid #d9c391;border-radius:18px;padding:9px 16px;text-align:center;color:#17483e;font:12.5px/1.35 system-ui;pointer-events:none}
+.city-cap b{display:block;font:600 17px Georgia,serif}.city-cap[hidden]{display:none}
+body.city .city-help{color:#17483e;text-shadow:0 0 6px #fffaf0,0 0 3px #fffaf0,0 0 10px #fffaf0}body.city.city-night .city-help{color:#f6ead0;text-shadow:0 0 6px #0d1630,0 0 3px #0d1630}

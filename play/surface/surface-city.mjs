@@ -1,6 +1,7 @@
-import { createLook, RIVER } from './surface-city-look.mjs?v=2';
-import { createGallery, SITE } from './surface-city-gallery.mjs?v=2';
-import { createTown } from './surface-city-town.mjs?v=1';
+import { createLook, RIVER } from './surface-city-look.mjs?v=3';
+import { createGallery, SITE } from './surface-city-gallery.mjs?v=3';
+import { createTown } from './surface-city-town.mjs?v=2';
+import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=1';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -33,6 +34,11 @@ export function start(S) {
   const webgl = !!(S.renderer && S.renderer.isWebGLRenderer);
   const freeSignsOnly = new URLSearchParams(location.search).get('signs') === 'free'; // filming: keep only Build here signs // the canvas fallback paints in depth order and has no sprites
   const marks = new THREE.Group(); scene.add(marks);
+  // a wide lens, bent like a sketch from a rooftop; without the needed graphics support the city stays a plain picture
+  const FOV = 60, LENS = 35 * Math.tan(19 * Math.PI / 180) / Math.tan(FOV / 2 * Math.PI / 180), NEARER = Math.tan(19 * Math.PI / 180) / Math.tan(FOV / 2 * Math.PI / 180);
+  camera.fov = FOV; camera.updateProjectionMatrix();
+  const painter = webgl ? createPainter({ THREE, renderer: S.renderer, scene, camera, redraw: () => S.redraw() }) : null;
+  if (painter) { document.body.classList.add('city-painted'); painter.start(); }
   let seed = 7; const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
 
   // ---------- pencil base ----------
@@ -98,11 +104,12 @@ export function start(S) {
     for (const x of [-89, -79, 79, 89]) for (let z = -90; z <= 90; z += 30) if (Math.abs(z) > 8) lamps.push({ x, z });
     look = createLook({ THREE, scene, base, roads, blocks, parks, trees, lamps });
     ground.material.color.set(0xdfe0c4); look.tint(ground.material, 0x3c4872);
-    gallery = createGallery({ THREE, scene, renderer: S.renderer, redraw: () => S.redraw() });
+    gallery = createGallery({ THREE, scene, painted: !!painter, renderer: S.renderer, redraw: () => S.redraw() });
     // the finished town replaces every simple piece except the plots; plots become paved, and free ones keep a soft light
-    town = createTown({ THREE, scene, reach: () => cam.r, redraw: () => S.redraw(), onReady() {
+    town = createTown({ THREE, scene, painted: !!painter, reach: () => cam.r, redraw: () => S.redraw(), onReady() {
+      if (painter) painter.skyReady();
       for (const c of [...base.children]) if (!c.userData.pad) { base.remove(c); if (c.geometry) c.geometry.dispose(); }
-      for (const p of pads) { p.visible = p.userData.pad === 'open'; p.material.transparent = true; p.material.opacity = 0.42; p.material.depthWrite = false; }
+      for (const p of pads) { p.visible = p.userData.pad === 'open'; p.material.transparent = true; p.material.opacity = 0.42; p.material.depthWrite = false; if (painter) soft(THREE, p.material, false); }
     } });
   }
   const lines = (arr, c, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, o)); };
@@ -130,7 +137,7 @@ export function start(S) {
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(PLOT, PLOT), fill(mine ? 0xfffbf2 : isOpen ? 0xfbf3e3 : 0xebe5d7)); pad.rotation.x = -Math.PI / 2; pad.position.set(l.x, 0.005, l.z); pad.renderOrder = -1; pad.userData.pad = mine ? 'mine' : isOpen ? 'open' : 'locked'; pads.push(pad); base.add(pad); if (look) look.tint(pad.material);
     const h = PLOT / 2, edge = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]], dash = [];
     for (let k = 0; k < 4; k++) { const [a, b] = [edge[k], edge[k + 1]]; for (let t = 0; t < 1; t += 0.125) { const t2 = t + 0.07; dash.push(l.x + a[0] + (b[0] - a[0]) * t, 0.03, l.z + a[1] + (b[1] - a[1]) * t, l.x + a[0] + (b[0] - a[0]) * t2, 0.03, l.z + a[1] + (b[1] - a[1]) * t2); } }
-    marks.add(lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9));
+    const edge2 = lines(dash, mine ? INK : isOpen ? ORANGE : PENCIL, mine ? 0.35 : 0.9); if (painter) { edge2.material.transparent = true; soft(THREE, edge2.material, false); } marks.add(edge2);
     const label = mine ? sign((mine.rec.name || 'My building').slice(0, 22), /^Plot \d$/.test(mine.rec.name || '') ? 'by you' : 'Plot ' + (i + 1) + ' · by you', '#17594e')
       : isOpen ? sign('+  Build here', 'Plot ' + (i + 1), '#c86a35', 260) : sign('Locked', i - 2 < 5 ? 'Lesson 1.' + (i - 1) : 'First building', '#8b857b', 200);
     if (!isOpen && !mine) label.scale.multiplyScalar(0.75);
@@ -161,7 +168,7 @@ export function start(S) {
       e.ids = [];
       for (const p of e.d.planes) { const c = JSON.parse(JSON.stringify(p)); c.id = map.get(p.id); if (c.parent != null) c.parent = map.get(c.parent) ?? c.parent; c.cityM = [e.x, 0, e.z, 1, e.face]; planes.push(c); e.ids.push(c.id); }
     }
-    const city = Object.assign({}, S.doc, { planes, next: nextId, active: L0 ? L0.id : 1, guides: false, solidInk: true, vp: false, name: 'Artist City', mode: 'pro' });
+    const city = Object.assign({}, S.doc, { planes, next: nextId, active: L0 ? L0.id : 1, guides: false, solidInk: true, vp: false, name: 'Artist City', mode: 'pro', lens: LENS });
     S.show(city);
     // fit each drawing: centre it, stand it on the ground, shrink it only if it is wider than its plot
     const box = new THREE.Box3(), tmp = new THREE.Box3();
@@ -183,11 +190,22 @@ export function start(S) {
   compose();
 
   // ---------- camera ----------
+  const tall = innerWidth < innerHeight;
+  const from = (eye, t) => { const d = eye.map((v, i) => v - t[i]), r = Math.hypot(...d); return { t, r, theta: Math.atan2(d[0], d[2]), phi: Math.acos(d[1] / r) }; };
   const VIEWS = {
-    overview: { t: [gallery ? -42 : 0, 0, 0], r: innerWidth < innerHeight ? 325 : 200, theta: Math.PI / 2 + 0.12, phi: 0.62 },
-    avenue: gallery ? { t: [-55, 9, 0], r: innerWidth < innerHeight ? 105 : 80, theta: Math.PI / 2, phi: 1.36 } : { t: [-20, 3, 0], r: innerWidth < innerHeight ? 120 : 80, theta: Math.PI / 2 + 0.16, phi: 1.2 },
-    gallery: { t: [-116, 11, 0], r: innerWidth < innerHeight ? 96 : 62, theta: Math.PI / 2, phi: 1.4 }, // straight on: every arch closes on one point
+    overview: { t: [-42, 0, 0], r: tall ? 205 : 125, theta: Math.PI / 2 + 0.12, phi: 0.66 },
+    avenue: from([148, 41, 15], [-30, 3, -7]), // from the roofs at the far end: the avenue leads the eye to the gallery
+    gallery: { t: [-116, 11, 0], r: tall ? 58 : 38, theta: Math.PI / 2, phi: 1.42 }, // straight on: every arch closes on one point
   };
+  // composed viewpoints, each one a kind of perspective an artist can sit down and draw
+  const SCENES = [
+    ['Over the roofs', 'Five-point: the edges bend', VIEWS.avenue],
+    ['Looking up', 'Three-point: walls lean together', from([70, 1.7, -47.6], [47, 12.5, -48.6])],
+    ['The avenue', 'One-point: everything meets at the gallery', from([62, 3.2, 2.6], [-100, 27, -1])],
+    ['From the hill', 'High eye level: the town as a map', from([24, 47, -132], [-26, 2, 6])],
+    ['Street corner', 'Two-point: two ways to vanish', from([97, 2.6, -36], [72, 7.5, -58])],
+    ['Across the river', 'A low horizon and a long skyline', from([46, 5.5, 149], [-16, 17, 40])],
+  ];
   let anim = null;
   function fly(v, ms = 900) {
     S.stopGoal();
@@ -199,7 +217,7 @@ export function start(S) {
   cam.maxR = 330;
   cam.limit = () => {
     const m = (v, a, b) => Math.min(b, Math.max(a, v));
-    cam.phi = m(cam.phi, 0.12, 1.46); cam.r = m(cam.r, 9, 330);
+    cam.r = m(cam.r, 5, 330 * NEARER); cam.phi = m(cam.phi, 0.12, Math.min(2.5, Math.acos(m((1.4 - cam.target.y) / cam.r, -1, 1)))); // the eye never sinks below the street, but it may look up
     cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, 0, 30), m(cam.target.z, -230, 230));
     // a near plane that follows the distance keeps far, almost-touching surfaces from flickering
     const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 2200) { camera.near = near; camera.far = 2200; camera.updateProjectionMatrix(); }
@@ -215,7 +233,7 @@ export function start(S) {
   }
   requestAnimationFrame(loop);
   const placed = new URLSearchParams(location.search).get('placed');
-  const focus = (x, z, top = 8) => ({ t: [x, Math.min(8, top * 0.45), z], r: Math.max(26, top * 2.6), theta: Math.atan2(x * 0.15 + 0.35, 1) + (z > 0 ? 0 : 0), phi: 1.2 });
+  const focus = (x, z, top = 8) => ({ t: [x, Math.min(8, top * 0.45), z], r: Math.max(26, top * 2.6) * NEARER * 1.1, theta: Math.atan2(x * 0.15 + 0.35, 1) + (z > 0 ? 0 : 0), phi: 1.2 });
   Object.assign(cam, { theta: VIEWS.overview.theta, phi: VIEWS.overview.phi, r: VIEWS.overview.r }); cam.target.set(...VIEWS.overview.t); S.applyCamera();
   const track = (n) => { try { window.psTrack && window.psTrack(n); } catch (e) {} };
   track('city-open');
@@ -227,13 +245,13 @@ export function start(S) {
   const ui = document.createElement('div'); ui.className = 'city-ui'; ui.id = 'city-ui';
   const count = built.filter(Boolean).length;
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
-    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}<a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
+    <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button><button id="city-scenes" aria-label="Next viewpoint">✦ Views</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}<a href="../../learn/horizon/?from=home#city">My street &amp; missions</a></nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
     <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
   document.body.append(ui);
   const nightBtn = ui.querySelector('#city-night');
   if (nightBtn) {
-    const setNight = (on) => { look.setNight(on); gallery.setNight(on); town.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
+    const setNight = (on) => { look.setNight(on); gallery.setNight(on); town.setNight(on); if (painter) painter.setNight(on); nightBtn.textContent = on ? '☀' : '☾'; nightBtn.setAttribute('aria-pressed', String(on)); nightBtn.setAttribute('aria-label', on ? 'Daylight' : 'Night lights'); try { localStorage.setItem('ps-city-night', on ? '1' : ''); } catch (e) {} S.redraw(); };
     nightBtn.onclick = () => { setNight(nightBtn.getAttribute('aria-pressed') !== 'true'); track('city-night'); };
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
@@ -273,7 +291,7 @@ export function start(S) {
   }
   async function enterGallery() {
     card.hidden = true; track('gallery-enter'); document.body.classList.add('in-gallery'); marks.visible = false; const pg = scene.getObjectByName('city-people'); if (pg) pg.visible = false;
-    fly({ t: [-134, 5, 0], r: innerWidth < innerHeight ? 34 : 24, theta: Math.PI / 2, phi: 1.46 }, 2200);
+    fly({ t: [-134, 5, 0], r: tall ? 21 : 15, theta: Math.PI / 2, phi: 1.5 }, 2200);
     const bar = document.createElement('section'); bar.className = 'gal-bar'; bar.setAttribute('aria-label', 'Gallery tour');
     bar.innerHTML = '<button data-g="-1" aria-label="Previous work">‹</button><div aria-live="polite"><b>Vanishing Point Gallery</b><span>Hanging the works…</span></div><button data-g="1" aria-label="Next work">›</button><button class="gal-exit">Leave</button>'; ui.append(bar);
     const me = tour = { i: -1, works: [], bar };
@@ -291,6 +309,11 @@ export function start(S) {
   }
   body.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-gallery]')) enterGallery(); });
   if (gallery) ui.querySelector('#city-gallery').onclick = showGallery;
+  if (gallery) {
+    let at = 0; const cap = document.createElement('div'); cap.className = 'city-cap'; cap.setAttribute('role', 'status'); cap.hidden = true; ui.append(cap);
+    const scene2 = (i) => { at = (i + SCENES.length) % SCENES.length; const [name, note, v] = SCENES[at]; card.hidden = true; fly(v, 1900); cap.innerHTML = '<b></b><span></span>'; cap.firstChild.textContent = name; cap.lastChild.textContent = note; cap.hidden = false; clearTimeout(scene2.t); scene2.t = setTimeout(() => { cap.hidden = true; }, 5200); track('city-view-' + (at + 1)); };
+    ui.querySelector('#city-scenes').onclick = () => scene2(at + 1); window.__cityScene = scene2;
+  }
   // tapping a building also sends your little figure to the pavement in front of it
   const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
   function showPlot(i) {
@@ -324,7 +347,7 @@ export function start(S) {
   canvas.addEventListener('pointerup', (ev) => {
     if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 500) { down = null; return; }
     down = null; const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
+    if (painter) toScene(ndc); ray.setFromCamera(ndc, camera);
     if (tour) { const f = ray.intersectObjects(gallery.targets, false)[0]; if (f) openWork(f.object.userData.work); return; }
     const hit = ray.intersectObjects(hits, false)[0];
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
@@ -346,7 +369,7 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=6').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=7').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

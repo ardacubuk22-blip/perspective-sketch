@@ -1,0 +1,97 @@
+// The painter's eye: how the town is seen and drawn.
+// 1) a curvilinear lens (five-point perspective) that bends the edges of the view the way a wide sketch does;
+// 2) ink contours found from depth, hatching in the shade, worn plaster, warm light against blue shadow, cool distance, paper grain.
+// Artists' own drawings are recognised by a mark in the picture's alpha channel and stay exactly as they were drawn: only the lens applies to them.
+export const lens = { k: 0.16, aspect: 1 };
+// screen point -> point in the straight picture that three.js knows, and back
+const norm = () => { const a = lens.aspect, r2 = a < 1 ? 1 + a * a : 1 + 1 / (a * a); return 1 + lens.k * r2; };
+const rad = (x, y) => { const a = lens.aspect; return a < 1 ? x * x * a * a + y * y : x * x + y * y / (a * a); };
+export function toScene(p) { const f = (1 + lens.k * rad(p.x, p.y)) / norm(); p.x *= f; p.y *= f; return p; }
+export function toScreen(p) { const n = norm(), X = p.x, Y = p.y; let x = X * n, y = Y * n; for (let i = 0; i < 8; i++) { const f = n / (1 + lens.k * rad(x, y)); x = X * f; y = Y * f; } p.x = x; p.y = y; return p; }
+
+const NOISE = `float pH(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
+float pN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(pH(i),pH(i+vec2(1,0)),f.x),mix(pH(i+vec2(0,1)),pH(i+vec2(1,1)),f.x),f.y); }`;
+
+// give one town material its hand-drawn surface. kind: wall | roof | ground | leaf | plain
+export function inked(m, kind, extra) {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    if (before) before(sh, r);
+    sh.vertexShader = 'varying vec3 pW; varying float pZ;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 pw=vec4(transformed,1.);\n #ifdef USE_INSTANCING\n pw=instanceMatrix*pw;\n #endif\n pW=(modelMatrix*pw).xyz; pZ=gl_Position.w;');
+    const wall = kind === 'wall' ? `
+      float big=pN(c*.33+7.)*.6+pN(c*1.1)*.4, fine=pN(c*4.3); float wear=smoothstep(.60,.66,big*.82+fine*.18)*mask;
+      col=mix(col,col*vec3(.80,.66,.52)+vec3(.03,.01,0.),wear*.85);
+      float rim=smoothstep(.565,.60,big*.82+fine*.18)*(1.-smoothstep(.60,.63,big*.82+fine*.18))*mask; col*=1.-rim*.34;
+      float drip=pN(vec2(c.x*2.7,c.y*.16))*pN(vec2(c.x*.7+3.,c.y*.07)); col*=1.-smoothstep(.34,.72,drip)*.30*mask;` : '';
+    sh.fragmentShader = 'varying vec3 pW; varying float pZ;\n' + NOISE + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+    { vec3 col=gl_FragColor.rgb; vec3 gn=normalize(cross(dFdx(pW),dFdy(pW))); vec2 c=abs(gn.y)>.62?pW.xz:(abs(gn.x)>abs(gn.z)?pW.zy:pW.xy);
+      #ifdef USE_LIGHTMAP
+      float L=dot(lightMapTexel.rgb,vec3(.3,.55,.15))*2.;
+      #else
+      float L=dot(col,vec3(.3,.55,.15))*1.5;
+      #endif
+      float lum=dot(col,vec3(.3,.59,.11)); float mask=smoothstep(.30,.50,lum/max(.22,L*.9));
+      ${wall}
+      col*=.93+.14*pN(c*.9+3.);
+      float shade=1.-smoothstep(.16,.62,L);
+      // hatching keeps its spacing on paper: the finer set of lines fades in as you come closer
+      float lod=log2(clamp(pZ/${kind === 'leaf' ? '26.' : '20.'},.25,64.)), l0=floor(lod), lf=lod-l0; vec2 w=c+vec2(pN(c*.8),pN(c*.8+9.))*.35*exp2(l0);
+      float f0=9./exp2(l0), a0=abs(fract((w.x+w.y*.72)*f0)-.5)*2., a1=abs(fract((w.x+w.y*.72)*f0*.5)-.5)*2., b0=abs(fract((w.x*.62-w.y)*f0*.5)-.5)*2.;
+      float brk=.45+.75*pN(c*f0*.32); float ln=mix(smoothstep(.62,.95,a0),smoothstep(.72,.97,a1),lf)*brk, ln2=smoothstep(.72,.98,b0)*brk;
+      float dayInk=1.-paintNight*.65; col*=1.-(ln*shade*.36+ln2*smoothstep(.55,1.,shade)*.26)*dayInk;
+      // warm where the sun falls, blue where it does not
+      vec3 sh2=mix(vec3(.80,.90,1.10),vec3(.94,.97,1.06),paintNight), lt=mix(vec3(1.07,1.005,.90),vec3(1.05,1.,.92),paintNight); col*=mix(sh2,lt,smoothstep(.22,.85,L));
+      ${extra || ''}
+      gl_FragColor.rgb=col; gl_FragColor.a=min(.42,1./max(pZ,1.1)); }`);
+    sh.uniforms.paintNight = paint.night; sh.fragmentShader = 'uniform float paintNight;\n' + sh.fragmentShader;
+  };
+  const key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => ''; const own = m.customProgramCacheKey !== undefined && Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? key() : '';
+  m.customProgramCacheKey = () => 'inked-' + kind + own + (extra ? extra.length : 0); m.needsUpdate = true; return m;
+}
+// a surface that is only marked as town (glass, lamps, sky): no ink, but the lens and the light still know it
+export function marked(m, sky) { const before = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (before) before(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=' + (sky ? '0.' : 'min(.42,gl_FragCoord.w)') + ';'); }; m.customProgramCacheKey = () => 'marked' + !!sky; m.needsUpdate = true; return m; }
+// see-through glows must not disturb the depth mark
+export function soft(THREE, m, additive) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; m.needsUpdate = true; return m; }
+
+const paint = { night: { value: 0 } };
+export function createPainter({ THREE, renderer, scene, camera, redraw }) {
+  const gl = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null;
+  const real = renderer.render.bind(renderer), size = new THREE.Vector2(); let on = false;
+  const target = (samples) => { const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples, colorSpace: THREE.SRGBColorSpace }); t.isXRRenderTarget = true; return t; }; // keeps the drawings' own colour blending
+  const still = target(4), moving = target(0);
+  const U = { map: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 0 }, asp: { value: 1 }, night: paint.night, dpr: { value: 1 }, inside: { value: 0 }, dome: { value: 0 } };
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: U, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: NOISE + `
+    uniform sampler2D map; uniform vec2 px; uniform float k,asp,night,dpr,inside,dome; varying vec2 v;
+    vec2 bend(vec2 p){ vec2 q=asp<1.?vec2(p.x*asp,p.y):vec2(p.x,p.y/asp); float R=asp<1.?1.+asp*asp:1.+1./(asp*asp); return p*(1.+k*dot(q,q))/(1.+k*R); }
+    void main(){ vec2 uv=bend(v)*.5+.5; vec4 c=texture2D(map,uv); vec3 col=c.rgb; float own=smoothstep(.46,.86,c.a);
+      vec2 wob=(vec2(pN(gl_FragCoord.xy/(dpr*11.)),pN(gl_FragCoord.xy/(dpr*11.)+31.))-.5)*1.5*dpr; vec2 u=uv+wob*px, d=px*dpr*(.62+.5*pN(gl_FragCoord.xy/(dpr*38.)));
+      float a=texture2D(map,u).a, l=texture2D(map,u-vec2(d.x,0.)).a, r=texture2D(map,u+vec2(d.x,0.)).a, t=texture2D(map,u+vec2(0.,d.y)).a, b=texture2D(map,u-vec2(0.,d.y)).a;
+      float mx=max(max(l,r),max(t,b)), mn=min(min(l,r),min(t,b)); float lap=(abs(l+r-2.*a)+abs(t+b-2.*a))/max(mx,.0008);
+      float z=1./max(c.a,.0004); float far=smoothstep(60.,330.,z);
+      float line=smoothstep(.020,.085,lap)*step(mx,.45); line*=mix(1.,.30,far)*(.62+.5*pN(gl_FragCoord.xy/(dpr*5.)));
+      vec3 ink=mix(vec3(.115,.075,.070),vec3(.015,.02,.05),night); 
+      vec3 paintC=col;
+      // cool, pale distance
+      vec3 air=mix(vec3(.66,.79,.77),vec3(.09,.12,.24),night); float sky=step(c.a,.0004); paintC=mix(paintC,air,(1.-sky)*smoothstep(190.,1100.,z)*.72*(1.-inside));
+      paintC=mix(paintC,ink,clamp(line,0.,1.)*.80);
+      // a little more pigment, darker toward the viewer's feet and the corners, like a framed sheet
+      float g=dot(paintC,vec3(.3,.59,.11)); paintC=mix(vec3(g),paintC,1.16); paintC=mix(paintC,paintC*paintC*(3.-2.*paintC),.30);
+      vec2 q=v*vec2(.82,.9); float vg=smoothstep(.55,1.5,length(q))*.42+smoothstep(-.35,-1.15,v.y)*.26; paintC*=mix(vec3(1.),vec3(.52,.50,.62),clamp(vg,0.,1.)*(1.-inside*.5));
+      float gr=pN(gl_FragCoord.xy/dpr*.9)*.5+pN(gl_FragCoord.xy/dpr*.35+17.)*.5; paintC*=.955+.09*gr;
+      gl_FragColor=vec4(mix(paintC,col,own),max(dome,step(.0004,c.a))); }` }));
+  quad.frustumCulled = false; const flat = new THREE.Scene(); flat.add(quad); const cam0 = new THREE.Camera();
+  let last = 0, slow = 0, streak = 0, timer = 0, low = false;
+  function draw(sc, cam) {
+    if (!on || sc !== scene || cam !== camera || renderer.getRenderTarget()) return real(sc, cam);
+    const now = performance.now(), gap = now - last; last = now;
+    if (gap < 90) { streak++; slow = slow * 0.85 + gap * 0.15; } else { streak = 0; slow = 0; }
+    low = streak > 6 && (low || slow > 27); // a phone that cannot keep up gets a lighter picture while things move, the full one when they stop
+    renderer.getDrawingBufferSize(size); const s = low ? 0.55 : Math.min(1, 2 / renderer.getPixelRatio()), T = low ? moving : still, w = Math.round(size.x * s), h = Math.round(size.y * s);
+    if (T.width !== w || T.height !== h) T.setSize(w, h);
+    lens.aspect = camera.aspect; U.map.value = T.texture; U.px.value.set(1 / w, 1 / h); U.k.value = lens.k; U.asp.value = lens.aspect; U.dpr.value = Math.max(1, w / Math.max(1, renderer.domElement.clientWidth || innerWidth)); U.inside.value = document.body.classList.contains('in-gallery') ? 1 : 0;
+    renderer.setRenderTarget(T); renderer.clear(); real(sc, cam); renderer.setRenderTarget(null); real(flat, cam0);
+    clearTimeout(timer); if (low) timer = setTimeout(() => { low = false; streak = 0; redraw(); }, 170);
+  }
+  renderer.render = draw;
+  return { start() { on = true; redraw(); }, skyReady() { U.dome.value = 1; }, setNight(n) { paint.night.value = n ? 1 : 0; }, active: () => on, low: () => low };
+}

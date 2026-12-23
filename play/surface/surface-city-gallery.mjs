@@ -5,7 +5,9 @@ const FRONT = -112, N = 11, RATIO = 0.925;
 export const SITE = { x0: -158, x1: -90, z: 41 }; // the city keeps this ground free
 const FRAMES = 14;
 
-export function createGallery({ THREE, scene, renderer, redraw }) {
+import { inked, marked, soft } from './surface-city-paint.mjs?v=1';
+
+export function createGallery({ THREE, scene, renderer, redraw, painted = false }) {
   const root = new THREE.Group(); root.name = 'city-gallery'; scene.add(root);
   const C = (h) => new THREE.Color(h), IVORY = C(0xfdf4e1), GOLD = C(0xe0ab4c), TEAL = C(0x1c7480), AQUA = C(0x8fd3cd), GLOW = C(0xffd48a), SHELL = C(0xf0e4cb);
   const SUN = new THREE.Vector3(0.75, 1, 0.5).normalize();
@@ -125,11 +127,11 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
   }
   const haloC = canvas(128, 128); { const g = haloC.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,240,196,.95)'); r.addColorStop(0.35, 'rgba(255,214,140,.35)'); r.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
   const haloT = texture(haloC), add = { map: haloT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), new THREE.MeshBasicMaterial({ ...add, opacity: 0.55 })); halo.rotation.y = Math.PI / 2; halo.position.set(nave.end + 3, nave.h * 0.52, 0); halo.layers.enable(1); halo.userData.keep = true; root.add(halo);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), new THREE.MeshBasicMaterial({ ...add, opacity: 0.55 })); halo.rotation.y = Math.PI / 2; halo.position.set(nave.end + 3, nave.h * 0.52, 0); halo.layers.enable(1); halo.userData.keep = true; if (painted) soft(THREE, halo.material, true); root.add(halo);
   // small gold lights in the vault, like stars
   { const s = []; let sd = 9; const rnd = () => ((sd = sd * 16807 % 2147483647) / 2147483647);
     for (const r of nave.rings) for (let i = 0; i < 16; i++) { const k = 0.12 + rnd() * 0.86, sp = r.h * 0.36, z = r.w * (1 - k * k) * 0.965 * (rnd() < 0.5 ? -1 : 1); s.push(r.x - 0.3 - rnd() * (r.step - 0.5), sp + (r.h - sp) * k - 0.25, z); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: haloT, size: 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.layers.enable(1); p.userData.keep = true; root.add(p); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: haloT, size: 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.layers.enable(1); p.userData.keep = true; if (painted) soft(THREE, p.material, true); root.add(p); }
 
   // ---------- forecourt and nave floor: paving lines that run to the same point ----------
   const K = 15, W = 68 * K, H = 82 * K, fc = canvas(W, H), g = fc.getContext('2d'), X = (x) => (x - SITE.x0) * K, Z = (z) => (z + SITE.z) * K;
@@ -153,8 +155,9 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
   eye.layers.set(1);
   const water = new THREE.ShaderMaterial({ uniforms: { map: { value: rt.texture }, tm: { value: tm }, deep: { value: C(0x4f979f) }, sky: { value: C(0xb7d9da) } },
     vertexShader: 'uniform mat4 tm; varying vec4 q; varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; q=tm*p; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: 'uniform sampler2D map; uniform vec3 deep,sky; varying vec4 q; varying vec3 w; void main(){ vec2 r=vec2(sin(w.x*5.+sin(w.z*3.))*.0018,sin(w.x*9.+w.z*2.)*.0016); vec4 c=texture2D(map,q.xy/q.w+r); vec3 v=normalize(cameraPosition-w); float f=pow(1.-max(v.y,0.),2.); vec3 b=mix(deep,sky,f); gl_FragColor=vec4(mix(b,c.rgb,c.a*(.42+.5*f)),1.);\n#include <colorspace_fragment>\n}' });
+    fragmentShader: 'uniform sampler2D map; uniform vec3 deep,sky; varying vec4 q; varying vec3 w; void main(){ vec2 r=vec2(sin(w.x*2.1+sin(w.z*1.3))*.0009,0.); vec2 u=q.xy/q.w+r; vec4 c=vec4(0.); for(int i=-3;i<=3;i++){ float k=float(i); vec4 t=texture2D(map,u+vec2(k*.0016,k*.0075)); float o=step(.0004,t.a); c+=vec4(t.rgb*o,o); t=texture2D(map,u+vec2(-k*.0016,k*.0075+.0037)); o=step(.0004,t.a); c+=vec4(t.rgb*o,o); } c.rgb/=max(c.a,1.); c.a/=14.; vec3 v=normalize(cameraPosition-w); float f=pow(1.-max(v.y,0.),2.); vec3 b=mix(deep,sky,f); gl_FragColor=vec4(mix(b,c.rgb,c.a*(.4+.45*f)),PAINT);\n#include <colorspace_fragment>\n}' });
   const poolShape = new THREE.Shape(); poolShape.moveTo(-6, -4.2); poolShape.lineTo(5, -4.2); poolShape.quadraticCurveTo(7.4, -3, 8, 0); poolShape.quadraticCurveTo(7.4, 3, 5, 4.2); poolShape.lineTo(-6, 4.2);
+  water.fragmentShader = water.fragmentShader.replace('PAINT', painted ? 'min(.42,gl_FragCoord.w)' : '1.');
   const pool = new THREE.Mesh(new THREE.ShapeGeometry(poolShape, 12), water); pool.rotation.x = -Math.PI / 2; pool.position.set(-102.5, 0.16, 0); pool.userData.keep = true; root.add(pool);
   const rim = new THREE.Mesh(new THREE.ShapeGeometry(poolShape, 12), tint(new THREE.MeshBasicMaterial({ color: 0xfaf0da }), 0x7885b0)); rim.rotation.x = -Math.PI / 2; rim.scale.set(1.1, 1.14, 1); rim.position.set(-102.6, 0.1, 0); root.add(rim);
   const clear = new THREE.Color();
@@ -193,7 +196,7 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
     });
     redraw();
   }
-  const viewOf = (i, tall) => { const s = spots[i]; return { t: [s.x, s.y || 3.2, s.z], r: tall ? 11.5 : 9, theta: Math.atan2(s.n[0], s.n[1]), phi: 1.46 }; };
+  const viewOf = (i, tall) => { const s = spots[i]; return { t: [s.x, s.y || 3.2, s.z], r: tall ? 7 : 5.6, theta: Math.atan2(s.n[0], s.n[1]), phi: 1.46 }; };
   const hit = new THREE.Mesh(new THREE.BoxGeometry(38, 24, 58), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(-131, 12, 0); hit.userData.gallery = true; hit.userData.keep = true; root.add(hit);
 
   // ---------- the finished building ----------
@@ -202,7 +205,7 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
   let isNight = false, applyLight = () => {};
   (async () => {
     if (typeof DecompressionStream === 'undefined') return;
-    const at = (f) => new URL('gallery/' + f + '?v=1', import.meta.url).href, small = (navigator.deviceMemory && navigator.deviceMemory <= 3) ? '-s' : '';
+    const at = (f) => new URL('gallery/' + f + '?v=2', import.meta.url).href, small = (navigator.deviceMemory && navigator.deviceMemory <= 3) ? '-s' : '';
     const pic = async (f, o = {}) => { const im = new Image(); im.src = at(f + '.webp'); await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.light) t.channel = 1; t.needsUpdate = true; return t; };
     const names = ['stone', 'band', 'vault', 'roof', 'rope', 'leaf', 'glass', 'court', 'floor'];
     const res = await fetch(at('model.bin.gz')); if (!res.ok) throw new Error('model');
@@ -227,6 +230,7 @@ export function createGallery({ THREE, scene, renderer, redraw }) {
         if (k === 'rope' || k === 'roof') { m.envMap = env[0]; m.combine = THREE.AddOperation; m.reflectivity = k === 'rope' ? 0.12 : 0.07; }
         lit.push(m);
       }
+      if (painted) { if (k === 'glass' || k === 'lamp') marked(m); else inked(m, k === 'leaf' ? 'leaf' : 'plain'); }
       const mesh = new THREE.Mesh(g, m); mesh.name = 'gallery-' + k; if (k !== 'court' && k !== 'floor') mesh.layers.enable(1); group.add(mesh);
     }
     let nightLight = null;

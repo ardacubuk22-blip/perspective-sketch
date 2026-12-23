@@ -2,6 +2,7 @@
 // Everything here is the backdrop. Artists' drawings are never recoloured or redrawn.
 const SIZE = 320, PX = 2048, K = PX / SIZE; // the painted ground covers -160..160 metres
 const SUN = [-0.75, -0.5];                    // shadow metres per metre of height (one sun for the whole city)
+import { soft as softBlend } from './surface-city-paint.mjs?v=1';
 export const RIVER = { z0: -152, z1: -124 };
 
 function hull(p) {
@@ -137,6 +138,7 @@ export function createLook({ THREE, scene, base, roads, blocks, parks, trees, la
   const soft = canvas(128, 128), s2 = soft.getContext('2d');
   s2.shadowColor = 'rgba(38,48,78,.75)'; s2.shadowBlur = 22; s2.shadowOffsetX = 200; s2.fillStyle = '#000'; s2.fillRect(-176, 30, 80, 70);
   const softMat = new THREE.MeshBasicMaterial({ map: texture(soft), transparent: true, depthWrite: false, opacity: 0.7 });
+  if (document.body.classList.contains('city-painted')) softBlend(THREE, softMat, false);
   const under = new THREE.Group(); scene.add(under);
   function contact(list) {
     for (const c of [...under.children]) { under.remove(c); c.geometry.dispose(); }

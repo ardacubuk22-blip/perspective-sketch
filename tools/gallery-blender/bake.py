@@ -17,10 +17,10 @@ for m in mats:
     L=t.nodes.new('ShaderNodeTexImage'); L.image=im; x=t.nodes.new('ShaderNodeUVMap'); x.uv_map='lm'; t.links.new(x.outputs[0],L.inputs[0]); t.nodes.active=L
 o=bpy.data.objects.new('g',me); S.collection.objects.link(o)
 bpy.ops.mesh.primitive_plane_add(size=900,location=(-60,0,-.3)); gp=bpy.context.object; gm=bpy.data.materials.new('gm'); gm.use_nodes=True; gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.55,.52,.36,1); gp.data.materials.append(gm)
-su=bpy.data.lights.new('s','SUN'); so=bpy.data.objects.new('s',su); S.collection.objects.link(so); d=Vector((.75,-.5,1.0)); so.rotation_euler=d.to_track_quat('Z','Y').to_euler()
+su=bpy.data.lights.new('s','SUN'); so=bpy.data.objects.new('s',su); S.collection.objects.link(so); d=Vector((.78,-.60,.66)); so.rotation_euler=d.to_track_quat('Z','Y').to_euler()
 W=bpy.data.worlds.new('w'); S.world=W; W.use_nodes=True; bg=W.node_tree.nodes['Background']
 if night: su.energy=.42; su.color=(.55,.70,1); su.angle=.03; bg.inputs[0].default_value=(.10,.17,.42,1); bg.inputs[1].default_value=.30
-else: su.energy=4.3; su.color=(1,.88,.70); su.angle=.012; bg.inputs[0].default_value=(.52,.70,.95,1); bg.inputs[1].default_value=.62
+else: su.energy=6.2; su.color=(1,.76,.46); su.angle=.010; bg.inputs[0].default_value=(.40,.62,.86,1); bg.inputs[1].default_value=.52
 def spot(p,to,e,c=(1,.68,.36),a=70,s=.4): l=bpy.data.lights.new('l','SPOT'); l.energy=e; l.color=c; l.spot_size=math.radians(a); l.spot_blend=.8; l.shadow_soft_size=s; q=bpy.data.objects.new('l',l); p=Vector((p[0],-p[2],p[1])); q.location=p; q.rotation_euler=(p-Vector((to[0],-to[2],to[1]))).to_track_quat('Z','Y').to_euler(); S.collection.objects.link(q)
 def pt(p,e,c=(1,.66,.32)): l=bpy.data.lights.new('l','POINT'); l.energy=e; l.color=c; l.shadow_soft_size=.3; q=bpy.data.objects.new('l',l); q.location=(p[0],-p[2],p[1]); S.collection.objects.link(q)
 if night:
