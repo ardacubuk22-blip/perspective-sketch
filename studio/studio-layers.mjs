@@ -1,10 +1,12 @@
 import {validArea} from './studio-area.mjs';
-import {createStudio as createV1,STORAGE_KEY as V1_KEY} from './studio-state.mjs?v=art-engine-1';
+import {createStudio as createV1,STORAGE_KEY as V1_KEY,validStyle,packStyle} from './studio-state.mjs?v=tools-1';
 import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const MAX_LAYERS=12,MAX_HISTORY=48;
 const layer=(id,name)=>({id,name,visible:true,locked:false,opacity:1,strokes:[]});
+const weight=s=>s.raw.length+s.points.length+(s.cuts||[]).reduce((n,c)=>n+c.points.length,0);
+const PAPERS=['plain','white','water','grain','kraft','night'];
 const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64;
 const validLayer=l=>l&&typeof l.id==='string'&&/^layer-[1-9][0-9]{0,8}$/.test(l.id)&&nameOK(l.name)&&typeof l.visible==='boolean'&&typeof l.locked==='boolean'&&Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=1&&Array.isArray(l.strokes);
 const storageFor=(v)=>({getItem:()=>JSON.stringify(v)});
@@ -24,13 +26,16 @@ export function compactStraight(points){
 }
 export function createLayerStudio({width=1200,height=1600,largeProject=false}={}){
  const MAX_BYTES=largeProject===true?6000000:3000000,MAX_POINTS=largeProject===true?200000:100000,MAX_STROKES=largeProject===true?4000:2000;
- let core=createV1({width,height,largeProject}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]];
+ let core=createV1({width,height,largeProject}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]],mirror=false,paper='plain';
+ // Mirror: every mark is repeated across the vertical centre of the page, in the same undo step.
+ const reflect=s=>({...clone(s),raw:s.raw.map(p=>({...p,x:width-p.x})),points:s.points.map(p=>({...p,x:width-p.x})),assisted:false,family:null});
+ const twins=list=>mirror?[...list,...list.filter(s=>!s.tool.startsWith('gradient-')).map(reflect)]:list;
  const current=()=>({layers,selected});
  const remember=()=>{past.push(current());if(past.length>MAX_HISTORY)past.shift();future=[];dirty=true;};
  const selectedLayer=()=>layers.find(l=>l.id===selected);
  function capacity(next=layers){
   let strokes=0,points=0;
-  for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;}
+  for(const l of next)for(const s of l.strokes){strokes++;points+=weight(s);}
   const {strokes:unused,...fields}=core.snapshot().project;
   const bytes=JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length;
   const metrics=[{kind:'strokes',used:strokes,limit:MAX_STROKES},{kind:'points',used:points,limit:MAX_POINTS},{kind:'storage',used:bytes,limit:MAX_BYTES}];
@@ -39,7 +44,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  }
  function fitsBudget(next){
   let strokes=0,points=0;
-  for(const l of next)for(const s of l.strokes){strokes++;points+=s.raw.length+s.points.length;if(strokes>MAX_STROKES||points>MAX_POINTS)return false;}
+  for(const l of next)for(const s of l.strokes){strokes++;points+=weight(s);if(strokes>MAX_STROKES||points>MAX_POINTS)return false;}
   const {strokes:unused,...fields}=core.snapshot().project;
   return JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length<=MAX_BYTES;
  }
@@ -55,7 +60,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  const activeStroke=()=>previewSince();
  function snapshot(){
   const s=core.snapshot(),{strokes,...base}=s.project;
-  return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
+  return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq,...(paper==='plain'?{}:{paper})}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
  function begin(id,p,{cssPerDoc=1,timeMs}={}){lastCommitError=null;const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=MAX_STROKES||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=(t==='line'||t.startsWith('gradient-'))?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
  function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p,timeMs);return true;}
@@ -67,7 +72,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const s=core.snapshot().project.strokes.at(-1);core.undo();
   if(finished)s.points=finished;
   if(!s.assisted&&(s.tool==='pen'||s.tool==='line')){s.raw=compactStraight(s.raw);s.points=compactStraight(s.points);}
-  const next=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,s]}:l);
+  const next=layers.map(l=>l.id===selected?{...l,strokes:[...l.strokes,...twins([s])]}:l);
   if(!fitsBudget(next)){lastCommitError='size-limit';return false;}
   remember();layers=next;return true;
  }
@@ -99,7 +104,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  function redo(){if(activeId!==null||!future.length)return false;past.push(current());({layers,selected}=future.pop());dirty=true;return true;}
  function save(storage){
   if(activeId!==null)return {ok:false,reason:'active-stroke'};if(blocked)return {ok:false,reason:'unreadable-storage'};
-  try{const project=snapshot().project,raw=JSON.stringify(project),all=layers.flatMap(l=>l.strokes),points=all.reduce((n,s)=>n+s.raw.length+s.points.length,0),usage=Math.max(raw.length/MAX_BYTES,points/MAX_POINTS,all.length/MAX_STROKES);if(usage>1)return {ok:false,reason:'size-limit'};
+  try{const project=snapshot().project,raw=JSON.stringify(project),all=layers.flatMap(l=>l.strokes),points=all.reduce((n,s)=>n+weight(s),0),usage=Math.max(raw.length/MAX_BYTES,points/MAX_POINTS,all.length/MAX_STROKES);if(usage>1)return {ok:false,reason:'size-limit'};
   storage.setItem(STORAGE_KEY,raw);dirty=false; // clear core dirty without writing v1 to real storage
   core.save({setItem(){}});return {ok:true,usage};}catch{return {ok:false,reason:'storage-unavailable'};}
  }
@@ -120,7 +125,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    const clean=validated.snapshot().project;let i=0;
    const result=ls.map(l=>({id:l.id,name:l.name.trim(),visible:l.visible,locked:l.locked,opacity:l.opacity,strokes:clean.strokes.slice(i,i+=l.strokes.length)}));
    const replacement=createV1({width,height,largeProject}),r2=replacement.load(storageFor({...clean,strokes:[]}));if(!r2.ok)return fail(r2.reason);
-   core=replacement;geometryRev++;layers=result;selected=sel;seq=next;past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
+   core=replacement;geometryRev++;layers=result;selected=sel;seq=next;paper=PAPERS.includes(d.paper)?d.paper:'plain';past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
   }catch{return fail('storage-or-parse-error');}
  }
  // Atomic flattened shape transaction. Shape editing and construction metadata are not persisted.
@@ -135,7 +140,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const target=selectedLayer();
   if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
   if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
-  if(style!==null&&(!style||!Number.isFinite(style.width)||style.width<.5||style.width>200||typeof style.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(style.color)))return fail('invalid-style');
+  if(style!==null&&(!style||!validStyle(style)))return fail('invalid-style');
   if((kind==='area'||kind==='facade-array')&&(!style||(kind==='area'&&edges.length!==1)||!edges.every(p=>validArea(p,width,height))))return fail('invalid-area');
   const base=core.snapshot().project;
   if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
@@ -147,7 +152,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    for(const p of ps){const pressure=p?.pressure??.5;if(!p||![p.x,p.y,pressure].every(Number.isFinite)||p.x<0||p.x>width||p.y<0||p.y>height||pressure<0||pressure>1)return fail('invalid-point');points.push({x:p.x,y:p.y,pressure});}
    if(!points.some(p=>p.x!==points[0].x||p.y!==points[0].y))return fail('degenerate-edge');
    count+=points.length*2;if(count>MAX_POINTS)return fail('size-limit');
-   strokes.push({tool,raw:clone(points),points,assisted:false,family:null,...(style?{style:{width:style.width,color:style.color}}:{})});
+   strokes.push({tool,raw:clone(points),points,assisted:false,family:null,...(style?{style:packStyle(style)}:{})});
   }
   // Reject incomplete cuboids (12 unique segments, 8 vertices, degree 3, connected bipartite graph).
   if(kind==='cuboid'){
@@ -158,15 +163,30 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    while(queue.length){const a=queue.shift();for(const b of graph.get(a)){if(!colors.has(b)){colors.set(b,1-colors.get(a));queue.push(b);}else if(colors.get(a)===colors.get(b))return fail('invalid-cuboid');}}
    if(colors.size!==8)return fail('invalid-cuboid');
   }
+  if(mirror){strokes.push(...strokes.map(reflect));count*=2;}
   const all=layers.flatMap(l=>l.strokes);
   if(all.length+strokes.length>MAX_STROKES)return fail(kind==='facade-array'?'stroke-limit':'size-limit');
-  if(all.reduce((n,s)=>n+s.raw.length+s.points.length,0)+count>MAX_POINTS)return fail(kind==='facade-array'?'point-limit':'size-limit');
+  if(all.reduce((n,s)=>n+weight(s),0)+count>MAX_POINTS)return fail(kind==='facade-array'?'point-limit':'size-limit');
   const next=layers.map(l=>l.id===layerId?{...l,strokes:[...l.strokes,...strokes]}:l);
   if(!fitsBudget(next))return fail('size-limit');
   remember();layers=next;return {ok:true,commandId:'shape-'+(++shapeSerial)};
  }
+ // Replace the marks of the selected layer in one undo step (move, copy, recolour, delete, liquify).
+ // The list goes through the same validation as a saved file, so an edit can never create a drawing that will not reopen.
+ function editStrokes(layerId,next){
+  const fail=reason=>({ok:false,reason});
+  if(activeId!==null)return fail('active-stroke');if(blocked)return fail('unreadable-storage');
+  const target=selectedLayer();if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
+  if(!Array.isArray(next))return fail('invalid-stroke');
+  const probe=createV1({width,height,largeProject}),r=probe.load(storageFor({...core.snapshot().project,strokes:next}));if(!r.ok)return fail(r.reason);
+  const list=layers.map(l=>l.id===layerId?{...l,strokes:probe.snapshot().project.strokes}:l);
+  if(!fitsBudget(list))return fail('size-limit');
+  remember();layers=list;return {ok:true};
+ }
+ function setMirror(on){if(activeId!==null||typeof on!=='boolean')return false;mirror=on;return true;}
+ function setPaper(id){if(activeId!==null||!PAPERS.includes(id)||id===paper)return false;paper=id;dirty=true;return true;}
  function changeGeometry(f){if(!f())return false;geometryRev++;return true;}
 
- return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,editStrokes,setMirror,mirror:()=>mirror,setPaper,paper:()=>paper,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }

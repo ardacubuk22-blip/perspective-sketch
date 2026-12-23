@@ -122,7 +122,7 @@ async def main():
         # 8. shapes: atomic commits, one undo each
         await pg.click('[data-tool=line]')
         async def shape(kind, a, c):
-            await sheet('brush'); await pg.click(f'[data-shape={kind}]'); await close()
+            await sheet('brush'); await pg.click(f'#f-shapes [data-shape={kind}]'); await close()
             await finger_line([a, c], 8)
         for kind, a, c, k in [('rect', (200, 300), (600, 700), 4), ('ellipse', (300, 800), (900, 1100), 1), ('circle', (600, 600), (750, 600), 1)]:
             before = await n(); await shape(kind, a, c)
@@ -130,14 +130,14 @@ async def main():
             await pg.evaluate('document.getElementById("undo").click()'); back = await n()
             check(got == k and back == before, f'{kind}: {got} edge(s) committed atomically, one undo removes all')
         await sheet('persp'); await pg.click('[data-mode="2"]'); await close()
-        await sheet('brush'); await pg.click('[data-shape=box]'); await close()
+        await sheet('brush'); await pg.click('#f-shapes [data-shape=box]'); await close()
         before = await n(); await finger_line([(600, 1100), (720, 850)], 8); got = await n() - before
         await pg.evaluate('document.getElementById("undo").click()')
         check(got == 12 and await n() == before, f'2-point box: {got} edges in one step, one undo removes the box')
         before = await n(); await finger_line([(600, 250), (700, -30)], 8)
         check(await n() == before, 'box that would leave the page is refused, nothing drawn')
         # ruler angle snap (assist off)
-        await sheet('brush'); await pg.click('[data-shape=line]')
+        await sheet('brush'); await pg.click('#f-shapes [data-shape=line]')
         if not await pg.evaluate('__studio.prefs.snapAngle'): await pg.click('#snap-angle')
         await close()
         a0 = (300, 1300); t = math.radians(37); await finger_line([a0, (a0[0] + 300 * math.cos(t), a0[1] - 300 * math.sin(t))], 6)
@@ -146,13 +146,13 @@ async def main():
         check(abs(math.degrees(math.atan2(-(q1['y'] - q0['y']), q1['x'] - q0['x'])) - 30) < 1e-6, 'ruler snaps 37 deg to 30 deg')
 
         # 9. cache oracle: incremental screen buffers equal a full re-render after a mixed sequence
-        await pg.click('[data-tool=pen]'); await finger_line([(150, 150), (1000, 250)])
+        await pg.eval_on_selector('[data-tool=pen]', 'b=>b.click()'); await finger_line([(150, 150), (1000, 250)])
         await sheet('layers'); await pg.click('#layer-add')
         await pg.evaluate('(()=>{const s=document.getElementById("layer-opacity");s.value=60;s.dispatchEvent(new Event("input"));s.dispatchEvent(new Event("change"))})()')
         await pg.evaluate('document.querySelectorAll(".sheet:not([hidden]) [data-close]").forEach(b=>b.click())')
         await pg.click('[data-tool=pencil]'); await finger_line([(150, 200), (900, 400), (300, 700)])
         await pg.click('[data-tool=eraser]'); await finger_line([(400, 150), (400, 800)])
-        await pg.click('[data-tool=pen]'); await finger_line([(200, 1000), (900, 1100)])
+        await pg.eval_on_selector('[data-tool=pen]', 'b=>b.click()'); await finger_line([(200, 1000), (900, 1100)])
         await pg.evaluate('document.getElementById("undo").click()'); await pg.evaluate('document.getElementById("redo").click()')
         await finger_line([(250, 1200), (950, 1150)])
         diff = await pg.evaluate('__studio.screenDiff()')

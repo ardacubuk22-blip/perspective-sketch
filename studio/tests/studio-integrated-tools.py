@@ -8,7 +8,7 @@ with sync_playwright() as p:
         pg.on('pageerror',lambda e:errors.append(str(e)))
         pg.goto('http://localhost:8765/studio/?test')
         pg.wait_for_function('window.__studio')
-        def brush():pg.locator('.bottom [data-sheet=brush]').click()
+        def brush():pg.locator('.bottom [data-sheet=tools]').click();pg.evaluate("document.getElementById('tool-settings').open=true")
         def doc(x,y):return pg.evaluate('([x,y])=>__studio.toClient(x,y)',[x,y])
         def tap(x,y):pg.mouse.click(*doc(x,y))
         def draw(x,y,a,c):
@@ -28,7 +28,7 @@ with sync_playwright() as p:
         assert pg.evaluate('__studio.studio.selectedLayerMeta().opacity')==.4
         brush();pg.locator('#bucket-start').click()
         assert not pg.locator('#area-controls').is_visible()
-        brush();pg.locator('[data-art-tool=soft]').click();draw(300,500,700,800)
+        pg.locator('.bottom [data-sheet=brush]').click();pg.locator('[data-card=soft]').click();pg.keyboard.press('Escape');draw(300,500,700,800)
         assert count()==9 and kind()=='soft'
         saved=pg.evaluate('__studio.exportHash(.5)')
         pg.locator('#undo').click();assert count()==8

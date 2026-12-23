@@ -7,7 +7,7 @@ async def check(b,engine):
  await pg.goto('http://127.0.0.1:8765/studio/?test')
  await pg.wait_for_function("Boolean(window.__studio)")
  async def tool(name):
-  btn=pg.locator(f'[data-tool="{name}"]');await btn.click();await expect(btn).to_have_attribute('aria-pressed','true')
+  btn=pg.locator(f'[data-tool="{name}"]');await btn.evaluate('b=>b.click()');await expect(btn).to_have_attribute('aria-pressed','true')
  async def draw(*pts,wandering=False):
   positions=await pg.evaluate('pts=>pts.map(([x,y])=>window.__studio.toClient(x,y))',pts)
   x,y=positions[0];await pg.mouse.move(x,y);await pg.mouse.down()
@@ -50,17 +50,17 @@ async def check(b,engine):
  await pg.locator('[data-mode="1"]').click()
  await pg.get_by_role('button',name='Close perspective').click()
  # Assist corrects a near-horizontal stroke. Turning it off preserves the artist's direction.
- await pg.locator('.bar.bottom [data-toggle=assist]').click()
+ await pg.locator('.bar.bottom [data-toggle=assist]').evaluate('b=>b.click()')
  await draw((150,1190),(750,1220))
  near=(await strokes())[-1]['points'];assert abs(near[0]['y']-near[-1]['y'])<.01
- await pg.locator('.bar.bottom [data-toggle=assist]').click()
+ await pg.locator('.bar.bottom [data-toggle=assist]').evaluate('b=>b.click()')
  await draw((150,1190),(750,1220))
  free=(await strokes())[-1]['points'];assert abs(free[0]['y']-free[-1]['y'])>20
- box=await pg.locator('[data-tool=sketch]').bounding_box();assert box['height']>=44 and box['width']>=44
+ await pg.locator('.bottom [data-sheet=tools]').click();box=await pg.locator('.tile[data-go=sketch]').bounding_box();await pg.locator('#sheet-tools [data-close]').click();assert box['height']>=44 and box['width']>=44
  assert await pg.locator('.bar.bottom').evaluate('b=>b.scrollWidth<=b.clientWidth+48')
  await pg.set_viewport_size({'width':320,'height':780})
  await pg.locator('[data-tool=pencil]').click()
- await pg.locator('.bar.bottom [data-toggle=assist]').click()
+ await pg.locator('.bar.bottom [data-toggle=assist]').evaluate('b=>b.click()')
  assert not errors,errors
  await pg.close()
 

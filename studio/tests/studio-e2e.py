@@ -44,7 +44,10 @@ async def run(p, w, h, touch):
     async def saved():
         await pg.wait_for_timeout(650); return await pg.evaluate('JSON.parse(localStorage.getItem("psst-project-v2")||"null")')
     pix = lambda x, y, s=1: pg.evaluate(PIX, [x, y, s])
-    async def tap(sel): await pg.locator(sel).first.click()
+    async def tap(sel):                                        # Pen, Assist (and Fill on tiny phones) live in Tools or the rail
+        b = pg.locator(sel).first
+        if await b.is_visible(): await b.click()
+        else: await b.evaluate('b=>b.click()')
     async def sheet(name):
         if await pg.get_attribute(f'.bar [data-sheet={name}]', 'aria-expanded') != 'true': await tap(f'.bar [data-sheet={name}]')
     async def close():

@@ -11,10 +11,12 @@ import {openLibrary,record} from './studio-library.mjs';
 import { guideLines, constrainLine } from './studio-geometry.mjs';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=integrated-1';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=tools-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=integrated-1';
+import { ART_BRUSHES, STAMPS, CHAINS, PAPER_LIST, fillPaper } from './studio-brushes.mjs?v=1';
+import { boxOf, lassoPick, tapPick, matrix, transformSelection, recolour, pushStrokes } from './studio-select.mjs?v=1';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=tools-1';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
@@ -70,12 +72,12 @@ const PREFS_KEY = 'psst-ui-v1';
 let studio = createLayerStudio({...PAGE,largeProject:!!bootRecord});
 const $ = (id) => document.getElementById(id);
 const view = $('view');
-const names = ['paper', 'below', 'sel', 'above', 'guides'];
+const names = ['paper', 'below', 'sel', 'above', 'guides', 'over'];
 const cv = Object.fromEntries(names.map((n) => { const c = document.createElement('canvas'); c.dataset.layer = n; view.appendChild(c); return [n, c]; }));
 const cx = Object.fromEntries(names.map((n) => [n, cv[n].getContext('2d')]));
 const selCache = makeCanvas(1, 1), scratch = makeCanvas(1, 1);
 
-const C = { stage: '#E4E0D5', grid: 'rgba(120,110,90,.26)', vp1: '#2F6F8F', vp2: '#9A4F2B', vp3: '#5B5E8F', horizon: '#2F6F8F' };
+const C = { stage: '#EDE6D8', grid: 'rgba(120,110,90,.26)', vp1: '#2F6F8F', vp2: '#9A4F2B', vp3: '#5B5E8F', horizon: '#2F6F8F' };
 const FAMILY = { vp1: C.vp1, vp2: C.vp2, vp3: C.vp3 };
 const HIT = 28, GRID_STEP = 100;
 
@@ -86,8 +88,13 @@ const PALETTES = [
   ['Architect markers', [['#3F4448', 'Cool grey 90'], ['#6B7176', 'Cool grey 70'], ['#9CA1A5', 'Cool grey 40'], ['#C9CCCE', 'Cool grey 20'], ['#8D8479', 'Warm grey 60'], ['#BDB4A8', 'Warm grey 30']]],
   ['Earth and sky', [['#C99A3B', 'Yellow ochre'], ['#A0522D', 'Burnt sienna'], ['#6B4A2E', 'Burnt umber'], ['#4E6B3A', 'Sap green'], ['#2F6F8F', 'Cerulean'], ['#2C3E87', 'Ultramarine'], ['#9E2B3A', 'Alizarin'], ['#D9C8A9', 'Stone']]],
 ];
-const TOOL_NAMES = { soft:'Soft brush', 'gradient-linear':'Linear gradient', 'gradient-radial':'Radial gradient', area:'Fill Area', sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
+const TOOL_NAMES = { marker:'Marker', wash:'Watercolour', glow:'Glow', ribbon:'Ribbon', halftone:'Halftone', rainbow:'Rainbow', foliage:'Foliage', chain:'Chains', stamp:'Stamps', select:'Select', liquify:'Liquify', pick:'Eyedropper', soft:'Soft brush', 'gradient-linear':'Linear gradient', 'gradient-radial':'Radial gradient', area:'Fill Area', sketch: 'Sketch Ruler', pencil: 'Pencil', pen: 'Technical pen', line: 'Straight line', eraser: 'Eraser' };
 const HINTS = {
+  marker:'Marker: strokes darken where they cross.', wash:'Watercolour: one stroke is one pool. Paint over it to go deeper.',
+  glow:'Glow: neon lines. Try it on Night paper.', ribbon:'Ribbon: a flat nib. Loop back and forth to twist it.',
+  halftone:'Halftone: comic dots that shrink toward the edge.', rainbow:'Rainbow: the colour changes as you draw.',
+  foliage:'Foliage: draw a crown or a hedge, the leaves fall in light and shade.', chain:'Chains: pick a pattern in Brushes.', stamp:'Stamps: pick a pattern in Brushes.',
+  select:'Draw a loop around lines, or tap one.', liquify:'Drag to push lines. Set the reach with Size.', pick:'Drag over the drawing and let go on a colour.',
   soft:'Draw a feathered stroke. Adjust Size and layer opacity.',
   'gradient-linear':'Drag from full color to transparent. Use a separate layer.',
   'gradient-radial':'Drag from the center to the outer radius. Use a separate layer.',
@@ -102,11 +109,15 @@ const HINTS = {
 // ---------- preferences (tool settings, not artwork) ----------
 const IDENTITY = [[0, 0], [1, 1]];
 const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
-const prefs = Object.assign({ size: { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1 }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
+const SIZES = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1, liquify: 120 };
+const maxSize = (t) => t === 'soft' || t === 'liquify' || ['marker', 'wash', 'ribbon', 'halftone', 'foliage', 'stamp'].includes(t) ? 200 : 60;
+const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
-  if (p.size && typeof p.size === 'object') { out.size = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1 }; for (const k in out.size) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= (k==='soft'?200:60)) out.size[k] = p.size[k]; }
+  if (p.size && typeof p.size === 'object') { out.size = { ...SIZES }; for (const k in out.size) if (Number.isFinite(p.size[k]) && p.size[k] >= 1 && p.size[k] <= maxSize(k)) out.size[k] = p.size[k]; }
+  if (p.op && typeof p.op === 'object') { out.op = {}; for (const k in p.op) if (Number.isInteger(p.op[k]) && p.op[k] >= 5 && p.op[k] < 100) out.op[k] = p.op[k]; }
+  if (p.kind && typeof p.kind === 'object') out.kind = { chain: CHAINS.some((x) => x.id === p.kind.chain) ? p.kind.chain : 'balls', stamp: STAMPS.some((x) => x.id === p.kind.stamp) ? p.kind.stamp : 'lace' };
   if (hex(p.color)) out.color = p.color.toUpperCase();
   if (Array.isArray(p.recent)) out.recent = p.recent.filter(hex).slice(0, 8);
   if (Number.isFinite(p.stab) && p.stab >= 0 && p.stab <= 100) out.stab = p.stab;
@@ -123,8 +134,8 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 // ---------- view ----------
 // One invertible document -> CSS-pixel affine V (uniform zoom, rotation, translation). Device pixels only at render.
 // View changes never touch the document, saved strokes, vanishing points or export.
-const ui = { sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
-const selectedTool = () => ui.area?'area':ui.sketch?'sketch':studio.tool();
+const ui = { special: null, mirror: false, sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
+const selectedTool = () => ui.special?ui.special:ui.area?'area':ui.sketch?'sketch':studio.tool();
 let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false,bucketMode=false,customMotif=null;
 function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeRepeat(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100,$('repeat-preset').value,customMotif);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
@@ -187,6 +198,7 @@ function renderPaper() {
   c.fillStyle = C.stage; c.fillRect(0, 0, cv.paper.width, cv.paper.height);
   c.save(); c.shadowColor = 'rgba(0,0,0,.18)'; c.shadowBlur = 12 * dpr; c.shadowOffsetY = 2 * dpr;
   c.fillStyle = PAPER; pagePath(c, X); c.fill(); c.restore();
+  if (proj.paper) { pagePath(c, X); fillPaper(c, proj.paper, X); }
   if (proj.grid) {
     const step = zoomOf(V) * GRID_STEP < 14 ? GRID_STEP * 4 : GRID_STEP;      // keep the grid readable when zoomed out
     c.save(); clipPage(c); c.strokeStyle = C.grid; c.lineWidth = LINE_ROLES.grid * dpr; c.beginPath();
@@ -218,10 +230,13 @@ function drawSel() {
   cv.sel.style.opacity = String(l.opacity);
   cv.sel.style.display = l.visible ? '' : 'none';
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.sel.width, cv.sel.height);
-  c.save(); clipPage(c); c.drawImage(selCache, 0, 0);
-  const a = livePreview();
+  c.save(); clipPage(c);
+  if (pick.T) { c.drawImage(pick.rest, 0, 0); const D = mul(mul(X, pick.T), inv(X)); c.save(); c.transform(D.a, D.b, D.c, D.d, D.e, D.f); c.drawImage(pick.ink, 0, 0); c.restore(); }
+  else c.drawImage(selCache, 0, 0);
+  const a = livePreview(), twin = (points) => points.map((p) => ({ ...p, x: PAGE.width - p.x }));
+  if (a && ui.mirror && !a.tool.startsWith('gradient-')) paintStroke(c, { ...a, points: twin(a.points) }, X);
   if (a) paintStroke(c, a, X);       // eraser preview erases only this layer's copy
-  if (shapeDraft) for (const e of shapeDraft.edges) paintStroke(c, { tool: shapeDraft.tool ?? 'pen', points: e, style: shapeDraft.style }, X);
+  if (shapeDraft) for (const e of shapeDraft.edges) for (const points of ui.mirror ? [e, twin(e)] : [e]) paintStroke(c, { tool: shapeDraft.tool ?? 'pen', points, style: shapeDraft.style }, X);
   if(ui.area&&!ui.edit)paintAreaDraft(c);
   c.restore();
   if (shapeDraft && !shapeDraft.ok) { c.save(); c.setLineDash([6 * dpr, 5 * dpr]); c.strokeStyle = '#B3261E'; c.lineWidth = 1.5 * dpr; for (const e of shapeDraft.edges) { c.beginPath(); e.forEach((p, i) => { const q = apply(X, p.x, p.y); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); c.stroke(); } c.restore(); }
@@ -229,6 +244,7 @@ function drawSel() {
     const q = toScreen(a.points[1]); c.fillStyle = FAMILY[a.family] || C.horizon;
     c.beginPath(); c.arc(q.x * dpr, q.y * dpr, 4.5 * dpr, 0, Math.PI * 2); c.fill();
   }
+  drawOver();
 }
 // Vanishing points are drawn where they are. When one is outside the view, its marker sits where the
 // horizon (or, for VP3, the line from the page centre) meets the view edge, so it never leaves its line.
@@ -334,13 +350,108 @@ function rebuild() {
   updateFitButton();
   renderPaper(); renderStack('below'); renderSelCache(); drawSel(); renderStack('above'); renderGuides(); syncUI();
 }
-const queueLive = () => { if (!liveQueued) { liveQueued = true; requestAnimationFrame(() => { liveQueued = false; drawSel(); }); } };
+const queueLive = () => { if (!liveQueued) { liveQueued = true; requestAnimationFrame(() => { liveQueued = false; if (drag && drag.kind === 'liquify' && drag.dirty) { drag.dirty = false; renderLayer(selCache.getContext('2d'), { strokes: drag.work }, X); } drawSel(); }); } };
+
+// ---------- select, liquify, mirror, eyedropper (from the 3D page) ----------
+// pick: the selected strokes of the selected layer. While they move, `rest` and `ink` are two ready pictures, so
+// dragging stays smooth on a phone however many lines are selected; the strokes themselves change once, on release.
+const pick = { list: [], loop: null, T: null, layer: null, rest: makeCanvas(1, 1), ink: makeCanvas(1, 1) };
+const selBox = () => boxOf(pick.list.map((i) => selected().strokes[i]));
+const boxPoints = (b, T) => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(([x, y]) => toScreen(T ? apply(T, x, y) : { x, y }));
+const HANDLE = 26;                                              // the round grip sits just outside the corner
+function gripAt(T) { const q = boxPoints(selBox(), T), a = q[0], b = q[2], d = Math.hypot(b.x - a.x, b.y - a.y) || 1; const x = b.x + (b.x - a.x) / d * 18, y = b.y + (b.y - a.y) / d * 18; return T ? { x, y } : { x: Math.min(W - 18, Math.max(18, x)), y: Math.min(H - 18, Math.max(18, y)) }; }
+function setPick(list) { pick.list = list; pick.layer = list.length ? studio.selectedId() : null; pick.loop = pick.T = null; syncArea(); queueLive(); }
+function loadPick() {
+  const l = selected(), set = new Set(pick.list);
+  for (const [k, keep] of [['rest', (i) => !set.has(i)], ['ink', (i) => set.has(i)]]) {
+    sizeCanvas(pick[k], selCache.width, selCache.height); renderLayer(pick[k].getContext('2d'), { strokes: [] }, X);
+    const c = pick[k].getContext('2d'), stop = l.strokes.findLastIndex((s) => s.tool === 'eraser');
+    if (k === 'rest' || stop < 0) l.strokes.forEach((s, i) => { if (keep(i)) paintStroke(c, s, X); });
+    else for (const s of transformSelection(l.strokes, pick.list, matrix(0, 0), PAGE).strokes.slice(-pick.list.length)) paintStroke(c, s, X);
+  }
+}
+function commitPick(next, list, done) {
+  const r = studio.editStrokes(studio.selectedId(), next);
+  if (!r.ok) { pick.T = null; drawSel(); hint(r.reason === 'size-limit' ? 'This drawing is full. Export a project backup.' : 'That does not fit near the page. Nothing was changed.'); return false; }
+  pick.list = list; pick.T = null; changed(); if (done) hint(done); return true;
+}
+function applyPick(T, opts, done) { const r = transformSelection(selected().strokes, pick.list, T, PAGE, opts); return commitPick(r.strokes, r.picked, done); }
+function startSelect(e) {
+  const [x, y] = localXY(e), p = toDoc(e); let mode = 'loop';
+  if (pick.list.length) {
+    const b = selBox(), g = gripAt(), m = 12 / zoomOf(V);
+    if (Math.hypot(x - g.x, y - g.y) < HANDLE) mode = 'turn';
+    else if (p.x > b.x0 - m && p.x < b.x1 + m && p.y > b.y0 - m && p.y < b.y1 + m) mode = 'move';
+  }
+  drag = { id: e.pointerId, kind: 'select', mode, start: p, sx: x, sy: y, pointerType: e.pointerType, moved: false };
+  if (mode === 'loop') { setPick([]); pick.loop = [p]; } else { const b = selBox(); drag.c = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
+  capture(e);
+}
+function moveSelect(e) {
+  const [x, y] = localXY(e), p = toDoc(e), d = drag;
+  if (!d.moved) { if (Math.hypot(x - d.sx, y - d.sy) < 5) return; d.moved = true; if (d.mode !== 'loop') loadPick(); }
+  if (d.mode === 'loop') { pick.loop.push(p); queueLive(); return; }
+  if (d.mode === 'move') pick.T = matrix(0, 0, 1, 0, p.x - d.start.x, p.y - d.start.y);
+  else {
+    const a = Math.hypot(d.start.x - d.c.x, d.start.y - d.c.y) || 1, b = Math.hypot(p.x - d.c.x, p.y - d.c.y);
+    let turn = Math.atan2(p.y - d.c.y, p.x - d.c.x) - Math.atan2(d.start.y - d.c.y, d.start.x - d.c.x); const q = Math.round(turn / (Math.PI / 4)) * Math.PI / 4; if (Math.abs(turn - q) < .07) turn = q;
+    pick.T = matrix(d.c.x, d.c.y, Math.max(.05, Math.min(20, b / a)), turn);
+  }
+  queueLive();
+}
+function endSelect(d) {
+  if (d.mode === 'loop') {
+    const loop = pick.loop || [], list = selected().strokes; let got;
+    if (!d.moved) { const i = tapPick(list, d.start, 18 / zoomOf(V)); got = i < 0 ? [] : [i]; } else got = lassoPick(list, loop);
+    setPick(got); hint(got.length ? 'Drag to move. Turn and resize with the round grip.' : list.length ? 'Nothing selected on this layer. Loop around lines, or tap one.' : 'This layer is empty. Choose another in Layers.'); return;
+  }
+  if (!pick.T) { setPick(pick.list); return; }
+  applyPick(pick.T);
+}
+for (const b of document.querySelectorAll('[data-sel]')) b.onclick = () => {
+  if (drag || libraryBusy || !pick.list.length) return; const k = b.dataset.sel, box = selBox(), cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  if (k === 'done') setPick([]);
+  if (k === 'copy') { const s = 24 / zoomOf(V); applyPick(matrix(0, 0, 1, 0, s, s), { copy: true }, 'Copied. Drag the copy into place.'); }
+  if (k === 'flip') applyPick(matrix(cx, cy, 1, 0, 0, 0, -1));
+  if (k === 'color') commitPick(recolour(selected().strokes, pick.list, prefs.color), pick.list, 'Recoloured.');
+  if (k === 'delete') { const set = new Set(pick.list); commitPick(selected().strokes.filter((_, i) => !set.has(i)), [], 'Deleted. Undo brings it back.'); }
+};
+function colourAt(p) {                                           // the colour the eye sees: paper and every visible layer
+  const q = apply(X, p.x, p.y), t = makeCanvas(1, 1), c = t.getContext('2d'), x = Math.round(q.x), y = Math.round(q.y);
+  for (const n of ['paper', 'below', 'sel', 'above']) { c.globalAlpha = n === 'sel' ? (selected().visible ? selected().opacity : 0) : 1; c.drawImage(cv[n], -x, -y); }
+  const d = c.getImageData(0, 0, 1, 1).data; return rgb2hex(d[0] / 255, d[1] / 255, d[2] / 255);
+}
+function setSpecial(k) {
+  if (drag || libraryBusy) return; if (ui.edit) setEdit(false); if (k === 'pick') ui.beforePick = selectedTool();
+  clearArea(); repeatMode = bucketMode = false; ui.area = ui.sketch = false; setPick([]); ui.special = k; studio.setTool('pencil');
+  if (ui.sheet && (sheetOverlays() || k === 'pick')) openSheet(null); syncUI(); hint(HINTS[k]);
+}
+function chooseTool(t) { if (['select', 'liquify', 'pick'].includes(t)) { setSpecial(t); return; } ui.special = null; setPick([]); clearArea(); repeatMode = bucketMode = false; ui.area = t === 'area'; ui.sketch = t === 'sketch'; studio.setTool(ui.area || ui.sketch ? 'pencil' : t); syncUI(); hint(HINTS[t]); }
+function drawOver() {
+  const c = cx.over; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.over.width, cv.over.height); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const line = (pts, close) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); if (close) c.closePath(); for (const [col, w, dash] of [['rgba(255,255,255,.9)', 3, []], ['#2F6F8F', 1.5, [6, 4]]]) { c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash); c.stroke(); } c.setLineDash([]); };
+  if (ui.mirror && !ui.edit) { const a = toScreen({ x: PAGE.width / 2, y: 0 }), b = toScreen({ x: PAGE.width / 2, y: PAGE.height }); c.strokeStyle = '#D9722B'; c.lineWidth = 1.5; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.setLineDash([]); }
+  if (pick.loop && pick.loop.length > 1) line(pick.loop.map(toScreen), true);
+  if (pick.list.length && pick.layer === proj.selectedLayerId && !ui.edit) {
+    line(boxPoints(selBox(), pick.T), true); const g = gripAt(pick.T);
+    c.fillStyle = '#fff'; c.strokeStyle = '#2F6F8F'; c.lineWidth = 2; c.beginPath(); c.arc(g.x, g.y, 11, 0, Math.PI * 2); c.fill(); c.stroke(); c.beginPath(); c.arc(g.x, g.y, 5, -2.4, 1.6); c.stroke();
+  }
+  if (drag && drag.kind === 'liquify') { const p = toScreen(drag.last); c.strokeStyle = '#2F6F8F'; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, prefs.size.liquify * zoomOf(V), 0, Math.PI * 2); c.stroke(); }
+  if (drag && drag.kind === 'pick' && drag.color) {               // loupe above the finger: new colour outside, current inside
+    const p = toScreen(drag.last), y = p.y > 90 ? p.y - 62 : p.y + 62;
+    for (const [r, col] of [[31, '#fff'], [28, drag.color], [15, '#fff'], [13, prefs.color]]) { c.fillStyle = col; c.beginPath(); c.arc(p.x, y, r, 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = '#2B2723'; c.lineWidth = 1; c.beginPath(); c.arc(p.x, y, 31, 0, Math.PI * 2); c.moveTo(p.x - 5, p.y); c.lineTo(p.x + 5, p.y); c.moveTo(p.x, p.y - 5); c.lineTo(p.x, p.y + 5); c.stroke();
+  }
+}
+function setMirror(on) { if (drag) return; ui.mirror = on; syncUI(); queueLive(); hint(on ? 'Mirror on: draw one side, the other side draws itself.' : 'Mirror off.'); }
+$('mirror').onclick = () => setMirror(!ui.mirror);
 
 // ---------- UI sync ----------
 function syncUI() {
   const tool = selectedTool();
   if(areaLayer&&areaLayer!==studio.selectedId()){areaLayer=null;areaPoints=[];}
-  syncArea();
+  if (pick.list.length && (pick.layer !== studio.selectedId() || pick.list.some((i) => !selected().strokes[i]))) setPick([]);
+  syncArea(); syncRail();
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!ui.edit && b.dataset.tool === tool));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
@@ -348,16 +459,23 @@ function syncUI() {
   $('guide-opacity').value = String(prefs.guideOpacity); $('guide-opacity-out').textContent = prefs.guideOpacity + '%';
   $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
   $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
-  $('color-chip').style.background = prefs.color;
+  $('color-chip').style.background = $('sel-chip').style.background = prefs.color;
+  document.querySelector('.bottom [data-sheet=brush]').classList.toggle('on', !ui.edit && LIBRARY.includes(tool) && tool !== 'pencil' && (tool !== 'pen' || innerWidth < 760));
+  $('mirror').setAttribute('aria-pressed', String(ui.mirror));
+  for (const b of document.querySelectorAll('.tile[data-go]')) { const k = b.dataset.go; b.setAttribute('aria-pressed', String(k === 'mirror' ? ui.mirror : k === 'assist' ? proj.assist : k === tool)); }
+  for (const b of document.querySelectorAll('[data-shape]')) { b.setAttribute('aria-pressed', String(b.dataset.shape === prefs.shape)); b.disabled = b.dataset.shape === 'box' && proj.geometry.mode > 3; }
   view.classList.toggle('edit', ui.edit);
   applyStyle();
   if (ui.sheet === 'layers' && !renaming) renderLayerPanel();
   if (ui.sheet === 'brush') renderBrushPanel();
 }
+const steady = (t) => t === 'pencil' || t === 'pen' || t === 'soft' || ART_BRUSHES.includes(t);
+const styleFor = (t, width = prefs.size[t] ?? 1) => ({ width, color: prefs.color, ...(prefs.op[t] ? { opacity: prefs.op[t] / 100 } : {}), ...(prefs.kind[t] ? { kind: prefs.kind[t] } : {}) });
 function applyStyle() {
   const t = studio.tool();
-  studio.setStyle({ width: prefs.size[t], color: t === 'eraser' ? '#000000' : prefs.color });
-  const smooth = (t === 'pencil' || t === 'pen') ? prefs.stab / 100 : 0;
+  studio.setMirror(ui.mirror);
+  studio.setStyle(t === 'eraser' ? { width: prefs.size[t], color: '#000000' } : styleFor(t));
+  const smooth = steady(t) ? prefs.stab / 100 : 0;
   studio.setSmoothing(smooth, smooth);
 }
 const hint = (t) => { $('hint').textContent = t; };
@@ -417,8 +535,11 @@ function cancelDrag() {
   if (drag.kind === 'draw') studio.cancel(drag.id);
   if (drag.kind === 'vp' && drag.orig) studio.setVP(drag.index, drag.orig);   // roll back a half-moved point
   if (drag.kind === 'shape') shapeDraft = null;
-  drag = null; proj = studio.snapshot().project; renderGuides(); drawSel(); syncUI();
+  if (drag.kind === 'select') { pick.loop = pick.T = null; }
+  if (drag.kind === 'liquify' && drag.work) { renderSelCache(); }
+  drag = null; rootMark(); proj = studio.snapshot().project; renderGuides(); drawSel(); syncUI();
 }
+const rootMark = () => document.querySelector('.app').classList.toggle('drawing', !!drag && drag.kind !== 'vp');
 const rawPressure = (e, last) => (e.pointerType === 'pen' && Number.isFinite(e.pressure) && e.pressure > 0 ? Math.min(1, e.pressure) : e.pointerType === 'pen' ? last : .5);
 function nearestVP(e) {
   const [ex, ey] = localXY(e); let best = -1, bd = HIT;
@@ -451,7 +572,7 @@ function snapRotation(M, cx, cy, state) {
   return mul(about(cx, cy, 1, target - a), M);
 }
 function startPinch() {
-  if (drag && drag.kind === 'draw') { studio.cancel(drag.id); drag = null; drawSel(); }  // never commit phantom ink (tap rules use time + movement)
+  if (drag && drag.kind === 'draw') { studio.cancel(drag.id); drag = null; rootMark(); drawSel(); }  // never commit phantom ink (tap rules use time + movement)
   else if (drag) cancelDrag();
   const [p, q] = [...touches.values()];
   gesture = { kind: 'pinch', V0: { ...V }, p0: { ...p }, q0: { ...q }, d0: Math.hypot(q.x - p.x, q.y - p.y), snap: { snapped: null } };
@@ -502,15 +623,19 @@ view.addEventListener('pointerdown', (e) => {
     ui.selectedVP = i; drag = { id: e.pointerId, kind: 'vp', index: i, orig: { ...proj.geometry.vps[i] }, start: toDoc(e), pointerType: e.pointerType };
     capture(e); renderGuides(); return;
   }
-  const p = toDoc(e); if (!onPage(p)) return;
+  const p = toDoc(e), special = ui.special;
+  if (special === 'pick') { if (!onPage(p)) return; drag = { id: e.pointerId, kind: 'pick', last: p, color: colourAt(p), pointerType: e.pointerType }; capture(e); queueLive(); return; }
+  if (special !== 'select' && !onPage(p)) return;
   const l = selected();
   if (!l.visible || l.locked) { hint(l.locked ? 'This layer is locked. Unlock it in Layers to draw.' : 'This layer is hidden. Show it in Layers to draw.'); return; }
+  if (special === 'select') { startSelect(e); return; }
+  if (special === 'liquify') { drag = { id: e.pointerId, kind: 'liquify', last: p, work: null, pointerType: e.pointerType }; capture(e); queueLive(); return; }
   const tool = selectedTool();
   if(tool==='area'){
     drag={id:e.pointerId,kind:'area',start:p,pointerType:e.pointerType};capture(e);return;
   }
   if(tool === 'sketch'){
-    drag = { id:e.pointerId, kind:'shape', sketch:true, start:p, artPressure:rawPressure(e,.5), pointerType:e.pointerType, layerId:studio.selectedId(), geometryRevision:studio.geometryRevision(), family:null, style:{width:prefs.size.sketch,color:prefs.color} };
+    drag = { id:e.pointerId, kind:'shape', sketch:true, start:p, artPressure:rawPressure(e,.5), pointerType:e.pointerType, layerId:studio.selectedId(), geometryRevision:studio.geometryRevision(), family:null, style:styleFor('sketch') };
     capture(e); updateShape(p); return;
   }
   if (tool === 'line' && (prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist))) {
@@ -535,7 +660,16 @@ view.addEventListener('pointermove', (e) => {
     const [x, y] = localXY(e); panBy(x - gesture.last.x, y - gesture.last.y); gesture.last = { x, y }; return;
   }
   if (gesture || !drag || e.pointerId !== drag.id) return;
+  rootMark();
   if(drag.kind==='area')return;
+  if (drag.kind === 'select') { moveSelect(e); return; }
+  if (drag.kind === 'pick') { const p = clampPage(toDoc(e)); drag.last = p; drag.color = colourAt(p); queueLive(); return; }
+  if (drag.kind === 'liquify') {
+    const p = toDoc(e), d = drag, r = prefs.size.liquify, L = Math.hypot(p.x - d.last.x, p.y - d.last.y); if (L * zoomOf(V) < 2) return;
+    const n = Math.min(12, Math.ceil(L / (r * .3))), sx = (p.x - d.last.x) / n, sy = (p.y - d.last.y) / n;
+    for (let i = 0; i < n; i++) { const w = pushStrokes(d.work || selected().strokes, d.last.x + sx * i, d.last.y + sy * i, sx, sy, r, PAGE); if (w) { d.work = w; d.dirty = true; } }
+    d.last = p; queueLive(); return;
+  }
   if (drag.kind === 'vp') { const p = toDoc(e); const target = { x: drag.orig.x + p.x - drag.start.x, y: drag.orig.y + p.y - drag.start.y }; if (studio.setVP(drag.index, target)) { proj = studio.snapshot().project; renderGuides(); } return; }
   if (drag.kind === 'shape') {
     if(drag.sketch&&e.pointerType==='pen')drag.artPressure += .25*(rawPressure(e,drag.artPressure)-drag.artPressure);
@@ -563,7 +697,7 @@ function touchUp(e, cancelled) {
     if (touches.size === 0) {
       const t = tap; tap = null; endGesture();
       const quick = t && t.eligible && !cancelled && performance.now() - t.start < 300 && t.moved < 12;
-      if (quick && t.max === 2 && studio.undo()) { changed(); hint('Undo (two-finger tap).'); }
+      if (quick && t.max === 2 && studio.undo()) { setPick([]); changed(); hint('Undo (two-finger tap).'); }
       else if (quick && t.max === 3 && studio.redo()) { changed(); hint('Redo (three-finger tap).'); }
     }
     return true;                                              // the remaining finger never starts drawing
@@ -578,7 +712,13 @@ function finish(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag;
   if(d.sketch)updateShape(toDoc(e));
-  drag = null;
+  drag = null; rootMark();
+  if (d.kind === 'select') { endSelect(d); return; }
+  if (d.kind === 'pick') { setColor(d.color); chooseTool(ui.beforePick && ui.beforePick !== 'pick' && ui.beforePick !== 'eraser' ? ui.beforePick : 'pencil'); hint('Colour picked: ' + d.color + '.'); return; }
+  if (d.kind === 'liquify') {
+    if (!d.work) { drawSel(); hint('Drag across lines on this layer to push them.'); return; }
+    const r = studio.editStrokes(studio.selectedId(), d.work); if (r.ok) changed(); else { rebuild(); hint(r.reason === 'size-limit' ? 'This drawing is full. Export a project backup.' : 'Push not applied (' + r.reason + ').'); } return;
+  }
   if(d.kind==='area'){
     const p=toDoc(e);
     if(onPage(p)&&Math.hypot(p.x-d.start.x,p.y-d.start.y)*zoomOf(V)<12)addAreaPoint(p);
@@ -590,7 +730,7 @@ function finish(e) {
   if (!ok) { drawSel(); syncUI(); if(studio.lastCommitError()==='size-limit') hint('Stroke not added. Capacity: '+capacityHint()+'. Export a project backup.'); return; }
   // Incremental: only the new stroke is painted into the selected layer cache.
   proj = studio.snapshot().project;
-  paintStroke(selCache.getContext('2d'), selected().strokes.at(-1), X);
+  for (const s of selected().strokes.slice(ui.mirror && !studio.tool().startsWith('gradient-') ? -2 : -1)) paintStroke(selCache.getContext('2d'), s, X);
   drawSel(); syncUI(); scheduleSave();
 }
 function cancelled(e) {
@@ -622,6 +762,12 @@ view.addEventListener('keydown', (e) => {
     if(e.key===' ')addAreaPoint(areaCursor);
     else{const d={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];areaCursor=clampPage({x:areaCursor.x+d[0],y:areaCursor.y+d[1]});queueLive();}
     return;
+  }
+  if (pick.list.length && !ui.edit) {
+    const s = e.shiftKey ? 40 : 4, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+    if (d) { e.preventDefault(); applyPick(matrix(0, 0, 1, 0, ...d)); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); document.querySelector('[data-sel=delete]').click(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); setPick([]); return; }
   }
   if(ui.area&&!ui.edit&&e.key==='Enter'){e.preventDefault();commitArea();return;}
   if(ui.area&&!ui.edit&&e.key==='Escape'&&areaPoints.length){e.preventDefault();clearArea();return;}
@@ -669,6 +815,10 @@ function syncArea(){
  $('area-apply').disabled=ui.storageBlocked||!(repeatMode?repeatPolygons():validArea(areaPoints,PAGE.width,PAGE.height))||selected().locked||!selected().visible;
  $('area-back').disabled=!areaPoints.length;
  $('area-cancel').disabled=!areaPoints.length;
+ const quiet=ui.edit||!!ui.sheet;
+ $('sel-controls').hidden=quiet||!pick.list.length;
+ $('rail').style.visibility=ui.edit?'hidden':'';
+ $('shape-strip').hidden=quiet||selectedTool()!=='line';
 }
 function clearArea(){areaPoints=[];areaLayer=null;areaCursor=null;syncArea();queueLive();}
 function addAreaPoint(p){
@@ -685,22 +835,22 @@ function addAreaPoint(p){
 function commitArea(){
  if(drag||libraryBusy||ui.storageBlocked||$('area-apply').disabled)return;
  const windows=repeatMode?repeatPolygons():null;
- const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:{width:1,color:prefs.color}});
+ const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:styleFor('area',1)});
  if(!res.ok){hint((repeatMode?'Repeat':'Fill')+' not added · '+res.reason);return;}
  clearArea();changed();hint(repeatMode?windows.length+' objects added. One undo removes the array.':'Area filled. One undo removes the color.');
 }
 $('area-apply').onclick=commitArea;
 function applyBucket(p){
  if(drag||libraryBusy||ui.storageBlocked||selected().locked||!selected().visible)return;
- const doc=renderDocument(studio.snapshot().project,1,PAGE),ctx=doc.getContext('2d');
+ const doc=renderDocument({...studio.snapshot().project,paper:undefined},1,PAGE),ctx=doc.getContext('2d');
  let r;try{r=bucketPolygon(ctx.getImageData(0,0,doc.width,doc.height).data,doc.width,doc.height,Math.floor(p.x),Math.floor(p.y),Number($('bucket-tolerance').value));}finally{doc.width=doc.height=1;}
  if(!r.ok){hint('Bucket: '+({'open-region':'Close the outline first.','region-has-holes':'This region has holes. Use Fill Area.','complex-region':'Outline too complex for this preview. Use Fill Area.','tiny-region':'Region too small.'}[r.reason]||r.reason));return;}
- const res=studio.commitShape({kind:'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:studio.selectedId(),edges:[r.points],style:{width:1,color:prefs.color}});
+ const res=studio.commitShape({kind:'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:studio.selectedId(),edges:[r.points],style:styleFor('area',1)});
  if(!res.ok){hint('Bucket not added · '+res.reason);return;}changed();hint('Region filled. One undo removes it.');
 }
-$('bucket-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=false;bucketMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap inside a closed, simple color region.');};
+$('bucket-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=false;bucketMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap inside a closed, simple color region.');};
 $('repeat-preset').addEventListener('change',()=>{const presets={window:[6,8,18],door:[3,1,8],column:[5,1,8],tile:[8,8,5],baluster:[8,1,5]};const p=presets[$('repeat-preset').value];if(!p)return;['repeat-columns','repeat-rows','repeat-gap'].forEach((id,i)=>$(id).value=p[i]);syncArea();queueLive();});
-$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);if($('repeat-preset').value==='custom'){const last=selected().strokes.filter(s=>s.tool==='fill').at(-1);customMotif=normalizeMotif(last?.points);if(!customMotif){hint('Draw a filled shape on this layer first.');return;}}else customMotif=null;clearArea();bucketMode=false;repeatMode=true;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
+$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);if($('repeat-preset').value==='custom'){const last=selected().strokes.filter(s=>s.tool==='fill').at(-1);customMotif=normalizeMotif(last?.points);if(!customMotif){hint('Draw a filled shape on this layer first.');return;}}else customMotif=null;clearArea();bucketMode=false;repeatMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
 for(const id of ['repeat-columns','repeat-rows','repeat-gap','repeat-preset'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
 $('area-cancel').onclick=clearArea;
 $('area-back').onclick=()=>{areaPoints.pop();if(!areaPoints.length)areaLayer=null;syncArea();queueLive();};
@@ -749,7 +899,7 @@ function updateShape(p) {
   }
   const edges = shapeEdges(a, p) || [];
   const ok = edges.length > 0 && edges.every((e) => e.every(onPage));
-  shapeDraft = { edges, ok, style: { width: prefs.size.line, color: prefs.color } };
+  shapeDraft = { edges, ok, style: styleFor('line') };
   const m = measureLine(a, p);
   hint(!edges.length ? 'Drag further to make the shape.' : !ok ? 'Part of the shape is off the page. It will not be drawn.' :
     prefs.shape === 'line' ? `Length ${Math.round(edges[0][0] && measureLine(edges[0][0], edges[0][1]).documentLength)} · ${Math.round(measureLine(edges[0][0], edges[0][1]).angleDeg)}°` : SHAPE_HINTS[prefs.shape] + (m ? ` (${Math.round(m.documentLength)})` : ''));
@@ -780,6 +930,7 @@ function openSheet(name) {
   if (name === 'layers') renderLayerPanel();
   if (name === 'color') renderColorPanel();
   if (name === 'brush') renderBrushPanel();
+  if (name === 'tools') renderPapers();
   syncArea();
 }
 for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => openSheet(b.dataset.sheet));
@@ -899,16 +1050,14 @@ function renderColorPanel() {
 function renderBrushPanel() {
   const t = selectedTool();
   $('brush-title').textContent = t === 'line' ? 'Ruler and shapes' : TOOL_NAMES[t];
-  $('size').max=t==='soft'?200:60; $('size').disabled=t==='area'||t.startsWith('gradient-');$('size').value = prefs.size[t]??1; $('size-out').textContent = $('size').disabled?'—':prefs.size[t];
+  $('size').max=maxSize(t); $('size').disabled=['area','select','pick'].includes(t)||t.startsWith('gradient-');renderLibrary(t);$('size').value = prefs.size[t]??1; $('size-out').textContent = $('size').disabled?'—':prefs.size[t];
   for(const b of document.querySelectorAll('[data-art-tool]'))b.setAttribute('aria-pressed',String(b.dataset.artTool===t));
   $('stab').value = prefs.stab; $('stab-out').textContent = prefs.stab + '%';
-  $('f-stab').style.display = t === 'pencil' || t === 'pen' ? '' : 'none';
+  $('f-stab').style.display = steady(t) ? '' : 'none';
+  $('f-op').style.display = fades(t) ? '' : 'none'; $('ink-opacity').value = prefs.op[t] ?? 100; $('ink-opacity-out').textContent = (prefs.op[t] ?? 100) + '%';
+  $('brush-preview').style.display = LIBRARY.includes(t) || ui.special ? 'none' : '';
   $('f-curve').hidden = t !== 'pencil';
   $('f-shapes').hidden = t !== 'line';
-  for (const b of document.querySelectorAll('[data-shape]')) {
-    b.setAttribute('aria-pressed', String(b.dataset.shape === prefs.shape));
-    b.disabled = b.dataset.shape === 'box' && proj.geometry.mode > 3;
-  }
   $('snap-angle').setAttribute('aria-pressed', String(prefs.snapAngle));
   $('f-depth').hidden = prefs.shape !== 'box' || t !== 'line';
   $('depth').value = prefs.boxDepth; $('depth-out').textContent = prefs.boxDepth + '%';
@@ -924,9 +1073,66 @@ function renderBrushPanel() {
     pen: 'Technical pen: one even line weight, like a fineliner. Pressure is ignored on purpose.',
     line: prefs.shape === 'line' ? 'Straight line. Assist follows the perspective; with Assist off, angle snap locks to 15° steps.' : 'Each shape is one undo step. Corners stay sharp.',
     eraser: 'Erases only the selected layer.',
-  }[t];
+  }[t] ?? HINTS[t] ?? '';
   drawBrushPreview(); drawCurve();
 }
+const fades = (t) => t !== 'eraser' && !ui.special;
+const LIBRARY = ['pencil', 'pen', 'marker', 'wash', 'soft', 'foliage', 'ribbon', 'halftone', 'glow', 'rainbow', 'chain', 'stamp'];
+const SHORT = { pen: 'Pen', soft: 'Soft' };
+const SAMPLE = { pencil: 7, pen: 5, marker: 20, wash: 34, soft: 34, foliage: 26, ribbon: 24, halftone: 40, glow: 6, rainbow: 9, chain: 13, stamp: 30 };
+// Cards show the brush itself, drawn by the same engine in the current colour.
+function sampleCard(c, tool, kind) {
+  const d = Math.min(devicePixelRatio || 1, 2), w = 116, h = kind ? 40 : 52; c.width = w * d; c.height = h * d; const g = c.getContext('2d'), pts = [];
+  if (tool === 'glow') { g.fillStyle = '#1F232B'; g.fillRect(0, 0, c.width, c.height); }
+  for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push({ x: 14 + 88 * u, y: h * (.5 + .2 * Math.sin(u * 6.283)), pressure: tool === 'pencil' ? .25 + .6 * Math.sin(u * Math.PI) : .5 }); }
+  paintStroke(g, { tool, points: pts, style: { width: kind ? 20 : SAMPLE[tool], color: prefs.color, kind: kind || prefs.kind[tool] } }, affine(d));
+}
+function cards(box, list, on, choose) {
+  const key = list.map((x) => x.id).join() + prefs.color + JSON.stringify(prefs.kind);
+  if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...list.map((x) => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'); b.type = 'button'; b.dataset.card = x.id; n.textContent = x.name; b.append(c, n); b.onclick = () => choose(x.id); sampleCard(c, x.tool || x.id, x.kind); return b; })); }
+  for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.card === on));
+}
+function renderLibrary(t) {
+  cards($('brush-lib'), LIBRARY.map((id) => ({ id, name: SHORT[id] || TOOL_NAMES[id] })), t, (id) => { if (drag) return; if (ui.edit) setEdit(false); const same = selectedTool() === id; chooseTool(id); if ((same || !prefs.kind[id]) && sheetOverlays()) openSheet(null); });
+  const kinds = t === 'chain' ? CHAINS : t === 'stamp' ? STAMPS : null; $('kind-lib').hidden = !kinds;
+  if (kinds) cards($('kind-lib'), kinds.map((k) => ({ id: k.id, name: k.name, tool: t, kind: k.id })), prefs.kind[t], (id) => { prefs.kind[t] = id; writePrefs(); syncUI(); });
+}
+function renderPapers() {
+  const box = $('papers'), now = proj.paper || 'plain';
+  if (!box.children.length) box.append(...PAPER_LIST.map((p) => { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.dataset.paper = p.id; c.width = 96; c.height = 80; const g = c.getContext('2d'); g.beginPath(); g.rect(0, 0, 96, 80); fillPaper(g, p.id, affine(.5)); b.append(c, p.name); b.onclick = () => { if (!drag && studio.setPaper(p.id)) { changed(); renderPapers(); hint(p.name + ' paper. It is saved and exported with the drawing.'); } }; return b; }));
+  for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.paper === now));
+}
+function syncRail() {
+  const t = selectedTool(), sized = !(['area', 'select', 'pick'].includes(t) || t.startsWith('gradient-'));
+  $('rail-size').disabled = !sized; $('rail-op').disabled = !fades(t);
+  $('rail-size').firstChild.textContent = sized ? Math.round(prefs.size[t]) : '–'; $('rail-op').firstChild.textContent = fades(t) ? prefs.op[t] ?? 100 : '–';
+  $('q-size').disabled = !sized; $('q-op').disabled = !fades(t);
+  if (sized) $('q-size').value = 100 * Math.sqrt((prefs.size[t] - 1) / (maxSize(t) - 1)); $('q-op').value = prefs.op[t] ?? 100;      // fine steps at small sizes
+}
+// Quick knobs: drag up for more, down for less, with the true size shown beside the finger. Arrow keys work too.
+function setSize(t, v) { prefs.size[t] = Math.max(1, Math.min(maxSize(t), Math.round(v))); }
+function setOpacity(t, v) { v = Math.max(5, Math.min(100, Math.round(v))); if (v === 100) delete prefs.op[t]; else prefs.op[t] = v; }
+for (const id of ['rail-size', 'rail-op']) {
+  const b = $(id), isSize = id === 'rail-size', tip = $('knob-tip'); let g = null;
+  const value = (t) => isSize ? prefs.size[t] : prefs.op[t] ?? 100, put = (t, v) => { (isSize ? setSize : setOpacity)(t, v); applyStyle(); syncRail(); };
+  const show = (t) => { const r = isSize ? Math.min(150, Math.max(2, prefs.size[t] * (t === 'liquify' ? 2 : 1) * zoomOf(V))) : 56, i = tip.firstChild; tip.hidden = false; tip.classList.toggle('low', innerWidth <= 900); i.style.cssText = `width:${r}px;height:${r}px;background:${prefs.color};opacity:${isSize ? 1 : value(t) / 100}`; tip.lastChild.textContent = value(t) + (isSize ? '' : '%'); };
+  b.addEventListener('pointerdown', (e) => { if (drag || b.disabled) return; const t = selectedTool(); g = { y: e.clientY, v: value(t), t }; b.setPointerCapture(e.pointerId); show(t); });
+  b.addEventListener('pointermove', (e) => { if (!g) return; const d = g.y - e.clientY; put(g.t, isSize ? g.v * Math.exp(d / 70) + d / 25 : g.v + d * .6); show(g.t); });
+  const q = $(isSize ? 'q-size' : 'q-op'); q.oninput = () => { const t = selectedTool(), u = +q.value; put(t, isSize ? 1 + (maxSize(t) - 1) * (u / 100) ** 2 : u); show(t); }; q.onchange = () => { tip.hidden = true; writePrefs(); };
+  const stop = () => { if (g) { g = null; tip.hidden = true; writePrefs(); } }; b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
+  b.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const t = selectedTool(); put(t, value(t) + d * (e.shiftKey ? 10 : isSize ? 1 : 5)); writePrefs(); });
+}
+$('ink-opacity').oninput = (e) => { setOpacity(selectedTool(), +e.target.value); $('ink-opacity-out').textContent = e.target.value + '%'; applyStyle(); syncRail(); };
+$('ink-opacity').onchange = writePrefs;
+const GO = { full: () => { openSheet(null); $('studio-fullscreen').click(); }, mirror: () => setMirror(!ui.mirror), assist: () => document.querySelector('.bottom [data-toggle=assist]').click(), bucket: () => $('bucket-start').click(), repeat: () => { $('tool-settings').open = true; $('set-repeat').scrollIntoView({ block: 'nearest' }); }, shadow: () => $('shadow-area').click(), shade: () => $('shadow-pencil').click() };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { const k = b.dataset.go; if (GO[k]) GO[k](); else { if (ui.edit) setEdit(false); chooseTool(k); openSheet(null); } };
+// Messages show for a moment; a save problem stays on screen.
+{
+  const timers = {}, show = (el) => { el.classList.add('show'); clearTimeout(timers[el.id]); timers[el.id] = setTimeout(() => el.classList.remove('show'), 3200); };
+  const read = (el) => { const t = el.textContent; if (!t) return; if (el.id === 'hint') { show(el); return; } const bad = /not saved|could not|paused|too large|another tab|backup/i.test(t); el.classList.toggle('warn', bad); if (/^Opened|^Upgraded/.test(t)) show(el); };
+  for (const id of ['hint', 'save']) { new MutationObserver(() => read($(id))).observe($(id), { childList: true, characterData: true, subtree: true }); read($(id)); }
+}
+
 function drawBrushPreview() {
   const c = $('brush-preview'), r = c.getBoundingClientRect(), d = dpr; if (!r.width) return;
   c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
@@ -974,7 +1180,7 @@ $('snap-angle').onclick = () => { prefs.snapAngle = !prefs.snapAngle; writePrefs
 $('finger-draw').onclick = () => { prefs.fingerDraw = !prefs.fingerDraw; prefs.penPolicySet = true; writePrefs(); renderBrushPanel(); hint(prefs.fingerDraw ? 'Finger draws. Two fingers move the page.' : 'Finger moves the page. Draw with the pen.'); };
 $('depth').oninput = (e) => { prefs.boxDepth = +e.target.value; $('depth-out').textContent = e.target.value + '%'; };
 $('depth').onchange = writePrefs;
-$('size').oninput = (e) => { const t = selectedTool(); prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); drawBrushPreview(); };
+$('size').oninput = (e) => { const t = selectedTool(); prefs.size[t] = +e.target.value; $('size-out').textContent = e.target.value; applyStyle(); syncRail(); drawBrushPreview(); };
 $('size').onchange = writePrefs;
 $('stab').oninput = (e) => { prefs.stab = +e.target.value; $('stab-out').textContent = e.target.value + '%'; applyStyle(); };
 $('stab').onchange = writePrefs;
@@ -989,7 +1195,7 @@ function startShadowLayer(area){
  const id=studio.addLayer(area?'Cast shadow':'Graphite shade',alpha);
  if(!id){hint('Shadow layer unavailable. Check the layer or drawing limit.');return;}
  if(ui.edit)setEdit(false);
- clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.area=area;ui.sketch=false;studio.setTool('pencil');
+ clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;ui.area=area;ui.sketch=false;studio.setTool('pencil');
  openSheet(null);changed();setColor(color);
  if(!area){prefs.size.pencil=36;writePrefs();syncUI();}
  view.focus();
@@ -999,7 +1205,7 @@ $('shadow-area').onclick=()=>startShadowLayer(true);
 $('shadow-pencil').onclick=()=>startShadowLayer(false);
 for(const b of document.querySelectorAll('[data-art-tool]'))b.onclick=()=>{
  if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;
- if(ui.edit)setEdit(false); clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.area=false;ui.sketch=false;
+ if(ui.edit)setEdit(false); clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;setPick([]);ui.area=false;ui.sketch=false;
  studio.setTool(b.dataset.artTool);syncUI();openSheet(null);view.focus();hint(HINTS[b.dataset.artTool]);
 };
 
@@ -1015,6 +1221,8 @@ for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('cl
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
   if(ui.area&&(b.dataset.tool!=='area'||repeatMode))clearArea();
   repeatMode=false;bucketMode=false;customMotif=null;
+  if(['select','liquify'].includes(b.dataset.tool)){setSpecial(b.dataset.tool);return;}
+  ui.special=null;setPick([]);
   ui.area=b.dataset.tool==='area';ui.sketch=b.dataset.tool==='sketch'; studio.setTool(ui.area||ui.sketch?'pencil':b.dataset.tool); syncUI(); hint(HINTS[b.dataset.tool]);
 });
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
@@ -1058,8 +1266,8 @@ fullscreenButton.addEventListener('click', async () => {
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && focusFallback && !ui.edit && !ui.sheet && !drag) { focusFallback = false; syncFullscreen(); } });
 $('fit').addEventListener('click', () => { if (drag || gesture || touches.size) return; if (!ui.edit) { resetView(); return; } ui.editOverview = !ui.editOverview; ui.userView = false; computeView(); rebuild(); hint(ui.editOverview ? 'All points view. Fit page enlarges the drawing.' : 'Page fitted. Drag an edge arrow to move a distant point.'); });
 $('edit-done').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(false); view.focus(); });
-$('undo').addEventListener('click', () => { if (studio.undo()) changed(); });
-$('redo').addEventListener('click', () => { if (studio.redo()) changed(); });
+$('undo').addEventListener('click', () => { setPick([]); if (studio.undo()) changed(); });
+$('redo').addEventListener('click', () => { setPick([]); if (studio.redo()) changed(); });
 window.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
@@ -1151,7 +1359,7 @@ $('restore-file').onchange = async (e) => {
 const makeId=()=> 'p-'+crypto.randomUUID();
 function activateRecord(row,engine,size){
   clearTimeout(saveTimer);clearTimeout(idleTimer);
-  clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.area=false;ui.sketch=false;activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
+  clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;pick.list=[];pick.T=pick.loop=null;ui.area=false;ui.sketch=false;activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
   try{sessionStorage.setItem(SESSION_PROJECT,row.id);}catch{}
   labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';closeGallery();openSheet(null);
 }

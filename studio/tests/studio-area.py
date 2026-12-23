@@ -11,7 +11,7 @@ async def check(b,engine):
  async def line(a,b):
   p,q=await pg.evaluate('pts=>pts.map(([x,y])=>window.__studio.toClient(x,y))',[a,b])
   await pg.mouse.move(*p);await pg.mouse.down();await pg.mouse.move(*q,steps=4);await pg.mouse.up()
- async def tool(key):await pg.locator(f'[data-tool="{key}"]').click()
+ async def tool(key):await pg.locator(f'[data-tool="{key}"]').evaluate('b=>b.click()')
  async def color(h):
   await pg.locator('[data-sheet=color]').click()
   await pg.locator('#hex').fill(h);await pg.locator('#hex').press('Tab')
