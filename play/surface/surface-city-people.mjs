@@ -3,7 +3,7 @@
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
 import { toScene, toScreen } from './surface-city-paint.mjs?v=6';
-import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, loadPersona, personaName, randomId,
+import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, loadPersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=6';
 
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=9';

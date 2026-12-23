@@ -87,9 +87,9 @@ export function start(S) {
     const who = artist(), career = readCareer(localStorage), card = el('div','ex-identity','',content);
     const dot = el('span','ex-id-dot','',card); dot.style.backgroundColor=COATS[who.c];dot.setAttribute('aria-hidden','true');
     const details = el('div','','',card); el('h3','',personaName(who),details);
-    el('small','',career.done.length+' commissions · '+coins(career)+' credits',details);
+    el('small','',career.done.length+(career.done.length===1?' commission · ':' commissions · ')+coins(career)+' credits',details);
     const portfolio=el('small','','',details);
-    S.profile?.().then(p=>{if(d.isConnected)portfolio.textContent=p? p.works.length+' private studio works':'No studio works yet';}).catch(()=>{});
+    S.profile?.().then(p=>{if(d.isConnected)portfolio.textContent=p? p.works.length+(p.works.length===1?' private studio work':' private studio works'):'No studio works yet';}).catch(()=>{});
     btn(card,'Customize artist',wardrobe);
     const tabs = el('div','ex-tabs','',content); for (const [id,label] of [['missions','Missions'],['book','Sketchbook']]) {const b=btn(tabs,label,()=>open(id));b.setAttribute('aria-pressed',String(t===id));} if(actions.Studio?.available()) btn(tabs,'My studio',()=>go('Studio',d),'ex-studio');
     if (t === 'book') { const book = el('div','ex-book','',content), all = readBook(); if (!all.length) { const empty = el('div','ex-empty','',book); el('p','','',empty).textContent='Draw a view of the city to start your sketchbook.'; btn(empty,'Sketch this view',()=>go('Sketch',d),'primary'); }
