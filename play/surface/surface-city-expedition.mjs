@@ -1,4 +1,4 @@
-import { MAX_ENTRIES, load, save, stats, record } from './surface-city-expedition-core.mjs?v=1';
+import { MAX_ENTRIES, load, save, stats, record } from './surface-city-expedition-core.mjs?v=2';
 const BOOK = 'ps-city-sketchbook-v1';
 const COLORS = ['#302d35','#78614d','#a84232','#cb8c2d','#2d7364','#336b9e','#744e9b','#ffffff'];
 const CSS = `
@@ -26,9 +26,10 @@ export function start(S) {
   const nav = ui.querySelector('.city-views');
   const passport = btn(nav, 'Passport', () => open('missions'), 'ex-btn'); passport.setAttribute('aria-label', 'Artist Passport');
   const sketch = btn(nav, 'Sketch', () => draw(), 'ex-btn'); sketch.setAttribute('aria-label', 'Sketch this view');
-  const ambience = new Audio(new URL('./audio/artist-city-ambience.mp3', import.meta.url)); ambience.loop = true; ambience.preload = 'none'; ambience.volume = .65; let listen = false;
-  const sound = btn(nav, '♪', () => { listen=!listen; syncSound(); }, 'ex-btn'); sound.setAttribute('aria-label','Enable city ambience');sound.setAttribute('aria-pressed','false');
-  const syncSound = () => { sound.setAttribute('aria-pressed',String(listen));sound.setAttribute('aria-label',listen?'Mute city ambience':'Enable city ambience');sound.textContent=listen?'♫':'♪'; const quiet=document.hidden||document.body.classList.contains('in-museum')||document.body.classList.contains('in-gallery');if(!listen||quiet){ambience.pause();return;}ambience.play().catch(()=>{listen=false;sound.textContent='♪';sound.setAttribute('aria-pressed','false');sound.setAttribute('aria-label','Enable city ambience');toast('Sound is not available on this device.');}); };
+  const ambience = new Audio(new URL('./audio/artist-city-ambience.mp3', import.meta.url)); ambience.loop = true; ambience.preload = 'none'; ambience.volume = .65; let listen = false, ducked = false; const ears = new Set(), HEAR = 'ps-city-sound', wanted = () => { try { return localStorage.getItem(HEAR) === 'on'; } catch { return false; } };
+  const setSound = (v, keep = true) => { listen = !!v; if (keep) try { localStorage.setItem(HEAR, listen ? 'on' : 'off'); } catch { /* private window */ } for (const f of ears) f(listen); syncSound(); };
+  const sound = btn(nav, '♪', () => setSound(!listen), 'ex-btn'); sound.setAttribute('aria-label','Enable city ambience');sound.setAttribute('aria-pressed','false');
+  const syncSound = () => { sound.setAttribute('aria-pressed',String(listen));sound.setAttribute('aria-label',listen?'Mute city ambience':'Enable city ambience');sound.textContent=listen?'♫':'♪'; const quiet=document.hidden||ducked||document.body.classList.contains('in-museum')||document.body.classList.contains('in-gallery');if(!listen||quiet){ambience.pause();return;}ambience.play().catch((e)=>{if(e&&e.name==='AbortError')return;listen=false;sound.textContent='♪';sound.setAttribute('aria-pressed','false');sound.setAttribute('aria-label','Enable city ambience');toast('Sound is not available on this device.');}); };
   const soundObserver=new MutationObserver(syncSound);soundObserver.observe(document.body,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',syncSound);window.addEventListener('pagehide',()=>ambience.pause());
   const notice=el('div','ex-city-notice','',ui);notice.hidden=true;notice.setAttribute('role','status');let noticeTimer;
   function showNotice(t){notice.textContent=t;notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,3600);}
@@ -83,5 +84,5 @@ export function start(S) {
     c.addEventListener('pointermove',e=>{if(!active||active.id!==e.pointerId||points>=30000)return;const s=active.s;for(const q of e.getCoalescedEvents?.()||[e]){if(points>=30000)break;const p=at(q),prev=s.p[s.p.length-1];if(Math.hypot(p[0]-prev[0],p[1]-prev[1])<.45)continue;s.p.push(p);points++;line(s,prev,p);}});
     const stop=e=>{if(active&&active.id===e.pointerId)active=null;};for(const n of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,stop);render();
   }
-  update();return { earn, open, draw, state:()=>stats(state) };
+  update();return { sound: { on: () => listen, wanted, set: setSound, listen(f) { ears.add(f); }, duck(v) { if (ducked !== v) { ducked = v; syncSound(); } } }, earn, open, draw, state:()=>stats(state) };
 }

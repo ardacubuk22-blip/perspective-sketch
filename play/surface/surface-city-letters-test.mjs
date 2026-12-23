@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict'; import { gunzipSync } from 'node:zlib'; import { readFileSync, existsSync, statSync } from 'node:fs';
+import { LETTERS, EPILOGUE, place, clean, load, save, current, find, near, bars, side, line, KEY } from './surface-city-letters-core.mjs'; import { makeMap } from './surface-city-walk.mjs'; import { STOPS } from './surface-city-bus-core.mjs';
+const here = (p) => new URL(p, import.meta.url), map = makeMap(new Uint8Array(gunzipSync(readFileSync(here('city3d/walk.gz')))));
+assert.equal(LETTERS.length, 7); let far = 0;
+for (const l of LETTERS) { if (!l.room) { assert.ok(map.open(l.x, l.z), l.id + ' stands in a wall'); for (const [a, b] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) assert.ok(map.open(l.x + a, l.z + b), l.id + ' is too tight'); const w = map.path(0, 5, l.x, l.z); assert.ok(w.length && Math.hypot(w.at(-1).x - l.x, w.at(-1).z - l.z) < 1.5, l.id + ' cannot be reached'); }
+  if (l.stop) { const s = STOPS.find((q) => q.id === l.stop); assert.ok(s, l.id + ' has no stop'); if (!l.room) far = Math.max(far, Math.hypot(s.curb[0] - l.x, s.curb[1] - l.z)); }
+  if (l.work) assert.ok(existsSync(here('museum/t/' + l.work[0] + '.webp')), 'no picture for ' + l.id); }
+const ink = JSON.parse(readFileSync(here('city3d/ink.json'))); for (const l of [...LETTERS, EPILOGUE]) { assert.equal(l.t.length, l.lines.length + (l.clue ? 1 : 0)); assert.ok(l.t.every((t, i) => t < l.len && (!i || t > l.t[i - 1]))); assert.ok(statSync(here('audio/say-' + l.id + '.mp3')).size > 1e5); if (l !== EPILOGUE) assert.ok(ink[l.id].length > 15); }
+let s = clean({ v: 1, on: true }); assert.equal(find(s, 'starry'), s, 'no skipping'); for (const l of LETTERS) { assert.equal(current(s), l); s = find(s, l.id); } assert.equal(s.n, 7); assert.equal(current(s), null); assert.equal(find(s, 'starry'), s);
+const st = { s: {}, getItem(k) { return this.s[k] || null; }, setItem(k, v) { this.s[k] = v; } }; assert.ok(save(st, s)); assert.equal(load(st).n, 7); st.s[KEY] = '{{'; assert.equal(load(st).n, 0); assert.equal(clean({ v: 1, n: 99 }).n, 7); assert.equal(clean({ v: 1, n: 3, room: true }).room, false);
+const l = LETTERS[0]; let p = 0; for (let d = 100; d >= 0; d -= 5) { const v = near(l, 0, l.x + d, l.z); assert.ok(v >= p); p = v; } assert.equal(p, 1); assert.equal(near(l, 1, l.x, l.z), 0); assert.ok(bars(near(l, 0, 0, 0)) >= 2, 'the first letter can be heard from the avenue');
+// the camera stands behind a walker who looks to +z: +x is on the left there
+assert.ok(side(Math.PI, 0, 0, 10, 0) < -0.9); assert.ok(side(Math.PI, 0, 0, -10, 0) > 0.9); assert.ok(Math.abs(side(Math.PI, 0, 0, 0, 10)) < 1e-6); assert.ok(side(0, 0, 0, 10, 0) > 0.9); assert.equal(line(l, 0), -1); assert.equal(line(l, 999), l.t.length - 1);
+console.log('lost letters: all checks passed, farthest from its bus stop ' + far.toFixed(0) + ' m');

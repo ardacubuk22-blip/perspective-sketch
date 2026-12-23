@@ -8,11 +8,12 @@ export const MISSIONS = [
   { id: 'bus', title: 'Across the river', hint: 'Complete a bus trip to the Museum Quarter or another stop.', target: 1, xp: 30, event: 'bus', action: 'Bus' },
   { id: 'museum', title: 'Museum collector', hint: 'Visit all four museums in the quarter.', target: 4, xp: 100, event: 'museum', action: 'Museums' },
   { id: 'work', title: 'An artist’s eye', hint: 'Open three different paintings at full scale.', target: 3, xp: 60, event: 'work', action: 'Museums' },
-  { id: 'building', title: 'Leave your mark', hint: 'Draw a building in Surface and place it on a city plot.', target: 1, xp: 80, event: 'building', action: 'Build' }
+  { id: 'building', title: 'Leave your mark', hint: 'Draw a building in Surface and place it on a city plot.', target: 1, xp: 80, event: 'building', action: 'Build' },
+  { id: 'letters', title: 'The Lost Letters', hint: 'Follow the sound of the pen and find the seven letters of Van Gogh.', target: 7, xp: 200, event: 'letter', action: 'Letters' }
 ];
 export const MAX_ENTRIES = 8;
 const EVENTS = Object.fromEntries(MISSIONS.map(m => [m.event, m.target]));
-const LIMITS = { sketch: MAX_ENTRIES, gallery: 1, bus: 1, museum: 4, work: 3, building: 8 };
+const LIMITS = { sketch: MAX_ENTRIES, gallery: 1, bus: 1, museum: 4, work: 3, building: 8, letter: 7 };
 const safeId = v => typeof v === 'string' && v.length > 0 && v.length <= 220;
 export function clean(raw) {
   const state = { v: 1, events: {} };

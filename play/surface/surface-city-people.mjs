@@ -9,7 +9,8 @@ import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, m
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=8';
 import { createBus } from './surface-city-bus.mjs?v=5';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=5';
-import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=1';
+import { createLetters } from './surface-city-letters.mjs?v=1';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=2';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=3';
 import { createFigures, EYES } from './surface-city-figure.mjs?v=5';
 
@@ -107,7 +108,7 @@ export async function start(S) {
   }
 
   // ---------- the way round the houses, and the camera that walks along ----------
-  let map = null, townMap = null, room = 0, bus = null, museums = null, worlds = null; // room: 0 = the town, otherwise the number of the museum you are in
+  let map = null, townMap = null, room = 0, bus = null, museums = null, worlds = null, letters = null; // room: 0 = the town, otherwise the number of the museum you are in
   const atX = (x) => (room > 4 ? Math.max(-38, Math.min(38, x)) : room ? Math.max(-6.3, Math.min(6.3, x)) : Math.max(-LIMIT, Math.min(LIMIT, x))), atZ = (z) => (room > 4 ? Math.max(ROOM_Z, Math.min(ROOM_Z + 128, z)) : room ? Math.max(ROOM_Z + 0.8, Math.min(ROOM_Z + 49.2, z)) : Math.max(-HILL, Math.min(SOUTH, z)));
   loadMap(new URL('city3d/walk.gz?v=3', import.meta.url)).then((b) => { townMap = makeMap(b, { x: LIMIT, z0: -HILL, z1: SOUTH }); if (!room) map = townMap; for (const e of S.houses ? S.houses() : []) townMap.block(e.x - e.w * 0.4, e.z - e.d * 0.4, e.x + e.w * 0.4, e.z + e.d * 0.4, e.h); fillStreets(); S.redraw(); }).catch(() => {}); // without the map people walk straight, as before
   const follow = cam.follow = S.carry ? makeFollow({ cam, carry: S.carry, apply: S.applyCamera, touching: S.touching, map: () => map, tall: () => innerWidth < innerHeight, eyes: EYES, onMode: (m) => showMode(m), calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) : null;
@@ -233,7 +234,7 @@ export async function start(S) {
     else if (wasDriving) { wasDriving = false; me.tx = me.forX = me.x + Math.sin(me.h) * 0.01; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }
     if (tour) { awake = now + 14000; if (me.far < 5) aim(); if (tour.auto && now > tour.until) { tour.shot = (tour.shot + 1) % SHOTS.length; tour.until = now + SHOTS[tour.shot][1] * 1000; follow.set(SHOTS[tour.shot][0]); } }
     const turned = (brush && !room ? brush.frame(long) : false) || (museums ? museums.frame(long) : false) || (worlds ? worlds.frame(now) : false); const idle = follow && follow.mode === 'front' && !drive && !me.moving && !tour && !(bus && (bus.waiting() || bus.aboard())) && !(museums && museums.shot()); let faced = false; if (idle) { const a = Math.atan2(Math.sin(cam.theta - me.h), Math.cos(cam.theta - me.h)); if (Math.abs(a) > 0.01) { me.h += a * (1 - Math.exp(-long * 5)); me.aim = me.h; faced = true; } }
-    if (turned || faced) busy = true;
+    if (turned || faced) busy = true; if (letters && letters.frame(long, now)) busy = true;
     if (bus && bus.step(long)) { busy = true; if (!room) awake = Math.max(awake, now + 6000); } const aboard = bus && bus.aboard() ? bus.at() : null; if (drive && museums) museums.walked();
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
@@ -353,7 +354,9 @@ export async function start(S) {
       board(on, q) { if (on) { follow.resize(1.75); follow.start(); return; } const p = map.nearest(q.curb[0], q.curb[1]); me.x = me.tx = me.forX = p.x; me.z = me.tz = me.forZ = p.z; me.h = me.aim = q.world ? (q.world === 5 ? Math.PI / 2 : -Math.PI / 2) : q.museum ? Math.PI : q.id === 'riverside' ? 0 : q.z ? Math.PI : 0; follow.resize(1); follow.start(); place(me); sendPos(true); if (q.world && !room) setTimeout(() => S.toast && S.toast('Walk to the golden door'), 900); if (q.museum && cam.quarter) setTimeout(() => { if (!room) cam.quarter.card(q.museum, true); }, 700); } });
     worlds = createWorlds({ THREE, scene, group, ui, cam, me, toast: S.toast, track, redraw: S.redraw, town: S.town(), move: moveTo, night: S.night, away: () => room > 0 }); { const q = new URLSearchParams(location.search).get('world'), i = Object.keys(WORLDS).find((k) => WORLDS[k].id === q); if (i) (function go() { if (townMap && S.town().ready()) worlds.enter(+i); else setTimeout(go, 400); })(); }
     cam.quarter = Object.assign(cam.quarter || {}, { world: (i) => worlds.enter(i),  enter: (i) => museums.enter(i), bus: () => bus.ask(), ride: (id) => bus.ride(id), inside: () => room, tapBus: (ray) => !room && bus.tap(ray), tapWork(ray) { if (room > 4) return false; const h = ray.intersectObjects(museums.targets(), false)[0]; if (!h) return museums.tapDoor(ray.ray); const w = ray.intersectObject ? h.object.userData.work : 0; museums.open(w); return true; }, far: (i) => Math.hypot(me.x - MUSEUMS[i].door[0], me.z - MUSEUMS[i].door[1]) });
-    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus, worlds };
+    const halt = () => { if (tour) strollOn(false); me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; me.arrive = null; sendPos(true); };
+    if (S.sound) { letters = createLetters({ THREE, group, kit: figures.kit, ui, me, cam, toast: S.toast, track, record: S.record, redraw: S.redraw, sound: S.sound, room: () => room, bus: () => (bus.state() || {}).phase || null, ready: () => !!townMap && S.town().ready(), go: goTo, halt, ride: (id) => bus.ride(id), bedroom: () => worlds.enter(7, room ? { door: 6, quit: () => museums.quit() } : null), finished: () => worlds.unlock() }); cam.quarter.letters = () => letters.tell(); }
+    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus, worlds, letters };
   }
   // the paint box: comes once the town and its trees are there
   if (follow) (function ready() {
