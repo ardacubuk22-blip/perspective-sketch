@@ -217,8 +217,12 @@ export function start(S) {
   cam.maxR = 330;
   cam.limit = () => {
     const m = (v, a, b) => Math.min(b, Math.max(a, v));
-    cam.r = m(cam.r, 5, 330 * NEARER); cam.phi = m(cam.phi, 0.12, Math.min(2.5, Math.acos(m((1.4 - cam.target.y) / cam.r, -1, 1)))); // the eye never sinks below the street, but it may look up
-    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, 0, 30), m(cam.target.z, -230, 230));
+    if (cam.eyes) { // through the walker's eyes: the eye stays in the head, whatever way it looks
+      const q = cam.eyes; cam.r = 5; cam.phi = m(cam.phi, 0.7, 2.35); const s = Math.sin(cam.phi) * 5; cam.target.set(q.x - s * Math.sin(cam.theta), q.y - 5 * Math.cos(cam.phi), q.z - s * Math.cos(cam.theta));
+      if (Math.abs(camera.near - 0.15) > 0.01) { camera.near = 0.15; camera.updateProjectionMatrix(); } return;
+    }
+    cam.r = m(cam.r, 5, 330 * NEARER); cam.phi = m(cam.phi, 0.12, Math.min(2.5, Math.acos(m(((cam.look === -1 ? 0.6 : 1.4) - cam.target.y) / cam.r, -1, 1)))); // the eye never sinks below the street, but it may look up
+    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, cam.look === -1 ? -4 : 0, 30), m(cam.target.z, -230, 230));
     // a near plane that follows the distance keeps far, almost-touching surfaces from flickering
     const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 2200) { camera.near = near; camera.far = 2200; camera.updateProjectionMatrix(); }
   };
@@ -247,7 +251,7 @@ export function start(S) {
   ui.innerHTML = `<header class="city-head"><div><small>ARTIST CITY · DISTRICT 1</small><h1>Artist Avenue</h1></div><span class="city-count">${count} of ${LOTS.length} plots built</span></header>
     <nav class="city-views" aria-label="City views"><button data-v="avenue">Street</button><button data-v="overview">Map</button>${gallery ? '<button id="city-gallery">Gallery</button><button id="city-scenes" aria-label="Next viewpoint">✦ Views</button>' : ''}${look ? '<button id="city-night" aria-pressed="false" aria-label="Night lights">☾</button>' : ''}</nav>
     <section class="city-card" hidden role="dialog" aria-live="polite"><button class="city-x" aria-label="Close">×</button><div class="city-card-body"></div></section>
-    <p class="city-help">Drag to turn · pinch to zoom · tap a plot</p>`;
+    <p class="city-help">Tap the street to walk · drag to look · 🚶 to stroll</p>`;
   document.body.append(ui);
   const nightBtn = ui.querySelector('#city-night');
   if (nightBtn) {
@@ -369,7 +373,7 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=8').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=9').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

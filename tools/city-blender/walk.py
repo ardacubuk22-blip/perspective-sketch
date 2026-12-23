@@ -16,6 +16,11 @@ for k in z.files:
     np.maximum.at(H,(q,x),P[:,1])
     l=(P[:,1]>.45)&(P[:,1]<2.2); LOW[q[l],x[l]]=True
 H[H<.45]=0
+# trunks and lamp posts: people walk round them (they never hold the camera back)
+import json; J=json.load(open('/home/claude/bl/city/things.json'))
+for t in J['trees']+J['lamps']:
+    x,q=int(np.floor(t[0]-O)),int(np.floor(t[1]-O))
+    if 0<=x<N and 0<=q<N: LOW[q,x]=True
 # overhangs above head height do not stop a walker: bit 0 of the byte says "stands on the ground"
 G=(np.clip(np.round(H/.25),0,127).astype(np.uint8)<<1)|LOW.astype(np.uint8)
 gzip.open(sys.argv[1],'wb').write(G.tobytes())

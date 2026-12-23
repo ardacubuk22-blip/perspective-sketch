@@ -49,7 +49,7 @@ export function makeMap(bytes, bounds = { x: 95, z0: -64, z1: 95 }) {
     for (let d = 1.2; d < r + 1; d += 0.5) { const u = x + dx * d, w = z + dz * d; if (Math.abs(u) >= 109 || Math.abs(w) >= 109) break; const h = top[cell(w) * N + cell(u)]; if (h > 2.2 && h > y + dy * d - 0.3) return Math.max(3, d - 1.2); }
     return r;
   }
-  return { open, block, path, reach, nearest };
+  return { open, clear, block, path, reach, nearest };
 }
 
 export async function loadMap(url) {
@@ -58,34 +58,79 @@ export async function loadMap(url) {
   if (b.length !== N * N) throw new Error('walk map size'); return b;
 }
 
-const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-// The camera that follows. It carries the view along, turns it to look where the person walks, and gives way to fingers:
-// a turn or a zoom by hand is kept until the next walk.
-export function makeFollow({ cam, carry, apply, touching, map, tall, calm }) {
-  const EYE = 1.75; let on = false, t = 0, r = 0, clearR = 1e9, free = false, last = null;
-  const near = () => (tall() ? 13 : 10);
-  return {
-    get on() { return on; },
-    start() { if (!on) t = 0; on = true; free = false; last = null; r = cam.r > 30 ? near() : cam.r; clearR = 1e9; },
-    stop() { on = false; },
-    // p: {x, z, moving, h (heading), far (metres still to walk), dx, dz (moved this frame)}; returns true while the view is moving
+const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+// a spring that never overshoots: smooth to start, smooth to stop. s = { v } keeps the speed between frames
+export function ease(s, x, to, time, dt, max = Infinity) {
+  if (dt <= 0) return x; const w = 2 / time, q = w * dt, e = 1 / (1 + q + 0.48 * q * q + 0.235 * q * q * q), d = clampTo(x - to, max * time), goal = x - d, t = (s.v + w * d) * dt;
+  s.v = (s.v - w * t) * e; return goal + (d + t) * e;
+}
+
+// How a person walks: sets off gently, turns in a curve, hurries when the way is long and slows down before standing still.
+// o: { x, z, h, v, way: [{x, z}…] }  drive: { h, v } while a hand steers instead
+export function stroll(o, dt, map, { drive = null, pace = 2.1, hurry = 4 } = {}) {
+  if (o.v === undefined) { o.v = 0; o.w = { v: 0 }; } const ox = o.x, oz = o.z, open = (x, z) => !map || map.open(x, z); let far = 0;
+  if (drive) {
+    o.way = []; o.h = turn(o.h + clampTo(turn(drive.h - o.h) * (1 - Math.exp(-dt * 8)), 5 * dt)); const want = drive.v * Math.max(0.15, Math.cos(turn(drive.h - o.h)));
+    o.v += clampTo(want - o.v, (want > o.v ? 4.5 : 8) * dt); const s = o.v * dt * (drive.back ? -1 : 1), nx = o.x + Math.sin(o.h) * s, nz = o.z + Math.cos(o.h) * s;
+    if (open(nx, nz)) { o.x = nx; o.z = nz; } else if (open(nx, o.z)) o.x = nx; else if (open(o.x, nz)) o.z = nz; // slide along the wall
+  } else if (o.way && o.way.length) {
+    const near = (q) => Math.hypot(q.x - o.x, q.z - o.z);
+    while (o.way.length > 1 && (near(o.way[0]) < 0.15 || (near(o.way[0]) < 1 + o.v * 0.45 && (!map || map.clear(o.x, o.z, o.way[1].x, o.way[1].z))))) o.way.shift();
+    let px = o.x, pz = o.z; for (const q of o.way) { far += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
+    o.fast = far > (o.fast ? 7 : 24); const q = o.way[0], d = near(q), to = Math.atan2(q.x - o.x, q.z - o.z), off = turn(to - o.h);
+    let want = Math.min(o.fast ? hurry : pace, Math.sqrt(2 * 2.2 * far) + 0.12) * Math.max(0.12, Math.cos(clampTo(off, 1.45)));
+    o.v += clampTo(want - o.v, (want > o.v ? 2.4 : 5) * dt); o.h = turn(o.h + clampTo(off * (1 - Math.exp(-dt * 7)), 4.2 * dt));
+    const s = Math.min(o.v * dt, far); let a = Math.abs(turn(to - o.h)) > 0.9 || d < 0.5 ? to : o.h, nx = o.x + Math.sin(a) * s, nz = o.z + Math.cos(a) * s;
+    if (!open(nx, nz) || Math.hypot(q.x - nx, q.z - nz) > d + 0.001) { const k = Math.min(1, s / (d || 1)); nx = o.x + (q.x - o.x) * k; nz = o.z + (q.z - o.z) * k; }
+    o.x = nx; o.z = nz; if (o.way.length === 1 && near(q) < 0.03) { o.x = q.x; o.z = q.z; o.way = []; }
+  } else { o.v = Math.max(0, o.v - 5 * dt); if (o.v < 0.02) o.v = 0; }
+  o.far = far; o.gone = Math.hypot(o.x - ox, o.z - oz); o.moving = o.gone > 1e-5;
+  // where the walker is looking: a few steps ahead along the way, so a camera can turn before the corner
+  o.aim = o.h; if (!drive && o.way && o.way.length) { let left = 2.2 + o.v * 0.7, x = o.x, z = o.z; for (const q of o.way) { const d = Math.hypot(q.x - x, q.z - z); if (d >= left) { x += (q.x - x) * left / d; z += (q.z - z) * left / d; left = 0; break; } left -= d; x = q.x; z = q.z; } if (Math.hypot(x - o.x, z - o.z) > 0.8) o.aim = Math.atan2(x - o.x, z - o.z); }
+  return o;
+}
+
+// The camera that walks along, in three views: from behind, from the front, or through the walker's own eyes.
+// It gives way to fingers: a turn or a zoom by hand is kept.
+export const MODES = ['behind', 'front', 'eyes'];
+export function makeFollow({ cam, carry, apply, touching, map, tall, calm, eyes = 1.64, onMode = () => {} }) {
+  let on = false, t = 0, mode = 'behind', far = { behind: 0, front: 0 }, clearR = 1e9, free = 0, last = null, e = 0, off = null;
+  const sp = { th: { v: 0 }, ph: { v: 0 }, r: { v: 0 }, e: { v: 0 }, x: { v: 0 }, y: { v: 0 }, z: { v: 0 }, l: { v: 0 } }; let lead = 0;
+  const near = (m) => far[m] || (m === 'front' ? (tall() ? 8 : 6.5) : (tall() ? 9.5 : 8)), rest = () => { for (const k in sp) sp[k].v = 0; };
+  const f = {
+    get on() { return on; }, get mode() { return mode; }, get eye() { return e; },
+    start() { if (!on) { t = 0; rest(); off = null; last = null; e = 0; clearR = 1e9; if (cam.r <= 30 && mode !== 'eyes') far[mode] = Math.max(5, cam.r); } on = true; free = 0; },
+    stop() { on = false; cam.eyes = null; cam.look = 1; e = 0; },
+    set(m) { if (!MODES.includes(m)) return; mode = m; free = 0; clearR = 1e9; t = Math.min(t, 0.5); f.start(); onMode(m); },
+    // p: {x, z, aim, v, moving, bob, busy (steered or strolling)}; returns true while the view is changing
     step(p, dt) {
-      if (!on) return false; t += dt;
-      if (last) { if (Math.abs(cam.theta - last.theta) > 0.004 || Math.abs(cam.phi - last.phi) > 0.004) free = true; if (Math.abs(cam.r / last.r - 1) > 0.004) { r = Math.min(cam.r, 60); clearR = 1e9; } }
-      if (touching() > 1) { carry(p.dx, 0, p.dz); last = null; return true; }
-      const ramp = Math.min(1, t / 0.9), soft = ramp * ramp * (3 - 2 * ramp), k = 1 - Math.exp(-dt * 5 * soft);
-      const gx = p.x - cam.target.x - p.dx, gy = EYE - cam.target.y, gz = p.z - cam.target.z - p.dz;
-      const step = soft; carry(p.dx * step + (gx + p.dx * (1 - step)) * k, gy * k, p.dz * step + (gz + p.dz * (1 - step)) * k);
-      let left = Math.hypot(p.x - cam.target.x, EYE - cam.target.y, p.z - cam.target.z), a = 0, b = 0;
-      if (!free && !touching()) {
-        if (p.moving && p.far > 1.5 && !calm) { a = turn(p.h + Math.PI - cam.theta); const s = a * (1 - Math.exp(-dt * 2.4 * soft)), m = 1.7 * dt; cam.theta += Math.max(-m, Math.min(m, s)); }
-        b = 1.33 - cam.phi; if (cam.phi > 1.12 && cam.phi < 1.45) b = 0; cam.phi += b * (1 - Math.exp(-dt * 2.6 * soft));
+      if (!on) return false; t += dt; const n = touching();
+      if (last) {
+        if (Math.abs(cam.theta - last.theta) > 0.003 || Math.abs(cam.phi - last.phi) > 0.003) { free = 2.6; sp.th.v = sp.ph.v = 0; }
+        if (Math.abs(cam.r / last.r - 1) > 0.004) { if (mode === 'eyes') { if (cam.r > 6.2) f.set('behind'); } else { far[mode] = Math.max(5, Math.min(cam.r, 60)); clearR = 1e9; } sp.r.v = 0; }
+        if (off && !cam.eyes) { off.x += cam.target.x - last.x; off.y += cam.target.y - last.y; off.z += cam.target.z - last.z; }
       }
-      const c = map() ? map().reach(p.x, EYE, p.z, r, cam.theta, cam.phi) : r; clearR = c < clearR ? c : clearR + (c - clearR) * (1 - Math.exp(-dt * 1.6));
-      const want = Math.min(r, clearR), z = Math.log(want / cam.r); cam.r *= Math.exp(z * (1 - Math.exp(-dt * (z < 0 && t > 1.5 ? 9 : 3) * soft)));
-      apply(); last = { theta: cam.theta, phi: cam.phi, r: cam.r };
-      if (!p.moving && t > 1 && left < 0.02 && Math.abs(z) < 0.004 && Math.abs(b) < 0.01) on = false;
-      return true;
+      if (free && !n && p.busy) { free = Math.max(0, free - dt); }
+      const E = mode === 'eyes', was = [cam.theta, cam.phi, cam.r, cam.target.x, cam.target.y, cam.target.z];
+      if (!free && !n) {
+        if (!calm || E || !last) { const want = mode === 'front' ? p.aim : p.aim + Math.PI; if (p.moving || !p.still || t < 3) cam.theta = ease(sp.th, cam.theta, cam.theta + turn(want - cam.theta), E ? 0.42 : t < 2.5 ? 0.85 : 0.62, dt, E ? 2.4 : 2); }
+        cam.phi = ease(sp.ph, cam.phi, E ? 1.535 : mode === 'front' ? 1.42 : 1.37, 0.7, dt);
+      }
+      e = ease(sp.e, e, E ? 1 : 0, 0.42, dt); if (E && e > 0.9985) e = 1; if (!E && e < 0.0015) e = 0;
+      const r = E ? 5 : near(mode), c = E || !map() ? r : map().reach(p.x, 1.6, p.z, r, cam.theta, cam.phi); clearR = c < clearR ? c : clearR + (c - clearR) * (1 - Math.exp(-dt * 1.4));
+      if (n < 2) cam.r = Math.exp(ease(sp.r, Math.log(cam.r), Math.log(Math.min(r, clearR)), clearR < r - 0.2 && t > 2 ? 0.22 : 0.55, dt));
+      lead = ease(sp.l, lead, mode === 'behind' ? Math.min(0.9, p.v * 0.22) : 0, 0.8, dt);
+      const s = Math.sin(cam.phi), dx = s * Math.sin(cam.theta) * cam.r, dy = Math.cos(cam.phi) * cam.r, dz = s * Math.cos(cam.theta) * cam.r, bob = calm ? 0 : p.bob || 0, hx = p.x + Math.sin(p.aim) * 0.1, hy = eyes + 0.05 + bob, hz = p.z + Math.cos(p.aim) * 0.1;
+      const wx = (p.x + Math.sin(p.aim) * lead) * (1 - e) + (hx - dx) * e, wy = 1.5 * (1 - e) + (hy - dy) * e, wz = (p.z + Math.cos(p.aim) * lead) * (1 - e) + (hz - dz) * e;
+      if (!off) off = { x: cam.target.x - wx, y: cam.target.y - wy, z: cam.target.z - wz };
+      if (n < 2) for (const k of ['x', 'y', 'z']) off[k] = Math.abs(off[k]) < 1e-4 ? 0 : ease(sp[k], off[k], 0, 0.6, dt);
+      const inside = e === 1 && Math.hypot(off.x, off.y, off.z) < 0.02; cam.eyes = inside ? { x: hx, y: hy, z: hz } : null; cam.look = e > 0.5 ? -1 : 1; if (inside) off = { x: 0, y: 0, z: 0 };
+      carry(wx + off.x - cam.target.x, wy + off.y - cam.target.y, wz + off.z - cam.target.z);
+      const now = [cam.theta, cam.phi, cam.r, cam.target.x, cam.target.y, cam.target.z], changed = now.some((v, i) => Math.abs(v - was[i]) > 2e-4);
+      if (changed) apply(); last = { theta: cam.theta, phi: cam.phi, r: cam.r, x: cam.target.x, y: cam.target.y, z: cam.target.z };
+      if (!changed && !p.moving && t > 1.5 && !E && !n) f.stop();
+      return changed;
     },
   };
+  return f;
 }
