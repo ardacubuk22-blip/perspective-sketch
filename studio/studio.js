@@ -8,15 +8,15 @@ import {TRANSFER,validPlot,validProject,cutoutOK,studioAvailable} from '../world
 // Engine: ChatGPT studio-geometry.mjs, studio-state.mjs (v0.1) and studio-layers.mjs / studio-stabilize.mjs (v0.3).
 import { LINE_ROLES } from './line-roles.mjs';
 import {openLibrary,record} from './studio-library.mjs';
-import { guideLines, constrainLine } from './studio-geometry.mjs';
+import { guideNet, constrainLine } from './studio-geometry.mjs?v=net-1';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
-import { curvedGuides, curvedAnchors } from './studio-curved-guides.mjs';
+import { curvedGuides, curvedAnchors, constrainCurve } from './studio-curved-guides.mjs?v=net-1';
 import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=tools-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { ART_BRUSHES, STAMPS, CHAINS, PAPER_LIST, fillPaper } from './studio-brushes.mjs?v=1';
 import { boxOf, lassoPick, tapPick, matrix, transformSelection, recolour, pushStrokes } from './studio-select.mjs?v=1';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=tools-2';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=tools-3';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
@@ -83,6 +83,9 @@ const cx = Object.fromEntries(names.map((n) => [n, cv[n].getContext('2d')]));
 const selCache = makeCanvas(1, 1), scratch = makeCanvas(1, 1);
 
 const C = { stage: '#EDE6D8', grid: 'rgba(120,110,90,.26)', vp1: '#2F6F8F', vp2: '#9A4F2B', vp3: '#5B5E8F', horizon: '#2F6F8F' };
+// Guides stay behind the drawing: greyed colours, main lines a little stronger than the ones between them.
+const SOFT = { vp1: '#6F96A6', vp2: '#B58A73', vp3: '#9090B0' };
+const DENSITY = [null, ['Few', 10], ['Light', 16], ['Medium', 28], ['Many', 44], ['Dense', 64]];
 const FAMILY = { vp1: C.vp1, vp2: C.vp2, vp3: C.vp3 };
 const HIT = 28, GRID_STEP = 100;
 
@@ -117,7 +120,7 @@ const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], fi
 const LIBRARY = ['pencil', 'pen', 'marker', 'wash', 'soft', 'foliage', 'ribbon', 'halftone', 'glow', 'rainbow', 'chain', 'stamp'];
 const SIZES = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1, liquify: 120 };
 const maxSize = (t) => t === 'soft' || t === 'liquify' || ['marker', 'wash', 'ribbon', 'halftone', 'foliage', 'stamp'].includes(t) ? 200 : 60;
-const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 50, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 28 }, readPrefs());
+const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 50, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 45, guideDensity: 3, guideStyle: 2 }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
@@ -133,7 +136,8 @@ function sanitizePrefs(p) {
   for (const k of ['fingerDraw', 'penPolicySet', 'snapAngle']) if (typeof p[k] === 'boolean') out[k] = p[k];
   if (['line', 'rect', 'ellipse', 'circle', 'box'].includes(p.shape)) out.shape = p.shape;
   if (Number.isFinite(p.boxDepth) && p.boxDepth >= 5 && p.boxDepth <= 60) out.boxDepth = p.boxDepth;
-  if (Number.isInteger(p.guideOpacity) && p.guideOpacity >= 10 && p.guideOpacity <= 80) out.guideOpacity = p.guideOpacity;
+  if (Number.isInteger(p.guideDensity) && p.guideDensity >= 1 && p.guideDensity <= 5) out.guideDensity = p.guideDensity;
+  if (p.guideStyle === 2 && Number.isInteger(p.guideOpacity) && p.guideOpacity >= 10 && p.guideOpacity <= 80) out.guideOpacity = p.guideOpacity;
   if (p.toured === true) out.toured = true;
   return out;
 }
@@ -258,9 +262,16 @@ function drawSel() {
 // horizon (or, for VP3, the line from the page centre) meets the view edge, so it never leaves its line.
 const FAMILY_NAME = ['VP 1', 'VP 2', 'VP 3'];
 let curvedCache = { key: '', lines: [], anchors: [] };
+// Zooming in opens finer lines between the ones on screen, so close work never loses its guides.
+const closer = () => 2 ** Math.max(0, Math.min(2, Math.floor(Math.log2(zoomOf(V) / fitZoom()) + .3)));
+function strokeNet(c, lines, col, draw) {
+  c.strokeStyle = col;
+  for (const major of [false, true]) { c.globalAlpha = prefs.guideOpacity / 100 * (major ? 1 : .55); c.lineWidth = major ? 1 : .7; c.beginPath(); for (const l of lines) if (!!l.major === major) draw(l); c.stroke(); }
+  c.globalAlpha = 1;
+}
 function curved(g) {
-  const key = g.mode + ':' + g.width + 'x' + g.height;
-  if (curvedCache.key !== key) curvedCache = { key, lines: curvedGuides(g, { density: 5, samples: 72 }), anchors: curvedAnchors(g) };
+  const n = Math.min(48, Math.round(DENSITY[prefs.guideDensity][1] * .5 * closer() / 2) * 2), key = g.mode + ':' + g.width + 'x' + g.height + ':' + n;
+  if (curvedCache.key !== key) curvedCache = { key, lines: curvedGuides(g, { density: n, samples: g.mode === 4 ? 200 : 72 }), anchors: curvedAnchors(g) };
   return curvedCache;
 }
 function markerPos(g, i) {
@@ -311,13 +322,18 @@ function renderGuides() {
   const clipPaper = () => { pagePath(c, V); c.clip(); };
   if (g.mode <= 3) {
     c.save(); if (!ui.edit) clipPaper();
-    const lines = guideLines(g, g.mode === 1 ? 16 : 12);
+    const lines = guideNet(g, DENSITY[prefs.guideDensity][1] * closer());
     for (const fam of ['vp1', 'vp2', 'vp3']) {
       const fl = lines.filter((l) => l.family === fam); if (!fl.length) continue;
       const vp = g.vps[+fam.slice(2) - 1];
-      c.strokeStyle = FAMILY[fam]; c.globalAlpha = prefs.guideOpacity / 100; c.lineWidth = LINE_ROLES.construction; c.beginPath();
-      for (const l of fl) { if (ui.edit) { L(vp, l.points[0]); L(vp, l.points[1]); } else L(l.points[0], l.points[1]); }
-      c.stroke(); c.globalAlpha = 1;
+      const gap = 34 / zoomOf(V);                                 // short lines stop before the point, so it never turns into a dark star
+      strokeNet(c, fl, SOFT[fam], (l) => {
+        if (ui.edit) { L(vp, l.points[0]); L(vp, l.points[1]); return; }
+        const [a, b] = l.points, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, t = ((vp.x - a.x) * dx + (vp.y - a.y) * dy) / len;
+        if (l.major || t < 0 || t > len) { L(a, b); return; }
+        if (t > gap) L(a, { x: a.x + dx * (t - gap) / len, y: a.y + dy * (t - gap) / len });
+        if (len - t > gap) L({ x: a.x + dx * (t + gap) / len, y: a.y + dy * (t + gap) / len }, b);
+      });
     }
     c.restore();
     // Horizon: across the whole view (fainter off the paper), so every vanishing point visibly sits on it.
@@ -334,12 +350,10 @@ function renderGuides() {
     return;
   }
   // 4-point (cylindrical 360°) and 5-point (fisheye 180°): curved guides from the engine, clipped to the paper.
-  const { lines, anchors } = curved(g), COL = { x: C.vp1, y: C.vp3, z: C.vp2 };
-  c.save(); clipPaper(); c.lineWidth = LINE_ROLES.construction; c.globalAlpha = prefs.guideOpacity / 100;
+  const { lines, anchors } = curved(g), COL = { x: SOFT.vp1, y: SOFT.vp3, z: SOFT.vp2 };
+  c.save(); clipPaper();
   for (const fam of ['x', 'y', 'z']) {
-    c.strokeStyle = COL[fam]; c.beginPath();
-    for (const l of lines) { if (l.family !== fam) continue; l.points.forEach((p, k) => { const q = toScreen(p); k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); }
-    c.stroke();
+    strokeNet(c, lines.filter((l) => l.family === fam), COL[fam], (l) => l.points.forEach((p, k) => { const q = toScreen(p); k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }));
   }
   c.globalAlpha = 1; c.strokeStyle = C.horizon; c.lineWidth = LINE_ROLES.horizon; c.setLineDash([7, 5]); c.beginPath();
   if (g.mode === 4) L({ x: 0, y: g.horizon }, { x: PAGE.width, y: g.horizon });
@@ -465,6 +479,8 @@ function syncUI() {
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
   $('edit').setAttribute('aria-pressed', String(ui.edit)); $('edit').disabled = proj.geometry.mode > 3;
   $('guide-opacity').value = String(prefs.guideOpacity); $('guide-opacity-out').textContent = prefs.guideOpacity + '%';
+  $('guide-density').value = prefs.guideDensity; $('guide-density-out').textContent = DENSITY[prefs.guideDensity][0];
+  $('line-name').textContent = { line: 'Line', rect: 'Rectangle', ellipse: 'Ellipse', circle: 'Circle', box: 'Box' }[prefs.shape];
   $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
   $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
   $('color-chip').style.background = $('sel-chip').style.background = prefs.color;
@@ -722,7 +738,7 @@ view.addEventListener('pointerdown', (e) => {
     drag = { id:e.pointerId, kind:'shape', sketch:true, start:p, artPressure:rawPressure(e,.5), pointerType:e.pointerType, layerId:studio.selectedId(), geometryRevision:studio.geometryRevision(), family:null, style:styleFor('sketch') };
     capture(e); updateShape(p); return;
   }
-  if (tool === 'line' && (prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist))) {
+  if (tool === 'line' && (prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist) || (proj.assist && proj.geometry.mode > 3))) {
     drag = { id: e.pointerId, kind: 'shape', start: p, pointerType: e.pointerType }; capture(e);
     updateShape(p); return;
   }
@@ -872,7 +888,7 @@ function updateFitButton() {
   const b = $('fit'); if (!b) return;
   const z = Math.round(zoomOf(V) / fitZoom() * 100); $('zoom-chip').textContent = z + '%'; if (!$('zoom-strip').hidden) $('zoom-range').value = Math.log2(z / 100);
   const deg = Math.round(angleOf(V) * 180 / Math.PI);
-  b.hidden = (!ui.userView || !$('zoom-strip').hidden) && !ui.edit;
+  b.hidden = (!ui.userView || !$('zoom-strip').hidden || innerWidth < 760) && !ui.edit;   // phones read and reset the zoom in the top bar
   $('edit-done').hidden = !ui.edit;
   const action = ui.edit ? (ui.editOverview ? 'Fit page' : 'All points') : 'Fit page to screen';
   b.setAttribute('aria-label', action);
@@ -974,6 +990,14 @@ function shapeEdges(a, b) {
 }
 function updateShape(p) {
   const a = drag.start;
+  // 4 and 5 point: Assist bends the line along the true curve through its start, like a curved ruler.
+  if (proj.assist && proj.geometry.mode > 3 && (drag.sketch || prefs.shape === 'line')) {
+    const r = constrainCurve(proj.geometry, a, clampPage(p), { assist: true, maxAngleDeg: 60, lockedFamily: drag.family }), far = Math.hypot(p.x - a.x, p.y - a.y) * zoomOf(V);
+    if (far >= 14 && r.family) drag.family = r.family;
+    const n = r.points.length - 1, pts = r.points.map((q, i) => ({ ...clampPage(q), pressure: drag.sketch ? drag.artPressure * Math.min(1, .35 + 5 * Math.min(i, n - i) / n) : .5 }));
+    shapeDraft = { edges: far >= 2 ? [pts] : [], ok: true, tool: drag.sketch ? 'pencil' : 'pen', style: drag.sketch ? drag.style : styleFor('line'), layerId: studio.selectedId(), geometryRevision: studio.geometryRevision() };
+    queueLive(); return;
+  }
   if(drag.sketch){
     const result = constrainLine(proj.geometry,a,clampPage(p),{assist:proj.assist,lockedFamily:drag.family});
     if(Math.hypot(p.x-a.x,p.y-a.y)*zoomOf(V)>=10)drag.family=result.family;
@@ -1325,7 +1349,7 @@ for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('cl
   if (studio.setMode(m)) {
     if (m > 3 && ui.edit) setEdit(false);
     ui.selectedVP = 0; proj = studio.snapshot().project; computeView(); changed();
-    hint(m === 4 ? '4-point: curved 360° panorama guides. Assist and boxes work in 1–3 point.' : m === 5 ? '5-point: fisheye guides inside the circle. Assist and boxes work in 1–3 point.' : m + '-point perspective. Use Move vanishing points to place them.');
+    hint(m === 4 ? '4-point: 360° panorama.' : m === 5 ? '5-point: fisheye.' : m + '-point perspective.');
   }
 });
 for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => {
@@ -1335,6 +1359,8 @@ for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('
 $('edit').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(!ui.edit); view.focus(); });
 $('guide-opacity').addEventListener('input', e => { const n = Number(e.target.value); if (!Number.isInteger(n) || n < 10 || n > 80) return; prefs.guideOpacity = n; $('guide-opacity-out').textContent = n + '%'; renderGuides(); });
 $('guide-opacity').addEventListener('change', writePrefs);
+$('guide-density').addEventListener('input', (e) => { prefs.guideDensity = +e.target.value; $('guide-density-out').textContent = DENSITY[prefs.guideDensity][0]; if (!proj.guide) studio.setToggle('guide', true); proj = studio.snapshot().project; renderGuides(); syncUI(); });
+$('guide-density').addEventListener('change', () => { writePrefs(); scheduleSave(); });
 // Fullscreen on supporting browsers; compact focus mode otherwise, with drawing tools and save status retained.
 const fullscreenButton = $('studio-fullscreen'), rootApp = document.querySelector('.app');
 let focusFallback = false, fullscreenBusy = false;

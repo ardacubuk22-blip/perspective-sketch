@@ -111,3 +111,5 @@ html,body{overflow:hidden}
 .app.clean{grid-template-rows:minmax(0,1fr)!important}
 .city-context #page-group{display:none}
 @media(max-width:450px){.city-context .bar.top #studio-fullscreen{display:none}.city-context .tile.small-only{display:flex}}
+#sheet-persp .modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#sheet-persp .modes button{padding:0;font-size:13px;min-width:0}
+#sheet-persp .field{grid-template-columns:76px 1fr 60px}

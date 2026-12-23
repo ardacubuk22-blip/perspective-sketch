@@ -143,7 +143,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
-<link rel="stylesheet" href="./studio-look.css?v=3">
+<link rel="stylesheet" href="./studio-look.css?v=4">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -286,15 +286,16 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-persp" hidden aria-label="Perspective and guides">
       <div class="sh"><h2>Perspective</h2><button data-close aria-label="Close perspective"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="row" role="group" aria-label="Perspective type">
+      <div class="row modes" role="group" aria-label="Perspective type">
         <button class="bordered" data-mode="1">1-point</button><button class="bordered" data-mode="2">2-point</button><button class="bordered" data-mode="3">3-point</button><button class="bordered" data-mode="4">4-point</button><button class="bordered" data-mode="5">5-point</button>
       </div>
       <div class="row"><button class="bordered" id="edit">Move vanishing points</button></div>
       <div class="row" role="group" aria-label="Guides">
         <button class="bordered" data-toggle="grid">Grid</button><button class="bordered" data-toggle="guide">Guide</button><button class="bordered" data-toggle="assist">Assist</button>
       </div>
-      <div class="field"><label for="guide-opacity">Guide opacity</label><input id="guide-opacity" type="range" min="10" max="80" step="1" value="28"><output id="guide-opacity-out" for="guide-opacity">28%</output></div>
-      <p class="muted">Grid, Guide and Assist work independently. Assist bends the Line tool toward the nearest perspective direction and keeps your start point.</p>
+      <div class="field"><label for="guide-density">Lines</label><input id="guide-density" type="range" min="1" max="5" step="1" value="3"><output id="guide-density-out" for="guide-density">Medium</output></div>
+      <div class="field"><label for="guide-opacity">Strength</label><input id="guide-opacity" type="range" min="10" max="80" step="1" value="45"><output id="guide-opacity-out" for="guide-opacity">45%</output></div>
+      <p class="muted">Grid, Guide and Assist work independently. Assist keeps the Line tool on the perspective. In 4 and 5 point it draws the true curve.</p>
     </section>
 
     <section class="sheet" id="sheet-file" hidden aria-label="Export and backup">
@@ -322,7 +323,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button data-tool="pencil" class="own" aria-label="Pencil"><svg class="i"><use href="#i-pencil"/></svg><span class="lbl">Pencil</span></button>
     <button data-tool="pen" aria-label="Technical pen" class="wide"><svg class="i"><use href="#i-pen"/></svg><span class="lbl">Pen</span></button>
     <button data-sheet="brush" aria-label="Brush library and settings" aria-expanded="false"><svg class="i"><use id="brush-icon" href="#i-lib"/></svg><span class="lbl" id="brush-name">Brushes</span></button>
-    <button data-tool="line" aria-label="Ruler and shapes"><svg class="i"><use id="i-line-use" href="#i-line"/></svg><span class="lbl">Line</span></button>
+    <button data-tool="line" aria-label="Ruler and shapes"><svg class="i"><use id="i-line-use" href="#i-line"/></svg><span class="lbl" id="line-name">Line</span></button>
     <button data-tool="sketch" aria-label="Sketch Ruler" class="wide"><svg class="i"><use href="#i-sketch"/></svg><span class="lbl">Sketch</span></button>
     <button data-tool="area" aria-label="Fill Area"><svg class="i"><use href="#i-area"/></svg><span class="lbl">Fill</span></button>
     <button data-tool="select" aria-label="Select and move"><svg class="i"><use href="#i-select"/></svg><span class="lbl">Select</span></button>
@@ -357,7 +358,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=tools-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=net-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>

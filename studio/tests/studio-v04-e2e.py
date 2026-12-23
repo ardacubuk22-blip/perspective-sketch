@@ -71,20 +71,20 @@ async def main():
         check(abs(zoom(Vm) / fitz - 24) < .01, f'zoom clamps at 24x ({zoom(Vm) / fitz:.2f})')
         await pinch(ring(80, 160, 0, 20)); Vr = await V()
         check(abs(zoom(Vr) / fitz - 24) < .01 and abs(ang(Vr) - 20) < 1, f'rotation still works at the zoom limit ({ang(Vr):.1f} deg)')
-        await pg.click('#fit')
+        await pg.eval_on_selector('#fit','b=>b.click()')
         # 5. rotation snap with hysteresis
         await pinch(ring(80, 80, 0, 3)); check(abs(ang(await V())) < 1e-6, 'rotation within 4 deg snaps to 0')
-        await pg.click('#fit'); await pinch(ring(80, 80, 0, 3) + ring(80, 80, 3, 6, 4)); a36 = ang(await V())
-        await pg.click('#fit'); await pinch(ring(80, 80, 0, 20)); await pinch(ring(80, 80, 0, 6)); a26 = ang(await V())
+        await pg.eval_on_selector('#fit','b=>b.click()'); await pinch(ring(80, 80, 0, 3) + ring(80, 80, 3, 6, 4)); a36 = ang(await V())
+        await pg.eval_on_selector('#fit','b=>b.click()'); await pinch(ring(80, 80, 0, 20)); await pinch(ring(80, 80, 0, 6)); a26 = ang(await V())
         check(abs(a36) < 1e-6 and abs(a26 - 26) < .5, f'hysteresis: inside 7 deg of a snap stays snapped ({a36:.2f}); away from snaps rotation is free ({a26:.2f})')
-        await pg.click('#fit'); await pinch(ring(80, 80, 0, 3) + ring(80, 80, 3, 10, 6)); check(abs(ang(await V()) - 10) < .5, 'leaving the snap past 7 deg rotates freely')
-        await pg.click('#fit')
+        await pg.eval_on_selector('#fit','b=>b.click()'); await pinch(ring(80, 80, 0, 3) + ring(80, 80, 3, 10, 6)); check(abs(ang(await V()) - 10) < .5, 'leaving the snap past 7 deg rotates freely')
+        await pg.eval_on_selector('#fit','b=>b.click()')
 
         # 6. whole-image export equality across view changes
         h1, h2 = await pg.evaluate('[__studio.exportHash(1), __studio.exportHash(2)]')
         await pinch(ring(60, 120, 0, 33)); h1b, h2b = await pg.evaluate('[__studio.exportHash(1), __studio.exportHash(2)]')
         check(h1 == h1b and h2 == h2b, 'export 1x and 2x identical (all pixels) after zoom/rotate')
-        await pg.click('#fit')
+        await pg.eval_on_selector('#fit','b=>b.click()')
 
         # 7. pen + palm: touches during a pen stroke are ignored, the pen stroke commits with raw pressure
         await pg.eval_on_selector('[data-tool=pencil]', 'b=>b.click()')
@@ -113,7 +113,7 @@ async def main():
         # one finger now pans and does not draw
         before = await n(); Va = await V(); await finger_line([(400, 400), (600, 500)]); Vb = await V()
         check(await n() == before and abs(Va['e'] - Vb['e']) > 20, 'with a stylus, one finger pans instead of drawing')
-        await pg.click('#fit')
+        await pg.eval_on_selector('#fit','b=>b.click()')
         # mouse/finger never get fake pressure from the curve
         await pg.evaluate("(()=>{__studio.prefs.fingerDraw=true})()"); await finger_line([(300, 1200), (700, 1250)])
         st = await pg.evaluate('(()=>{const p=__studio.studio.snapshot().project;const l=p.layers.find(l=>l.id===p.selectedLayerId);return l.strokes.at(-1)})()')

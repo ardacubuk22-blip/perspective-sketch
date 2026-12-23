@@ -45,20 +45,20 @@ export function curvedGuideThrough(g,start,family,{samples=180}={}){
 }
 export function curvedGuides(g,{density=5,samples=96}={}){
  if(!valid(g))return [];
- density=Number.isFinite(density)?Math.max(3,Math.min(9,Math.round(density))):5;
+ density=Number.isFinite(density)?Math.max(3,Math.min(64,Math.round(density))):5;
  const guides=[];
  // Use sparse axis-specific anchor sets, no arbitrary decorative splines.
  const seeds=[];
  if(g.mode===4){
-  for(let i=1;i<density;i++){const x=g.width*i/density;seeds.push({family:'y',p:{x,y:g.horizon}});}
-  for(let i=1;i<density;i++){const y=g.height*i/density;for(const f of ['x','z'])seeds.push({family:f,p:{x:g.width*(f==='x'?.5:.25),y}});}
+  for(let i=1;i<density;i++){const x=g.width*i/density;seeds.push({family:'y',i,p:{x,y:g.horizon}});}
+  for(let i=1;i<density;i++){const y=g.height*i/density;for(const f of ['x','z'])seeds.push({family:f,i,p:{x:g.width*(f==='x'?.5:.25),y}});}
  }else{
   for(let i=1;i<density;i++){const t=(2*i/density-1)*g.radius;
-   seeds.push({family:'x',p:{x:g.center.x,y:g.center.y+t}},{family:'y',p:{x:g.center.x+t,y:g.center.y}});
-   const a=i*Math.PI/density;seeds.push({family:'z',p:{x:g.center.x+.5*g.radius*Math.cos(a),y:g.center.y+.5*g.radius*Math.sin(a)}});
+   seeds.push({family:'x',i,p:{x:g.center.x,y:g.center.y+t}},{family:'y',i,p:{x:g.center.x+t,y:g.center.y}});
+   const a=i*Math.PI/density;seeds.push({family:'z',i,p:{x:g.center.x+.5*g.radius*Math.cos(a),y:g.center.y+.5*g.radius*Math.sin(a)}});
   }
  }
- for(const {family,p} of seeds)for(const points of curvedGuideThrough(g,p,family,{samples}))guides.push({family,points});
+ for(const {family,p,i} of seeds)for(const points of curvedGuideThrough(g,p,family,{samples}))guides.push({family,points,major:(i-density/2)%4===0});
  return guides;
 }
 // Snap by local tangent, then project the requested endpoint onto the selected great-circle plane.

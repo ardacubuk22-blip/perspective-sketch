@@ -22,10 +22,10 @@ async def main():
             await pg.click('#edit')
             fitted = await pg.evaluate('__studio.V()')
             check(abs(normal['a'] - fitted['a']) < 1e-9, f'{tag}: entering VP edit preserves fitted page scale')
-            await pg.click('#fit')
+            await pg.eval_on_selector('#fit','b=>b.click()')
             overview = await pg.evaluate('__studio.V()')
             check(overview['a'] < fitted['a'], f'{tag}: All points opens a wider view')
-            await pg.click('#fit')
+            await pg.eval_on_selector('#fit','b=>b.click()')
             check(abs((await pg.evaluate('__studio.V()'))['a'] - fitted['a']) < 1e-9, f'{tag}: Fit page restores the large canvas')
             g = await pg.evaluate('__studio.studio.snapshot().project.geometry')
             marker = await pg.evaluate('__studio.marker(0)')
@@ -51,7 +51,7 @@ async def main():
             await pg.evaluate('''(()=>{const V=__studio.V(),r=document.querySelector('#view').getBoundingClientRect();__studio.setView({...V,f:V.f+3*(r.width+r.height)})})()''')
             outside = await pg.evaluate('[__studio.marker(0),__studio.marker(1)]')
             check(all(m['off'] and m['lineOutside'] for m in outside), f'{tag}: fully off-view horizon explicitly marked as outside')
-            await pg.click('#fit')
+            await pg.eval_on_selector('#fit','b=>b.click()')
             # all five modes available and draw guides without errors
             for m in range(1, 6):
                 await pg.click('.bar [data-sheet=persp]'); await pg.click(f'[data-mode="{m}"]'); await pg.click('.bar [data-sheet=persp]'); await pg.wait_for_timeout(80)

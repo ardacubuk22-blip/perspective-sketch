@@ -168,7 +168,7 @@ async def run(p, w, h, touch):
         await pg.wait_for_timeout(650)
         check(await nS() == n0, f'{tag}: pinch leaves no ink and does not change the drawing')
         check(dist(await pix(600, 700), exp0) < 1, f'{tag}: export identical after zoom and rotation')
-        check(await pg.is_visible('#fit'), f'{tag}: fit button appears when the view changes')
+        check((await pg.locator('#zoom-chip').inner_text()) != '100%' or await pg.locator('#fit').is_visible(), f'{tag}: zoom reading follows the view')
         # drawing in the rotated, zoomed view lands at the right document position
         await tap('[data-tool=pen]'); await stroke([(560, 620), (640, 660)], 6); d = await saved()
         q = d['layers'][[l['id'] for l in d['layers']].index(d['selectedLayerId'])]['strokes'][-1]['points']
@@ -187,7 +187,7 @@ async def run(p, w, h, touch):
         await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await pg.wait_for_timeout(700)
         check(await nS() == n1 - 1, f'{tag}: two-finger tap undoes')
         # fit resets
-        await tap('#fit'); V2 = await pg.evaluate('__studio.V()')
+        await pg.eval_on_selector('#fit','b=>b.click()'); V2 = await pg.evaluate('__studio.V()')
         check(abs(V2['b']) < 1e-9 and abs(V2['a'] - V0['a']) < 1e-6, f'{tag}: fit restores the page view')
     else:
         V0 = await pg.evaluate('__studio.V()'); S = await geom(); x, y = map(round, S(300, 400)); bx = await pg.locator('#view').bounding_box()

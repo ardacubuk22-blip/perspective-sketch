@@ -43,7 +43,7 @@ export async function drawingPreview(raw){
  try{
   const p=JSON.parse(raw),width=p.width,height=p.height;
   if(![width,height].every(v=>Number.isFinite(v)&&v>=1&&v<=8192))return null;
-  const [{createLayerStudio,STORAGE_KEY},{renderDocument}]=await Promise.all([import('./studio/studio-layers.mjs?v=tools-1'),import('./studio/studio-render.mjs?v=tools-2')]);
+  const [{createLayerStudio,STORAGE_KEY},{renderDocument}]=await Promise.all([import('./studio/studio-layers.mjs?v=tools-1'),import('./studio/studio-render.mjs?v=tools-3')]);
   const engine=createLayerStudio({width,height,largeProject:true});
   if(!engine.load({getItem:k=>k===STORAGE_KEY?raw:null}).ok)return null;
   const project=engine.snapshot().project;

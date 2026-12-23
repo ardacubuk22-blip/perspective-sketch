@@ -67,6 +67,21 @@ export function guideLines(g,count=16){
  }
  return out;
 }
+// Even guide net. A vanishing point outside the page gets lines at equal steps across the page's middle, starting from the
+// horizon, so two families cross in regular cells; one inside the page gets equal angles. Every fourth line is a main line.
+export function guideNet(g,count=26){
+ if(g.mode>3)return [];
+ count=clamp(Math.round(count)||26,6,240);const out=[],{width:w,height:h}=g;
+ g.vps.forEach((vp,j)=>{
+  const family='vp'+(j+1),add=(d,k)=>{const points=clipLine(vp,d,w,h);if(points)out.push({family,points,major:k%4===0});};
+  if(vp.x>=-.05*w&&vp.x<=1.05*w&&vp.y>=-.05*h&&vp.y<=1.05*h){const n=4*Math.max(3,Math.round(count*.32));for(let k=0;k<n;k++){const a=k*Math.PI/n;if(j<2&&k===0)continue;add({x:Math.cos(a),y:Math.sin(a)},k);}return;}
+  const upright=j===2,step=(upright?w:h)/count*(upright?1.7:1),reach=upright?4*w:4*h;
+  for(let k=upright?0:1;k*step<reach;k++)for(const s of k?[-1,1]:[1]){
+   const p=upright?{x:w/2+s*k*step,y:h/2}:{x:w/2,y:g.horizon+s*k*step};add({x:p.x-vp.x,y:p.y-vp.y},k);
+  }
+ });
+ return out;
+}
 // Experimental curved projections; not yet a supported interactive guide mode.
 // 4: cylindrical 360° panorama; +Z,+X,-Z,-X horizontal direction anchors, seam repeats -Z.
 // 5: equidistant front hemisphere; radial angle / (pi/2); +/-X,+/-Y on rim,+Z center.

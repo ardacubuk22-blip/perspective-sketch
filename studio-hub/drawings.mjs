@@ -1,7 +1,7 @@
 // The Studio page shows the drawings themselves. Read only: opening one hands its id to Studio, nothing is changed here.
 import {openLibrary} from '../studio/studio-library.mjs';
 import {createLayerStudio,STORAGE_KEY} from '../studio/studio-layers.mjs?v=tools-1';
-import {renderDocument} from '../studio/studio-render.mjs?v=tools-2';
+import {renderDocument} from '../studio/studio-render.mjs?v=tools-3';
 const SESSION='psst-library-active-v1',grid=document.getElementById('grid'),mine=document.getElementById('mine');
 const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
 try{const s=JSON.parse(read('ps-proto-v1'));if(s?.mode==='kid')document.querySelector('a.big').href='/learn/horizon/?from=home#studio'}catch{}
