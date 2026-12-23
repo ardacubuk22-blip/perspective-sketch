@@ -10,9 +10,9 @@ import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk
 import { createBus } from './surface-city-bus.mjs?v=7';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createLetters } from './surface-city-letters.mjs?v=7';
-import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=9';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=10';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=4';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=7';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=8';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';

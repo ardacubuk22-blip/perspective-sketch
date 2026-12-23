@@ -1,7 +1,7 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=8';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=8';
 import { createTown } from './surface-city-town.mjs?v=7';
-import { WORLDS } from './surface-city-worlds.mjs?v=9';
+import { WORLDS } from './surface-city-worlds.mjs?v=10';
 import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { startLiving } from './surface-city-living.mjs?v=3';
