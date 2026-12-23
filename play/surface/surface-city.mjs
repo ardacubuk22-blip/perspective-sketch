@@ -4,6 +4,7 @@ import { createTown } from './surface-city-town.mjs?v=7';
 import { WORLDS } from './surface-city-worlds.mjs?v=9';
 import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
+import { TEMPLATES } from './surface-templates.mjs?v=1';
 import { startLiving } from './surface-city-living.mjs?v=3';
 import { start as startExpedition } from './surface-city-expedition.mjs?v=6';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
@@ -379,13 +380,22 @@ export function start(S) {
 
   // tapping a building also sends your little figure to the pavement in front of it
   const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
+  // ready buildings: pick one, change it in Surface, bring it back to this plot
+  const shelf = (i) => `<div class="city-ready">${TEMPLATES.map((t) => `<a href="../surface/?plot=${i}&tpl=${t.id}"><img src="${new URL('templates/' + t.id + '.webp?v=1', import.meta.url).href}" alt="" width="150" height="150" loading="lazy"><b>${esc(t.name)}</b><span>${esc(t.note)}</span></a>`).join('')}</div>`;
+  let round = 0;
+  function walkRound(i) { // all four sides and the roof, one after the other
+    const l = LOTS[i], e = entries.find((x) => x.mine === i), top = (e && e.top) || 8, me = ++round, r = Math.max(tall ? 46 : 30, top * 2.1 + 14), t = [l.x, Math.min(9, top * 0.5), l.z], base = l.face;
+    [[0, 1.2], [1, 1.2], [2, 1.2], [3, 1.2], [3.6, 0.5], [4.4, 1.12]].forEach(([k, phi], n) => setTimeout(() => { if (me === round) fly({ t, r, theta: base + k * Math.PI / 2, phi }, 1300); }, n * 1750));
+  }
+  canvas.addEventListener('pointerdown', () => { round++; });
+  body.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-round],[data-shelf]'); if (!b) return; if (b.dataset.round) { card.hidden = true; walkRound(+b.dataset.round); track('city-four-sides'); } else { const i = +b.dataset.shelf; body.innerHTML = `<small>PLOT ${i + 1}</small><h2>Choose a new building</h2><p>It takes the place of the one on this plot. Your old drawing stays in My drawings.</p>` + shelf(i); } });
   function showPlot(i) {
     const m = plotMeta[i], e = entries.find((x) => x.mine === i);
     walkNear(m.l, PLOT);
     fly(viewFor(m.l, e && e.top));
     if (!m.mine && m.open) track('city-plot-free-tap');
-    if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Turn around it to see every page you drew.</p><button class="city-go" data-enter="mine" data-plot="${i}">Go inside →</button><a class="city-go quiet" href="../surface/?plot=${i}">Edit in Surface →</a>`;
-    else if (m.open) body.innerHTML = `<small>PLOT ${i + 1} · FREE</small><h2>Build here</h2><p>Draw your building in Surface: a front page, a side page and the ground. It appears here exactly as you draw it.</p><a class="city-go" href="../surface/?plot=${i}">Draw my building →</a>`;
+    if (m.mine) body.innerHTML = `<small>PLOT ${i + 1} · YOUR BUILDING</small><h2>${esc(m.mine.rec.name || 'My building')}</h2><p>Drawn in Surface. Walk round it, or change it as often as you like.</p><button class="city-go" data-round="${i}">See all four sides</button><a class="city-go quiet" href="../surface/?plot=${i}">Edit in Surface →</a><button class="city-go quiet" data-enter="mine" data-plot="${i}">Go inside →</button><button class="city-go quiet" data-shelf="${i}">Change building</button>`;
+    else if (m.open) body.innerHTML = `<small>PLOT ${i + 1} · FREE</small><h2>Build here</h2><p>Pick a ready building and make it yours: colour it, draw on it, add windows and doors. All four sides and the roof are there.</p>${shelf(i)}<a class="city-go quiet" href="../surface/?plot=${i}">Draw from nothing →</a>`;
     else body.innerHTML = `<small>PLOT ${i + 1} · LOCKED</small><h2>Opens soon</h2><p>${i - 2 < 5 ? 'Finish lesson 1.' + (i - 1) + ' to open this plot.' : 'Place your first building to open this plot.'}</p><a class="city-go quiet" href="../../learn/horizon/">Go to lessons →</a>`;
     card.hidden = false;
   }
@@ -440,7 +450,7 @@ export function start(S) {
     const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=28').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=29').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { enter, plain: !webgl, redraw: () => S.redraw(), warm: () => (painter ? painter.warm() : Promise.resolve()), sound: expedition.sound, shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
