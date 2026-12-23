@@ -129,7 +129,14 @@ export function start(S) {
     g.fillStyle = '#fffaf0'; g.textAlign = 'center'; g.font = '600 34px system-ui,sans-serif'; g.fillText(text, w / 2, sub ? 52 : 68, w - 48);
     if (sub) { g.font = '24px system-ui,sans-serif'; g.globalAlpha = 0.85; g.fillText(sub, w / 2, 86, w - 56); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 50; s.scale.set(w / 44, 112 / 44, 1); return s;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 50; s.scale.set(w / 44, 112 / 44, 1);
+    // a sign the camera walks into would fill the whole phone screen: let it melt away as it comes close
+    const at = new THREE.Vector3(), eye = new THREE.Vector3();
+    s.material.depthWrite = false;
+    // the painter keeps depth in the picture's alpha and inks its edges: a half-faded sign must leave that untouched
+    Object.assign(s.material, { blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    s.onBeforeRender = (r, sc, view) => { const d = at.setFromMatrixPosition(s.matrixWorld).distanceTo(eye.setFromMatrixPosition(view.matrixWorld)), wide = s.scale.x * view.projectionMatrix.elements[0] / (2 * Math.max(d, 0.1)), k = Math.min(1, Math.max(0, (0.68 - wide) / 0.24)); s.material.opacity = k * k * (3 - 2 * k); s.material.blending = k < 0.999 ? THREE.CustomBlending : THREE.NormalBlending; };
+    return s;
   }
 
   // ---------- plots ----------
