@@ -1,5 +1,5 @@
 // The bus itself, its stops and the little menu that asks where you want to go.
-import { STOPS, makeTrip, pickup, nearest, door, aside, around } from './surface-city-bus-core.mjs?v=2';
+import { STOPS, makeTrip, pickup, nearest, door, aside, around } from './surface-city-bus-core.mjs?v=3';
 import { soft } from './surface-city-paint.mjs?v=5';
 const CSS = `
 .bs-sheet{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:440px;margin:auto;background:#fffaf0;border:1px solid #d9d2be;border-radius:24px;padding:16px 14px 12px;box-shadow:0 16px 44px #17483e4d;color:#17483e;font:14px/1.4 system-ui;z-index:6;max-height:66vh;overflow:auto;overscroll-behavior:contain}
