@@ -372,6 +372,7 @@ export function start(S) {
     down = null; if (cam.brush || (cam.paintTap && cam.paintTap(ev))) return; const inside = cam.quarter && cam.quarter.inside(); const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     if (painter) toScene(ndc); ray.setFromCamera(ndc, camera);
     if (inside) { if (!cam.quarter.tapWork(ray) && window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
+    if (cam.quarter && cam.quarter.tapBus && cam.quarter.tapBus(ray)) return;
     if (tour) { const f = ray.intersectObjects(gallery.targets, false)[0]; if (f) openWork(f.object.userData.work); return; }
     const hit = ray.intersectObjects(hits, false)[0];
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
@@ -393,7 +394,7 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=13').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=14').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

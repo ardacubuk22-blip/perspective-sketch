@@ -1,5 +1,5 @@
 // The bus itself, its stops and the little menu that asks where you want to go.
-import { STOPS, makeTrip, pickup, nearest } from './surface-city-bus-core.mjs?v=1';
+import { STOPS, makeTrip, pickup, nearest, door, aside, around } from './surface-city-bus-core.mjs?v=2';
 import { soft } from './surface-city-paint.mjs?v=4';
 const CSS = `
 .bs-sheet{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:440px;margin:auto;background:#fffaf0;border:1px solid #d9d2be;border-radius:24px;padding:16px 14px 12px;box-shadow:0 16px 44px #17483e4d;color:#17483e;font:14px/1.4 system-ui;z-index:6;max-height:66vh;overflow:auto;overscroll-behavior:contain}
@@ -23,7 +23,7 @@ export function createBus(S) {
   const obj = new THREE.Group(), wheels = [], L = 8.6, W = 2.35, TEAL = '#1f7a6c', CREAM = '#fbeecb', GLASS = '#33505c', RIM = '#c9cfd0'; obj.visible = false; group.add(obj);
   const slab = (w, h, d, r, c, y, z = 0, x = 0) => { const s = new THREE.Shape(), a = d / 2, b = w / 2; s.moveTo(-b + r, -a); s.lineTo(b - r, -a); s.quadraticCurveTo(b, -a, b, -a + r); s.lineTo(b, a - r); s.quadraticCurveTo(b, a, b - r, a); s.lineTo(-b + r, a); s.quadraticCurveTo(-b, a, -b, a - r); s.lineTo(-b, -a + r); s.quadraticCurveTo(-b, -a, -b + r, -a); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 5 }); g.rotateX(-Math.PI / 2); return [g, c, at(x, y, z)]; };
   const P = [slab(W, 0.95, L, 0.5, TEAL, 0.38), slab(W + 0.03, 0.07, L + 0.03, 0.5, '#e8b44c', 1.30), slab(W - 0.04, 1.05, L - 0.06, 0.48, CREAM, 1.37), slab(W, 0.30, L, 0.5, CREAM, 2.42), slab(W - 0.34, 0.12, L - 0.6, 0.45, '#e6d7ae', 2.72)];
-  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) { const z = -3.45 + i * 1.24; if (s === -1 && (i === 5 || i === 2)) { P.push([box(0.03, 1.95, 0.98), GLASS, at(s * (W / 2 + 0.005), 1.42, z)], [box(0.045, 1.95, 0.05), CREAM, at(s * (W / 2 + 0.01), 1.42, z)]); continue; } P.push([box(0.03, 0.82, 1.04), GLASS, at(s * (W / 2 - 0.01), 1.90, z)]); } for (const z of [-2.5, 2.35]) P.push([rod(0.56, 0.56, 0.05, 18), '#17443d', at(s * (W / 2 + 0.012), 0.5, z, 1, 1, 1, 0, 0, Math.PI / 2 * s)]); }
+  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) { const z = -3.45 + i * 1.24; if (i === 2 || (s === -1 && i === 5)) { P.push([box(0.03, 1.95, 0.98), GLASS, at(s * (W / 2 + 0.005), 1.42, z)], [box(0.045, 1.95, 0.05), CREAM, at(s * (W / 2 + 0.01), 1.42, z)]); continue; } P.push([box(0.03, 0.82, 1.04), GLASS, at(s * (W / 2 - 0.01), 1.90, z)]); } for (const z of [-2.5, 2.35]) P.push([rod(0.56, 0.56, 0.05, 18), '#17443d', at(s * (W / 2 + 0.012), 0.5, z, 1, 1, 1, 0, 0, Math.PI / 2 * s)]); }
   for (const s of [-1, 1]) P.push([box(1.95, 0.92, 0.03), GLASS, at(0, 1.90, s * (L / 2 + 0.005))], [ball(0.13, 10, 8), s > 0 ? '#fff3c4' : '#c8402f', at(0.82, 0.78, s * (L / 2), 1, 1, 0.4)], [ball(0.13, 10, 8), s > 0 ? '#fff3c4' : '#c8402f', at(-0.82, 0.78, s * (L / 2), 1, 1, 0.4)], [box(2.1, 0.14, 0.12), RIM, at(0, 0.46, s * (L / 2 + 0.02))]);
   P.push([rod(0.03, 0.03, 0.42, 6), '#38423f', at(1.3, 2.25, L / 2 - 0.2, 1, 1, 1, 0, 0, 0.6)], [box(0.06, 0.3, 0.16), '#38423f', at(1.42, 1.98, L / 2 - 0.1)]); const shell = part(P); obj.add(shell);
   for (const x of [-1, 1]) for (const z of [-2.5, 2.35]) { const w = part([[new THREE.CylinderGeometry(0.46, 0.46, 0.28, 18), '#26282a', at(0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2)], [new THREE.CylinderGeometry(0.24, 0.24, 0.3, 12), RIM, at(0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2)], [box(0.31, 0.09, 0.4), '#8b9293', at(0, 0, 0)]]); w.position.set(x * (W / 2 - 0.12), 0.46, z); obj.add(w); wheels.push(w); }
@@ -47,20 +47,32 @@ export function createBus(S) {
     const list = [...STOPS.filter((q) => q.museum), ...STOPS.filter((q) => !q.museum)]; for (const q of list) { const d = Math.hypot(q.curb[0] - me.x, q.curb[1] - me.z); if (d < 26) continue; const b = el('button', 'bs-go', '', sheet), i = el('i', '', '', b), t = el('div', '', '', b), info = S.about(q); i.style.setProperty('--c', info.color); if (info.image) i.style.backgroundImage = `url("${info.image}")`; el('b', '', q.name, t); el('span', '', info.note, t); b.onclick = () => ride(q); }
     x.focus({ preventScroll: true }); track('city-bus-open');
   }
-  function note(t, skip) { if (!bar) { bar = el('div', 'bs-ride', '', ui); bar.setAttribute('role', 'status'); } bar.innerHTML = ''; el('span', '', t, bar); if (skip) { const b = el('button', '', 'Skip the ride', bar); b.onclick = () => trip && trip.skip(); } }
+  function note(t, skip, on) { if (!bar) { bar = el('div', 'bs-ride', '', ui); bar.setAttribute('role', 'status'); } bar.innerHTML = ''; el('span', '', t, bar); if (skip) { const b = el('button', '', 'Skip the ride', bar); b.onclick = () => trip && trip.skip(); } if (on) { const b = el('button', '', 'Get on', bar); b.onclick = getOn; } }
   const clear = () => { if (bar) { bar.remove(); bar = null; } };
-  let pick = null, asked = 0;
-  function ride(q) { close(); dest = q; pick = pickup(me.x, me.z); trip = makeTrip(pick.s, nearest(q.x, q.z).s); if (trip.len < 12) { S.go(q.curb[0], q.curb[1]); trip = null; return; } write(q.name); S.go(pick.curb[0], pick.curb[1]); asked = performance.now(); note('The bus is coming'); track('city-bus-to-' + q.id); }
+  let pick = null, allow = 9000, going = 0; // going: when you set off for the door
+  function getOn() { if (!trip || trip.phase !== 'board') return; const [x, z] = door(trip, me.x, me.z); going = performance.now(); allow = 5000 + Math.hypot(me.x - x, me.z - z) * 600; S.go(x, z); note('Getting on…'); }
+  function ride(q) { close(); dest = q; pick = pickup(me.x, me.z); trip = makeTrip(pick.s, nearest(q.x, q.z).s); if (trip.len < 12) { S.go(q.curb[0], q.curb[1]); trip = null; return; } write(q.name); S.go(pick.curb[0], pick.curb[1]); going = 0; note('The bus is coming'); track('city-bus-to-' + q.id); }
   function step(dt) { // true while anything moves
-    if (!trip) return false; const near = Math.hypot(me.x - pick.curb[0], me.z - pick.curb[1]) < 1.6 && !me.moving, was = trip.phase; trip.step(dt, near || (trip.phase === 'board' && performance.now() - asked > 45000)); obj.visible = true; obj.position.set(trip.x, 0.02, trip.z); obj.rotation.y = trip.h; const d = trip.v * dt; for (const w of wheels) w.rotation.x += d / 0.46; obj.children[0].position.y = trip.v > 0.3 ? Math.sin(performance.now() * 0.021) * 0.006 : 0;
+    if (!trip) return false; const was = trip.phase, now = performance.now(), far = Math.hypot(me.x - trip.x, me.z - trip.z); let on = false;
+    if (was === 'board') { const [x, z] = door(trip, me.x, me.z), d = Math.hypot(me.x - x, me.z - z); if (going > 0 && trip.wait === 0 && S.steering()) api.later(); on = trip.wait > 0 || d < 0.55 || (going > 0 && (d < 0.9 || now - going > allow)); if (going === 0 && far < 13 && !S.steering()) getOn(); } // at the door, or on the way there for too long: you are in
+    if ((was === 'come' || was === 'board') && Math.hypot(me.x - pick.curb[0], me.z - pick.curb[1]) > 60 && !me.moving) { api.cancel(); toast && toast('The bus went on without you'); }
+    if ((was === 'come' || was === 'board') && !me.moving && far < 30) { const a = Math.atan2(Math.sin(Math.atan2(trip.x - me.x, trip.z - me.z) - me.h), Math.cos(Math.atan2(trip.x - me.x, trip.z - me.z) - me.h)); me.h += a * (1 - Math.exp(-dt * 3)); me.aim = me.h; } // look at the bus
+    trip.step(dt, on); obj.visible = true; obj.position.set(trip.x, 0.02, trip.z); obj.rotation.y = trip.h; const d = trip.v * dt; for (const w of wheels) w.rotation.x += d / 0.46; obj.children[0].position.y = trip.v > 0.3 ? Math.sin(performance.now() * 0.021) * 0.006 : 0;
     if (trip.phase !== was) {
-      if (trip.phase === 'board' && !near) note('The bus is waiting for you');
+      if (trip.phase === 'board' && going === 0) note('The bus is waiting for you', false, true);
       if (trip.phase === 'ride') { document.body.classList.add('riding'); S.board(true); note('Next stop: ' + dest.name, true); }
       if (trip.phase === 'off') { document.body.classList.remove('riding'); clear(); S.board(false, dest); }
       if (trip.phase === 'gone') { obj.visible = false; trip = null; }
     }
     return true;
   }
-  return { ask, step, ride: (id) => { const q = STOPS.find((s) => s.id === id); if (q) ride(q); }, close, state: () => (trip ? { phase: trip.phase, x: trip.x, z: trip.z, left: trip.left } : null), show(v) { poles.visible = v; if (!v) { obj.visible = false; if (trip && trip.phase !== 'gone') { trip = null; clear(); } close(); } }, aboard: () => !!trip && trip.phase === 'ride', at: () => trip,
-    cancel() { if (trip && trip.phase !== 'ride') { if (trip.phase === 'come' || trip.phase === 'board') { trip.phase = 'leave'; trip.left = 70; trip.v = Math.max(trip.v, 1); } clear(); } }, waiting: () => !!trip && (trip.phase === 'come' || trip.phase === 'board') };
+  const api = { ask, step, ride: (id) => { const q = STOPS.find((s) => s.id === id); if (q) ride(q); }, close, state: () => (trip ? { phase: trip.phase, x: trip.x, z: trip.z, left: trip.left } : null), show(v) { poles.visible = v; if (!v) { obj.visible = false; if (trip && trip.phase !== 'gone') { trip = null; clear(); } close(); } }, aboard: () => !!trip && trip.phase === 'ride', at: () => trip,
+    cancel() { if (trip && trip.phase !== 'ride') { if (trip.phase === 'come' || trip.phase === 'board') { trip.phase = 'leave'; trip.left = 70; trip.v = Math.max(trip.v, 1); } clear(); } }, waiting: () => !!trip && (trip.phase === 'come' || trip.phase === 'board'),
+    // a tap on the bus means: get on
+    tap(ray) { if (!trip || !obj.visible || trip.phase === 'ride') return false; if (!ray.intersectObject(shell, false).length) return false; if (trip.phase === 'board') getOn(); else if (trip.phase === 'leave' || trip.phase === 'off') ask(); return true; },
+    // you walked somewhere else while it waits: it stays, with the button to get on
+    later() { if (trip && trip.phase === 'board' && trip.wait === 0) { going = -1; note('The bus is waiting for you', false, true); } },
+    // the bus is solid
+    block(o) { if (!trip || !obj.visible || trip.phase === 'ride') return; const p = aside(trip, o.x, o.z); if (!p) return; const w = o.way && o.way.length ? o.way[o.way.length - 1] : null; if (w && !o.way.round) { const c = around(trip, o.x, o.z, w.x, w.z); if (c.length) { o.way = c.map(([x, z]) => ({ x, z })).concat(w); o.way.round = true; } } o.x = p[0]; o.z = p[1]; } };
+  return api;
 }
