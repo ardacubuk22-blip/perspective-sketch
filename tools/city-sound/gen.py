@@ -31,9 +31,6 @@ export function says(s, l) { const i = LETTERS.indexOf(l), a = left(s); return i
 export const where = (l) => ({ 0: 'in the town', 1: 'in the Van Gogh Museum', 5: 'in the Upside-Down City', 6: 'in The Starry Night' })[l.room];
 // how well you hear the pen: 0 = nothing, 1 = you stand next to it
 export function near(l, room, x, z) { if (!l || l.room !== room) return 0; const [a, b] = place(l), d = Math.hypot(a - x, b - z), ear = l.room ? 60 : EAR; return d > ear ? 0 : Math.pow(1 - d / ear, 1.7); }
-// in the town the city's own sound and the music of a letter take turns, never both: far away the city, close by the letter
-export const FADE = [0.30, 0.38, 0.50]; // the city is gone at the middle one, only then the music starts
-export function turns(v) { const [a, b, c] = FADE; return { city: Math.max(0, Math.min(1, (b - v) / (b - a))), song: Math.max(0, Math.min(1, (v - b) / (c - b))) }; }
 export const bars = (v) => (v <= 0 ? 0 : v < 0.1 ? 1 : v < 0.28 ? 2 : v < 0.5 ? 3 : v < 0.8 ? 4 : 5);
 // left or right of where the camera looks: -1 .. 1 (theta = where the camera stands, seen from the walker)
 export function side(theta, x, z, a, b) { const dx = -Math.sin(theta), dz = -Math.cos(theta), u = a - x, v = b - z, d = Math.hypot(u, v); return d < 0.5 ? 0 : (u * -dz + v * dx) / d * Math.min(1, d / 4); }

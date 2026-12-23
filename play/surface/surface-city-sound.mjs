@@ -1,6 +1,6 @@
 // The ears of the city: what a place sounds like, your steps, a pen that you can walk towards, and a voice that reads.
 // Everything goes through one AudioContext, opened by a touch. Files are loaded when they are needed and dropped when you leave.
-const BEDS = { 1: ['bed-museum', 0.9], 2: ['bed-museum', 0.9], 3: ['bed-museum', 0.9], 4: ['bed-museum', 0.9], 5: ['bed-dream', 0.75], 6: ['bed-starry', 0.7], 7: ['bed-room', 0.9] }, PAD = 0.2;
+const BEDS = { 0: ['bed-town', 0.8], 1: ['bed-museum', 0.9], 2: ['bed-museum', 0.9], 3: ['bed-museum', 0.9], 4: ['bed-museum', 0.9], 5: ['bed-dream', 0.75], 6: ['bed-starry', 0.7], 7: ['bed-room', 0.9] }, PAD = 0.2;
 export function createSound({ on = () => false } = {}) {
   let ctx = null, main = null, wet = null, bed = null, river = null, call = null, voice = null, last = 0, foot = 0; const files = new Map(), once = new Set(['found', 'paper', 'busbell', 'door', 'steps']);
   const url = (f) => new URL('audio/' + f + '.mp3?v=1', import.meta.url).href, ramp = (p, v, t = 0.25) => p.setTargetAtTime(v, ctx.currentTime, t);
@@ -21,11 +21,11 @@ export function createSound({ on = () => false } = {}) {
   function hear(s, now) {
     if (!ctx) return; const alive = live(); if (document.hidden ? ctx.state === 'running' : ctx.state === 'suspended' && (alive || voice)) document.hidden ? ctx.suspend() : ctx.resume();
     if (now - last < 60) { feet(s); return; } last = now; ramp(main.gain, alive ? 1 : 0, 0.15); if (!alive) { quiet(); return; } const duck = voice ? 0.28 : 1;
-    const b = BEDS[s.room]; if ((bed && bed.file) !== (b && b[0])) { end(bed); bed = b ? loop(b[0], main) : null; } if (bed) ramp(bed.gain.gain, b[1] * duck, 0.5);
+    const b = s.away ? null : BEDS[s.room]; if ((bed && bed.file) !== (b && b[0])) { end(bed); bed = b ? loop(b[0], main) : null; } if (bed) ramp(bed.gain.gain, b[1] * duck, 0.5);
     const r = s.room ? 0 : Math.max(0, 1 - Math.max(0, 126 - s.z, s.z - 154) / 38); if (r > 0.02 && !river) river = loop('bed-river', main); else if (r <= 0 && river) { end(river); river = null; } if (river) ramp(river.gain.gain, r * r * 0.9 * duck, 0.4);
     const want = s.music ? 'call7' : s.near > 0 && s.song ? 'call' + s.song : null; if (call && call.song.file !== want) { end(call.pen); end(call.song, 1.6); call = null; }
     if (want && !call) { const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.connect(p); p.connect(main); call = { p, lp, song: loop(want, lp), pen: s.music ? null : loop('pen', lp) }; }
-    if (call) { const n = s.music ? 0.8 : s.near; ramp(call.lp.frequency, 500 + 13000 * n * n, 0.2); if (call.p.pan) ramp(call.p.pan, s.music ? 0 : s.side * 0.85 * Math.min(1, (1 - n) * 4), 0.12); ramp(call.song.gain.gain, (s.music ? 0.75 : (0.06 + 0.85 * n) * s.share) * duck, 0.3); if (call.pen) ramp(call.pen.gain.gain, (0.05 + 0.6 * n) * duck, 0.3); }
+    if (call) { const n = s.music ? 0.8 : s.near; ramp(call.lp.frequency, 500 + 13000 * n * n, 0.2); if (call.p.pan) ramp(call.p.pan, s.music ? 0 : s.side * 0.85 * Math.min(1, (1 - n) * 4), 0.12); ramp(call.song.gain.gain, (s.music ? 0.75 : 0.06 + 0.85 * n) * duck, 0.3); if (call.pen) ramp(call.pen.gain.gain, (0.05 + 0.6 * n) * duck, 0.3); }
     feet(s);
   }
   function feet(s) { const k = Math.floor(s.phase / Math.PI); if (k === foot) return; foot = k; if (s.amp < 0.25 || !live()) return; shot('steps', 0.10 + 0.13 * Math.min(1, s.speed / 4), (s.ground * 4 + (Math.random() * 4 | 0)) * 0.25 + 0.03, 0.2, 0.92 + Math.random() * 0.16, k % 2 ? 0.12 : -0.12); }
