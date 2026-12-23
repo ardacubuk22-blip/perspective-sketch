@@ -81,8 +81,8 @@ def run(browser,w,h):
     close_studio()
     pg.reload(wait_until='domcontentloaded')
     passport.click();pg.get_by_role('button',name='My studio',exact=True).click()
-    assert pg.get_by_text('The Avenue Café',exact=True).is_visible()
-    assert pg.get_by_text('Updated elsewhere',exact=True).is_visible()
+    pg.get_by_text('The Avenue Café',exact=True).wait_for()
+    pg.get_by_text('Updated elsewhere',exact=True).wait_for()
     assert not errors, errors
     ctx.close();print('Studio bridge',w,'passed')
 
