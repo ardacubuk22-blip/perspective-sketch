@@ -95,7 +95,7 @@ dialog button.close{float:right}
 #field-study button{min-height:44px;background:#fffaf0;color:#17473e;border:1px solid #98aea3;padding:9px 13px;white-space:normal}
 #field-study button:focus-visible{outline:3px solid #884819}
 #field-study p[role=status]{font-weight:600}
-</style><section hidden id="plot-result"></section><details id="field-study"></details><script src="field-study.js"></script><footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="Lesson-1-1.pdf" download>Lesson &amp; practice PDF ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
+</style><section hidden id="plot-result"></section><details id="field-study"></details><script src="field-study.js"></script><footer><button hidden id=streetButton>My street</button><a hidden id=roadLink href="chapter.html#road">1.2 · The Road →</a><a href="Lesson-1-1.pdf?edition=1" download>Lesson &amp; practice · 6 pages ↓</a><button hidden id=sketch>Continue in Studio →</button><a hidden id=city href="../../world/?view=city&lesson=op.horizon">Visit City →</a></footer>
 <script>
 const $=s=>document.getElementById(s),c=$('c'),g=c.getContext('2d'),kids=()=>$('mode').selectedIndex===1;
 let phase=0,w,h,x,y,eye=1.6,tilt=0,seed,anim,ink=[],drag=false,ok=false,tries=0,mark=null;
@@ -344,7 +344,7 @@ function openDoor(name){
    rows.find(r=>r.key===last&&r.at&&!r.done)||rows.find(r=>!r.done);
  const dest=active&&active.key!=='horizon'?'chapter.html#'+active.key:'';
  const lessonNo=active?rows.indexOf(active)+1:1;
- const pages=(lessonNo*2-1)+'–'+(lessonNo*2);
+ const bookPages=(lessonNo*3)+'–'+(lessonNo*3+2),practicePages=(lessonNo*2+1)+'–'+(lessonNo*2+2),solutionPage=13+lessonNo;
  const resume=dest?'<a class="back-study" href="'+dest+'">'+(caller?'Return to ':active.at?'Resume · ':'Start · ')+active.name+' →</a>':
    '<button id="resume">'+(active?(triggeredHere?'Return to The Horizon':phase?'Resume · The Horizon':'Start · The Horizon'):'Review · The Horizon')+'</button>';
  for(const btn of $('doors').children)btn.setAttribute('aria-current',btn.textContent===(name==='Gallery'?'City':name)?'page':'false');
@@ -353,7 +353,7 @@ function openDoor(name){
  if(name==='Learn'){
  // All active lesson entries retain the same routes, keys and access rules.
  const first=rows.map((r,i)=>({...r,number:'1.'+(i+1),title:r.name,goal:r.reward,
-    href:i?'chapter.html#'+r.key:'./',pdf:'Lesson-1-'+(i+1)+'.pdf',locked:false,
+    href:i?'chapter.html#'+r.key:'./',pdf:'Lesson-1-'+(i+1)+'.pdf?edition=1',locked:false,
     action:r.done?'Review':r.at?'Resume':'Start'}));
  const later=(list)=>list.map(s=>({...s,number:s.title.split(' · ')[0],title:s.title.split(' · ').slice(1).join(' · '),
     action:s.done?'Review':s.action,paper:s.pdf||'spaces.html?lesson='+s.key+'&paper=1'}));
@@ -395,10 +395,10 @@ function openDoor(name){
  }else if(name==='Library'){
  const topic=active||rows[0];
  shelf.innerHTML=(showThird?'<small>CHAPTER 3 · PRACTICE</small>'+streetStudy.corners(kids()).filter(s=>!s.locked).map(s=>s.pdf?'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>':'<a href="spaces.html?lesson='+s.key+'&amp;paper=1">'+s.title+' · Print / Save PDF</a>').join(''):'')+(count===5?'<small>CHAPTER 2 · PRACTICE</small>'+streetStudy.spaces(kids()).map(s=>s.pdf?'<a download href="'+s.pdf+'">'+s.title+' · PDF ↓</a>':'<a href="'+s.href+'&amp;paper=1">'+s.title+' · Print / Save PDF</a>').join('')+'<a href="./?from=home#learn">Return to lessons →</a>':'')+'<small>MY FIRST STREET · 1.'+lessonNo+'</small><h3>'+topic.name+'</h3>'+
- '<p>Read the first two pages, then draw on the last two. Print on A4.</p>'+
- '<a class="pack" href="Lesson-1-'+lessonNo+'.pdf" download>Lesson &amp; practice · 4 pages ↓</a>'+
- '<details><summary>Full chapter · 5 lessons</summary><p>'+topic.name+' is on pages '+pages+' in both books.</p>'+
- '<a href="My-First-Street-Book.pdf" download>Illustrated book · 10 pages ↓</a><a href="My-First-Street-Workbook.pdf" download>Practice workbook · 10 pages ↓</a><details><summary>Earlier editions</summary><a href="Horizon-A4.pdf" download>1.1 · Worksheet ↓</a><a href="Horizon-Book.pdf" download>1.1 · Field notes ↓</a><a href="Chapter-Practice.pdf" download>1.2–1.5 · Worksheets ↓</a><a href="Chapter-Book.pdf" download>1.2–1.5 · Book ↓</a></details></details>'+resume
+ '<p>Read pages 1–3, practise on pages 4–5, then check page 6. Print on A4 landscape.</p>'+
+ '<a class="pack" href="Lesson-1-'+lessonNo+'.pdf?edition=1" download>Lesson &amp; practice · 6 pages ↓</a>'+
+ '<details><summary>Full chapter · 5 lessons</summary><p>'+topic.name+' is on illustrated book pages '+bookPages+'; workbook practice pages '+practicePages+', solution page '+solutionPage+'.</p>'+
+ '<a href="My-First-Street-Book.pdf?edition=1" download>Illustrated book · 18 pages ↓</a><a href="My-First-Street-Workbook.pdf?edition=1" download>Practice workbook · 18 pages ↓</a><details><summary>Earlier editions</summary><a href="/library/#earlier-editions">Previous chapter edition →</a><a href="Horizon-A4.pdf" download>1.1 · Worksheet ↓</a><a href="Horizon-Book.pdf" download>1.1 · Field notes ↓</a><a href="Chapter-Practice.pdf" download>1.2–1.5 · Worksheets ↓</a><a href="Chapter-Book.pdf" download>1.2–1.5 · Book ↓</a></details></details>'+resume
  }else if(name==='Studio'){
  shelf.innerHTML=kids()?'<p>Draw a street on your own. Your sketch stays here until you clear or close it.</p><canvas width="720" height="360" aria-label="Free drawing pad"></canvas><button id="erase">Clear sketch</button>'+resume:
  '<p>Choose how you want to draw.</p><a class="tool-choice" href="../../studio/?from=horizon">Open Sketch →<span>2D · Start here for pencil, straight lines and eraser.</span></a><a class="tool-choice" href="../../play/surface/?from=street">Open Surface · 3D →<span>Draw on a plane, then turn or fold it in space.</span></a>'+(earned&&study?'<button id="take">Edit my horizon in Sketch →</button>':'')+resume;
