@@ -2,7 +2,8 @@ import { createLook, RIVER } from './surface-city-look.mjs?v=6';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
 import { createTown } from './surface-city-town.mjs?v=5';
 import { MUSEUMS } from './surface-city-museum.mjs?v=2';
-import { start as startExpedition } from './surface-city-expedition.mjs?v=1';
+import { startLiving } from './surface-city-living.mjs?v=1';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=2';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
@@ -274,6 +275,7 @@ export function start(S) {
     Museums: { available: () => !!cam.quarter?.enter, run: () => { const i = expedition.state().stamps.findIndex(s => !s.visited); showMuseum(i < 0 ? 1 : i + 1); } },
     Build: { available: () => true, run: () => { const m = plotMeta.find(p => p.open && !p.mine); showPlot(m ? m.i : 0); } }
   }});
+  startLiving({ui,canvas,cam,scenes:SCENES,fly,expedition,toast:S.toast,nightBtn});
   built.forEach((b, i) => { if (b) expedition.earn('building', String(i), true); });
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
   // "Go inside": the little figure walks to the door, then the studio window opens

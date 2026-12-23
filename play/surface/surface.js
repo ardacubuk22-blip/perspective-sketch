@@ -3000,7 +3000,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=18').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=19').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));
@@ -3077,3 +3077,4 @@ window.__surface = { get doc() { return doc; }, cam, pose: (t, r, theta, phi) =>
       for (let i = 0; i < F.length; i += 3) { const d = S.f(F[i], F[i + 1]).distanceTo(new THREE.Vector3(a[i], a[i + 1], a[i + 2])); maxErr = Math.max(maxErr, Math.abs(d - Math.abs(F[i + 2]))); n++; } });
     return { n, maxErr }; },
   render: () => { mapCurved(); renderFrame(); } };
+
