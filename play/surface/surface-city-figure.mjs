@@ -66,7 +66,7 @@ export function createFigures(THREE) {
       k.add(part([[ball(0.062, 9, 7), trousers, at(0, 0, 0)], [rod(0.062, 0.05, 0.38), trousers, at(0, 0, 0)], [ball(0.062, 10, 7), shoe, at(0, -0.418, 0.045, 0.82, 0.72, 1.75)], [new THREE.BoxGeometry(0.095, 0.022, 0.215), '#e9dcc0', at(0, -0.452, 0.045)]])); hips.add(l); legs.push([l, k, s]);
     }
     const sh = new THREE.Mesh(shG, shM); sh.renderOrder = 3; const ring = me ? new THREE.Mesh(ringG, ringM) : null; const ground = new THREE.Group(); ground.add(sh); if (ring) { ring.position.y = 0.02; ring.renderOrder = 4; ground.add(ring); }
-    const all = new THREE.Group(); all.add(root, ground); let ph = Math.random() * 6, amp = 0, run = 0, wave = 0, lean = 0, work = 0, up = 0, busy = 0, held = null; const hand = arms[1][1];
+    const all = new THREE.Group(); all.add(root, ground); let ph = Math.random() * 6, amp = 0, run = 0, dash = 0, wave = 0, lean = 0, work = 0, up = 0, busy = 0, held = null; const hand = arms[1][1];
     return { obj: all, solid: root, ground, phase: () => ph, amp: () => amp, working: () => (held ? work < 0.99 : work > 0.01) || busy > 0.01,
       // put a tool in the right hand: brush, roller, pencil, spray, bucket, eraser, or nothing
       hold(kind, color) {
@@ -85,14 +85,14 @@ export function createFigures(THREE) {
       pose(x, z, h, v, dist, dt, waving, bend = 0) {
         all.position.set(x, 0.05, z); root.rotation.y = h; const e = 1 - Math.exp(-dt * 7);
         amp += (Math.min(1, v / 1.25) - amp) * e; run += (Math.min(1, Math.max(0, (v - 2.7) / 1.3)) - run) * e; wave += ((waving ? 1 : 0) - wave) * e; lean += (bend - lean) * e;
-        ph += dist / (1.42 + run * 1.05) * Math.PI * 2; const s = Math.sin(ph), c = Math.cos(ph), T = (0.44 + run * 0.28) * amp, t = performance.now() / 1000;
+        dash += (Math.min(1, Math.max(0, (v - 4.2) / 5)) - dash) * e; ph += dist / (1.42 + run * 1.05 + dash * 2.1) * Math.PI * 2; const s = Math.sin(ph), c = Math.cos(ph), T = (0.44 + run * 0.28 + dash * 0.22) * amp, t = performance.now() / 1000;
         for (const [l, k, sd] of legs) { const S = s * sd, D = c * sd; l.rotation.x = -T * S - 0.05 * amp - run * 0.12; k.rotation.x = 0.04 + amp * (0.12 + (0.78 + run * 0.75) * Math.pow(Math.max(0, D), 1.4)); }
         for (const [a, f, sd] of arms) { const S = s * sd, w = sd < 0 ? wave : 0; a.rotation.x = (T * 0.85 * S) * (1 - w); a.rotation.z = sd * (0.10 + run * 0.06) * (1 - w) - w * 2.55; f.rotation.x = -(0.16 + amp * 0.18 + run * 1.05 + amp * 0.16 * Math.max(0, -S)) * (1 - w); f.rotation.z = w * Math.sin(t * 9) * 0.45; }
         work += ((held ? 1 : 0) - work) * e; busy *= Math.exp(-dt * 2.2);
         if (work > 0.002) { const [a, f] = arms[1], w = work * (1 - wave), k = held && (held.userData.kind === 'spray' || held.userData.kind === 'bucket') ? 1 : 0, sw = Math.sin(t * 8.5) * busy, mixTo = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * w; };
           mixTo(a, 'x', -(k ? 0.35 + busy * 0.75 : 0.28 + busy * 0.12) - up * busy * 1.75 + sw * 0.13); mixTo(a, 'z', -0.10 + sw * 0.16); mixTo(f, 'x', -(k ? 0.5 : 0.42) - up * busy * 0.25); mixTo(f, 'z', 0); }
         hips.position.y = 0.9 - amp * (0.012 + 0.032 * s * s) + run * 0.05 * Math.pow(Math.abs(c), 1.5) + (1 - amp) * 0.004 * Math.sin(t * 1.7); hips.rotation.y = -s * 0.07 * amp; hips.rotation.z = c * 0.022 * amp;
-        body.rotation.y = s * 0.13 * amp; body.rotation.x = 0.03 * amp + run * 0.13; body.rotation.z = -lean * 0.12; head.rotation.y = -s * 0.06 * amp + lean * 0.35; head.rotation.x = -run * 0.08 - 0.02 * amp * c * c;
+        body.rotation.y = s * 0.13 * amp; body.rotation.x = 0.03 * amp + run * 0.13 + dash * 0.16; body.rotation.z = -lean * 0.12; head.rotation.y = -s * 0.06 * amp + lean * 0.35; head.rotation.x = -run * 0.08 - 0.02 * amp * c * c;
       },
       free() { all.traverse((m) => { if (m.isMesh && m.geometry !== shG && m.geometry !== ringG) m.geometry.dispose(); }); } };
   }

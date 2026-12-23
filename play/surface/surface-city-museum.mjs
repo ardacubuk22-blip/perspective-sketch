@@ -1,7 +1,7 @@
 // The museums across the river. One set of halls, hung anew for every painter: walk through it, touch a painting, see it on the whole screen.
 import { marked, inked } from './surface-city-paint.mjs?v=5';
-import { makeMap } from './surface-city-walk.mjs?v=8';
-import { stand } from './surface-city-hallcam.mjs?v=3';
+import { makeMap } from './surface-city-walk.mjs?v=9';
+import { stand } from './surface-city-hallcam.mjs?v=4';
 export const ROOM_Z = 1000;
 export const MUSEUMS = [null,
   { id: 'vangogh', x: -66, name: 'Van Gogh Museum', painter: 'Vincent van Gogh', years: '1853–1890', text: 'Yellow houses, cypresses like flames and a sky that turns. He painted for only ten years.', wall: 0x2b4a86, floor: 0xffffff, bench: 0x7a4a22, color: '#2b4a86', door: [-66, 201], gate: 200, view: [[-52, 7, 232], [-66, 8, 186]] },

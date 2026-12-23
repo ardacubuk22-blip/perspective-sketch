@@ -69,21 +69,22 @@ export function ease(s, x, to, time, dt, max = Infinity) {
 
 // How a person walks: sets off gently, turns in a curve, hurries when the way is long and slows down before standing still.
 // o: { x, z, h, v, way: [{x, z}…] }  drive: { h, v } while a hand steers instead
-export function stroll(o, dt, map, { drive = null, pace = 2.1, hurry = 4 } = {}) {
+export function stroll(o, dt, map, { drive = null, pace = 2.1, hurry = 4, kick = 2.4, brake = 2.2 } = {}) {
   if (o.v === undefined) { o.v = 0; o.w = { v: 0 }; } const ox = o.x, oz = o.z, open = (x, z) => !map || map.open(x, z); let far = 0;
   if (drive) {
     o.way = []; o.h = turn(o.h + clampTo(turn(drive.h - o.h) * (1 - Math.exp(-dt * 8)), 5 * dt)); const want = drive.v * Math.max(0.15, Math.cos(turn(drive.h - o.h)));
-    o.v += clampTo(want - o.v, (want > o.v ? 4.5 : 8) * dt); const s = o.v * dt * (drive.back ? -1 : 1), nx = o.x + Math.sin(o.h) * s, nz = o.z + Math.cos(o.h) * s;
+    o.v += clampTo(want - o.v, (want > o.v ? Math.max(4.5, kick) : Math.max(8, kick * 1.6)) * dt); const s = o.v * dt * (drive.back ? -1 : 1), nx = o.x + Math.sin(o.h) * s, nz = o.z + Math.cos(o.h) * s;
     if (open(nx, nz)) { o.x = nx; o.z = nz; } else if (open(nx, o.z)) o.x = nx; else if (open(o.x, nz)) o.z = nz; // slide along the wall
   } else if (o.way && o.way.length) {
     const near = (q) => Math.hypot(q.x - o.x, q.z - o.z);
     while (o.way.length > 1 && (near(o.way[0]) < 0.15 || (near(o.way[0]) < 1 + o.v * 0.45 && (!map || map.clear(o.x, o.z, o.way[1].x, o.way[1].z))))) o.way.shift();
     let px = o.x, pz = o.z; for (const q of o.way) { far += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
-    o.fast = far > (o.fast ? 7 : 24); const q = o.way[0], d = near(q), to = Math.atan2(q.x - o.x, q.z - o.z), off = turn(to - o.h);
-    let want = Math.min(o.fast ? hurry : pace, Math.sqrt(2 * 2.2 * far) + 0.12) * Math.max(0.12, Math.cos(clampTo(off, 1.45)));
-    o.v += clampTo(want - o.v, (want > o.v ? 2.4 : 5) * dt); o.h = turn(o.h + clampTo(off * (1 - Math.exp(-dt * 7)), 4.2 * dt));
+    o.fast = far > (o.fast ? 7 : kick > 4 ? 9 : 24); const q = o.way[0], d = near(q), to = Math.atan2(q.x - o.x, q.z - o.z), off = turn(to - o.h);
+    let want = Math.min(o.fast ? hurry : pace, Math.sqrt(2 * brake * far) + 0.12) * Math.max(0.12, Math.cos(clampTo(off, 1.45)));
+    o.v += clampTo(want - o.v, (want > o.v ? kick : Math.max(5, brake * 2)) * dt); o.h = turn(o.h + clampTo(off * (1 - Math.exp(-dt * 7)), (kick > 4 ? 6.5 : 4.2) * dt));
     const s = Math.min(o.v * dt, far); let a = Math.abs(turn(to - o.h)) > 0.9 || d < 0.5 ? to : o.h, nx = o.x + Math.sin(a) * s, nz = o.z + Math.cos(a) * s;
     if (!open(nx, nz) || Math.hypot(q.x - nx, q.z - nz) > d + 0.001) { const k = Math.min(1, s / (d || 1)); nx = o.x + (q.x - o.x) * k; nz = o.z + (q.z - o.z) * k; }
+    if (!open(nx, nz) && open(o.x, o.z)) { if (open(nx, o.z) && Math.abs(nx - o.x) > s * 0.3) nz = o.z; else if (open(o.x, nz) && Math.abs(nz - o.z) > s * 0.3) nx = o.x; } // a fast runner slides round the corner
     o.x = nx; o.z = nz; if (o.way.length === 1 && near(q) < 0.03) { o.x = q.x; o.z = q.z; o.way = []; }
   } else { o.v = Math.max(0, o.v - 5 * dt); if (o.v < 0.02) o.v = 0; }
   o.far = far; o.gone = Math.hypot(o.x - ox, o.z - oz); o.moving = o.gone > 1e-5;

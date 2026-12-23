@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict'; import { gunzipSync } from 'node:zlib'; import { readFileSync } from 'node:fs';
+import { beads, touch, lost, pitch, boost } from './surface-city-trail-core.mjs'; import { LETTERS } from './surface-city-letters-core.mjs'; import { makeMap, stroll } from './surface-city-walk.mjs';
+const map = makeMap(new Uint8Array(gunzipSync(readFileSync(new URL('city3d/walk.gz', import.meta.url))))); assert.deepEqual(beads(0, 0, []), []); assert.equal(beads(0, 0, [{ x: 5, z: 0 }]).length, 0);
+let slow = 0; const town = LETTERS.filter((l) => !l.room), from = [[0, 1], [62, 6], [-66, 206], [22, 206], ...town.map((l) => [l.x, l.z])];
+for (const [x, z] of from) for (const l of town) { if (Math.hypot(x - l.x, z - l.z) < 12) continue; const w = map.path(x, z, l.x, l.z), b = beads(x, z, w); assert.ok(b.length); for (const q of b) assert.ok(map.open(q.x, q.z), 'a drop in a wall'); for (let i = 1; i < b.length; i++) assert.ok(Math.hypot(b[i].x - b[i - 1].x, b[i].z - b[i - 1].z) < 6.6);
+  // run it: every drop is taken, nobody gets into a wall, and it does not take long
+  const o = { x, z, h: 0, way: w.map((q) => ({ ...q })) }; let at = 0, p = 0, t = 0, got = 0; while (o.way.length && t < 120) { const dt = 1 / 60; p = Math.max(0, p - dt); const k = boost(p); stroll(o, dt, map, { pace: 3.4, hurry: 7.5 * k, kick: 9, brake: 7 }); assert.ok(map.open(o.x, o.z) || [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, c]) => map.open(o.x + a, o.z + c)) || Math.hypot(o.x - w.at(-1).x, o.z - w.at(-1).z) < 0.6); const i = touch(b, at, o.x, o.z); if (i >= 0) { at = i + 1; got++; p = 2.6; } t += dt; }
+  assert.ok(Math.hypot(o.x - l.x, o.z - l.z) < 1.6, 'arrives'); assert.ok(got >= b.length * 0.7, 'takes the drops ' + got + '/' + b.length); slow = Math.max(slow, t); }
+assert.equal(lost(beads(0, 0, [{ x: 60, z: 0 }]), 0, 0, 0), false); assert.equal(lost(beads(0, 0, [{ x: 60, z: 0 }]), 0, 0, 40), true); assert.equal(boost(0), 1); assert.ok(boost(2) <= 1.4 && pitch(99) === 4);
+console.log('paint trail: all checks passed, the longest way between two places takes ' + slow.toFixed(0) + ' s');

@@ -2,7 +2,7 @@
 // 5 = the Upside-Down City (strict symmetry, arches that shrink, the real town hanging from the sky), 6 = inside The Starry Night.
 // Nothing of the town is changed: the doors stand where walking used to stop.
 import { inked, marked, soft } from './surface-city-paint.mjs?v=5';
-import { makeMap } from './surface-city-walk.mjs?v=8';
+import { makeMap } from './surface-city-walk.mjs?v=9';
 import { ROOM_Z } from './surface-city-people-core.mjs?v=5';
 export const WORLDS = {
   5: { id: 'dream', name: 'The Upside-Down City', note: 'Look up, then walk through the arches', text: 'Your own town hangs from the sky. Everything is mirrored, every arch is smaller than the last, and something waits at the end.', door: [97.4, 212], out: 1, sign: '#6b3f86' },
@@ -196,7 +196,7 @@ export function createWorlds(S) {
   function blue() { const w = M[6]; if (!open7 || !w || w.blue) return; const g = w.blue = door('gate-bedroom', 3.4, 5.2, [0x3f74c4, 0x234a8c, 0x86b2ea]); g.rotation.set(0, Math.PI, 0.05); g.position.set(-1.5, 0, 117); w.root.add(g); w.gates.push([-1.5, 115.9, 2.2, 1, 7]); w.map.block(-4, ROOM_Z + 117, 1, ROOM_Z + 117.9, 7); }
   return { unlock() { open7 = true; blue(); }, enter, leave, inside: () => now, map: () => (now ? M[now].map : null), doors: () => doors,
     frame(t) { time.value = (t / 1000) % 3600; if (!now) { const near = Math.abs(me.z - 212) < 60 && Math.abs(me.x) > 30 && !S.away(); if (!near || t - lastDraw < 95) return false; lastDraw = t; glow.forEach((g) => g.userData.sway(time.value)); return true; }
-      const w = M[now]; feet.value.set(me.x, 0, me.z - ROOM_Z); if (me.moving && !busy) { const z = me.z - ROOM_Z; for (const [x, gz, r, dir, to] of w.gates) if (Math.abs(me.x - x) < r && (z - gz) * dir > 0 && Math.cos(me.h) * dir > 0.2) { if (to) enter(to); else leave(); return true; } if (z < 1.3 && Math.cos(me.h) < -0.3 && Math.abs(me.x) < 2.4) { leave(); return true; } }
+      const w = M[now]; feet.value.set(me.x, 0, me.z - ROOM_Z); if (me.moving && !busy) { const z = me.z - ROOM_Z; for (const [x, gz, r, dir, to] of w.gates) if (Math.abs(me.x - x) < r && (z - gz) * dir > 0) { if (to) enter(to); else leave(); return true; } if (z < 1.3 && Math.cos(me.h) < -0.3 && Math.abs(me.x) < 2.4) { leave(); return true; } }
       if (!me.moving && t - lastDraw < 95) return false; lastDraw = t; w.tick(time.value); return true; }, // a painting that moves "on twos": calm enough for a phone to draw every picture in full
     state: () => ({ now, busy }) };
 }

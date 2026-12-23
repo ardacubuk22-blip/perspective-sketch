@@ -39,13 +39,13 @@ export function around(t, x, z, tx, tz) { const [a, b] = local(t, x, z), [u, v] 
 // one trip: the bus comes, waits for you, drives, lets you off and leaves
 export function makeTrip(from, to) {
   const { dir, len } = between(from, to), lead = 46;
-  return { phase: 'come', dir, s: from - dir * lead, v: 9, from, to, len, left: lead, wait: 0, done: 0,
+  return { phase: 'come', dir, s: from - dir * lead, v: 13, from, to, len, left: lead, wait: 0, done: 0,
     step(dt, aboard) {
-      const drive = (max) => { const want = Math.min(max, Math.sqrt(2 * 3 * Math.max(0, this.left)) + 0.15); this.v += Math.max(-7 * dt, Math.min(2.8 * dt, want - this.v)); const d = Math.min(this.left, Math.max(0, this.v) * dt); this.s += this.dir * d; this.left -= d; if (this.left < 0.02) { this.v = 0; return true; } return false; };
-      if (this.phase === 'come') { if (drive(10)) this.phase = 'board'; }
-      else if (this.phase === 'board') { if (aboard) { this.wait += dt; if (this.wait > 0.9) { this.phase = 'ride'; this.left = this.len; this.wait = 0; } } }
-      else if (this.phase === 'ride') { if (drive(14)) { this.phase = 'off'; this.wait = 0; } }
-      else if (this.phase === 'off') { this.wait += dt; if (this.wait > 1.6) { this.phase = 'leave'; this.left = 70; } }
+      const drive = (max) => { const want = Math.min(max, Math.sqrt(2 * 3 * Math.max(0, this.left)) + 0.15); this.v += Math.max(-7 * dt, Math.min(5 * dt, want - this.v)); const d = Math.min(this.left, Math.max(0, this.v) * dt); this.s += this.dir * d; this.left -= d; if (this.left < 0.02) { this.v = 0; return true; } return false; };
+      if (this.phase === 'come') { if (drive(15)) this.phase = 'board'; }
+      else if (this.phase === 'board') { if (aboard) { this.wait += dt; if (this.wait > 0.5) { this.phase = 'ride'; this.left = this.len; this.wait = 0; } } }
+      else if (this.phase === 'ride') { if (drive(24)) { this.phase = 'off'; this.wait = 0; } }
+      else if (this.phase === 'off') { this.wait += dt; if (this.wait > 0.9) { this.phase = 'leave'; this.left = 70; } }
       else if (this.phase === 'leave') { if (drive(11) || this.left < 8) this.phase = 'gone'; }
       const p = point(this.s), q = point(this.s + this.dir * 1.5), r = point(this.s - this.dir * 1.5); this.x = p[0]; this.z = p[1]; this.h = Math.atan2(q[0] - r[0], q[1] - r[1]); return this;
     },
