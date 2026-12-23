@@ -1,10 +1,11 @@
-import { createLook, RIVER } from './surface-city-look.mjs?v=6';
-import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
-import { createTown } from './surface-city-town.mjs?v=5';
-import { MUSEUMS } from './surface-city-museum.mjs?v=4';
+import { createLook, RIVER } from './surface-city-look.mjs?v=7';
+import { createGallery, SITE } from './surface-city-gallery.mjs?v=7';
+import { createTown } from './surface-city-town.mjs?v=6';
+import { WORLDS } from './surface-city-worlds.mjs?v=1';
+import { MUSEUMS } from './surface-city-museum.mjs?v=5';
+import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=5';
 import { startLiving } from './surface-city-living.mjs?v=2';
 import { start as startExpedition } from './surface-city-expedition.mjs?v=2';
-import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -212,6 +213,8 @@ export function start(S) {
     ['Street corner', 'Two-point: two ways to vanish', from([97, 2.6, -36], [72, 7.5, -58])],
     ['The museum quarter', 'Two-point: four museums on one square', from([46, 24, 262], [-10, 3, 196])],
     ['Across the river', 'A low horizon and a long skyline', from([46, 5.5, 149], [-16, 17, 40])],
+    ['Where the road ends', 'A door to a city that hangs upside down', from([80, 3.6, 214], [97, 5, 212])],
+    ['The last door', 'Behind it the night begins to turn', from([-80, 3.6, 214], [-97, 5, 212])],
   ];
   let anim = null;
   function fly(v, ms = 900) {
@@ -224,6 +227,9 @@ export function start(S) {
   cam.maxR = 330;
   cam.limit = () => {
     const m = (v, a, b) => Math.min(b, Math.max(a, v));
+    if (cam.room && cam.room.wide && !cam.eyes) { // a whole world: the eye stays above its ground
+      const q = cam.room; cam.r = m(cam.r, 3, 26); cam.phi = m(cam.phi, 0.4, Math.min(2.3, Math.acos(m((0.55 - cam.target.y) / cam.r, -1, 1)))); cam.target.set(m(cam.target.x, -q.x, q.x), m(cam.target.y, -4, 8), m(cam.target.z, q.z0, q.z1)); if (Math.abs(camera.near - 0.2) > 0.01 || camera.far !== 2200) { camera.near = 0.2; camera.far = 2200; camera.updateProjectionMatrix(); } return;
+    }
     if (cam.room && !cam.eyes) { // inside a museum the walls hold the view
       const q = cam.room; cam.r = m(cam.r, 0.4, 15); cam.phi = m(cam.phi, 0.35, Math.min(2.2, Math.acos(m((0.5 - cam.target.y) / cam.r, -1, 1)))); cam.target.set(m(cam.target.x, -q.x, q.x), m(cam.target.y, -4, 5), m(cam.target.z, q.z0 - 5, q.z1 + 5)); if (Math.abs(camera.near - 0.1) > 0.01) { camera.near = 0.1; camera.updateProjectionMatrix(); } return;
     }
@@ -348,7 +354,10 @@ export function start(S) {
     body.innerHTML = `<small>MUSEUM QUARTER</small><h2>${esc(M.name)}</h2><p>${esc(M.text)}</p>${far ? '<button class="city-go" data-ride="' + M.id + '">Take the bus there →</button><button class="city-go quiet" data-museum="' + i + '">Go straight in →</button>' : '<button class="city-go" data-museum="' + i + '">Go in →</button>'}`; card.hidden = false; track('museum-card-' + M.id);
   }
   cam.quarter = Object.assign(cam.quarter || {}, { card: showMuseum });
-  body.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-museum],[data-ride]'); if (!b || !cam.quarter.enter) return; card.hidden = true; if (b.dataset.ride) cam.quarter.ride(b.dataset.ride); else cam.quarter.enter(+b.dataset.museum); });
+  // the two doors where the road ends
+  if (gallery) for (const i of [5, 6]) { const W = WORLDS[i], h = new THREE.Mesh(new THREE.BoxGeometry(4, 11, 8), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(W.door[0], 5.5, W.door[1]); h.userData.world = i; scene.add(h); hits.push(h); const l = sign(W.name, 'Where the road ends', W.sign, 500); l.position.set(W.door[0], 12.6, W.door[1]); l.userData.museum = i; marks.add(l); }
+  function showWorld(i) { const W = WORLDS[i]; fly(from([W.door[0] - W.out * 15, 3.4, W.door[1] + 1.5], [W.door[0], 4.4, W.door[1]]), 1600); body.innerHTML = `<small>WHERE THE ROAD ENDS</small><h2>${esc(W.name)}</h2><p>${esc(W.text)}</p><button class="city-go" data-world="${i}">Step through →</button>`; card.hidden = false; track('world-card-' + W.id); }
+  body.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-museum],[data-ride],[data-world]'); if (!b || !cam.quarter.enter) return; card.hidden = true; if (b.dataset.world) cam.quarter.world(+b.dataset.world); else if (b.dataset.ride) cam.quarter.ride(b.dataset.ride); else cam.quarter.enter(+b.dataset.museum); });
 
   // tapping a building also sends your little figure to the pavement in front of it
   const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
@@ -389,7 +398,7 @@ export function start(S) {
     if (tour) { const f = ray.intersectObjects(gallery.targets, false)[0]; if (f) openWork(f.object.userData.work); return; }
     const hit = ray.intersectObjects(hits, false)[0];
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
-    if (hit.object.userData.museum) showMuseum(hit.object.userData.museum); else if (hit.object.userData.gallery) showGallery(); else if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
+    if (hit.object.userData.world) showWorld(hit.object.userData.world); else if (hit.object.userData.museum) showMuseum(hit.object.userData.museum); else if (hit.object.userData.gallery) showGallery(); else if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
   });
   // artists' buildings from the shared city; the first 24 get a place on the Shared Row, others wait for more room
   const SHARED_MAX = 24;
@@ -413,7 +422,7 @@ export function start(S) {
     const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=16').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=17').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

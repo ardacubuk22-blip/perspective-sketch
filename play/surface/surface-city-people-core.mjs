@@ -38,7 +38,7 @@ export function cleanPos(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !/^[a-z0-9]{6,12}$/.test(m.id)) return null;
   if (![m.x, m.z, m.tx, m.tz].every(finite)) return null;
   const r = int(m.r, ROOMS + 1), far = LIMIT; // someone inside a museum also says which one, and where in it
-  if (r && ![m.rx, m.rz, m.rtx, m.rtz].every(finite)) return null; const inX = (v) => clamp(v, -7, 7), inZ = (v) => ROOM_Z + clamp(v, 0, 60);
+  if (r && ![m.rx, m.rz, m.rtx, m.rtz].every(finite)) return null; const big = r > 4, inX = (v) => clamp(v, big ? -40 : -7, big ? 40 : 7), inZ = (v) => ROOM_Z + clamp(v, 0, big ? 130 : 60); // rooms 5 and up are worlds, wider than a hall
   return { id: m.id, r, a: int(m.a, ADJ.length), b: int(m.b, NOUN.length), c: int(m.c, COLORS.length), s: int(m.s, SKIN.length), h: int(m.h, LOOKS.hair), t: int(m.t, LOOKS.hat), k: int(m.k, HAIR.length),
     x: r ? inX(m.rx) : clamp(m.x, -far, far), z: r ? inZ(m.rz) : clamp(m.z, -far, SOUTH), tx: r ? inX(m.rtx) : clamp(m.tx, -far, far), tz: r ? inZ(m.rtz) : clamp(m.tz, -far, SOUTH) };
 }

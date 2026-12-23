@@ -1,7 +1,7 @@
 // The museums across the river. One set of halls, hung anew for every painter: walk through it, touch a painting, see it on the whole screen.
-import { marked, inked } from './surface-city-paint.mjs?v=4';
-import { makeMap } from './surface-city-walk.mjs?v=7';
-import { stand } from './surface-city-hallcam.mjs?v=2';
+import { marked, inked } from './surface-city-paint.mjs?v=5';
+import { makeMap } from './surface-city-walk.mjs?v=8';
+import { stand } from './surface-city-hallcam.mjs?v=3';
 export const ROOM_Z = 1000;
 export const MUSEUMS = [null,
   { id: 'vangogh', x: -66, name: 'Van Gogh Museum', painter: 'Vincent van Gogh', years: '1853–1890', text: 'Yellow houses, cypresses like flames and a sky that turns. He painted for only ten years.', wall: 0x2b4a86, floor: 0xffffff, bench: 0x7a4a22, color: '#2b4a86', door: [-66, 201], gate: 200, view: [[-52, 7, 232], [-66, 8, 186]] },
@@ -27,6 +27,7 @@ const CSS = `
 body.showcase>#mu-full{display:flex!important}body.showcase>#mu-fade{display:grid!important}
 .mu-floors{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 78px);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:560px;margin:auto;padding:2px}.mu-floors::-webkit-scrollbar{display:none}
 .mu-floors button{flex:none;border:1px solid #d9d2be;background:#fffaf0e6;color:#17483e;border-radius:20px;min-height:40px;padding:0 14px;font:600 13px system-ui;cursor:pointer}.mu-floors button[aria-pressed=true]{background:#14554c;color:#fffaf0;border-color:#14554c}
+.mu-into{position:absolute;white-space:nowrap;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 262px);border:2px solid #f2c14e;border-radius:28px;min-height:52px;padding:0 24px;background:#1c2f66;color:#fff3cf;font:600 17px Georgia,serif;box-shadow:0 8px 28px #0007;cursor:pointer}
 body.in-museum .city-head,body.in-museum .city-views,body.in-museum .city-help,body.in-museum .cp-pill,body.in-museum [data-k=paint],body.in-museum [data-k=stroll],body.in-museum [data-k=bus],body.in-museum .city-card{display:none!important}`;
 
 export function createMuseums(S) {
@@ -72,7 +73,7 @@ export function createMuseums(S) {
     try { await Promise.all([data, build(), wait(420)]); if (!list) throw new Error('works'); floor = 0; if (now) out(); show(id); now = id; hid = scene.children.filter((c) => c !== hall.root && c !== group && c.visible); hid.forEach((c) => { c.visible = false; }); hall.root.visible = true; cam.room = { x: 6.6, z0: ROOM_Z + 0.3, z1: ROOM_Z + 49.7 }; document.body.classList.add('in-museum'); const card = ui.querySelector('.city-card'); if (card) card.hidden = true; S.move(id, hall.map, 0, ROOM_Z + 5.4, 0); at = -1; view = null; topBar(M); S.record?.('museum',M.id); track('city-museum-' + M.id); await wait(260); } catch (e) { console.warn('museum', e); toast && toast('The museum could not open. Check the connection and try again.'); }
     fade.classList.remove('on'); busy = false; S.redraw();
   }
-  function out() { hid.forEach((c) => { c.visible = true; }); hid = []; hall.root.visible = false; cam.room = null; document.body.classList.remove('in-museum'); if (bar) { bar.remove(); bar = null; } if (chips) { chips.remove(); chips = null; } now = 0; view = null; }
+  function out() { stepIn(null); hid.forEach((c) => { c.visible = true; }); hid = []; hall.root.visible = false; cam.room = null; document.body.classList.remove('in-museum'); if (bar) { bar.remove(); bar = null; } if (chips) { chips.remove(); chips = null; } now = 0; view = null; }
   async function leave() { if (busy || !now) return; leaving = false; busy = true; const M = MUSEUMS[now]; fade.textContent = ''; fade.classList.add('on'); await wait(400); out(); S.move(0, null, M.door[0], M.door[1] + 4.5, 0); await wait(200); fade.classList.remove('on'); busy = false; S.redraw(); }
   // another floor: the same halls with other works
   async function climb(i) { if (busy || i === floor || !now) return; busy = true; const M = MUSEUMS[now]; fade.textContent = list[M.id][i].n; fade.classList.add('on'); await wait(420); floor = i; show(now); at = -1; view = null; S.move(now, hall.map, 0, ROOM_Z + 5.4, 0); bar.note.textContent = spots.length + ' works · touch one to see it whole'; for (const [k, b] of [...chips.children].entries()) b.setAttribute('aria-pressed', String(k === i)); track('city-museum-floor'); await wait(260); fade.classList.remove('on'); busy = false; S.redraw(); }
@@ -83,7 +84,9 @@ export function createMuseums(S) {
   }
   // walk to a work: you stand beside it, or right before it when you look through your own eyes
   const lens = () => [Math.tan(S.camera.fov * Math.PI / 360), S.camera.aspect];
-  function go(i) { at = (i + spots.length) % spots.length; const s = spots[at], q = stand(s.at, S.mode() === 'eyes', ...lens()); view = s; side = q.k || 1; if (S.again) S.again(); S.go(q.x, q.z + ROOM_Z); if (bar) bar.note.textContent = s.w.t + (s.w.y ? ' · ' + s.w.y : ''); }
+  function go(i) { at = (i + spots.length) % spots.length; const s = spots[at], q = stand(s.at, S.mode() === 'eyes', ...lens()); view = s; side = q.k || 1; if (S.again) S.again(); S.go(q.x, q.z + ROOM_Z); if (bar) bar.note.textContent = s.w.t + (s.w.y ? ' · ' + s.w.y : ''); stepIn(s.w); }
+  // one painting here is also a place
+  let into = null; function stepIn(w) { if (into) { into.remove(); into = null; } if (!w || w.f !== 'vangogh-c5ccbcb8' || !S.world) return; into = el('button', 'mu-into', 'Step into the painting', ui); into.onclick = () => { into.remove(); into = null; S.world(6); }; }
 
   // ---------- the whole painting on the whole screen: pinch or wheel to come close, drag to move ----------
   let full = null;
@@ -101,7 +104,7 @@ export function createMuseums(S) {
     const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') n.click(); else if (e.key === 'ArrowLeft') p.click(); else return; e.preventDefault(); e.stopPropagation(); }, close = () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; if (now) go(at); }; addEventListener('keydown', key, true); x.onclick = close; full = { close: () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; } }; x.focus({ preventScroll: true }); track('city-work-open');
   }
   data.then(() => { if (list) S.ready && S.ready(); });
-  const api = { enter, leave, go, open, inside: () => now, targets: () => targets, cover(id) { const M = MUSEUMS.find((m) => m && m.id === id), w = M && list && (list[id][0].w.find((q) => q.hero) || list[id][0].w[0]); return { color: M ? M.color : '#14554c', image: w ? pics(w).small : '', note: M ? (list ? list[id].reduce((n, q) => n + q.w.length, 0) + ' works · ' : '') + M.years : '' }; },
+  const api = { enter, leave, go, open, quit() { if (now) out(); }, inside: () => now, targets: () => targets, cover(id) { const M = MUSEUMS.find((m) => m && m.id === id), w = M && list && (list[id][0].w.find((q) => q.hero) || list[id][0].w[0]); return { color: M ? M.color : '#14554c', image: w ? pics(w).small : '', note: M ? (list ? list[id].reduce((n, q) => n + q.w.length, 0) + ' works · ' : '') + M.years : '' }; },
     // stand still and turn: to the painting, or away from it when the camera looks at you
     frame(dt) {
       if (!now) return false; const z = me.z - ROOM_Z, by = Math.abs(me.x) < 2.6 && z < 3.8, d = (by || (z < 5 && leaving) ? 1 : 0) - hall.ajar; let swung = false; if (Math.abs(d) > 0.002) { hall.ajar += d * (1 - Math.exp(-dt * 4)); for (const g of hall.leaves) g.rotation.y = g.userData.e * hall.ajar * 1.75; swung = true; }
@@ -112,7 +115,7 @@ export function createMuseums(S) {
     turn(dt) { if (!view || me.moving) return false; const p = view.at, front = S.mode() === 'front', a = (front ? Math.atan2(p.nx, p.nz) - side * 0.12 : S.mode() === 'eyes' ? Math.atan2(-p.nx, -p.nz) : Math.atan2(p.x + p.nx * 0.2 - me.x - p.nx * 0.9, p.z + p.nz * 0.2 + ROOM_Z - me.z - p.nz * 0.9)) - me.h, t = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(t) < 0.01) return false; me.h += t * (1 - Math.exp(-dt * 4)); me.aim = me.h; return true; },
     // what the camera should show: the work you went to, and on which side of it you stand
     shot: () => (now && view ? { spot: view.at, k: side } : null), look() { if (!view) return 0; const p = view.at; return Math.PI / 2 + Math.atan2(p.y - 1.64, Math.max(1, Math.hypot(p.x - me.x, p.z + ROOM_Z - me.z))); },
-    restage() { if (now && view) go(at); }, walked() { view = null; leaving = false; }, state: () => ({ now, works: spots.length, floors: list && now ? list[MUSEUMS[now].id].length : 0, floor, at, view: !!view, full: !!full, ajar: hall ? hall.ajar : 0 }) };
+    restage() { if (now && view) go(at); }, walked() { view = null; leaving = false; stepIn(null); }, state: () => ({ now, works: spots.length, floors: list && now ? list[MUSEUMS[now].id].length : 0, floor, at, view: !!view, full: !!full, ajar: hall ? hall.ajar : 0 }) };
   return api;
 }
 

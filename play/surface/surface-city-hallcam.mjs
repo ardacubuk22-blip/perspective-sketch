@@ -1,7 +1,7 @@
 // The camera inside a museum. It works like a person with a film camera: it glides along the hall behind (or in front of) you,
 // and when you stand at a painting it steps back until the whole painting is in the picture, with you beside it.
 // It moves the eye itself, not a point around the walker, so it can never end up inside a wall.
-import { ease } from './surface-city-walk.mjs?v=7';
+import { ease } from './surface-city-walk.mjs?v=8';
 export const HALF = 6.4, END = 49.45, START = 0.55, SLABS = [16.5, 33.5], ARCH = 1.95;
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // how far to the side the eye may be at this place: narrow in the arches, wide in the rooms, without a step in between

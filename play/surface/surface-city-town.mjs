@@ -1,7 +1,7 @@
 // The town around Artist Avenue: streets, houses, gardens, river, trees and sky.
 // Modelled and lit in Blender (tools/city-blender); the light is stored in pictures, one set for day and one for night.
 // It only ever draws the backdrop: plots and artists' buildings are never touched. Until it has loaded, or if it cannot, the simple city stays.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=4';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=5';
 const FACADE = { shutter: 2, classic: 2, brick: 2, timber: 2, atelier: 2, stone: 1, home: 1, shop: 1, shop2: 1, shop3: 1, shop4: 1 };
 
 export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, painted = false }) {

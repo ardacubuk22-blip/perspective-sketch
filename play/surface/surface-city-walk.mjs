@@ -118,7 +118,7 @@ export function makeFollow({ cam, carry, apply, touching, map, tall, calm, eyes 
       const E = mode === 'eyes', was = [cam.theta, cam.phi, cam.r, cam.target.x, cam.target.y, cam.target.z];
       if (!free && !n) {
         if (!calm || E || !last) { let want = mode === 'front' ? p.aim : p.aim + Math.PI; if (p.hold && mode === 'front') { want = cam.theta; const R = near(mode), see = (a) => (map() ? map().reach(p.x, p.mid || 1.6, p.z, R, a, cam.phi) : R); if (see(want) < R - 1) for (let i = 1; i < 13; i++) { const s = [1, -1].map((k) => cam.theta + k * i * 0.25).find((a) => see(a) >= R - 0.5); if (s !== undefined) { want = s; break; } } } if (p.moving || !p.still || t < 3) cam.theta = ease(sp.th, cam.theta, cam.theta + turn(want - cam.theta), E ? 0.42 : t < 2.5 ? 0.85 : 0.62, dt, E ? 2.4 : 2); }
-        cam.phi = ease(sp.ph, cam.phi, cam.brush ? (cam.brush.tilt || (E ? 1.40 : 1.06)) : E ? (p.look || 1.535) : mode === 'front' ? 1.42 : 1.37, 0.7, dt);
+        cam.phi = ease(sp.ph, cam.phi, cam.brush ? (cam.brush.tilt || (E ? 1.40 : 1.06)) : E ? (p.look || 1.535) : mode === 'front' ? 1.42 : p.tilt || 1.37, 0.7, dt);
       }
       e = ease(sp.e, e, E ? 1 : 0, 0.42, dt); if (E && e > 0.9985) e = 1; if (!E && e < 0.0015) e = 0;
       const r = E ? 5 : near(mode), c = E || !map() ? r : map().reach(p.x, p.mid || 1.6, p.z, r, cam.theta, cam.phi); clearR = c < clearR ? c : clearR + (c - clearR) * (1 - Math.exp(-dt * 1.4));

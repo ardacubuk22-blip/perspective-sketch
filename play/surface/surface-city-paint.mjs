@@ -87,7 +87,7 @@ export function createPainter({ THREE, renderer, scene, camera, redraw }) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: U, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: NOISE + `
     uniform sampler2D map; uniform vec2 px; uniform float k,asp,night,dpr,inside,dome; varying vec2 v;
     vec2 bend(vec2 p){ vec2 q=asp<1.?vec2(p.x*asp,p.y):vec2(p.x,p.y/asp); float R=asp<1.?1.+asp*asp:1.+1./(asp*asp); return p*(1.+k*dot(q,q))/(1.+k*R); }
-    void main(){ vec2 uv=bend(v)*.5+.5; vec4 c=texture2D(map,uv); vec3 col=c.rgb; float own=smoothstep(.46,.86,c.a);
+    void main(){ vec2 uv=bend(v)*.5+.5; vec4 c=texture2D(map,uv); vec3 col=min(c.rgb,vec3(1.)); float own=smoothstep(.46,.86,c.a);
       vec2 wob=(vec2(pN(gl_FragCoord.xy/(dpr*11.)),pN(gl_FragCoord.xy/(dpr*11.)+31.))-.5)*1.5*dpr; vec2 u=uv+wob*px, d=px*dpr*(.62+.5*pN(gl_FragCoord.xy/(dpr*38.)));
       float a=texture2D(map,u).a, l=texture2D(map,u-vec2(d.x,0.)).a, r=texture2D(map,u+vec2(d.x,0.)).a, t=texture2D(map,u+vec2(0.,d.y)).a, b=texture2D(map,u-vec2(0.,d.y)).a;
       float mx=max(max(l,r),max(t,b)), mn=min(min(l,r),min(t,b)); float lap=(abs(l+r-2.*a)+abs(t+b-2.*a))/max(mx,.0008);

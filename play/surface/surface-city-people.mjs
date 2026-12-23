@@ -2,15 +2,16 @@
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
-import { toScene, toScreen } from './surface-city-paint.mjs?v=4';
+import { toScene, toScreen } from './surface-city-paint.mjs?v=5';
 import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
-  cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs';
+  cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=5';
 
-import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=7';
-import { createBus } from './surface-city-bus.mjs?v=3';
-import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=4';
-import { makeHallCam } from './surface-city-hallcam.mjs?v=2';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=4';
+import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=8';
+import { createBus } from './surface-city-bus.mjs?v=4';
+import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=5';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=1';
+import { makeHallCam } from './surface-city-hallcam.mjs?v=3';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=5';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -106,8 +107,8 @@ export async function start(S) {
   }
 
   // ---------- the way round the houses, and the camera that walks along ----------
-  let map = null, townMap = null, room = 0, bus = null, museums = null; // room: 0 = the town, otherwise the number of the museum you are in
-  const atX = (x) => (room ? Math.max(-6.3, Math.min(6.3, x)) : Math.max(-LIMIT, Math.min(LIMIT, x))), atZ = (z) => (room ? Math.max(ROOM_Z + 0.8, Math.min(ROOM_Z + 49.2, z)) : Math.max(-HILL, Math.min(SOUTH, z)));
+  let map = null, townMap = null, room = 0, bus = null, museums = null, worlds = null; // room: 0 = the town, otherwise the number of the museum you are in
+  const atX = (x) => (room > 4 ? Math.max(-38, Math.min(38, x)) : room ? Math.max(-6.3, Math.min(6.3, x)) : Math.max(-LIMIT, Math.min(LIMIT, x))), atZ = (z) => (room > 4 ? Math.max(ROOM_Z, Math.min(ROOM_Z + 128, z)) : room ? Math.max(ROOM_Z + 0.8, Math.min(ROOM_Z + 49.2, z)) : Math.max(-HILL, Math.min(SOUTH, z)));
   loadMap(new URL('city3d/walk.gz?v=3', import.meta.url)).then((b) => { townMap = makeMap(b, { x: LIMIT, z0: -HILL, z1: SOUTH }); if (!room) map = townMap; for (const e of S.houses ? S.houses() : []) townMap.block(e.x - e.w * 0.4, e.z - e.d * 0.4, e.x + e.w * 0.4, e.z + e.d * 0.4, e.h); fillStreets(); S.redraw(); }).catch(() => {}); // without the map people walk straight, as before
   const follow = cam.follow = S.carry ? makeFollow({ cam, carry: S.carry, apply: S.applyCamera, touching: S.touching, map: () => map, tall: () => innerWidth < innerHeight, eyes: EYES, onMode: (m) => showMode(m), calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) : null;
   const hallcam = follow ? makeHallCam({ cam, camera, apply: S.applyCamera, touching: S.touching, base: ROOM_Z, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) : null; let fresh = false;
@@ -126,7 +127,7 @@ export async function start(S) {
   const gate = makeChatGate();
   const net = (window.__cityNetFactory || cityNet)(onNet, (s) => { state = s; setTimeout(() => { if (s === 'on') { net.send('q', { id: myId }); sendPos(true); } count(); }, 0); });
   const r1 = (v) => +v.toFixed(1);
-  function where() { if (!room) return { x: r1(me.x), z: r1(me.z), tx: r1(me.tx), tz: r1(me.tz) }; const d = MUSEUMS[room].door; return { x: d[0], z: d[1] + 4, tx: d[0], tz: d[1] + 4, r: room, rx: r1(me.x), rz: r1(me.z - ROOM_Z), rtx: r1(me.tx), rtz: r1(me.tz - ROOM_Z) }; }
+  function where() { if (!room) return { x: r1(me.x), z: r1(me.z), tx: r1(me.tx), tz: r1(me.tz) }; const d = (MUSEUMS[room] || WORLDS[room]).door; return { x: d[0], z: d[1] + 4, tx: d[0], tz: d[1] + 4, r: room, rx: r1(me.x), rz: r1(me.z - ROOM_Z), rtx: r1(me.tx), rtz: r1(me.tz - ROOM_Z) }; }
   function sendPos(force) {
     const t = performance.now(); if (!force && t - lastSend < 250) return; lastSend = t;
     net.send('p', { id: myId, a: me.a, b: me.b, c: me.c, s: me.s, h: persona.h, t: me.t, k: me.k, ...where() });
@@ -231,18 +232,18 @@ export async function start(S) {
     if (drive) { if (tour) strollOn(false); if (!follow.on) { S.stopGoal(); follow.start(); } me.arrive = null; awake = now + 14000; wasDriving = true; if (now - lastDrive > 700) { lastDrive = now; const s = Math.min(2.5, me.v || 0) * (drive.back ? -1 : 1), q = map ? map.nearest(me.x + Math.sin(me.h) * s, me.z + Math.cos(me.h) * s) : me; me.tx = q.x; me.tz = q.z; sendPos(true); } }
     else if (wasDriving) { wasDriving = false; me.tx = me.forX = me.x + Math.sin(me.h) * 0.01; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }
     if (tour) { awake = now + 14000; if (me.far < 5) aim(); if (tour.auto && now > tour.until) { tour.shot = (tour.shot + 1) % SHOTS.length; tour.until = now + SHOTS[tour.shot][1] * 1000; follow.set(SHOTS[tour.shot][0]); } }
-    const turned = (brush && !room ? brush.frame(long) : false) || (museums ? museums.frame(long) : false); const idle = follow && follow.mode === 'front' && !drive && !me.moving && !tour && !(bus && (bus.waiting() || bus.aboard())) && !(museums && museums.shot()); let faced = false; if (idle) { const a = Math.atan2(Math.sin(cam.theta - me.h), Math.cos(cam.theta - me.h)); if (Math.abs(a) > 0.01) { me.h += a * (1 - Math.exp(-long * 5)); me.aim = me.h; faced = true; } }
+    const turned = (brush && !room ? brush.frame(long) : false) || (museums ? museums.frame(long) : false) || (worlds ? worlds.frame(now) : false); const idle = follow && follow.mode === 'front' && !drive && !me.moving && !tour && !(bus && (bus.waiting() || bus.aboard())) && !(museums && museums.shot()); let faced = false; if (idle) { const a = Math.atan2(Math.sin(cam.theta - me.h), Math.cos(cam.theta - me.h)); if (Math.abs(a) > 0.01) { me.h += a * (1 - Math.exp(-long * 5)); me.aim = me.h; faced = true; } }
     if (turned || faced) busy = true;
     if (bus && bus.step(long)) { busy = true; if (!room) awake = Math.max(awake, now + 6000); } const aboard = bus && bus.aboard() ? bus.at() : null; if (drive && museums) museums.walked();
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
       if ((o.r || 0) !== room && !o.me) { o.fig.obj.visible = o.tag.visible = false; if (o.bubble) o.bubble.visible = false; continue; } o.fig.obj.visible = true;
-      const was = o.moving; if (o.me && aboard) { o.x = aboard.x; o.z = aboard.z; o.h = aboard.h; o.v = 0; o.gone = 0; o.moving = false; o.way = []; o.tx = o.forX = o.x; o.tz = o.forZ = o.z; } else walk(o, long, o.me ? { drive, pace: tour ? 1.75 : 2.1, hurry: tour ? 1.75 : 4 } : undefined); if (o.me && bus && !aboard && !room) bus.block(o); if (o.me && museums && !room && !aboard && !tour && o.moving) { const g = gateAt(o.x, o.z, o.h); if (g) museums.enter(g); }
+      const was = o.moving; if (o.me && aboard) { o.x = aboard.x; o.z = aboard.z; o.h = aboard.h; o.v = 0; o.gone = 0; o.moving = false; o.way = []; o.tx = o.forX = o.x; o.tz = o.forZ = o.z; } else walk(o, long, o.me ? { drive, pace: tour ? 1.75 : 2.1, hurry: tour ? 1.75 : 4 } : undefined); if (o.me && bus && !aboard && !room) bus.block(o); if (o.me && museums && !room && !aboard && !tour && o.moving) { const g = gateAt(o.x, o.z, o.h); if (g) museums.enter(g); else { const e = worlds ? edgeAt(o.x, o.z, o.h) : 0; if (e) worlds.enter(e); } }
       if (o.pull) { const k = Math.min(1, long * 0.9), nx = o.x + o.pull.x * k, nz = o.z + o.pull.z * k; if (!map || map.open(nx, nz)) { o.x = nx; o.z = nz; } o.pull.x *= 1 - k; o.pull.z *= 1 - k; if (Math.hypot(o.pull.x, o.pull.z) < 0.05) o.pull = null; busy = true; }
       if (o.me && o.arrive && (!o.moving || now > o.arriveBy)) { const f = o.arrive; o.arrive = null; setTimeout(f, 250); }
       if (o.me && o.moving) awake = Math.max(awake, now + 9000);
-      if (o.me && follow && room && follow.mode !== 'eyes') { const q = museums.shot(); follow.stop(); if (hallcam.step({ x: o.x, z: o.z - ROOM_Z, h: o.moving ? o.aim ?? o.h : o.h, moving: o.moving, mode: follow.mode, spot: q && q.spot, k: q ? q.k : 1 }, long, fresh)) busy = true; fresh = false; }
-      else if (o.me && follow && (hallcam.stop(), follow.step(aboard ? { x: o.x, z: o.z, aim: o.h, v: aboard.v * 0.3, moving: true, busy: true, bob: 0, mid: 2.3, eye: 2.25 } : { x: o.x, z: o.z, aim: o.aim ?? o.h, look: room && !o.moving && museums ? museums.look() : 0, v: o.v, moving: o.moving, hold: !tour, busy: !!(tour || drive || room), bob: Math.cos(o.fig.phase() * 2) * 0.017 * o.fig.amp() }, long))) busy = true;
+      if (o.me && follow && room && room < 5 && follow.mode !== 'eyes') { const q = museums.shot(); follow.stop(); if (hallcam.step({ x: o.x, z: o.z - ROOM_Z, h: o.moving ? o.aim ?? o.h : o.h, moving: o.moving, mode: follow.mode, spot: q && q.spot, k: q ? q.k : 1 }, long, fresh)) busy = true; fresh = false; }
+      else if (o.me && follow && (hallcam.stop(), follow.step(aboard ? { x: o.x, z: o.z, aim: o.h, v: aboard.v * 0.3, moving: true, busy: true, bob: 0, mid: 2.3, eye: 2.25 } : { x: o.x, z: o.z, aim: o.aim ?? o.h, look: room && !o.moving && museums ? museums.look() : 0, v: o.v, moving: o.moving, hold: !tour, tilt: room > 4 ? 1.52 : 0, busy: !!(tour || drive || room), bob: Math.cos(o.fig.phase() * 2) * 0.017 * o.fig.amp() }, long))) busy = true;
       const eye = Math.hypot(o.x - camera.position.x, (EYES - camera.position.y) * 0.7, o.z - camera.position.z); o.hidden = eye < 1.15 || !!(o.me && aboard); o.fig.solid.visible = !o.hidden; o.fig.ground.visible = !(o.me && (aboard || (follow && follow.eye > 0.6)));
       if (o.moving || was || o.bubble || o.fig.working() || (o.me && (turned || faced)) || o.fig.amp() > 0.004 || o.wave > now - 600) { place(o, long); busy = true; } else o.tag.visible = !o.bubble && !o.hidden && !(o.me && o.z > 900);
       if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; place(o); busy = true; }
@@ -344,19 +345,20 @@ export async function start(S) {
   // step into a museum hall, or back out to its door
   function moveTo(n, m, x, z, h) {
     room = n; map = n ? m : townMap; const q = map ? map.nearest(x, z) : { x, z }; me.x = me.tx = me.forX = q.x; me.z = me.tz = me.forZ = q.z; me.way = []; me.v = 0; me.h = me.aim = h; me.arrive = null; if (tour) strollOn(false);
-    for (const o of crowd) o.fig.obj.visible = !n; if (bus) bus.show(!n); S.stopGoal(); follow.stop(); follow.resize(n ? 0.6 : 1); cam.target.set(q.x, 1.5, q.z); cam.r = n ? 4.3 : 9; cam.theta = h + Math.PI; cam.phi = 1.4; fresh = true; S.applyCamera(); if (follow.mode === 'front') follow.set('behind'); else follow.start(); hallcam.stop(); place(me); sendPos(true); wake();
+    for (const o of crowd) o.fig.obj.visible = !n; if (bus) bus.show(!n); S.stopGoal(); follow.stop(); follow.resize(n > 4 ? 0.95 : n ? 0.6 : 1); cam.target.set(q.x, 1.5, q.z); cam.r = n > 4 ? 8.5 : n ? 4.3 : 9; cam.theta = h + Math.PI; cam.phi = 1.4; fresh = true; S.applyCamera(); if (follow.mode === 'front') follow.set('behind'); else follow.start(); hallcam.stop(); place(me); sendPos(true); wake();
   }
   if (follow && S.town && S.town()) {
-    museums = createMuseums({ THREE, scene, group, ui, cam, me, toast: S.toast, track, record: S.record, redraw: S.redraw, town: S.town(), painted: () => document.body.classList.contains('city-painted'), go: goTo, move: moveTo, camera, mode: () => follow.mode, again: () => hallcam.again(), ready() { const w = new URLSearchParams(location.search).get('museum'), i = MUSEUMS.findIndex((m) => m && m.id === w); if (i > 0) (function wait() { if (townMap && S.town().ready()) museums.enter(i); else setTimeout(wait, 400); })(); } });
+    museums = createMuseums({ world: (id) => worlds.enter(id, { quit: () => museums.quit(), back: () => museums.enter(1) }), THREE, scene, group, ui, cam, me, toast: S.toast, track, record: S.record, redraw: S.redraw, town: S.town(), painted: () => document.body.classList.contains('city-painted'), go: goTo, move: moveTo, camera, mode: () => follow.mode, again: () => hallcam.again(), ready() { const w = new URLSearchParams(location.search).get('museum'), i = MUSEUMS.findIndex((m) => m && m.id === w); if (i > 0) (function wait() { if (townMap && S.town().ready()) museums.enter(i); else setTimeout(wait, 400); })(); } });
     bus = createBus({ steering: () => !!stick || keys.size > 0, THREE, group, kit: figures.kit, ui, me, toast: S.toast, track, record: S.record, go: goTo, about: (q) => (q.museum ? museums.cover(q.id) : { color: q.id === 'riverside' ? '#4fa3c7' : q.id === 'gallery' ? '#2f7f6f' : '#c86a35', image: '', note: q.note }),
       board(on, q) { if (on) { follow.resize(1.75); follow.start(); return; } const p = map.nearest(q.curb[0], q.curb[1]); me.x = me.tx = me.forX = p.x; me.z = me.tz = me.forZ = p.z; me.h = me.aim = q.museum ? Math.PI : q.id === 'riverside' ? 0 : q.z ? Math.PI : 0; follow.resize(1); follow.start(); place(me); sendPos(true); if (q.museum && cam.quarter) setTimeout(() => { if (!room) cam.quarter.card(q.museum, true); }, 700); } });
-    cam.quarter = Object.assign(cam.quarter || {}, { enter: (i) => museums.enter(i), bus: () => bus.ask(), ride: (id) => bus.ride(id), inside: () => room, tapBus: (ray) => !room && bus.tap(ray), tapWork(ray) { const h = ray.intersectObjects(museums.targets(), false)[0]; if (!h) return museums.tapDoor(ray.ray); const w = ray.intersectObject ? h.object.userData.work : 0; museums.open(w); return true; }, far: (i) => Math.hypot(me.x - MUSEUMS[i].door[0], me.z - MUSEUMS[i].door[1]) });
-    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus };
+    worlds = createWorlds({ THREE, scene, group, ui, cam, me, toast: S.toast, track, redraw: S.redraw, town: S.town(), move: moveTo, night: S.night, away: () => room > 0 }); { const q = new URLSearchParams(location.search).get('world'), i = Object.keys(WORLDS).find((k) => WORLDS[k].id === q); if (i) (function go() { if (townMap && S.town().ready()) worlds.enter(+i); else setTimeout(go, 400); })(); }
+    cam.quarter = Object.assign(cam.quarter || {}, { world: (i) => worlds.enter(i),  enter: (i) => museums.enter(i), bus: () => bus.ask(), ride: (id) => bus.ride(id), inside: () => room, tapBus: (ray) => !room && bus.tap(ray), tapWork(ray) { if (room > 4) return false; const h = ray.intersectObjects(museums.targets(), false)[0]; if (!h) return museums.tapDoor(ray.ray); const w = ray.intersectObject ? h.object.userData.work : 0; museums.open(w); return true; }, far: (i) => Math.hypot(me.x - MUSEUMS[i].door[0], me.z - MUSEUMS[i].door[1]) });
+    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus, worlds };
   }
   // the paint box: comes once the town and its trees are there
   if (follow) (function ready() {
     if (!map || !S.trees || !S.trees().length) { setTimeout(ready, 500); return; }
-    import('./surface-city-brush.mjs?v=3').then((m) => {
+    import('./surface-city-brush.mjs?v=4').then((m) => {
       brush = m.start({ THREE, renderer: S.renderer, scene, camera, canvas, cam, ui, toast: S.toast, redraw: S.redraw, track, me, follow, fly: S.fly, stopGoal: S.stopGoal, trees: S.trees, walls: S.walls, kids, melt: S.melt, map: () => map, figure: () => me.fig, stroll: strollOn, tell: () => net.send('w', { id: myId }), halt: () => { me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }, tag: (v) => { for (const o of people.values()) o.tag.visible = v && !o.hidden; }, go: (x, z) => { const q = map.nearest(x, z); if (q) { me.arrive = null; me.tx = q.x; me.tz = q.z; sendPos(); wake(); } } });
       if (!brush) return; const b = side.querySelector('[data-k=paint]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; brush.open(); }; window.__cityBrush = brush;
     }).catch((e) => console.warn('paint box', e));
