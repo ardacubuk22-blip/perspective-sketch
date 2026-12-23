@@ -95,3 +95,13 @@ export const cloud = {
   building(id) { return rpc('ps_city_building_v1', { p_id: id }, false); },
   report(studio, reason) { return rpc('ps_city_report_v1', { p_studio: studio, p_reason: reason || 'Reported in the city' }, true); },
 };
+
+// Paint on the streets, trees and walls (city-paint-v1.sql): one painting for each artist, seen by everyone.
+export const paints = {
+  list() { return http('/rest/v1/rpc/ps_city_paint_list_v1', {}, KEY); },
+  get(id) { return http('/rest/v1/rpc/ps_city_paint_get_v1', { p_id: id }, KEY); },
+  mine() { return rpc('ps_city_paint_mine_v1', {}, true); },
+  save(name, paint, sure) { if (bytes(paint) > 300000) throw new CityError('This painting is too big to share. Rub out or undo a part and try again.'); return rpc('ps_city_paint_save_v1', { p_name: name, p_paint: paint, p_adult: !!sure, p_rights: !!sure }, true); },
+  remove() { return rpc('ps_city_paint_remove_v1', {}, true); },
+  report(id) { return chatCall('ps_city_paint_report_v1', { p_id: id }); },
+};

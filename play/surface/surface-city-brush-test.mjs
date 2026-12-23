@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clean, hitTree, dab, whole, points, spacing, CROWN, COLORS, WIDTH, KINDS } from './surface-city-brush-core.mjs';
+import { hitWall, house, sheets, tiles, WALL, clean, hitTree, dab, whole, points, spacing, CROWN, COLORS, WIDTH, KINDS } from './surface-city-brush-core.mjs';
 assert.deepEqual(clean(null), []); assert.deepEqual(clean({ v: 2, ops: [] }), []); assert.deepEqual(clean({ v: 1, ops: 'x' }), []);
 const ok = clean({ v: 1, ops: [{ g: 1, k: 'brush', w: 0.3, c: '#e4572e', p: [0, 0, 100, 50] }, { g: 2, k: 'brush', w: 0.3, c: 'red', p: [0, 0] }, { g: 2, k: 'brush', w: NaN, c: '#e4572e', p: [0, 0] }, { k: 'brush', w: 1, c: '#e4572e', p: [1, 2, 3] }, { k: 'eraser', w: 1, c: '', p: [1, 2] }, { k: 'eraser', w: 1, c: '#e4572e', p: [1, 2] }, { k: 'tree', t: 3, c: '#e4572e' }, { k: 'tree', t: 99, c: '#e4572e' }, { k: 'dab', t: 1, c: '', w: 0.3, p: [500, 500] }, { k: 'rm', c: '', p: [] }, null] }, 10);
 assert.deepEqual(ok.map((o) => o.k), ['brush', 'eraser', 'tree', 'dab']); assert.equal(points(ok), 5); assert.deepEqual(clean(JSON.parse(JSON.stringify({ v: 1, ops: ok })), 10), ok);
@@ -8,5 +8,11 @@ let h = hitTree(T, { x: 0, y: 4.4, z: 12 }, n(0, 0, -1), 60); assert.equal(h.i, 
 h = hitTree(T, { x: 0, y: 4.4, z: 12 }, n(0, 0, -1), 60, 14, n(0, 0, -1)); assert.equal(h.i, 1, 'a melted tree lets the brush through'); assert.equal(hitTree(T, { x: 0, y: 1, z: 12 }, n(0, -0.05, -1), 60), null);
 const t = new Uint8Array(CROWN.w * CROWN.h * 4), sum = () => { let c = 0; for (let i = 3; i < t.length; i += 4) c += t[i] ? 1 : 0; return c; };
 dab(t, 25, 0.99, 0.5, 0.6, '#e4572e'); const a = sum(); assert.ok(a > 4 && a < 80, 'patch ' + a); dab(t, 25, 0.01, 0.5, 0.03, '#ffffff'); assert.ok(sum() >= a); whole(t, 25, '#7fb069'); assert.equal(sum(), CROWN.az * CROWN.up); whole(t, 580, '#7fb069'); assert.equal(sum(), 2 * CROWN.az * CROWN.up); dab(t, 25, 0.5, 0.5, 9, ''); whole(t, 580, ''); assert.equal(sum(), 0);
+// walls: two floors of a leaning house, its neighbour, and the sheets they get
+const q4 = (a0, a1, y0, y1, d0, d1) => [[a0, y0, d0, a1, y0, d0, a1, y1, d1], [a0, y0, d0, a1, y1, d1, a0, y1, d1]].map((p) => ({ x: false, d: (p[2] + p[5] + p[8]) / 3, p, a0, a1, y0, y1 }));
+const W = [...q4(0, 8, 0, 4, 30, 30.1), ...q4(0.1, 8.1, 4, 11, 30.1, 30.3), ...q4(8.1, 16, 0, 4, 30, 30)], w1 = hitWall(W, { x: 4, y: 6, z: 10 }, n(0, 0, 1), 60); assert.ok(w1 && Math.abs(w1.y - 6) < 0.01 && Math.abs(w1.t - 20.15) < 0.1); assert.equal(hitWall(W, { x: 4, y: 14, z: 10 }, n(0, 0, 1), 60), null);
+const hs = house(W, w1.f); assert.deepEqual([hs.y0, hs.y1], [0, 11]); assert.ok(hs.a1 < 8.5, 'not the neighbour');
+const S = sheets(3), s1 = S.at(false, 30.1, 16, 0); assert.equal(s1, 1); assert.equal(S.at(false, 30.9, 16, 0), 1, 'an oriel shares the sheet'); assert.equal(S.at(true, 30.1, 16, 0), 2); assert.equal(S.at(false, 41.5, 16, 0), 3); assert.equal(S.at(false, 54, 16, 0), -1, 'no more sheets'); assert.equal(S.at(false, 109, 16, 0), 0); S.clear(); assert.equal(S.at(false, 54, 16, 0), 1);
+assert.equal(tiles(-1, -1, 1, 8).length, 4); assert.equal(clean({ v: 1, ops: [{ k: 'fill', w: 0, c: '#ffffff', p: [0, 0, 800, 1100], s: [0, 3010] }, { k: 'fill', w: 0, c: '#ffffff', p: [0, 0, 800, 1100] }, { k: 'brush', w: 0.3, c: '#ffffff', p: [1, 2], s: [2, 1] }] }).length, 1);
 for (const k of KINDS) assert.equal(WIDTH[k].length, 3); assert.ok(COLORS.every((c) => /^#[0-9a-f]{6}$/.test(c))); assert.ok(spacing(0.03) < 0.05 && spacing(3) === 0.3);
 console.log('city paint: all checks passed');

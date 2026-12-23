@@ -1,7 +1,7 @@
 // The people of the city as small solid figures: a coat, a head with hair and hat, arms and legs that really walk.
 // The step length follows the distance covered, so the feet do not slide.
 import { COLORS, SKIN, HAIR } from './surface-city-people-core.mjs';
-import { soft } from './surface-city-paint.mjs?v=2';
+import { soft } from './surface-city-paint.mjs?v=3';
 
 export const EYES = 1.64; // height of the eyes above the street
 export function createFigures(THREE) {

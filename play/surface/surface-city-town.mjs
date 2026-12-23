@@ -1,7 +1,7 @@
 // The town around Artist Avenue: streets, houses, gardens, river, trees and sky.
 // Modelled and lit in Blender (tools/city-blender); the light is stored in pictures, one set for day and one for night.
 // It only ever draws the backdrop: plots and artists' buildings are never touched. Until it has loaded, or if it cannot, the simple city stays.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=2';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=3';
 const FACADE = { shutter: 2, classic: 2, brick: 2, timber: 2, atelier: 2, stone: 1, home: 1, shop: 1, shop2: 1, shop3: 1, shop4: 1 };
 
 export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, painted = false }) {
@@ -30,7 +30,7 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     if (typeof DecompressionStream === 'undefined') return;
     const names = ['shutter', 'classic', 'brick', 'timber', 'atelier', 'stone', 'home', 'shop', 'shop2', 'shop3', 'shop4', 'clay', 'slate', 'paver', 'cobble', 'grass', 'trim', 'hedge', 'asphalt', 'awning'];
     const s = small ? '-s' : '';
-    const [houses, ground, lb, lg, leaf, skyT, ...pics] = await Promise.all([model('build'), model('ground'), pic('light-build-day' + s, { light: true }), pic('light-ground-day' + s, { light: true }), pic('leafcard', { clamp: true }), pic('sky', { clamp: true }), ...names.map((k) => pic(k))]);
+    const [houses, ground, lb, lg, leaf, skyT, ...pics] = await Promise.all([model('build'), model('ground'), pic('light-build-day' + s, { light: true }), pic('light-ground-day' + s, { light: true }), pic('leafcard', { clamp: true }), pic('sky', { clamp: true }), ...names.map((k) => pic(k))]), holes = painted ? await Promise.all(Object.keys(FACADE).map((k) => pic(k + '-wall').then((t) => { t.colorSpace = THREE.NoColorSpace; return [k, t]; }).catch(() => [k, null]))).then(Object.fromEntries) : {};
     const map = Object.fromEntries(names.map((k, i) => [k, pics[i]])), LIGHT = 4 * Math.PI; // twice the stored range, because colours are stored at half strength
     const lit = { build: [], ground: [] }, glows = {};
     for (const [set, m3, light] of [['build', houses, lb], ['ground', ground, lg]]) for (const [k, g] of m3.groups) {
@@ -49,7 +49,7 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
         }
         lit[set].push(m);
       }
-      if (painted) { if (k === 'bulb') marked(m); else inked(m, FACADE[k] || k === 'plain' ? 'wall' : k === 'hedge' || k === 'grass' ? 'leaf' : 'plain'); }
+      if (painted) { if (holes[k]) m.userData.openings = { value: holes[k] }; if (set === 'build' && (FACADE[k] || k === 'plain')) wallParts.push([k, g]); if (k === 'bulb') marked(m); else inked(m, FACADE[k] || k === 'plain' ? 'wall' : k === 'hedge' || k === 'grass' ? 'leaf' : 'plain'); }
       const mesh = new THREE.Mesh(g, m); mesh.name = 'town-' + k; root.add(mesh);
     }
 
@@ -130,7 +130,18 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     };
     await apply(); scene.add(root); ready = true; onReady && onReady(); redraw();
   }
-  let apply = () => {}, crowns = [];
+  let apply = () => {}, crowns = [], flats = null; const wallParts = [];
+  // the upright house walls, triangle by triangle (the houses lean a little, so a wall is not quite a plane):
+  // { x: does it face along x?, d: about where it stands, p: nine numbers, a0, a1 (along the wall), y0, y1 }
+  function walls() {
+    if (flats) return flats; flats = [];
+    for (const [k, g] of wallParts) { const P = g.attributes.position.array, I = g.index.array, least = k === 'plain' ? 2.4 : 0.9; for (let i = 0; i < I.length; i += 3) {
+      const p = []; for (let j = 0; j < 3; j++) p.push(P[I[i + j] * 3], P[I[i + j] * 3 + 1], P[I[i + j] * 3 + 2]); const ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2], vx = p[6] - p[0], vy = p[7] - p[1], vz = p[8] - p[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
+      if (l / 2 < least || Math.abs(ny) > l * 0.2 || Math.max(Math.abs(nx), Math.abs(nz)) < l * 0.95) continue; const x = Math.abs(nx) > Math.abs(nz), S = x ? [p[2], p[5], p[8]] : [p[0], p[3], p[6]], D = x ? [p[0], p[3], p[6]] : [p[2], p[5], p[8]], Y = [p[1], p[4], p[7]], d = (D[0] + D[1] + D[2]) / 3;
+      if (Math.max(...D.map(Math.abs)) > 108 || Math.max(...S.map(Math.abs)) > 111) continue; flats.push({ x, d, p, a0: Math.min(...S), a1: Math.max(...S), y0: Math.min(...Y), y1: Math.max(...Y) });
+    } }
+    return flats;
+  }
   build().catch((e) => console.warn('town: simple city stays', e));
-  return { ready: () => ready, trees: () => crowns, melt: () => uClear.value, setNight: (n) => { night = n; apply(); } };
+  return { ready: () => ready, trees: () => crowns, walls, melt: () => uClear.value, setNight: (n) => { night = n; apply(); } };
 }

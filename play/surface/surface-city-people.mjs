@@ -2,12 +2,12 @@
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
-import { toScene, toScreen } from './surface-city-paint.mjs?v=2';
+import { toScene, toScreen } from './surface-city-paint.mjs?v=3';
 import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs';
 
-import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=3';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=2';
+import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=4';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=3';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -137,7 +137,8 @@ export async function start(S) {
     } else if (ev === 'e') {
       const c = cleanEmote(d), o = c && people.get(c.id); if (!o || o.muted) return;
       o.seen = performance.now(); say(o, EMOTES[c.e], true, 3500); if (c.e === 0) o.wave = performance.now() + 2600;
-    } else if (ev === 'q') setTimeout(() => sendPos(true), Math.random() * 1500);
+    } else if (ev === 'w') { if (brush) brush.ask(); }
+    else if (ev === 'q') setTimeout(() => sendPos(true), Math.random() * 1500);
     else if (ev === 'b' && typeof d.id === 'string') drop(d.id);
   }
 
@@ -253,7 +254,7 @@ export async function start(S) {
   ui.append(side);
   const showMode = (m) => side.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); showMode('behind');
   if (follow) {
-    side.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { if (tour) tour.auto = false; S.stopGoal(); follow.set(b.dataset.m); wake(); track('city-camera-' + b.dataset.m); }; });
+    side.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { if (tour) tour.auto = false; S.stopGoal(); if (cam.brush) cam.brush.tilt = 0; follow.set(b.dataset.m); wake(); track('city-camera-' + b.dataset.m); }; });
     side.querySelector('[data-k=stroll]').onclick = () => strollOn(!tour);
     const joy = document.createElement('div'); joy.className = 'cp-joy'; joy.setAttribute('aria-hidden', 'true'); joy.innerHTML = '<i></i>'; ui.append(joy); const knob = joy.firstChild; let pid = null;
     const put = (ev) => { const r = joy.getBoundingClientRect(), R = r.width * 0.36; let x = (ev.clientX - r.left - r.width / 2) / R, y = -(ev.clientY - r.top - r.height / 2) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick = { x, y }; knob.style.transform = `translate(${x * R}px,${-y * R}px)`; };
@@ -330,8 +331,8 @@ export async function start(S) {
   // the paint box: comes once the town and its trees are there
   if (follow) (function ready() {
     if (!map || !S.trees || !S.trees().length) { setTimeout(ready, 500); return; }
-    import('./surface-city-brush.mjs?v=1').then((m) => {
-      brush = m.start({ THREE, renderer: S.renderer, scene, camera, canvas, cam, ui, toast: S.toast, redraw: S.redraw, track, me, follow, fly: S.fly, stopGoal: S.stopGoal, trees: S.trees, melt: S.melt, map: () => map, figure: () => me.fig, stroll: strollOn, halt: () => { me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }, tag: (v) => { for (const o of people.values()) o.tag.visible = v && !o.hidden; }, go: (x, z) => { const q = map.nearest(x, z); if (q) { me.arrive = null; me.tx = q.x; me.tz = q.z; sendPos(); wake(); } } });
+    import('./surface-city-brush.mjs?v=2').then((m) => {
+      brush = m.start({ THREE, renderer: S.renderer, scene, camera, canvas, cam, ui, toast: S.toast, redraw: S.redraw, track, me, follow, fly: S.fly, stopGoal: S.stopGoal, trees: S.trees, walls: S.walls, kids, melt: S.melt, map: () => map, figure: () => me.fig, stroll: strollOn, tell: () => net.send('w', { id: myId }), halt: () => { me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }, tag: (v) => { for (const o of people.values()) o.tag.visible = v && !o.hidden; }, go: (x, z) => { const q = map.nearest(x, z); if (q) { me.arrive = null; me.tx = q.x; me.tz = q.z; sendPos(); wake(); } } });
       if (!brush) return; const b = side.querySelector('[data-k=paint]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; brush.open(); }; window.__cityBrush = brush;
     }).catch((e) => console.warn('paint box', e));
   })();
