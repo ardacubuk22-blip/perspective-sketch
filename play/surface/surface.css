@@ -331,6 +331,10 @@ body.city{background:#f3eddf}
 .plot-bar a,.plot-bar button{border:0;border-radius:20px;padding:10px 14px;font:600 14px system-ui;text-decoration:none;cursor:pointer;white-space:nowrap}
 .plot-bar a{color:#17483e;background:transparent}
 .plot-bar button{background:#14554c;color:#fff}
+/* Pro keeps its Layer, Guide and lens buttons under the top bar, so the plot bar sits bottom left, above Undo */
+body.mode-pro>.plot-bar{left:calc(env(safe-area-inset-left) + 12px);transform:none;top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px)}
+/* short screens: the tool rail reaches the bottom, so the bar goes just under the Layer row instead */
+@media (max-height:700px){body.mode-pro>.plot-bar{left:50%;transform:translateX(-50%);bottom:auto;top:calc(env(safe-area-inset-top) + 100px)}}
 body.showcase>.plot-bar{display:none!important}
 body.plot-ready .plot-place{animation:plotPulse 1.4s ease-in-out infinite}
 @keyframes plotPulse{0%,100%{box-shadow:0 0 0 0 #14554c66}50%{box-shadow:0 0 0 8px #14554c00}}
