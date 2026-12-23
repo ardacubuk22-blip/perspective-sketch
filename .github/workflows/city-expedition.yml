@@ -1,0 +1,30 @@
+name: Artist City Expedition verification
+on:
+  pull_request:
+    paths: ['play/surface/**', '.github/workflows/city-expedition.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  passport-and-sketchbook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node play/surface/surface-city-expedition-test.mjs
+      - run: |
+          python -m pip install playwright
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/city-expedition-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/play/surface/ >/dev/null && break; sleep 1; done
+          python play/surface/surface-city-expedition-browser-test.py
+          CITY_INTEGRATION=1 python play/surface/surface-city-expedition-browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: city-expedition-screenshots
+          path: /tmp/expedition-*.png

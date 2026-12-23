@@ -1,7 +1,8 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=6';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
 import { createTown } from './surface-city-town.mjs?v=5';
-import { MUSEUMS } from './surface-city-museum.mjs?v=1';
+import { MUSEUMS } from './surface-city-museum.mjs?v=2';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=1';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
@@ -267,6 +268,13 @@ export function start(S) {
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
+  const expedition = startExpedition({ ui, canvas, toast: S.toast, actions: {
+    Gallery: { available: () => !!gallery, run: () => showGallery() },
+    Bus: { available: () => !!cam.quarter?.bus, run: () => cam.quarter?.bus?.() },
+    Museums: { available: () => !!cam.quarter?.enter, run: () => { const i = expedition.state().stamps.findIndex(s => !s.visited); showMuseum(i < 0 ? 1 : i + 1); } },
+    Build: { available: () => true, run: () => { const m = plotMeta.find(p => p.open && !p.mine); showPlot(m ? m.i : 0); } }
+  }});
+  built.forEach((b, i) => { if (b) expedition.earn('building', String(i), true); });
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
   // "Go inside": the little figure walks to the door, then the studio window opens
   body.addEventListener('click', (ev) => {
@@ -311,7 +319,7 @@ export function start(S) {
     me.go = (i) => { if (!me.works.length) return; me.i = (i + me.works.length) % me.works.length; const w = me.works[me.i]; bar.querySelector('b').textContent = w.title || 'Untitled'; bar.querySelector('span').textContent = [w.artist, w.medium].filter(Boolean).join(' · ') + ' · ' + (me.i + 1) + ' / ' + me.works.length; fly(gallery.viewOf(me.i, innerWidth < innerHeight), 1300); };
     bar.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => me.go(me.i < 0 ? (b.dataset.g === '1' ? 0 : -1) : me.i + +b.dataset.g); });
     const works = await galleryWorks(); if (tour !== me) return;
-    me.works = works; gallery.hangWorks(works); bar.querySelector('span').textContent = works.length - 1 + ' works · tap › to walk';
+    me.works = works; gallery.hangWorks(works); expedition.earn('gallery','vanishing-point'); bar.querySelector('span').textContent = works.length - 1 + ' works · tap › to walk';
   }
   function openWork(i) {
     const w = tour.works[i]; if (!w) return; if (tour.i !== i) { tour.go(i); return; }
@@ -393,7 +401,8 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=12').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=13').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
+
