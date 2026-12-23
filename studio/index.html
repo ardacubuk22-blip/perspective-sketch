@@ -144,7 +144,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 }
 </style>
 <link rel="stylesheet" href="./studio-look.css?v=4">
-</head>
+<link rel="stylesheet" href="./perspective-coach.css?v=1"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14 6.6l3.4 3.4M4 20l4.6-1.2"/></symbol>
@@ -286,6 +286,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-persp" hidden aria-label="Perspective and guides">
       <div class="sh"><h2>Perspective</h2><button data-close aria-label="Close perspective"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="row"><button id="pc-open">Practice</button><button id="pc-check" aria-pressed="false">Pencil check</button></div>
       <div class="row modes" role="group" aria-label="Perspective type">
         <button class="bordered" data-mode="1">1-point</button><button class="bordered" data-mode="2">2-point</button><button class="bordered" data-mode="3">3-point</button><button class="bordered" data-mode="4">4-point</button><button class="bordered" data-mode="5">5-point</button>
       </div>
@@ -310,7 +311,14 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="row" id="project-list" hidden aria-live="polite"></div>
       <p class="muted">Every drawing is kept in My drawings on this device, and each visit starts on a clean page. Save project files for backup; browser storage is not permanent.</p>
     </section>
-  </main><dialog id="box-dialog" aria-labelledby="box-dialog-title"><div class="sh"><h2 id="box-dialog-title">Studio 3D · Box Lab</h2><button id="box-close">Return to drawing</button></div><iframe id="box-frame" title="3D box editor"></iframe></dialog>
+  </main><dialog id="pc" aria-label="Perspective practice">
+<header>Perspective practice<button type="button" class="pc-close" aria-label="Close practice">×</button></header>
+<nav aria-label="Exercise"><button data-study="1">1 · Road</button><button data-study="2">2 · Corner</button><button data-study="3">3 · Tower</button></nav>
+<canvas aria-label="Practice pad. Draw from the green circle toward the named vanishing point."></canvas>
+<label>Eye level<input aria-label="Eye level (restarts study)" type="range" min="34" max="68" value="45"><button class="pc-guide" type="button" aria-pressed="true">Guide</button></label>
+<footer><div><strong class="pc-step"></strong><output aria-live="polite"></output></div><button class="pc-next">Next</button></footer>
+</dialog>
+<dialog id="box-dialog" aria-labelledby="box-dialog-title"><div class="sh"><h2 id="box-dialog-title">Studio 3D · Box Lab</h2><button id="box-close">Return to drawing</button></div><iframe id="box-frame" title="3D box editor"></iframe></dialog>
   <div class="status"><span id="hint" aria-live="polite"></span><span id="save" aria-live="polite"></span></div>
   <div class="rail" id="rail" role="group" aria-label="Quick brush controls">
     <span class="pair"><button id="undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
@@ -358,7 +366,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=net-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=coach1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
