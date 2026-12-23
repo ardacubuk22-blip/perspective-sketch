@@ -1,5 +1,5 @@
 // Painting the town: the plain rules, without screen or graphics card, so they can be tested.
-import { AREA, CROWN, WALL } from './surface-city-paint.mjs?v=3';
+import { AREA, CROWN, WALL } from './surface-city-paint.mjs?v=4';
 export const KINDS = ['brush', 'roller', 'pencil', 'spray', 'bucket', 'eraser'];
 export const WIDTH = { brush: [0.12, 0.28, 0.6], roller: [0.35, 0.7, 1.2], pencil: [0.03, 0.05, 0.085], spray: [0.3, 0.6, 1.1], bucket: [0.9, 1.7, 2.8], eraser: [0.2, 0.5, 1.1] }; // half widths in metres
 export const COLORS = ['#e4572e', '#f2a541', '#f7d95c', '#7fb069', '#2f7f6f', '#4fa3c7', '#2e5fa3', '#7b5ea7', '#e58fb0', '#fbf5e6', '#8a5a3c', '#2b2a33'];

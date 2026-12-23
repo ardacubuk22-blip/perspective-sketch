@@ -1,14 +1,14 @@
 // The town around Artist Avenue: streets, houses, gardens, river, trees and sky.
 // Modelled and lit in Blender (tools/city-blender); the light is stored in pictures, one set for day and one for night.
 // It only ever draws the backdrop: plots and artists' buildings are never touched. Until it has loaded, or if it cannot, the simple city stays.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=3';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=4';
 const FACADE = { shutter: 2, classic: 2, brick: 2, timber: 2, atelier: 2, stone: 1, home: 1, shop: 1, shop2: 1, shop3: 1, shop4: 1 };
 
 export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, painted = false }) {
   const root = new THREE.Group(); root.name = 'city-town';
   const small = navigator.deviceMemory && navigator.deviceMemory <= 3, C = (h) => new THREE.Color(h);
   const uNight = { value: 0 }, uClear = { value: 0 }, nightList = []; let night = false, ready = false, lights = null;
-  const at = (f) => new URL('city3d/' + f + '?v=2', import.meta.url).href;
+  const at = (f) => new URL('city3d/' + f + '?v=3', import.meta.url).href;
   const pic = async (f, o = {}) => {
     const im = new Image(); im.src = at(f + '.webp'); await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace;
     if (o.light) { t.channel = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else { t.anisotropy = 8; if (!o.clamp) t.wrapS = t.wrapT = THREE.RepeatWrapping; }
@@ -32,15 +32,15 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     const s = small ? '-s' : '';
     const [houses, ground, lb, lg, leaf, skyT, ...pics] = await Promise.all([model('build'), model('ground'), pic('light-build-day' + s, { light: true }), pic('light-ground-day' + s, { light: true }), pic('leafcard', { clamp: true }), pic('sky', { clamp: true }), ...names.map((k) => pic(k))]), holes = painted ? await Promise.all(Object.keys(FACADE).map((k) => pic(k + '-wall').then((t) => { t.colorSpace = THREE.NoColorSpace; return [k, t]; }).catch(() => [k, null]))).then(Object.fromEntries) : {};
     const map = Object.fromEntries(names.map((k, i) => [k, pics[i]])), LIGHT = 4 * Math.PI; // twice the stored range, because colours are stored at half strength
-    const lit = { build: [], ground: [] }, glows = {};
-    for (const [set, m3, light] of [['build', houses, lb], ['ground', ground, lg]]) for (const [k, g] of m3.groups) {
+    const lit = { build: [], ground: [], quarter: [] }, glows = {};
+    const addSet = (set, m3, light) => { for (const [k, g] of m3.groups) {
       let m;
       if (k === 'bulb') { m = new THREE.MeshBasicMaterial({ color: 0xfff0cc }); }
       else {
         m = new THREE.MeshBasicMaterial({ map: map[k] || null, vertexColors: true, lightMap: light, lightMapIntensity: LIGHT });
         if (k === 'plain') m.color.set(0xd8d4cc); if (k === 'mark') m.color.set(0xefe8d6); if (k === 'pond') m.color.set(0x5fa3ab); if (k === 'iron') m.side = THREE.DoubleSide;
         if (FACADE[k]) { // lit windows after dark: every shop, and about four rooms in ten
-          const own = { value: null }; glows[k] = own; const rows = FACADE[k], shop = k.startsWith('shop');
+          const own = glows[k] || (glows[k] = { value: null }); const rows = FACADE[k], shop = k.startsWith('shop');
           m.onBeforeCompile = (sh) => {
             sh.uniforms.uNight = uNight; sh.uniforms.glowMap = own;
             sh.fragmentShader = 'uniform float uNight; uniform sampler2D glowMap;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n if(uNight>.5){ vec2 c=floor(vMapUv*vec2(3.,' + rows + '.)); float h=fract(sin(dot(vec3(c,dot(floor(vColor.rgb*255.+.5),vec3(.317,.573,.831))),vec3(12.99,78.23,37.72)))*43758.5); gl_FragColor.rgb+=texture2D(glowMap,vMapUv).rgb*' + (shop ? '.95' : 'step(h,.42)*(.55+.45*fract(h*17.))') + '; }');
@@ -49,9 +49,10 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
         }
         lit[set].push(m);
       }
-      if (painted) { if (holes[k]) m.userData.openings = { value: holes[k] }; if (set === 'build' && (FACADE[k] || k === 'plain')) wallParts.push([k, g]); if (k === 'bulb') marked(m); else inked(m, FACADE[k] || k === 'plain' ? 'wall' : k === 'hedge' || k === 'grass' ? 'leaf' : 'plain'); }
+      if (painted) { if (holes[k]) m.userData.openings = { value: holes[k] }; if (set === 'build' && (FACADE[k] || k === 'plain')) wallParts.push([k, g]); if (k === 'bulb') marked(m); else inked(m, FACADE[k] || (k === 'plain' && set !== 'quarter') ? 'wall' : k === 'hedge' || k === 'grass' ? 'leaf' : 'plain'); }
       const mesh = new THREE.Mesh(g, m); mesh.name = 'town-' + k; root.add(mesh);
-    }
+    } };
+    addSet('build', houses, lb); addSet('ground', ground, lg);
 
     // ---------- trees: leaves on cards around six soft clumps, shaded by the same sun ----------
     const { trees, lamps } = houses.head, SUN = new THREE.Vector3(0.78, 0.66, 0.6).normalize();
@@ -125,12 +126,15 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
         lights.night = { build: b, ground: gr }; keys.forEach((k, i) => { if (glows[k]) glows[k].value = gl[i] || null; }); for (const k of ['shop2', 'shop3', 'shop4']) if (glows[k]) glows[k].value = gl[7] || null;
         if (night !== want) return;
       }
-      const L = want ? lights.night : lights.day; for (const set of ['build', 'ground']) for (const m of lit[set]) m.lightMap = L[set];
+      if (want && lights.day.quarter && !lights.night.quarter) { lights.night.quarter = await pic('light-quarter-night' + s, { light: true }).catch(() => lights.day.quarter); if (night !== want) return; }
+      const L = want ? lights.night : lights.day; for (const set of ['build', 'ground', 'quarter']) for (const m of lit[set]) m.lightMap = L[set] || lights.day[set];
       uNight.value = want ? 1 : 0; nightList.forEach((f) => f(want)); redraw();
     };
     await apply(); scene.add(root); ready = true; onReady && onReady(); redraw();
+    // the museum quarter across the river comes in a moment later
+    Promise.all([model('quarter'), pic('light-quarter-day' + s, { light: true })]).then(([m, l]) => { addSet('quarter', m, l); lights.day.quarter = l; quarter = true; return apply(); }).catch((e) => console.warn('quarter', e));
   }
-  let apply = () => {}, crowns = [], flats = null; const wallParts = [];
+  let apply = () => {}, crowns = [], flats = null, quarter = false; const wallParts = [];
   // the upright house walls, triangle by triangle (the houses lean a little, so a wall is not quite a plane):
   // { x: does it face along x?, d: about where it stands, p: nine numbers, a0, a1 (along the wall), y0, y1 }
   function walls() {
@@ -143,5 +147,5 @@ export function createTown({ THREE, scene, redraw, onReady, reach = () => 100, p
     return flats;
   }
   build().catch((e) => console.warn('town: simple city stays', e));
-  return { ready: () => ready, trees: () => crowns, walls, melt: () => uClear.value, setNight: (n) => { night = n; apply(); } };
+  return { ready: () => ready, kit: { model, pic }, quarter: () => quarter, root, trees: () => crowns, walls, melt: () => uClear.value, setNight: (n) => { night = n; apply(); } };
 }

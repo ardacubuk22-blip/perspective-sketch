@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib'; import { readFileSync } from 'node:fs';
-import { makeMap, makeFollow, stroll, N } from './surface-city-walk.mjs';
-const b = new Uint8Array(gunzipSync(readFileSync(new URL('city3d/walk.gz', import.meta.url)))); assert.equal(b.length, N * N);
+import { makeMap, makeFollow, stroll, TOWN } from './surface-city-walk.mjs';
+const b = new Uint8Array(gunzipSync(readFileSync(new URL('city3d/walk.gz', import.meta.url)))); assert.equal(b.length, TOWN.w * TOWN.h);
 const m = makeMap(b), ok = (p, ax, az) => { let x = ax, z = az; for (const q of p) { const d = Math.hypot(q.x - x, q.z - z), n = Math.ceil(d / 0.3); for (let i = 1; i <= n; i++) assert.ok(m.open(x + (q.x - x) * i / n, z + (q.z - z) * i / n), 'through a wall at ' + [x, z, q.x, q.z]); x = q.x; z = q.z; } return [x, z]; };
 assert.ok(m.open(0, 0)); assert.ok(!m.open(0, -36), 'inside a house is closed');
 assert.equal(m.path(0, 0, 20, 2).length, 1);

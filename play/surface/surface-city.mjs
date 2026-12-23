@@ -1,7 +1,8 @@
-import { createLook, RIVER } from './surface-city-look.mjs?v=5';
-import { createGallery, SITE } from './surface-city-gallery.mjs?v=5';
-import { createTown } from './surface-city-town.mjs?v=4';
-import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=3';
+import { createLook, RIVER } from './surface-city-look.mjs?v=6';
+import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
+import { createTown } from './surface-city-town.mjs?v=5';
+import { MUSEUMS } from './surface-city-museum.mjs?v=1';
+import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -204,6 +205,7 @@ export function start(S) {
     ['The avenue', 'One-point: everything meets at the gallery', from([62, 3.2, 2.6], [-100, 27, -1])],
     ['From the hill', 'High eye level: the town as a map', from([24, 47, -132], [-26, 2, 6])],
     ['Street corner', 'Two-point: two ways to vanish', from([97, 2.6, -36], [72, 7.5, -58])],
+    ['The museum quarter', 'Two-point: four museums on one square', from([46, 24, 262], [-10, 3, 196])],
     ['Across the river', 'A low horizon and a long skyline', from([46, 5.5, 149], [-16, 17, 40])],
   ];
   let anim = null;
@@ -217,12 +219,15 @@ export function start(S) {
   cam.maxR = 330;
   cam.limit = () => {
     const m = (v, a, b) => Math.min(b, Math.max(a, v));
+    if (cam.room && !cam.eyes) { // inside a museum the walls hold the view
+      const q = cam.room; cam.r = m(cam.r, 1.6, 15); cam.phi = m(cam.phi, 0.35, Math.min(2.2, Math.acos(m((0.5 - cam.target.y) / cam.r, -1, 1)))); cam.target.set(m(cam.target.x, -q.x, q.x), m(cam.target.y, -4, 5), m(cam.target.z, q.z0 - 5, q.z1 + 5)); if (Math.abs(camera.near - 0.1) > 0.01) { camera.near = 0.1; camera.updateProjectionMatrix(); } return;
+    }
     if (cam.eyes) { // through the walker's eyes: the eye stays in the head, whatever way it looks
       const q = cam.eyes; cam.r = 5; cam.phi = m(cam.phi, 0.7, 2.35); const s = Math.sin(cam.phi) * 5; cam.target.set(q.x - s * Math.sin(cam.theta), q.y - 5 * Math.cos(cam.phi), q.z - s * Math.cos(cam.theta));
       if (Math.abs(camera.near - 0.15) > 0.01) { camera.near = 0.15; camera.updateProjectionMatrix(); } return;
     }
     cam.r = m(cam.r, 5, 330 * NEARER); cam.phi = m(cam.phi, 0.12, Math.min(2.5, Math.acos(m(((cam.look === -1 ? 0.6 : 1.4) - cam.target.y) / cam.r, -1, 1)))); // the eye never sinks below the street, but it may look up
-    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, cam.look === -1 ? -4 : 0, 30), m(cam.target.z, -230, 230));
+    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, cam.look === -1 ? -4 : 0, 30), m(cam.target.z, -230, 310));
     // a near plane that follows the distance keeps far, almost-touching surfaces from flickering
     const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 2200) { camera.near = near; camera.far = 2200; camera.updateProjectionMatrix(); }
   };
@@ -233,6 +238,8 @@ export function start(S) {
       cam.theta = anim.from.theta + (anim.to.theta - anim.from.theta) * e; cam.phi = anim.from.phi + (anim.to.phi - anim.from.phi) * e;
       S.applyCamera(); if (u === 1) anim = null;
     }
+    // signs of places that are far down the street do not float in front of the houses
+    if (camera.position.y !== loop.y || camera.position.x !== loop.x || camera.position.z !== loop.z) { loop.x = camera.position.x; loop.y = camera.position.y; loop.z = camera.position.z; for (const l of marks.children) if (l.isSprite) { const d = l.position.distanceTo(camera.position); l.visible = loop.y > 26 || (l.userData.museum ? d < 170 && d > 14 : d < 90); } }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -318,6 +325,18 @@ export function start(S) {
     const scene2 = (i) => { at = (i + SCENES.length) % SCENES.length; const [name, note, v] = SCENES[at]; card.hidden = true; fly(v, 1900); cap.innerHTML = '<b></b><span></span>'; cap.firstChild.textContent = name; cap.lastChild.textContent = note; cap.hidden = false; clearTimeout(scene2.t); scene2.t = setTimeout(() => { cap.hidden = true; }, 5200); track('city-view-' + (at + 1)); };
     ui.querySelector('#city-scenes').onclick = () => scene2(at + 1); window.__cityScene = scene2;
   }
+  // the museums across the river
+  if (gallery) MUSEUMS.forEach((M, i) => {
+    if (!M) return; const h = new THREE.Mesh(new THREE.BoxGeometry(32, 26, 30), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(M.x, 13, 177); h.userData.museum = i; scene.add(h); hits.push(h);
+    const l = sign(M.name, M.painter + ' · ' + M.years, '#17594e', 470); l.position.set(M.x, i === 2 ? 28 : i === 3 ? 19 : 25, 192); l.scale.multiplyScalar(1.25); l.userData.museum = i; marks.add(l);
+  });
+  function showMuseum(i, arrived) {
+    const M = MUSEUMS[i], q = cam.quarter; if (!M) return; if (q && (arrived || q.far(i) > 26)) fly(from(...M.view), 1500); const far = q && q.far(i) > 60;
+    body.innerHTML = `<small>MUSEUM QUARTER</small><h2>${esc(M.name)}</h2><p>${esc(M.text)}</p>${far ? '<button class="city-go" data-ride="' + M.id + '">Take the bus there →</button><button class="city-go quiet" data-museum="' + i + '">Go straight in →</button>' : '<button class="city-go" data-museum="' + i + '">Go in →</button>'}`; card.hidden = false; track('museum-card-' + M.id);
+  }
+  cam.quarter = Object.assign(cam.quarter || {}, { card: showMuseum });
+  body.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-museum],[data-ride]'); if (!b || !cam.quarter.enter) return; card.hidden = true; if (b.dataset.ride) cam.quarter.ride(b.dataset.ride); else cam.quarter.enter(+b.dataset.museum); });
+
   // tapping a building also sends your little figure to the pavement in front of it
   const walkNear = (l, size) => { if (window.__cityPeople) window.__cityPeople.walkTo(l.x, l.z + (l.z < 0 ? 1 : -1) * (size / 2 + 1.5)); };
   function showPlot(i) {
@@ -350,12 +369,13 @@ export function start(S) {
   canvas.addEventListener('pointerdown', (ev) => { down = { x: ev.clientX, y: ev.clientY, t: performance.now() }; anim = null; });
   canvas.addEventListener('pointerup', (ev) => {
     if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 500) { down = null; return; }
-    down = null; if (cam.brush || (cam.paintTap && cam.paintTap(ev))) return; const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    down = null; if (cam.brush || (cam.paintTap && cam.paintTap(ev))) return; const inside = cam.quarter && cam.quarter.inside(); const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     if (painter) toScene(ndc); ray.setFromCamera(ndc, camera);
+    if (inside) { if (!cam.quarter.tapWork(ray) && window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
     if (tour) { const f = ray.intersectObjects(gallery.targets, false)[0]; if (f) openWork(f.object.userData.work); return; }
     const hit = ray.intersectObjects(hits, false)[0];
     if (!hit) { card.hidden = true; if (window.__cityPeople) window.__cityPeople.tap(ev.clientX, ev.clientY); return; }
-    if (hit.object.userData.gallery) showGallery(); else if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
+    if (hit.object.userData.museum) showMuseum(hit.object.userData.museum); else if (hit.object.userData.gallery) showGallery(); else if (hit.object.userData.show) showShow(hit.object.userData.show); else if (hit.object.userData.shared != null) showShared(hit.object.userData.shared); else showPlot(hit.object.userData.plot);
   });
   // artists' buildings from the shared city; the first 24 get a place on the Shared Row, others wait for more room
   const SHARED_MAX = 24;
@@ -373,7 +393,7 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=11').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=12').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

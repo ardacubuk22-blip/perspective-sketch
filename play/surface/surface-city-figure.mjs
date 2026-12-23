@@ -1,7 +1,7 @@
 // The people of the city as small solid figures: a coat, a head with hair and hat, arms and legs that really walk.
 // The step length follows the distance covered, so the feet do not slide.
 import { COLORS, SKIN, HAIR } from './surface-city-people-core.mjs';
-import { soft } from './surface-city-paint.mjs?v=3';
+import { soft } from './surface-city-paint.mjs?v=4';
 
 export const EYES = 1.64; // height of the eyes above the street
 export function createFigures(THREE) {
@@ -96,5 +96,5 @@ export function createFigures(THREE) {
       },
       free() { all.traverse((m) => { if (m.isMesh && m.geometry !== shG && m.geometry !== ringG) m.geometry.dispose(); }); } };
   }
-  return { make, setLight() { const n = document.body.classList.contains('city-night') ? 1 : 0; if (U.night.value === n && this.done) return; this.done = true; U.night.value = n; U.mark.value = document.body.classList.contains('city-painted') ? 1 : 0; shM.opacity = n ? 0.35 : 0.8; } };
+  return { make, kit: { part, at, ball, rod, lathe, skinM }, setLight() { const n = document.body.classList.contains('city-night') ? 1 : 0; if (U.night.value === n && this.done) return; this.done = true; U.night.value = n; U.mark.value = document.body.classList.contains('city-painted') ? 1 : 0; shM.opacity = n ? 0.35 : 0.8; } };
 }

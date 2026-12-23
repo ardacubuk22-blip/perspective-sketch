@@ -1,9 +1,12 @@
+CH=[]
 import numpy as np, math, json
 A=np.array; TAU=math.tau; rg=np.random.default_rng(11); R=rg.random; pick=lambda l:l[int(R()*len(l))]
 G=[]; GR=[]
 def patch(P,mat,uv,ref,col=(1,1,1),dens=1.,to=None):
-    to=G if to is None else to; P=np.asarray(P,float); uv=np.asarray(uv,float); n=np.cross(P[-1,0]-P[0,0],P[0,-1]-P[0,0]); 
-    if np.linalg.norm(n)<1e-9: n=np.cross(P[-1,-1]-P[0,0],P[0,-1]-P[0,0])
+    to=G if to is None else to; P=np.asarray(P,float); uv=np.asarray(uv,float); n=np.cross(P[-1,0]-P[0,0],P[0,-1]-P[0,0]); a_=np.cross(P[1:,1:]-P[:-1,:-1],P[:-1,1:]-P[1:,:-1]).reshape(-1,3).sum(0); L_=np.linalg.norm(n)<1e-3 and np.linalg.norm(a_)>1e-3  # corners in one line: go by the area
+    if L_: n=a_
+    elif np.linalg.norm(n)<1e-9: n=np.cross(P[-1,-1]-P[0,0],P[0,-1]-P[0,0])
+    if L_ and (np.cross(P[-1,0]-P[0,0],P[0,-1]-P[0,0])@A(ref,float)<0)!=(n@A(ref,float)<0): CH.append((mat,P.mean(0).round(1).tolist(),P.shape))
     if n@A(ref,float)<0: P=P[:,::-1]; uv=uv[:,::-1]
     to.append(dict(P=P,uv=uv,mat=mat,col=A(col,float),dens=dens,L=(np.linalg.norm(np.diff(P,axis=0),axis=2).max(1).sum(),np.linalg.norm(np.diff(P,axis=1),axis=2).max(0).sum())))
 def quad(a,b,c,d,mat,uv,ref,col=(1,1,1),dens=1.): patch([[a,d],[b,c]],mat,[[uv[0],uv[3]],[uv[1],uv[2]]],ref,col,dens)  # a b along, d c up

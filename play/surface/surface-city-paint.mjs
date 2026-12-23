@@ -14,7 +14,7 @@ float pN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(pH
 
 // Paint that visitors put on the town (surface-city-brush.mjs): a sharp picture of the streets round the viewer, a coarse one of the whole town,
 // and a small table with 24 x 10 patches for every tree crown.
-export const AREA = { x: -100, z: -85, size: 200 }, CROWN = { az: 24, up: 10, row: 21, w: 504, h: 280, y: 4.4 };
+export const AREA = { x: -100, z: -85, size: 200 }, CROWN = { az: 24, up: 10, row: 24, w: 576, h: 320, y: 4.4 };
 // House walls are painted on sheets of 7 x 7 m, handed out one by one: a small key picture says which sheet lies on which piece of wall.
 export const WALL = { tile: 7, along: 32, up: 5, deep: 110, off: 112, px: 192, pad: 2, cols: 10 };
 export const street = { waKey: { value: null }, waMap: { value: null }, waOn: { value: { x: 0, y: 1, z: 0, w: 0 } },  near: { value: null }, far: { value: null }, win: { value: { x: 0, y: 0, z: 22, w: 0 } }, dabs: { value: null }, on: { value: 0 } };
@@ -112,7 +112,7 @@ export function createPainter({ THREE, renderer, scene, camera, redraw }) {
     low = streak > 6 && (low || slow > 27); // a phone that cannot keep up gets a lighter picture while things move, the full one when they stop
     renderer.getDrawingBufferSize(size); const s = low ? 0.55 : Math.min(1, 2 / renderer.getPixelRatio()), T = low ? moving : still, w = Math.round(size.x * s), h = Math.round(size.y * s);
     if (T.width !== w || T.height !== h) T.setSize(w, h);
-    lens.aspect = camera.aspect; U.map.value = T.texture; U.px.value.set(1 / w, 1 / h); U.k.value = lens.k; U.asp.value = lens.aspect; U.dpr.value = Math.max(1, w / Math.max(1, renderer.domElement.clientWidth || innerWidth)); U.inside.value = document.body.classList.contains('in-gallery') ? 1 : 0;
+    lens.aspect = camera.aspect; U.map.value = T.texture; U.px.value.set(1 / w, 1 / h); U.k.value = lens.k; U.asp.value = lens.aspect; U.dpr.value = Math.max(1, w / Math.max(1, renderer.domElement.clientWidth || innerWidth)); U.inside.value = /in-gallery|in-museum/.test(document.body.className) ? 1 : 0;
     renderer.setRenderTarget(T); renderer.clear(); real(sc, cam); renderer.setRenderTarget(null); real(flat, cam0);
     clearTimeout(timer); if (low) timer = setTimeout(() => { low = false; streak = 0; redraw(); }, 170);
   }

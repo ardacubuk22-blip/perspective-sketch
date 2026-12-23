@@ -2,6 +2,7 @@
 // Nothing a stranger sends is ever trusted: names come from fixed lists, emotes from a fixed list,
 // positions are clamped, and chat text is cleaned again on every receiving device.
 
+export const SOUTH = 300, ROOMS = 8, ROOM_Z = 1000;  // the museum quarter ends here; museum halls stand far away from the town, one room number each
 export const LIMIT = 95;                 // people stay inside the drawn city
 export const MAX_PEERS = 40;             // most other people drawn at once
 export const CHAT_MAX = 60;              // characters in one message
@@ -36,8 +37,10 @@ export function randomId(rand = Math.random) {
 export function cleanPos(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !/^[a-z0-9]{6,12}$/.test(m.id)) return null;
   if (![m.x, m.z, m.tx, m.tz].every(finite)) return null;
-  return { id: m.id, a: int(m.a, ADJ.length), b: int(m.b, NOUN.length), c: int(m.c, COLORS.length), s: int(m.s, SKIN.length), h: int(m.h, LOOKS.hair), t: int(m.t, LOOKS.hat), k: int(m.k, HAIR.length),
-    x: clamp(m.x, -LIMIT, LIMIT), z: clamp(m.z, -LIMIT, LIMIT), tx: clamp(m.tx, -LIMIT, LIMIT), tz: clamp(m.tz, -LIMIT, LIMIT) };
+  const r = int(m.r, ROOMS + 1), far = LIMIT; // someone inside a museum also says which one, and where in it
+  if (r && ![m.rx, m.rz, m.rtx, m.rtz].every(finite)) return null; const inX = (v) => clamp(v, -7, 7), inZ = (v) => ROOM_Z + clamp(v, 0, 60);
+  return { id: m.id, r, a: int(m.a, ADJ.length), b: int(m.b, NOUN.length), c: int(m.c, COLORS.length), s: int(m.s, SKIN.length), h: int(m.h, LOOKS.hair), t: int(m.t, LOOKS.hat), k: int(m.k, HAIR.length),
+    x: r ? inX(m.rx) : clamp(m.x, -far, far), z: r ? inZ(m.rz) : clamp(m.z, -far, SOUTH), tx: r ? inX(m.rtx) : clamp(m.tx, -far, far), tz: r ? inZ(m.rtz) : clamp(m.tz, -far, SOUTH) };
 }
 export function cleanEmote(m) {
   if (!m || typeof m.id !== 'string' || !/^[a-z0-9]{6,12}$/.test(m.id) || !Number.isInteger(m.e) || m.e < 0 || m.e >= EMOTES.length) return null;

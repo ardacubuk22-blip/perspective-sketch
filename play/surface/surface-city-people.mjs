@@ -2,12 +2,14 @@
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
-import { toScene, toScreen } from './surface-city-paint.mjs?v=3';
-import { LIMIT, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
+import { toScene, toScreen } from './surface-city-paint.mjs?v=4';
+import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs';
 
-import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=4';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=3';
+import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=5';
+import { createBus } from './surface-city-bus.mjs?v=1';
+import { createMuseums, MUSEUMS } from './surface-city-museum.mjs?v=1';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=4';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -99,12 +101,13 @@ export async function start(S) {
   }
   function place(o, t = 0) {
     o.fig.pose(o.x, o.z, o.h, o.v || 0, o.gone || 0, t, o.wave > performance.now(), o.bend || 0);
-    o.tag.position.set(o.x, 2.02, o.z); o.tag.visible = !o.bubble && !o.hidden; if (o.bubble) { o.bubble.position.set(o.x, 2.02, o.z); o.bubble.visible = !o.hidden; }
+    o.tag.position.set(o.x, 2.02, o.z); o.tag.visible = !o.bubble && !o.hidden && !(o.me && o.z > 900); if (o.bubble) { o.bubble.position.set(o.x, 2.02, o.z); o.bubble.visible = !o.hidden; }
   }
 
   // ---------- the way round the houses, and the camera that walks along ----------
-  let map = null;
-  loadMap(new URL('city3d/walk.gz?v=2', import.meta.url)).then((b) => { map = makeMap(b, { x: LIMIT, z0: -HILL, z1: LIMIT }); for (const e of S.houses ? S.houses() : []) map.block(e.x - e.w * 0.4, e.z - e.d * 0.4, e.x + e.w * 0.4, e.z + e.d * 0.4, e.h); fillStreets(); S.redraw(); }).catch(() => {}); // without the map people walk straight, as before
+  let map = null, townMap = null, room = 0, bus = null, museums = null; // room: 0 = the town, otherwise the number of the museum you are in
+  const atX = (x) => (room ? Math.max(-6.3, Math.min(6.3, x)) : Math.max(-LIMIT, Math.min(LIMIT, x))), atZ = (z) => (room ? Math.max(ROOM_Z + 0.8, Math.min(ROOM_Z + 49.2, z)) : Math.max(-HILL, Math.min(SOUTH, z)));
+  loadMap(new URL('city3d/walk.gz?v=3', import.meta.url)).then((b) => { townMap = makeMap(b, { x: LIMIT, z0: -HILL, z1: SOUTH }); if (!room) map = townMap; for (const e of S.houses ? S.houses() : []) townMap.block(e.x - e.w * 0.4, e.z - e.d * 0.4, e.x + e.w * 0.4, e.z + e.d * 0.4, e.h); fillStreets(); S.redraw(); }).catch(() => {}); // without the map people walk straight, as before
   const follow = cam.follow = S.carry ? makeFollow({ cam, carry: S.carry, apply: S.applyCamera, touching: S.touching, map: () => map, tall: () => innerWidth < innerHeight, eyes: EYES, onMode: (m) => showMode(m), calm: matchMedia('(prefers-reduced-motion: reduce)').matches }) : null;
   // one step along the way; the way is worked out again when the wanted place changes
   function walk(o, dt, opt) {
@@ -120,9 +123,11 @@ export async function start(S) {
   let state = 'connecting', lastSend = 0, sentMsg = 0;
   const gate = makeChatGate();
   const net = (window.__cityNetFactory || cityNet)(onNet, (s) => { state = s; setTimeout(() => { if (s === 'on') { net.send('q', { id: myId }); sendPos(true); } count(); }, 0); });
+  const r1 = (v) => +v.toFixed(1);
+  function where() { if (!room) return { x: r1(me.x), z: r1(me.z), tx: r1(me.tx), tz: r1(me.tz) }; const d = MUSEUMS[room].door; return { x: d[0], z: d[1] + 4, tx: d[0], tz: d[1] + 4, r: room, rx: r1(me.x), rz: r1(me.z - ROOM_Z), rtx: r1(me.tx), rtz: r1(me.tz - ROOM_Z) }; }
   function sendPos(force) {
     const t = performance.now(); if (!force && t - lastSend < 250) return; lastSend = t;
-    net.send('p', { id: myId, a: me.a, b: me.b, c: me.c, s: me.s, h: me.h, t: me.t, k: me.k, x: +me.x.toFixed(1), z: +me.z.toFixed(1), tx: +me.tx.toFixed(1), tz: +me.tz.toFixed(1) });
+    net.send('p', { id: myId, a: me.a, b: me.b, c: me.c, s: me.s, h: persona.h, t: me.t, k: me.k, ...where() });
   }
   function onNet(ev, d) {
     if (!d || typeof d !== 'object' || mutedIds.has(d.id)) return;
@@ -131,7 +136,7 @@ export async function start(S) {
       let o = people.get(c.id);
       if (!o) { if (people.size > MAX_PEERS) return; o = addPerson(c.id, c, false); count(); }
       if (o.muted) return;
-      o.seen = performance.now(); o.tx = c.tx; o.tz = c.tz;
+      o.seen = performance.now(); o.tx = c.tx; o.tz = c.tz; if ((o.r || 0) !== c.r) { o.r = c.r; o.x = c.x; o.z = c.z; o.forX = null; }
       const gap = Math.hypot(o.x - c.x, o.z - c.z); if (gap > 9) { o.x = c.x; o.z = c.z; o.forX = null; } else o.pull = gap > 1.2 ? { x: c.x - o.x, z: c.z - o.z } : null; // a small drift is walked off, not jumped
       S.redraw();
     } else if (ev === 'e') {
@@ -224,19 +229,21 @@ export async function start(S) {
     if (drive) { if (tour) strollOn(false); if (!follow.on) { S.stopGoal(); follow.start(); } me.arrive = null; awake = now + 14000; wasDriving = true; if (now - lastDrive > 700) { lastDrive = now; const s = Math.min(2.5, me.v || 0) * (drive.back ? -1 : 1), q = map ? map.nearest(me.x + Math.sin(me.h) * s, me.z + Math.cos(me.h) * s) : me; me.tx = q.x; me.tz = q.z; sendPos(true); } }
     else if (wasDriving) { wasDriving = false; me.tx = me.forX = me.x + Math.sin(me.h) * 0.01; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }
     if (tour) { awake = now + 14000; if (me.far < 5) aim(); if (tour.auto && now > tour.until) { tour.shot = (tour.shot + 1) % SHOTS.length; tour.until = now + SHOTS[tour.shot][1] * 1000; follow.set(SHOTS[tour.shot][0]); } }
-    const turned = brush ? brush.frame(long) : false; if (turned) busy = true;
+    const turned = (brush && !room ? brush.frame(long) : false) || (museums ? museums.frame(long) : false); if (turned) busy = true;
+    if (bus && bus.step(long)) { busy = true; if (!room) awake = Math.max(awake, now + 6000); } const aboard = bus && bus.aboard() ? bus.at() : null; if (drive && museums) museums.walked();
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
-      const was = o.moving; walk(o, long, o.me ? { drive, pace: tour ? 1.75 : 2.1, hurry: tour ? 1.75 : 4 } : undefined);
+      if ((o.r || 0) !== room && !o.me) { o.fig.obj.visible = o.tag.visible = false; if (o.bubble) o.bubble.visible = false; continue; } o.fig.obj.visible = true;
+      const was = o.moving; if (o.me && aboard) { o.x = aboard.x; o.z = aboard.z; o.h = aboard.h; o.v = 0; o.gone = 0; o.moving = false; o.way = []; o.tx = o.forX = o.x; o.tz = o.forZ = o.z; } else walk(o, long, o.me ? { drive, pace: tour ? 1.75 : 2.1, hurry: tour ? 1.75 : 4 } : undefined);
       if (o.pull) { const k = Math.min(1, long * 0.9), nx = o.x + o.pull.x * k, nz = o.z + o.pull.z * k; if (!map || map.open(nx, nz)) { o.x = nx; o.z = nz; } o.pull.x *= 1 - k; o.pull.z *= 1 - k; if (Math.hypot(o.pull.x, o.pull.z) < 0.05) o.pull = null; busy = true; }
       if (o.me && o.arrive && (!o.moving || now > o.arriveBy)) { const f = o.arrive; o.arrive = null; setTimeout(f, 250); }
       if (o.me && o.moving) awake = Math.max(awake, now + 9000);
-      if (o.me && follow && follow.step({ x: o.x, z: o.z, aim: o.aim ?? o.h, v: o.v, moving: o.moving, busy: !!(tour || drive), bob: Math.cos(o.fig.phase() * 2) * 0.017 * o.fig.amp() }, long)) busy = true;
-      const eye = Math.hypot(o.x - camera.position.x, (EYES - camera.position.y) * 0.7, o.z - camera.position.z); o.hidden = eye < 1.15; o.fig.solid.visible = !o.hidden; o.fig.ground.visible = !(o.me && follow && follow.eye > 0.6);
-      if (o.moving || was || o.bubble || o.fig.working() || (o.me && turned) || o.fig.amp() > 0.004 || o.wave > now - 600) { place(o, long); busy = true; } else o.tag.visible = !o.bubble && !o.hidden;
+      if (o.me && follow && follow.step(aboard ? { x: o.x, z: o.z, aim: o.h, v: aboard.v * 0.3, moving: true, busy: true, bob: 0, mid: 2.3, eye: 2.25 } : { x: o.x, z: o.z, aim: o.aim ?? o.h, v: o.v, moving: o.moving, busy: !!(tour || drive || room), bob: Math.cos(o.fig.phase() * 2) * 0.017 * o.fig.amp() }, long)) busy = true;
+      const eye = Math.hypot(o.x - camera.position.x, (EYES - camera.position.y) * 0.7, o.z - camera.position.z); o.hidden = eye < 1.15 || !!(o.me && aboard); o.fig.solid.visible = !o.hidden; o.fig.ground.visible = !(o.me && (aboard || (follow && follow.eye > 0.6)));
+      if (o.moving || was || o.bubble || o.fig.working() || (o.me && turned) || o.fig.amp() > 0.004 || o.wave > now - 600) { place(o, long); busy = true; } else o.tag.visible = !o.bubble && !o.hidden && !(o.me && o.z > 900);
       if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; place(o); busy = true; }
     }
-    if (group.visible && townsfolk(long, now)) busy = true;
+    if (group.visible && !room && townsfolk(long, now)) busy = true;
     if (busy) S.redraw();
     requestAnimationFrame(loop);
   }
@@ -250,7 +257,7 @@ export async function start(S) {
   const side = document.createElement('div'); side.className = 'cp-side';
   side.innerHTML = '<div class="cp-emo" hidden></div>' + (chatOn ? '<button class="cp-btn" data-k="chat" aria-label="Say something">💬</button>' : '') +
     '<button class="cp-btn" data-k="emo" aria-label="Wave or react">😊</button><button class="cp-btn" data-k="me" aria-label="Find me">📍</button>' +
-    (follow ? '<button class="cp-btn" data-k="paint" aria-label="Paint the town" hidden>🎨</button><button class="cp-btn" data-k="stroll" aria-label="Stroll through the town" aria-pressed="false">🚶</button><div class="cp-view" role="group" aria-label="Camera"><button data-m="behind">Behind</button><button data-m="front">Front</button><button data-m="eyes">Eyes</button></div>' : '');
+    (follow ? '<button class="cp-btn" data-k="bus" aria-label="Take the bus to the museums" hidden>🚌</button><button class="cp-btn" data-k="paint" aria-label="Paint the town" hidden>🎨</button><button class="cp-btn" data-k="stroll" aria-label="Stroll through the town" aria-pressed="false">🚶</button><div class="cp-view" role="group" aria-label="Camera"><button data-m="behind">Behind</button><button data-m="front">Front</button><button data-m="eyes">Eyes</button></div>' : '');
   ui.append(side);
   const showMode = (m) => side.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); showMode('behind');
   if (follow) {
@@ -322,16 +329,30 @@ export async function start(S) {
     }
     const r = canvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     if (document.body.classList.contains('city-painted')) toScene(ndc); ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(plane, pt)) return;
-    me.arrive = null; me.tx = Math.max(-LIMIT, Math.min(LIMIT, pt.x)); me.tz = Math.max(-HILL, Math.min(LIMIT, pt.z));
+    me.arrive = null; me.tx = atX(pt.x); me.tz = atZ(pt.z); if (museums) museums.walked(); if (bus && bus.waiting()) bus.cancel();
     if (map) { const q = map.nearest(me.tx, me.tz); if (q) { me.tx = q.x; me.tz = q.z; } }
     if (tour) strollOn(false); if (follow) { S.stopGoal(); follow.start(); } sendPos(); wake();
   }
-  function walkTo(x, z, done) { if (tour) strollOn(false); me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = Math.max(-LIMIT, Math.min(LIMIT, x)); me.tz = Math.max(-HILL, Math.min(LIMIT, z)); sendPos(); S.redraw(); }
-  window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, h: me.h, v: me.v, moving: me.moving, follow: !!(follow && follow.on), view: follow && follow.mode, eye: follow && follow.eye, strolling: !!tour, map: !!map, crowd: crowd.length }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
+  function walkTo(x, z, done) { if (tour) strollOn(false); me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = atX(x); me.tz = atZ(z); sendPos(); S.redraw(); }
+  window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, h: me.h, v: me.v, moving: me.moving, follow: !!(follow && follow.on), view: follow && follow.mode, eye: follow && follow.eye, strolling: !!tour, map: !!map, room, bus: bus && bus.state(), museum: museums && museums.state(), crowd: crowd.length }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
+  // go to a place on foot, the camera behind you
+  const goTo = (x, z) => { const q = map ? map.nearest(atX(x), atZ(z)) : { x, z }; if (!q) return; if (tour) strollOn(false); me.arrive = null; me.tx = q.x; me.tz = q.z; S.stopGoal(); if (follow) follow.start(); sendPos(true); wake(); };
+  // step into a museum hall, or back out to its door
+  function moveTo(n, m, x, z, h) {
+    room = n; map = n ? m : townMap; const q = map ? map.nearest(x, z) : { x, z }; me.x = me.tx = me.forX = q.x; me.z = me.tz = me.forZ = q.z; me.way = []; me.v = 0; me.h = me.aim = h; me.arrive = null; if (tour) strollOn(false);
+    for (const o of crowd) o.fig.obj.visible = !n; if (bus) bus.show(!n); S.stopGoal(); follow.stop(); follow.resize(n ? 0.6 : 1); cam.target.set(q.x, 1.5, q.z); cam.r = n ? 4.3 : 9; cam.theta = h + Math.PI; cam.phi = 1.4; S.applyCamera(); if (follow.mode === 'front') follow.set('behind'); else follow.start(); place(me); sendPos(true); wake();
+  }
+  if (follow && S.town && S.town()) {
+    museums = createMuseums({ THREE, scene, group, ui, cam, me, toast: S.toast, track, redraw: S.redraw, town: S.town(), painted: () => document.body.classList.contains('city-painted'), go: goTo, move: moveTo, ready() { const w = new URLSearchParams(location.search).get('museum'), i = MUSEUMS.findIndex((m) => m && m.id === w); if (i > 0) (function wait() { if (townMap && S.town().ready()) museums.enter(i); else setTimeout(wait, 400); })(); } });
+    bus = createBus({ THREE, group, kit: figures.kit, ui, me, toast: S.toast, track, go: goTo, about: (q) => (q.museum ? museums.cover(q.id) : { color: q.id === 'riverside' ? '#4fa3c7' : q.id === 'gallery' ? '#2f7f6f' : '#c86a35', image: '', note: q.note }),
+      board(on, q) { if (on) { follow.resize(1.75); follow.start(); return; } const p = map.nearest(q.curb[0], q.curb[1]); me.x = me.tx = me.forX = p.x; me.z = me.tz = me.forZ = p.z; me.h = me.aim = q.museum ? Math.PI : q.id === 'riverside' ? 0 : q.z ? Math.PI : 0; follow.resize(1); follow.start(); place(me); sendPos(true); if (q.museum && cam.quarter) setTimeout(() => { if (!room) cam.quarter.card(q.museum, true); }, 700); } });
+    cam.quarter = Object.assign(cam.quarter || {}, { enter: (i) => museums.enter(i), bus: () => bus.ask(), ride: (id) => bus.ride(id), inside: () => room, tapWork(ray) { const h = ray.intersectObjects(museums.targets(), false)[0]; if (!h) return false; const w = ray.intersectObject ? h.object.userData.work : 0; museums.open(w); return true; }, far: (i) => Math.hypot(me.x - MUSEUMS[i].door[0], me.z - MUSEUMS[i].door[1]) });
+    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus };
+  }
   // the paint box: comes once the town and its trees are there
   if (follow) (function ready() {
     if (!map || !S.trees || !S.trees().length) { setTimeout(ready, 500); return; }
-    import('./surface-city-brush.mjs?v=2').then((m) => {
+    import('./surface-city-brush.mjs?v=3').then((m) => {
       brush = m.start({ THREE, renderer: S.renderer, scene, camera, canvas, cam, ui, toast: S.toast, redraw: S.redraw, track, me, follow, fly: S.fly, stopGoal: S.stopGoal, trees: S.trees, walls: S.walls, kids, melt: S.melt, map: () => map, figure: () => me.fig, stroll: strollOn, tell: () => net.send('w', { id: myId }), halt: () => { me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }, tag: (v) => { for (const o of people.values()) o.tag.visible = v && !o.hidden; }, go: (x, z) => { const q = map.nearest(x, z); if (q) { me.arrive = null; me.tx = q.x; me.tz = q.z; sendPos(); wake(); } } });
       if (!brush) return; const b = side.querySelector('[data-k=paint]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; brush.open(); }; window.__cityBrush = brush;
     }).catch((e) => console.warn('paint box', e));
