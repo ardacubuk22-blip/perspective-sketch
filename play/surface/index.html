@@ -6,10 +6,37 @@
 <title>Surface Studio · Perspective Sketch</title><meta name="description" content="Draw in 3D in your browser: sketch on a plane, turn it, fold it, and view it in AR."><link rel="canonical" href="https://perspective-sketch.com/play/surface/">
 <meta name="theme-color" content="#f6f1e7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./surface.css?v=city-paint1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="./surface.css?v=city-enter1">
+<script>
+// The city (?city=1): ask for everything at once instead of file after file. surface-city-enter-test.mjs checks that these addresses are the ones the modules use.
+if(new URLSearchParams(location.search).get('city')==='1'){(function(){
+ var add=function(rel,href,as){var l=document.createElement('link');l.rel=rel;l.href=href;if(as){l.as=as;l.fetchPriority='low';if(as==='fetch')l.crossOrigin='anonymous'}document.head.appendChild(l)};
+ document.title='Artist City · Perspective Sketch';
+ var asked=false;window.__cityLoad=function(){if(asked)return;asked=true;
+ ['surface.js?v=city-run6','../vendor/three.module.min.js','cafe.js','kaede.js?v=31','surface-bucket.mjs?v=17','surface-chains.mjs?v=18','surface-stamps.mjs?v=31','surface-post.mjs?v=27b','surface-builders.mjs?v=27','surface-ink.mjs?v=31','surface-ar.mjs?v=28','surface-camar.mjs?v=35','surface-foliage.mjs?v=23','surface-prims.mjs?v=21','surface-city.mjs?v=34','surface-city-look.mjs?v=8','surface-city-paint.mjs?v=6','surface-city-gallery.mjs?v=8','surface-city-town.mjs?v=7','surface-city-worlds.mjs?v=9','surface-city-walk.mjs?v=9','surface-city-people-core.mjs?v=5','surface-city-museum.mjs?v=7','surface-city-hallcam.mjs?v=4','surface-city-living.mjs?v=3','surface-city-living-core.mjs?v=1','surface-city-expedition.mjs?v=6','surface-city-expedition-core.mjs?v=2','surface-city-people.mjs?v=28','surface-city-net.mjs','surface-city-cloud.mjs','surface-city-bus.mjs?v=7','surface-city-bus-core.mjs?v=4','surface-city-letters.mjs?v=7','surface-city-letters-core.mjs?v=4','surface-city-sound.mjs?v=4','surface-city-trail.mjs?v=2','surface-city-trail-core.mjs?v=1','surface-city-figure.mjs?v=7','surface-city-people-core.mjs'].forEach(function(f){add('modulepreload',f[0]==='.'?f:'./'+f)});
+ if(typeof DecompressionStream==='undefined')return;
+ ['city3d/build.bin.gz?v=3','city3d/ground.bin.gz?v=3','gallery/model.bin.gz?v=2'].forEach(function(f){add('preload','./'+f,'fetch')});
+ var small=navigator.deviceMemory&&navigator.deviceMemory<=3?'-s':'';
+ ('light-build-day-s light-ground-day'+small+' leafcard sky shutter classic brick timber atelier stone home shop shop2 shop3 shop4 clay slate paver cobble grass trim hedge asphalt awning').split(' ').forEach(function(f){add('preload','./city3d/'+f+'.webp?v=3','image')});
+ };
+ // the entrance drawing goes first (it is small); everything else is asked for as soon as the pencil moves
+ if(new URLSearchParams(location.search).get('enter')==='off')window.__cityLoad();else{var first=document.createElement('link');first.rel='preload';first.as='script';first.href='./surface-city-enter.js?v=1';first.fetchPriority='high';document.head.appendChild(first);setTimeout(window.__cityLoad,900)}
+})()}
+</script>
 </head>
 <body class="mode-learn">
+<script>
+// ?enter=off opens the city without the entrance drawing (tests, filming)
+if(new URLSearchParams(location.search).get('city')==='1'&&new URLSearchParams(location.search).get('enter')!=='off'){
+ document.body.classList.add('showcase','city');
+ var ce=document.createElement('div'),night=false;try{night=localStorage.getItem('ps-city-night')==='1'}catch(e){}
+ ce.id='city-enter';if(night)ce.className='night';ce.setAttribute('role','region');ce.setAttribute('aria-label','Entering the Artist City');
+ ce.innerHTML='<canvas aria-hidden="true"></canvas><header><small>ARTIST CITY \u00b7 DISTRICT 1</small><h1>Artist Avenue</h1></header><button class="ce-ear" type="button" aria-label="Turn sound off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18.5v-13L7.6 9.5z"/><path class="w" d="M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button class="ce-go" type="button"></button>';
+ document.body.prepend(ce);
+ ['./surface-city-enter.js?v=1','/ps-nav.js'].forEach(function(u,i){var t=document.createElement('script');t.src=u;if(i)t.dataset.active='city';document.body.appendChild(t)});
+}
+</script>
 <canvas id="stage" aria-label="3D sketch canvas"></canvas>
 
 <!-- ============ top bar ============ -->
@@ -303,7 +330,7 @@
 <p class="hint" id="hint"></p>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./surface.js?v=city-run5"></script>
+<script type="module" src="./surface.js?v=city-run6"></script>
 <script>
 if(new URLSearchParams(location.search).get('from')==='home'){const b=document.querySelector('a.round[aria-label="Back"]');if(b){b.href='../../';b.setAttribute('aria-label','Back to Home')}}
 if(new URLSearchParams(location.search).get('from')==='street'){

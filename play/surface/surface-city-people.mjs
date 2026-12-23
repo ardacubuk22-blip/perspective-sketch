@@ -2,17 +2,17 @@
 // waves with a few preset emotes, and can say short messages. Presence is relayed live and never stored.
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
-import { toScene, toScreen } from './surface-city-paint.mjs?v=5';
+import { toScene, toScreen } from './surface-city-paint.mjs?v=6';
 import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
   cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=5';
 
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=9';
-import { createBus } from './surface-city-bus.mjs?v=6';
-import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=6';
-import { createLetters } from './surface-city-letters.mjs?v=6';
-import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=8';
+import { createBus } from './surface-city-bus.mjs?v=7';
+import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
+import { createLetters } from './surface-city-letters.mjs?v=7';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=9';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=4';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=6';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=7';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -363,7 +363,7 @@ export async function start(S) {
   // the paint box: comes once the town and its trees are there
   if (follow) (function ready() {
     if (!map || !S.trees || !S.trees().length) { setTimeout(ready, 500); return; }
-    import('./surface-city-brush.mjs?v=5').then((m) => {
+    import('./surface-city-brush.mjs?v=6').then((m) => {
       brush = m.start({ THREE, renderer: S.renderer, scene, camera, canvas, cam, ui, toast: S.toast, redraw: S.redraw, track, me, follow, fly: S.fly, stopGoal: S.stopGoal, trees: S.trees, walls: S.walls, kids, melt: S.melt, map: () => map, figure: () => me.fig, stroll: strollOn, tell: () => net.send('w', { id: myId }), halt: () => { me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; sendPos(true); }, tag: (v) => { for (const o of people.values()) o.tag.visible = v && !o.hidden; }, go: (x, z) => { const q = map.nearest(x, z); if (q) { me.arrive = null; me.tx = q.x; me.tz = q.z; sendPos(); wake(); } } });
       if (!brush) return; const b = side.querySelector('[data-k=paint]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; brush.open(); }; window.__cityBrush = brush;
     }).catch((e) => console.warn('paint box', e));

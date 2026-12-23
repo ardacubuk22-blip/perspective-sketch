@@ -84,5 +84,5 @@ export function start(S) {
     c.addEventListener('pointermove',e=>{if(!active||active.id!==e.pointerId||points>=30000)return;const s=active.s;for(const q of e.getCoalescedEvents?.()||[e]){if(points>=30000)break;const p=at(q),prev=s.p[s.p.length-1];if(Math.hypot(p[0]-prev[0],p[1]-prev[1])<.45)continue;s.p.push(p);points++;line(s,prev,p);}});
     const stop=e=>{if(active&&active.id===e.pointerId)active=null;};for(const n of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,stop);render();
   }
-  update();return { sound: { on: () => listen, wanted, set: setSound, listen(f) { ears.add(f); } }, earn, open, draw, state:()=>stats(state) };
+  update();return { sound: { on: () => listen, wanted, set: setSound, ready: () => ears.size > 0, listen(f) { ears.add(f); } }, earn, open, draw, state:()=>stats(state) };
 }

@@ -1,7 +1,7 @@
 // Beyond the last metres of the road: two doors, two worlds that follow other rules.
 // 5 = the Upside-Down City (strict symmetry, arches that shrink, the real town hanging from the sky), 6 = inside The Starry Night.
 // Nothing of the town is changed: the doors stand where walking used to stop.
-import { inked, marked, soft } from './surface-city-paint.mjs?v=5';
+import { inked, marked, soft } from './surface-city-paint.mjs?v=6';
 import { makeMap } from './surface-city-walk.mjs?v=9';
 import { ROOM_Z } from './surface-city-people-core.mjs?v=5';
 export const WORLDS = {

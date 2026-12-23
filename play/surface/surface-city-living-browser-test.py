@@ -1,7 +1,7 @@
 import os,shutil
 from playwright.sync_api import sync_playwright
 CHROME=os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
-URL='http://127.0.0.1:8765/play/surface/?city=1&people=off'
+URL='http://127.0.0.1:8765/play/surface/?city=1&people=off&enter=off'
 with sync_playwright() as p:
     args={'args':['--no-sandbox','--disable-webgl']}
     if CHROME:args['executable_path']=CHROME
