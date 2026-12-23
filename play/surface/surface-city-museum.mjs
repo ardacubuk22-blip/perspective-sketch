@@ -1,6 +1,7 @@
 // The museums across the river. One set of halls, hung anew for every painter: walk through it, touch a painting, see it on the whole screen.
 import { marked, inked } from './surface-city-paint.mjs?v=4';
-import { makeMap } from './surface-city-walk.mjs?v=5';
+import { makeMap } from './surface-city-walk.mjs?v=6';
+import { stand } from './surface-city-hallcam.mjs?v=1';
 export const ROOM_Z = 1000;
 export const MUSEUMS = [null,
   { id: 'vangogh', x: -66, name: 'Van Gogh Museum', painter: 'Vincent van Gogh', years: '1853–1890', text: 'Yellow houses, cypresses like flames and a sky that turns. He painted for only ten years.', wall: 0x2b4a86, floor: 0xffffff, bench: 0x7a4a22, color: '#2b4a86', door: [-66, 201], view: [[-52, 7, 232], [-66, 8, 186]] },
@@ -22,31 +23,19 @@ const CSS = `
 .mu-full.look .mu-info{display:none}
 @media (orientation:landscape) and (max-height:560px){.mu-full{flex-direction:row}.mu-info{width:290px;overflow:auto;border-top:0;border-left:1px solid #3a302a;padding-top:70px}}
 body.showcase>#mu-full{display:flex!important}body.showcase>#mu-fade{display:grid!important}
+.mu-floors{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 78px);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:560px;margin:auto;padding:2px}.mu-floors::-webkit-scrollbar{display:none}
+.mu-floors button{flex:none;border:1px solid #d9d2be;background:#fffaf0e6;color:#17483e;border-radius:20px;min-height:40px;padding:0 14px;font:600 13px system-ui;cursor:pointer}.mu-floors button[aria-pressed=true]{background:#14554c;color:#fffaf0;border-color:#14554c}
 body.in-museum .city-head,body.in-museum .city-views,body.in-museum .city-help,body.in-museum .cp-pill,body.in-museum [data-k=paint],body.in-museum [data-k=stroll],body.in-museum [data-k=bus],body.in-museum .city-card{display:none!important}`;
 
 export function createMuseums(S) {
   const { THREE, scene, ui, cam, me, toast, track, group, town } = S, base = new URL('museum/', import.meta.url);
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const el = (t, c, x, to) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; if (to) to.append(e); return e; };
-  let list = null, hall = null, now = 0, busy = false, hid = [], bar = null, at = -1, spots = [], face = null, targets = []; const hang = new THREE.Group();
-  const data = fetch(new URL('works.json?v=1', base)).then((r) => r.json()).then((d) => (list = d)).catch(() => null);
+  let chips = null, list = null, hall = null, now = 0, busy = false, hid = [], bar = null, at = -1, spots = [], view = null, side = 1, floor = 0, targets = []; const hang = new THREE.Group();
+  const data = fetch(new URL('works.json?v=2', base)).then((r) => r.json()).then((d) => (list = d)).catch(() => null);
   const fade = el('div', 'mu-fade', '', document.body); fade.id = 'mu-fade'; fade.setAttribute('aria-hidden', 'true'); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const pics = (w) => ({ small: w.f ? new URL('t/' + w.f + '.webp', base).href : w.u.replace(/\/\d+px-/, '/500px-'), full: w.f ? new URL('f/' + w.f + '.webp', base).href : w.u });
+  const pics = (w) => ({ small: new URL('t/' + w.f + '.webp', base).href, full: new URL('f/' + w.f + '.webp', base).href });
 
-  // works that are not kept on this site come from Wikimedia Commons, straight to the visitor: one question for the whole museum, standard sizes only
-  const asked = {};
-  function commons(id) {
-    const all = list[id], far = all.filter((w) => w.o && !w.u); if (!far.length) return Promise.resolve(); if (asked[id]) return asked[id];
-    const ask = async (part) => {
-      const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: '1280', iiextmetadatafilter: 'LicenseShortName|Artist', titles: part.map((w) => 'File:' + w.o).join('|') }), stop = new AbortController(), t = setTimeout(() => stop.abort(), 7000);
-      try {
-        const r = await fetch('https://commons.wikimedia.org/w/api.php?' + q, { signal: stop.signal }); if (!r.ok) throw new Error('commons ' + r.status); const d = (await r.json()).query || {}, back = new Map((d.normalized || []).map((n) => [n.to, n.from]));
-        for (const p of d.pages || []) { const f = p.imageinfo && p.imageinfo[0], w = f && part.find((v) => 'File:' + v.o === (back.get(p.title) || p.title)); if (!w || !f.thumburl || !(f.width > 0) || !/^https:\/\/upload\.wikimedia\.org\//.test(f.thumburl)) continue; w.u = f.thumburl; w.w = f.width; w.h = f.height; w.s = /^https:\/\/commons\.wikimedia\.org\//.test(f.descriptionurl) ? f.descriptionurl : 'https://commons.wikimedia.org/'; const m = f.extmetadata || {}, lic = (m.LicenseShortName || {}).value || ''; if (lic && !/public domain|^cc0|^pd/i.test(lic)) w.c = new DOMParser().parseFromString((m.Artist || {}).value || '', 'text/html').body.textContent.trim().slice(0, 80) + ' · ' + lic + ' · Wikimedia Commons'; }
-      } finally { clearTimeout(t); }
-    };
-    const parts = []; for (let i = 0; i < far.length; i += 40) parts.push(far.slice(i, i + 40));
-    return (asked[id] = Promise.all(parts.map(ask)).catch((e) => { asked[id] = null; console.info('museum: more works could not be reached', e.message); }));
-  }
   // a few pictures at a time
   const line = []; let busyPics = 0; const nextPic = () => { while (busyPics < 4 && line.length) { const [im, src] = line.shift(); busyPics++; let over = false; const end = () => { if (over) return; over = true; busyPics--; nextPic(); }; im.addEventListener('load', end); im.addEventListener('error', end); im.src = src; } };
 
@@ -58,33 +47,37 @@ export function createMuseums(S) {
     for (const [a, b] of [[16, 16.95], [33, 33.95]]) for (const x of [-1, 1]) map.block(Math.min(x * 2.6, x * 7), Z + a, Math.max(x * 2.6, x * 7), Z + b, 7); for (const c of [8, 25, 42]) map.block(-0.45, Z + c - 1.6, 0.45, Z + c + 1.6, 0.5);
     return (hall = { root, mats, slots: H.slots, map });
   }
-  // the order of a walk: room by room, the great wall at the end last
-  const WALK = [0, 3, 1, 4, 2, 5, 18, 19, 20, 21, 6, 9, 7, 10, 8, 11, 22, 23, 24, 25, 12, 15, 13, 16, 14, 17, 28], DROP = [24, 20, 25, 21, 18, 22, 19, 23, 13, 16, 7, 10, 1, 4];
+  // the order of a walk: down the left side of the halls, past the great wall at the end, and back along the right side to the door
+  const WALK = [0, 1, 2, 18, 20, 6, 7, 8, 22, 24, 12, 13, 14, 28, 17, 16, 15, 25, 23, 11, 10, 9, 21, 19, 5, 4, 3], DROP = [24, 20, 25, 21, 18, 22, 19, 23, 13, 16, 7, 10, 1, 4, 12, 15, 8, 11, 6, 9, 2, 5];
   const frameM = marked(new THREE.MeshBasicMaterial({ color: 0xb98a3a })), innerM = marked(new THREE.MeshBasicMaterial({ color: 0x5a4020 })), plaqueC = (w) => { const c = document.createElement('canvas'); c.width = 320; c.height = 150; const g = c.getContext('2d'); g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, 320, 150); g.fillStyle = '#1d2b27'; g.font = '600 27px Georgia,serif'; const L = []; let l = ''; for (const q of w.t.split(' ')) { const t = l ? l + ' ' + q : q; if (g.measureText(t).width > 288 && l) { L.push(l); l = q; } else l = t; } L.push(l); L.slice(0, 2).forEach((t, i) => g.fillText(t, 16, 40 + i * 32, 290)); g.fillStyle = '#5d6b65'; g.font = '22px system-ui,sans-serif'; g.fillText(w.y, 16, 126); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   function show(id) {
     for (const c of [...hang.children]) { hang.remove(c); c.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.material.map) { m.material.map.dispose(); m.material.dispose(); } }); } spots = []; targets = []; line.length = 0;
-    const M = MUSEUMS[id], works = list[M.id].filter((w) => w.f || (w.u && !w.bad)), use = WALK.slice(); for (const d of DROP) if (use.length > works.length) use.splice(use.indexOf(d), 1); const hero = works.findIndex((w) => w.hero); if (hero >= 0) works.splice(Math.min(use.length, works.length) - 1, 0, works.splice(hero, 1)[0]);
+    const M = MUSEUMS[id], works = list[M.id][floor].w.slice(), use = WALK.slice(); for (const d of DROP) if (use.length > works.length) use.splice(use.indexOf(d), 1); const hero = works.findIndex((w) => w.hero); if (hero >= 0) works.splice(use.indexOf(28), 0, works.splice(hero, 1)[0]);
     works.slice(0, use.length).forEach((w, i) => {
       const [x, y, z, nx, nz, mw, mh] = hall.slots[use[i]], g = new THREE.Group(), ar = w.w / w.h, k = Math.min(mw / ar, mh) * 0.9, W = k * ar, H = k; g.position.set(x, y, z); g.rotation.y = Math.atan2(nx, nz);
       const pic = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ color: 0x8d7a5c })), fr = new THREE.Mesh(new THREE.BoxGeometry(W + 0.30, H + 0.30, 0.10), frameM), inn = new THREE.Mesh(new THREE.BoxGeometry(W + 0.07, H + 0.07, 0.03), innerM), pl = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.215), new THREE.MeshBasicMaterial({ map: plaqueC(w) }));
-      fr.position.z = 0.05; inn.position.z = 0.092; pic.position.z = 0.112; pl.position.set(Math.min(W / 2 + 0.48, mw / 2 + 0.3), -Math.min(H / 2 - 0.1, 1.05), 0.03); g.add(fr, inn, pic, pl); hang.add(g); pic.userData.work = fr.userData.work = i; targets.push(pic, fr); spots.push({ w, x, z: z + ROOM_Z, nx, nz, W, H, y });
-      const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (!pic.parent || !pic.parent.parent) return; const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; S.redraw(); }; im.onerror = () => { if (w.u) w.bad = true; }; line.push([im, pics(w).small]);
+      fr.position.z = 0.05; inn.position.z = 0.092; pic.position.z = 0.112; pl.position.set(Math.min(W / 2 + 0.48, mw / 2 + 0.3), -Math.min(H / 2 - 0.1, 1.05), 0.03); g.add(fr, inn, pic, pl); hang.add(g); pic.userData.work = fr.userData.work = i; targets.push(pic, fr); spots.push({ w, W, H, at: { x, z, nx, nz, W, H, y } });
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (!pic.parent || !pic.parent.parent) return; const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; S.redraw(); }; line.push([im, pics(w).small]);
     }); nextPic();
     hall.mats.wall.color.set(M.wall); hall.mats.floor.color.set(M.floor); hall.mats.bench.color.set(M.bench);
   }
   async function enter(id) {
     if (busy || now === id) return; busy = true; const M = MUSEUMS[id]; fade.textContent = M.name; fade.classList.add('on');
-    try { await Promise.all([data, build(), wait(420)]); if (!list) throw new Error('works'); await commons(M.id); if (now) out(); show(id); now = id; hid = scene.children.filter((c) => c !== hall.root && c !== group && c.visible); hid.forEach((c) => { c.visible = false; }); hall.root.visible = true; cam.room = { x: 6.6, z0: ROOM_Z + 0.3, z1: ROOM_Z + 49.7 }; document.body.classList.add('in-museum'); const card = ui.querySelector('.city-card'); if (card) card.hidden = true; S.move(id, hall.map, 0, ROOM_Z + 5.4, 0); at = -1; face = null; topBar(M); track('city-museum-' + M.id); await wait(260); } catch (e) { console.warn('museum', e); toast && toast('The museum could not open. Check the connection and try again.'); }
+    try { await Promise.all([data, build(), wait(420)]); if (!list) throw new Error('works'); floor = 0; if (now) out(); show(id); now = id; hid = scene.children.filter((c) => c !== hall.root && c !== group && c.visible); hid.forEach((c) => { c.visible = false; }); hall.root.visible = true; cam.room = { x: 6.6, z0: ROOM_Z + 0.3, z1: ROOM_Z + 49.7 }; document.body.classList.add('in-museum'); const card = ui.querySelector('.city-card'); if (card) card.hidden = true; S.move(id, hall.map, 0, ROOM_Z + 5.4, 0); at = -1; view = null; topBar(M); track('city-museum-' + M.id); await wait(260); } catch (e) { console.warn('museum', e); toast && toast('The museum could not open. Check the connection and try again.'); }
     fade.classList.remove('on'); busy = false; S.redraw();
   }
-  function out() { hid.forEach((c) => { c.visible = true; }); hid = []; hall.root.visible = false; cam.room = null; document.body.classList.remove('in-museum'); if (bar) { bar.remove(); bar = null; } now = 0; face = null; }
+  function out() { hid.forEach((c) => { c.visible = true; }); hid = []; hall.root.visible = false; cam.room = null; document.body.classList.remove('in-museum'); if (bar) { bar.remove(); bar = null; } if (chips) { chips.remove(); chips = null; } now = 0; view = null; }
   async function leave() { if (busy || !now) return; busy = true; const M = MUSEUMS[now]; fade.textContent = ''; fade.classList.add('on'); await wait(400); out(); S.move(0, null, M.door[0], M.door[1] + 4.5, 0); await wait(200); fade.classList.remove('on'); busy = false; S.redraw(); }
+  // another floor: the same halls with other works
+  async function climb(i) { if (busy || i === floor || !now) return; busy = true; const M = MUSEUMS[now]; fade.textContent = list[M.id][i].n; fade.classList.add('on'); await wait(420); floor = i; show(now); at = -1; view = null; S.move(now, hall.map, 0, ROOM_Z + 5.4, 0); bar.note.textContent = spots.length + ' works · touch one to see it whole'; for (const [k, b] of [...chips.children].entries()) b.setAttribute('aria-pressed', String(k === i)); track('city-museum-floor'); await wait(260); fade.classList.remove('on'); busy = false; S.redraw(); }
   function topBar(M) {
     bar = el('section', 'mu-bar', '', ui); bar.setAttribute('aria-label', M.name); const d = el('div', '', '', bar); el('b', '', M.painter, d); const s = el('span', '', spots.length + ' works · touch one to see it whole', d); s.setAttribute('role', 'status'); bar.note = s;
     for (const [t, n, k] of [['‹', 'Previous work', -1], ['›', 'Next work', 1]]) { const b = el('button', '', t, bar); b.setAttribute('aria-label', n); b.onclick = () => go(at < 0 ? (k > 0 ? 0 : spots.length - 1) : at + k); } const l = el('button', 'go', 'Leave', bar); l.onclick = leave;
+    const F = list[M.id]; if (F.length > 1) { chips = el('div', 'mu-floors', '', ui); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Floors'); F.forEach((q, i) => { const b = el('button', '', q.n, chips); b.setAttribute('aria-pressed', String(i === floor)); b.onclick = () => climb(i); }); }
   }
-  // walk to a work and turn to it
-  function go(i) { at = (i + spots.length) % spots.length; const s = spots[at], d = Math.max(2.3, Math.min(5.5, Math.max(s.W * 0.95, s.H * 0.95))); face = s; S.go(s.x + s.nx * d, s.z + s.nz * d); if (bar) bar.note.textContent = s.w.t + ' · ' + s.w.y; }
+  // walk to a work: you stand beside it, or right before it when you look through your own eyes
+  const lens = () => [Math.tan(S.camera.fov * Math.PI / 360), S.camera.aspect];
+  function go(i) { at = (i + spots.length) % spots.length; const s = spots[at], q = stand(s.at, S.mode() === 'eyes', ...lens()); view = s; side = q.k || 1; if (S.again) S.again(); S.go(q.x, q.z + ROOM_Z); if (bar) bar.note.textContent = s.w.t + (s.w.y ? ' · ' + s.w.y : ''); }
 
   // ---------- the whole painting on the whole screen: pinch or wheel to come close, drag to move ----------
   let full = null;
@@ -99,10 +92,13 @@ export function createMuseums(S) {
     stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; }; stage.onpointermove = (e) => { const o = pts.get(e.pointerId); if (!o) return; const other = [...pts].find(([id]) => id !== e.pointerId); if (other) { const q = other[1], d0 = Math.hypot(o[0] - q[0], o[1] - q[1]), d1 = Math.hypot(e.clientX - q[0], e.clientY - q[1]); px += (e.clientX - o[0]) / 2; py += (e.clientY - o[1]) / 2; zoom(d1 / Math.max(1, d0), (e.clientX + q[0]) / 2, (e.clientY + q[1]) / 2); moved = 99; } else { px += e.clientX - o[0]; py += e.clientY - o[1]; moved += Math.abs(e.clientX - o[0]) + Math.abs(e.clientY - o[1]); o.dx = (o.dx || 0) + e.clientX - o[0]; lim(); } const c = [e.clientX, e.clientY]; c.dx = o.dx; pts.set(e.pointerId, c); };
     stage.onpointerup = stage.onpointercancel = (e) => { const o = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size || !o || e.type !== 'pointerup') return; if (moved < 8) { const t = e.timeStamp; if (t - tap < 320) { tap = 0; if (k > 1.05) { k = 1; lim(); } else zoom(2.8, e.clientX, e.clientY); } else { tap = t; setTimeout(() => { if (tap === t) { tap = 0; box.classList.toggle('look'); } }, 330); } } else if (k <= 1.02 && Math.abs(o.dx || 0) > 70) (o.dx < 0 ? n : p).click(); };
     stage.onwheel = (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); };
-    const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') n.click(); else if (e.key === 'ArrowLeft') p.click(); else return; e.preventDefault(); e.stopPropagation(); }, close = () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; go(at); }; addEventListener('keydown', key, true); x.onclick = close; full = { close: () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; } }; x.focus({ preventScroll: true }); track('city-work-open');
+    const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') n.click(); else if (e.key === 'ArrowLeft') p.click(); else return; e.preventDefault(); e.stopPropagation(); }, close = () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; if (now) go(at); }; addEventListener('keydown', key, true); x.onclick = close; full = { close: () => { ro.disconnect(); removeEventListener('keydown', key, true); box.remove(); full = null; } }; x.focus({ preventScroll: true }); track('city-work-open');
   }
   data.then(() => { if (list) S.ready && S.ready(); });
-  return { enter, leave, go, open, inside: () => now, targets: () => targets, cover(id) { const M = MUSEUMS.find((m) => m && m.id === id), w = M && list && (list[id].find((q) => q.hero && q.f) || list[id].find((q) => q.f)); return { color: M ? M.color : '#14554c', image: w ? pics(w).small : '', note: M ? '' + M.years : '' }; },
-    frame(dt) { if (!now) return false; let b = false; if (face && !me.moving) { const a = Math.atan2(-face.nx, -face.nz) - me.h, t = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(t) > 0.01) { me.h += t * (1 - Math.exp(-dt * 5)); me.aim = me.h; b = true; } else face = null; } if (me.moving && me.z < ROOM_Z + 0.9 && Math.abs(me.x) < 1.6 && me.way.length <= 1 && me.leaving) leave(); return b; },
-    walked() { face = null; }, state: () => ({ now, works: spots.length, at, full: !!full }) };
+  return { enter, leave, go, open, inside: () => now, targets: () => targets, cover(id) { const M = MUSEUMS.find((m) => m && m.id === id), w = M && list && (list[id][0].w.find((q) => q.hero) || list[id][0].w[0]); return { color: M ? M.color : '#14554c', image: w ? pics(w).small : '', note: M ? (list ? list[id].reduce((n, q) => n + q.w.length, 0) + ' works · ' : '') + M.years : '' }; },
+    // stand still and turn: to the painting, or away from it when the camera looks at you
+    frame(dt) { if (!now || !view || me.moving) return false; const p = view.at, front = S.mode() === 'front', a = (front ? Math.atan2(p.nx, p.nz) - side * 0.12 : S.mode() === 'eyes' ? Math.atan2(-p.nx, -p.nz) : Math.atan2(p.x + p.nx * 0.2 - me.x - p.nx * 0.9, p.z + p.nz * 0.2 + ROOM_Z - me.z - p.nz * 0.9)) - me.h, t = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(t) < 0.01) return false; me.h += t * (1 - Math.exp(-dt * 4)); me.aim = me.h; return true; },
+    // what the camera should show: the work you went to, and on which side of it you stand
+    shot: () => (now && view ? { spot: view.at, k: side } : null), look() { if (!view) return 0; const p = view.at; return Math.PI / 2 + Math.atan2(p.y - 1.64, Math.max(1, Math.hypot(p.x - me.x, p.z + ROOM_Z - me.z))); },
+    restage() { if (now && view) go(at); }, walked() { view = null; }, state: () => ({ now, works: spots.length, floors: list && now ? list[MUSEUMS[now].id].length : 0, floor, at, view: !!view, full: !!full }) };
 }

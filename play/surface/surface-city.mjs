@@ -1,7 +1,7 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=6';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=6';
 import { createTown } from './surface-city-town.mjs?v=5';
-import { MUSEUMS } from './surface-city-museum.mjs?v=1';
+import { MUSEUMS } from './surface-city-museum.mjs?v=2';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=4';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
@@ -220,7 +220,7 @@ export function start(S) {
   cam.limit = () => {
     const m = (v, a, b) => Math.min(b, Math.max(a, v));
     if (cam.room && !cam.eyes) { // inside a museum the walls hold the view
-      const q = cam.room; cam.r = m(cam.r, 1.6, 15); cam.phi = m(cam.phi, 0.35, Math.min(2.2, Math.acos(m((0.5 - cam.target.y) / cam.r, -1, 1)))); cam.target.set(m(cam.target.x, -q.x, q.x), m(cam.target.y, -4, 5), m(cam.target.z, q.z0 - 5, q.z1 + 5)); if (Math.abs(camera.near - 0.1) > 0.01) { camera.near = 0.1; camera.updateProjectionMatrix(); } return;
+      const q = cam.room; cam.r = m(cam.r, 0.4, 15); cam.phi = m(cam.phi, 0.35, Math.min(2.2, Math.acos(m((0.5 - cam.target.y) / cam.r, -1, 1)))); cam.target.set(m(cam.target.x, -q.x, q.x), m(cam.target.y, -4, 5), m(cam.target.z, q.z0 - 5, q.z1 + 5)); if (Math.abs(camera.near - 0.1) > 0.01) { camera.near = 0.1; camera.updateProjectionMatrix(); } return;
     }
     if (cam.eyes) { // through the walker's eyes: the eye stays in the head, whatever way it looks
       const q = cam.eyes; cam.r = 5; cam.phi = m(cam.phi, 0.7, 2.35); const s = Math.sin(cam.phi) * 5; cam.target.set(q.x - s * Math.sin(cam.theta), q.y - 5 * Math.cos(cam.phi), q.z - s * Math.cos(cam.theta));
@@ -393,7 +393,7 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=12').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=13').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
