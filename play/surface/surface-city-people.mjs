@@ -42,7 +42,7 @@ export async function start(S) {
   // ---------- drawing the people ----------
   const group = new THREE.Group(); group.name = 'city-people'; scene.add(group);
   // One little artist: skin, hair style and colour, an optional hat, a coat, a pencil behind the ear. Three poses (stand, step, step).
-  function drawFigure(g, look, pose, label, me) {
+  function drawFigure(g, look, pose, me) {
     const skin = SKIN[look.s] || SKIN[0], hair = HAIR[look.k] || HAIR[0], coat = COLORS[look.c] || COLORS[0], accent = COLORS[(look.c + 3) % COLORS.length];
     g.save(); g.scale(0.75, 0.75); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 6;
     if (me) { g.strokeStyle = ORANGE; g.lineWidth = 7; g.beginPath(); g.ellipse(128, 300, 56, 17, 0, 0, 7); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
@@ -92,17 +92,25 @@ export async function start(S) {
     if (look.t === 2) { g.fillStyle = accent; g.beginPath(); g.moveTo(90, 74); g.quadraticCurveTo(128, 38, 166, 74); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.moveTo(150, 72); g.lineTo(190, 76); g.lineTo(186, 82); g.lineTo(150, 80); g.fill(); g.stroke(); }
     if (look.t === 3) { g.strokeStyle = accent; g.lineWidth = 10; g.beginPath(); g.moveTo(92, 78); g.quadraticCurveTo(128, 64, 164, 78); g.stroke(); g.strokeStyle = INK; g.lineWidth = 6; }
     g.restore();
-    // name tag (not scaled)
-    g.font = '600 24px system-ui,sans-serif'; g.textAlign = 'center';
-    const w = Math.min(184, g.measureText(label).width + 22);
-    g.fillStyle = me ? '#c86a35' : '#17594e'; g.beginPath(); g.roundRect(96 - w / 2, 244, w, 34, 17); g.fill();
-    g.fillStyle = '#fffaf0'; g.fillText(label, 96, 268);
   }
-  function figureSprite(look, label, me) {
-    const mk = (pose) => { const c = document.createElement('canvas'); c.width = 192; c.height = 288; drawFigure(c.getContext('2d'), look, pose, label, me); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  // Real size: buildings are drawn in metres, so a person is about 1.8 m tall and can stand in a doorway.
+  const TALL = 1.8 * 288 / 196;
+  // sprites that keep one size on the screen, so a small person far away can still be found and read
+  const onScreen = (canvasEl, share, order) => {
+    const t = new THREE.CanvasTexture(canvasEl); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false })); s.renderOrder = order; s.center.set(0.5, 0);
+    const k = share * 2 * Math.tan((camera.fov || 38) * Math.PI / 360); s.scale.set(k * canvasEl.width / canvasEl.height, k, 1); return s;
+  };
+  function nameTag(label, me) {
+    const c = document.createElement('canvas'), m = c.getContext('2d'); m.font = '600 40px system-ui,sans-serif'; const w = Math.min(420, m.measureText(label).width + 48); c.width = w; c.height = 78;
+    const g = c.getContext('2d'); g.font = '600 40px system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = me ? '#c86a35' : '#17594e'; g.beginPath(); g.roundRect(1, 1, w - 2, 60, 30); g.fill(); g.beginPath(); g.moveTo(w / 2 - 11, 58); g.lineTo(w / 2, 76); g.lineTo(w / 2 + 11, 58); g.fill();
+    g.fillStyle = '#fffaf0'; g.fillText(label, w / 2, 45, w - 24); return onScreen(c, 0.036, 47);
+  }
+  function figureSprite(look, me) {
+    const mk = (pose) => { const c = document.createElement('canvas'); c.width = 192; c.height = 288; drawFigure(c.getContext('2d'), look, pose, me); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
     const tex = [mk(0), mk(1), mk(2)];
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[0], depthTest: false, transparent: true })); s.renderOrder = 45; s.userData.tex = tex;
-    s.center.set(0.5, 1 - 225 / 288); s.scale.set(6.4, 9.6, 1); return s;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[0], transparent: true, alphaTest: 0.08 })); s.renderOrder = 45; s.userData.tex = tex;
+    s.center.set(0.5, 1 - 225 / 288); s.scale.set(TALL * 192 / 288, TALL, 1); return s;
   }
   function bubbleSprite(text, big) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 200; const g = c.getContext('2d');
@@ -116,16 +124,14 @@ export async function start(S) {
       g.fillStyle = '#fffaf0'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.roundRect(24, top, 464, h - 12, 26); g.fill(); g.stroke();
       g.fillStyle = INK; shown.forEach((l, i) => g.fillText(l, 256, top + 16 + 24 + i * 44 - 4));
     }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 46;
-    s.center.set(0.5, 0); s.scale.set(14, 14 * 200 / 512, 1); return s;
+    return onScreen(c, 0.11, 48);
   }
   const people = new Map(); // id -> person
   function addPerson(id, p, me) {
     const label = me ? 'You' : personaName(p);
-    const body = figureSprite(p, label, me); group.add(body);
-    const o = { id, me, label, a: p.a, b: p.b, c: p.c, s: p.s, h: p.h, t: p.t, k: p.k, x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: 0, moving: false, body, bubble: null, bubbleUntil: 0, seen: performance.now(), muted: false };
-    body.position.set(o.x, 0, o.z); people.set(id, o); return o;
+    const body = figureSprite(p, me), tag = nameTag(label, me); group.add(body, tag);
+    const o = { id, me, label, a: p.a, b: p.b, c: p.c, s: p.s, h: p.h, t: p.t, k: p.k, x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: 0, moving: false, body, tag, bubble: null, bubbleUntil: 0, seen: performance.now(), muted: false };
+    people.set(id, o); place(o); return o;
   }
   function say(o, text, big, ms) {
     if (o.bubble) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); }
@@ -133,12 +139,12 @@ export async function start(S) {
   }
   function drop(id) {
     const o = people.get(id); if (!o || o.me) return;
-    for (const s of [o.body, o.bubble]) if (s) { group.remove(s); (s.userData.tex || [s.material.map]).forEach((t) => t.dispose()); s.material.dispose(); }
+    for (const s of [o.body, o.tag, o.bubble]) if (s) { group.remove(s); (s.userData.tex || [s.material.map]).forEach((t) => t.dispose()); s.material.dispose(); }
     people.delete(id); count();
   }
   function place(o, t = 0) {
-    const bob = o.moving ? Math.abs(Math.sin(t * 0.011)) * 0.45 : 0;
-    o.body.position.set(o.x, bob, o.z); if (o.bubble) o.bubble.position.set(o.x, 8.6 + bob, o.z);
+    const bob = o.moving ? Math.abs(Math.sin(t * 0.011)) * 0.1 : 0;
+    o.body.position.set(o.x, 0.06 + bob, o.z); o.tag.position.set(o.x, 2.05 + bob, o.z); o.tag.visible = !o.bubble; if (o.bubble) o.bubble.position.set(o.x, 2.05 + bob, o.z);
   }
 
   // ---------- me ----------
@@ -197,11 +203,11 @@ export async function start(S) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; let busy = false;
     for (const o of [...people.values()]) {
       if (!o.me && now - o.seen > STALE_MS) { drop(o.id); busy = true; continue; }
-      const r = stepWalk(o, dt); if (r.moving) o.h = r.h; o.x = r.x; o.z = r.z; o.moving = r.moving;
+      const r = stepWalk(o, dt, 6.5); if (r.moving) o.h = r.h; o.x = r.x; o.z = r.z; o.moving = r.moving;
       if (o.me && o.arrive && (!o.moving || now > o.arriveBy)) { const f = o.arrive; o.arrive = null; setTimeout(f, 250); }
       const fr = o.moving ? 1 + (Math.floor(now / 170) % 2) : 0; if (o.body.userData.tex[fr] && o.body.material.map !== o.body.userData.tex[fr]) { o.body.material.map = o.body.userData.tex[fr]; busy = true; }
       if (o.moving || o.bubble) { place(o, now); busy = true; }
-      if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; busy = true; }
+      if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; place(o, now); busy = true; }
     }
     if (busy) S.redraw();
     requestAnimationFrame(loop);
@@ -220,11 +226,11 @@ export async function start(S) {
   const emo = side.querySelector('.cp-emo');
   EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.textContent = e; b.setAttribute('aria-label', 'Emote ' + (i + 1)); b.onclick = () => { emo.hidden = true; say(me, e, true, 3500); net.send('e', { id: myId, e: i }); track('city-emote'); }; emo.append(b); });
   side.querySelector('[data-k=emo]').onclick = () => { emo.hidden = !emo.hidden; closeChat(); };
-  side.querySelector('[data-k=me]').onclick = () => { S.fly({ t: [me.x, 2, me.z], r: innerWidth < innerHeight ? 70 : 45, theta: cam.theta, phi: 1.15 }); };
+  side.querySelector('[data-k=me]').onclick = () => { S.fly({ t: [me.x, 1.6, me.z], r: innerWidth < innerHeight ? 24 : 17, theta: cam.theta, phi: 1.3 }); };
   const logBox = document.createElement('div'); logBox.className = 'cp-log'; ui.append(logBox);
   function log(name, text, id, fig) {
     const p = document.createElement('p'), b = document.createElement(fig ? 'button' : 'b'); b.textContent = name + ': ';
-    if (fig) { b.style.cssText = 'border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit'; b.setAttribute('aria-label', 'Find ' + name); b.onclick = () => { if (people.get(fig.id)) S.fly({ t: [fig.x, 2, fig.z], r: innerWidth < innerHeight ? 70 : 45, theta: cam.theta, phi: 1.15 }); }; }
+    if (fig) { b.style.cssText = 'border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit'; b.setAttribute('aria-label', 'Find ' + name); b.onclick = () => { if (people.get(fig.id)) S.fly({ t: [fig.x, 1.6, fig.z], r: innerWidth < innerHeight ? 24 : 17, theta: cam.theta, phi: 1.3 }); }; }
     p.append(b, document.createTextNode(text));
     if (id != null && !ownChat.has(id)) { const rb = document.createElement('button'); rb.textContent = '⚑'; rb.setAttribute('aria-label', 'Report this message'); rb.style.cssText = 'border:0;background:none;cursor:pointer;margin-left:6px;font-size:14px'; rb.onclick = () => { rb.disabled = true; chat.report(id).then(() => S.toast && S.toast('Thank you. Reported messages are reviewed.')).catch((e) => S.toast && S.toast(e.message || 'Could not report')); }; p.append(rb); }
     logBox.append(p);
@@ -260,7 +266,7 @@ export async function start(S) {
   function personAt(cx, cy) {
     const r = canvas.getBoundingClientRect(); let best = null, bd = 36;
     for (const o of people.values()) {
-      if (o.me) continue; const v = new THREE.Vector3(o.x, 3.5, o.z).project(camera); if (v.z > 1) continue;
+      if (o.me) continue; const v = new THREE.Vector3(o.x, 1.4, o.z).project(camera); if (v.z > 1) continue;
       const d = Math.hypot(r.left + (v.x + 1) / 2 * r.width - cx, r.top + (1 - v.y) / 2 * r.height - cy); if (d < bd) { bd = d; best = o; }
     }
     return best;

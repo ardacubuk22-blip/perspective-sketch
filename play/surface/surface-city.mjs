@@ -104,12 +104,12 @@ export function start(S) {
 
   // ---------- sprites: plot signs ----------
   function sign(text, sub, color, w = 300) {
-    const c = document.createElement('canvas'); c.width = w * 2; c.height = 112; const g = c.getContext('2d'); g.scale(2, 1);
+    const c = document.createElement('canvas'); c.width = w * 2; c.height = 224; const g = c.getContext('2d'); g.scale(2, 2);
     g.fillStyle = color; g.beginPath(); g.roundRect(4, 6, w - 8, 100, 50); g.fill();
-    g.fillStyle = '#fffaf0'; g.textAlign = 'center'; g.font = '600 34px system-ui,sans-serif'; g.fillText(text, w / 2, sub ? 52 : 68);
-    if (sub) { g.font = '24px system-ui,sans-serif'; g.globalAlpha = 0.85; g.fillText(sub, w / 2, 86); }
+    g.fillStyle = '#fffaf0'; g.textAlign = 'center'; g.font = '600 34px system-ui,sans-serif'; g.fillText(text, w / 2, sub ? 52 : 68, w - 48);
+    if (sub) { g.font = '24px system-ui,sans-serif'; g.globalAlpha = 0.85; g.fillText(sub, w / 2, 86, w - 56); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 50; s.scale.set(w / 26, 112 / 52, 1); return s;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.renderOrder = 50; s.scale.set(w / 44, 112 / 44, 1); return s;
   }
 
   // ---------- plots ----------
@@ -340,7 +340,7 @@ export function start(S) {
       if (shared.length) { compose(); S.redraw(); }
     } catch (e) { /* the city still works without the shared district */ }
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=5').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=6').then((m) => m.start({ THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, toast: S.toast, redraw: () => S.redraw(), fly })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
