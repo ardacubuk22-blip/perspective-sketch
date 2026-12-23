@@ -8,7 +8,7 @@ permissions:
 jobs:
   passport-and-sketchbook:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,13 +19,9 @@ jobs:
       - run: |
           node play/surface/surface-city-expedition-test.mjs
           node play/surface/surface-city-living-test.mjs
-      - name: Package private preview source
-        run: |
-          zip -qr /tmp/artist-city-preview.zip play/surface play/vendor city ps-nav.js ps-stats.js -x '*/__pycache__/*' '*-test.*'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: artist-city-preview
-          path: /tmp/artist-city-preview.zip
+          node play/surface/surface-city-bus-test.mjs
+          node play/surface/surface-city-hallcam-test.mjs
+          node play/surface/surface-city-walk-test.mjs
       - run: |
           python -m pip install playwright
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/city-expedition-http.log 2>&1 &
@@ -33,6 +29,7 @@ jobs:
           python play/surface/surface-city-expedition-browser-test.py
           CITY_INTEGRATION=1 python play/surface/surface-city-expedition-browser-test.py
           python play/surface/surface-city-living-browser-test.py
+          python play/surface/surface-city-webgl-expedition-test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

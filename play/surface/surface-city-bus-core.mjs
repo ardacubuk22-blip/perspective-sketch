@@ -26,6 +26,14 @@ export function pickup(x, z, stops = STOPS) {
   let best = null, bd = 34; for (const q of stops) { const d = Math.hypot(q.curb[0] - x, q.curb[1] - z); if (d < bd) { bd = d; best = q; } } if (best) return { s: nearest(best.x, best.z).s, curb: best.curb, stop: best.id };
   const n = nearest(x, z), p = point(n.s), d = Math.hypot(x - p[0], z - p[1]) || 1; let u = [(x - p[0]) / d, (z - p[1]) / d]; if (d < 1) { const a = point(n.s + 1); u = [-(a[1] - p[1]), a[0] - p[0]]; } return { s: n.s, curb: [p[0] + u[0] * 5.6, p[1] + u[1] * 5.6], stop: null };
 }
+export const BODY = { w: 1.175, l: 4.3 }; // half the width and half the length of the bus
+const local = (t, x, z) => { const s = Math.sin(t.h), c = Math.cos(t.h), dx = x - t.x, dz = z - t.z; return [dx * c - dz * s, dx * s + dz * c]; }, world = (t, a, b) => { const s = Math.sin(t.h), c = Math.cos(t.h); return [t.x + a * c + b * s, t.z - a * s + b * c]; };
+// the door on your side of the bus, a step away from it
+export function door(t, x, z) { const [a] = local(t, x, z); return world(t, (a < 0 ? -1 : 1) * (BODY.w + 0.75), -0.97); }
+// nobody walks through the bus: the nearest place beside it, or null when there is nothing in the way
+export function aside(t, x, z, gap = 0.42) { const [a, b] = local(t, x, z), w = BODY.w + gap, l = BODY.l + gap; if (Math.abs(a) >= w || Math.abs(b) >= l) return null; return w - Math.abs(a) <= l - Math.abs(b) ? world(t, a < 0 ? -w : w, b) : world(t, a, b < 0 ? -l : l); }
+// the two corners to walk by, when the way on lies at the other side of the bus
+export function around(t, x, z, tx, tz) { const [a, b] = local(t, x, z), [u, v] = local(t, tx, tz), w = BODY.w + 0.8, l = BODY.l + 0.8, s = a < 0 ? -1 : 1; if (Math.sign(u) === s && Math.abs(u) > BODY.w) return []; const e = Math.abs(l - b) + Math.abs(l - v) < Math.abs(-l - b) + Math.abs(-l - v) ? l : -l; return [world(t, s * w, e), world(t, -s * w, e)]; }
 // one trip: the bus comes, waits for you, drives, lets you off and leaves
 export function makeTrip(from, to) {
   const { dir, len } = between(from, to), lead = 46;
