@@ -30,7 +30,7 @@ const CSS = `
 .cs-big{position:fixed;inset:0;z-index:70;background:#000000d0;display:grid;place-items:center;padding:16px}
 .cs-big img{max-width:100%;max-height:82vh;border-radius:8px;background:#fff}
 .cs-big p{color:#fff;text-align:center;margin-top:10px}
-.cs-note{font-size:13px;color:#52625a}.cs-note[role=status]{margin-top:10px}
+.cs-note{font-size:13px;color:#52625a}.cs-note[role=status]{margin-top:10px}.cs-edit-actions{position:sticky;bottom:0;z-index:1;background:#fffaf0;border-top:1px solid #d9d2be;padding:10px 0;margin-top:14px}
 .cs-edit-work .f{min-width:0}.cs-edit-work .f input,.cs-edit-work .f select{min-width:0}
 @media(max-width:520px){.cs-back{padding:8px 8px 76px}.cs-win{padding:16px;box-sizing:border-box;max-height:calc(100dvh - 92px)}.cs-win h2{font-size:23px}.cs-edit-work{grid-template-columns:56px minmax(0,1fr);gap:8px}.cs-edit-work img{width:56px;height:56px}.cs-edit-work .f{grid-template-columns:minmax(0,1fr) minmax(0,76px)}.cs-edit-work .f input:first-child{grid-column:1/-1}.cs-edit-work>.cs-btn{grid-column:2;justify-self:end}.cs-row .cs-btn{padding:0 14px}}
 
@@ -158,7 +158,7 @@ export function openStudio(o) {
     const pick = el('input', null, null, win); pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true;
     const add = el('button', 'cs-btn q', 'Add a painting', win); add.style.marginTop = '10px';
     add.onclick = () => { if (p.works.length >= MAX_WORKS) { msg.textContent = 'You can show up to ' + MAX_WORKS + ' paintings.'; return; } pick.click(); };
-    const row = el('div', 'cs-row', null, win);
+    const row = el('div', 'cs-row cs-edit-actions', null, win);
     const save = el('button', 'cs-btn', 'Save', row);
     const cancel = el('button', 'cs-btn q', 'Cancel', row); cancel.onclick = view;
     function busy(on) { add.disabled = on; save.disabled = on || !readable; }

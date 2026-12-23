@@ -44,6 +44,9 @@ def run(browser,w,h):
     close_studio()
     add(1);d=pg.get_by_role('dialog',name='Edit my studio')
     d.get_by_text('Sketch ready.',exact=False).wait_for()
+    if w < 600:
+        box=d.get_by_role('button',name='Save',exact=True).bounding_box()
+        assert box and 0 <= box['y'] and box['y']+box['height'] < h-60, box
     pg.screenshot(path=f'/tmp/studio-link-{w}-edit.png')
     d.get_by_role('button',name='Save',exact=True).click()
     view=pg.get_by_role('dialog',name='Existing Artist');view.wait_for()
