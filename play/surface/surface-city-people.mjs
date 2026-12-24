@@ -3,17 +3,17 @@
 import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
 import { toScene, toScreen } from './surface-city-paint.mjs?v=6';
-import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
-  cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=7';
+import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, loadPersona, personaName, randomId,
+  cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=8';
 
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=9';
 import { TOP } from './surface-city-ride.mjs?v=1';
 import { createBus } from './surface-city-bus.mjs?v=8';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createLetters } from './surface-city-letters.mjs?v=12';
-import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=12';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=13';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=4';
-import { createFigures, EYES } from './surface-city-figure.mjs?v=8';
+import { createFigures, EYES } from './surface-city-figure.mjs?v=10';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -55,8 +55,7 @@ export async function start(S) {
   const track = (n) => { try { window.psTrack && window.psTrack(n); } catch (e) {} };
 
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  let persona; try { persona = JSON.parse(localStorage.getItem('ps-city-me-v1')); } catch (e) {}
-  if (!persona || ![persona.a, persona.b, persona.c, persona.s, persona.h, persona.t, persona.k].every(Number.isInteger)) { persona = Object.assign(makePersona(), persona && [persona.a, persona.b, persona.c].every(Number.isInteger) ? { a: persona.a, b: persona.b, c: persona.c } : {}); try { localStorage.setItem('ps-city-me-v1', JSON.stringify(persona)); } catch (e) {} }
+  let persona = loadPersona(localStorage);
   const myId = randomId(), mutedIds = new Set();
 
   // ---------- drawing the people ----------
@@ -346,7 +345,17 @@ export async function start(S) {
     if (tour) strollOn(false); if (follow) { S.stopGoal(); follow.start(); } sendPos(); wake();
   }
   function walkTo(x, z, done) { if (tour) strollOn(false); me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = atX(x); me.tz = atZ(z); sendPos(); S.redraw(); }
-  window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, h: me.h, v: me.v, moving: me.moving, follow: !!(follow && follow.on), view: follow && follow.mode, eye: follow && follow.eye, strolling: !!tour, map: !!map, room, bus: bus && bus.state(), museum: museums && museums.state(), crowd: crowd.length }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
+  // Rebuild only our existing figure, never create a second player or change its position.
+  function applyAppearance(next) {
+    if (room || me.ride || bus?.aboard() || document.body.matches('.city-painting,.in-gallery,.in-world,.mounted') || me.fig.working()) return false;
+    if (next.a !== persona.a || next.b !== persona.b) return false;
+    const old = me.fig, fig = figures.make(next, true);
+    fig.obj.visible = old.obj.visible; fig.solid.visible = old.solid.visible; fig.ground.visible = old.ground.visible;
+    group.add(fig.obj); group.remove(old.obj); old.free(); me.fig = fig;
+    persona = {...next}; for (const key of ['c','s','t','k']) me[key] = next[key]; // me.h is walking heading, not hairstyle
+    place(me); sendPos(true); wake(); return true;
+  }
+  window.__cityPeople = { tap, walkTo, appearance: () => ({...persona}), applyAppearance, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, h: me.h, v: me.v, moving: me.moving, follow: !!(follow && follow.on), view: follow && follow.mode, eye: follow && follow.eye, strolling: !!tour, map: !!map, room, bus: bus && bus.state(), museum: museums && museums.state(), crowd: crowd.length }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
   // ---------- the horse: it waits by the avenue, comes when it is called and carries you to the City of Long Shadows ----------
   let stable = null, stableP = null, auto = false, rideB = null, rideBar = null, barKey = '', greeted = false, slow = 0; const HOME = { x: 13, z: 8.2, h: 2.2, v: 0 }, SHADOWS = 8;
   const nag = () => (room === 0 ? stable && stable.steed : room === SHADOWS && worlds && worlds.world() && worlds.world().beings && worlds.world().beings() ? worlds.world().beings().steed : null);

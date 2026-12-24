@@ -13,10 +13,10 @@ def test(browser,w,h,tag):
     if not INTEGRATION: pg.route('**/fixture-expedition.html',lambda route:route.fulfill(status=200,content_type='text/html',body=FIXTURE))
     pg.goto(BASE+('?city=1&people=off&enter=off&hud=full' if INTEGRATION else 'fixture-expedition.html'),wait_until='domcontentloaded')
     pg.get_by_role('button',name='Artist Passport, 0 XP').wait_for(timeout=60000)
-    pg.get_by_role('button',name='Artist Passport, 0 XP').click();pg.get_by_role('dialog',name='Artist Passport').wait_for(); assert pg.get_by_text('0 / 7 missions completed').is_visible()
+    pg.get_by_role('button',name='Artist Passport, 0 XP').click();pg.get_by_role('dialog',name='Artist Passport').wait_for(); assert pg.get_by_text('0 / 8 missions completed').is_visible()
     pg.screenshot(path=f'/tmp/expedition-{tag}-passport.png'); assert pg.get_by_text('First street sketch').is_visible()
     if not INTEGRATION:
-        pg.get_by_role('button',name='Gallery',exact=True).last.click();pg.get_by_role('button',name='Artist Passport, 30 XP').click();assert pg.get_by_text('1 / 7 missions completed').is_visible()
+        pg.get_by_role('button',name='Gallery',exact=True).last.click();pg.get_by_role('button',name='Artist Passport, 30 XP').click();assert pg.get_by_text('1 / 8 missions completed').is_visible()
     pg.get_by_role('button',name='Close').click();pg.get_by_role('button',name='Sketch this view').click();d=pg.get_by_role('dialog',name='Sketch this view');d.wait_for();c=d.get_by_label('Drawing canvas');c.wait_for();pg.wait_for_function("document.querySelector('.ex-paper canvas').getBoundingClientRect().width>30")
     box=c.bounding_box();assert box['width']>100 and box['height']>100,box
     x,y=box['x'],box['y'];ww,hh=box['width'],box['height'];pg.mouse.move(x+.2*ww,y+.3*hh);pg.mouse.down();pg.mouse.move(x+.7*ww,y+.65*hh,steps=20);pg.mouse.up();assert d.get_by_role('button',name='Save sketch').is_enabled()

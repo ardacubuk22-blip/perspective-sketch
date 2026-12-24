@@ -3,7 +3,7 @@
 // Nothing of the town is changed: the doors stand where walking used to stop.
 import { inked, marked, soft } from './surface-city-paint.mjs?v=6';
 import { makeMap } from './surface-city-walk.mjs?v=9';
-import { ROOM_Z } from './surface-city-people-core.mjs?v=7';
+import { ROOM_Z } from './surface-city-people-core.mjs?v=8';
 export const WORLDS = {
   5: { id: 'dream', name: 'The Upside-Down City', note: 'Look up, then walk through the arches', text: 'Your own town hangs from the sky. Everything is mirrored, every arch is smaller than the last, and something waits at the end.', door: [97.4, 212], out: 1, sign: '#6b3f86' },
   6: { id: 'starry', name: 'Inside The Starry Night', note: 'Walk through the wheat to the village', text: 'A field, a cypress and a sleeping village, under the sky Van Gogh painted in 1889. It still turns.', door: [-97.4, 212], out: -1, sign: '#234a8c' },

@@ -28,6 +28,31 @@ export function makePersona(rand = Math.random) {
   return { a: Math.floor(rand() * ADJ.length), b: Math.floor(rand() * NOUN.length), c: Math.floor(rand() * COLORS.length),
     s: Math.floor(rand() * SKIN.length), h: Math.floor(rand() * LOOKS.hair), t: Math.floor(rand() * LOOKS.hat), k: Math.floor(rand() * HAIR.length) };
 }
+// The wardrobe and the 3D city share this original anonymous persona.
+export const PERSONA_KEY = 'ps-city-me-v1';
+const PERSONA_FIELDS = { a: ADJ.length, b: NOUN.length, c: COLORS.length, s: SKIN.length, h: LOOKS.hair, t: LOOKS.hat, k: HAIR.length };
+const validChoice = (n, max) => Number.isInteger(n) && n >= 0 && n < max;
+const storedPersona = storage => { try { return JSON.parse(storage.getItem(PERSONA_KEY)); } catch { return null; } };
+export function loadPersona(storage, rand = Math.random) {
+  const prior = storedPersona(storage), next = {};
+  let repair = false;
+  for (const [key, max] of Object.entries(PERSONA_FIELDS)) {
+    if (validChoice(prior?.[key], max)) next[key] = prior[key];
+    else { next[key] = Math.floor(rand() * max); repair = true; }
+  }
+  if (repair) try { storage.setItem(PERSONA_KEY, JSON.stringify(next)); } catch {}
+  return next;
+}
+export function saveAppearance(storage, current, changes) {
+  const prior = storedPersona(storage);
+  const next = {};
+  for (const [key, max] of Object.entries(PERSONA_FIELDS)) {
+    const value = key === 'a' || key === 'b' ? (validChoice(prior?.[key], max) ? prior[key] : current?.[key]) : changes?.[key];
+    if (!validChoice(value, max)) return null;
+    next[key] = value;
+  }
+  try { storage.setItem(PERSONA_KEY, JSON.stringify(next)); return next; } catch { return null; }
+}
 export const personaName = (p) => ADJ[int(p.a, ADJ.length)] + ' ' + NOUN[int(p.b, NOUN.length)];
 export function randomId(rand = Math.random) {
   let s = ''; const k = 'abcdefghijklmnopqrstuvwxyz0123456789'; for (let i = 0; i < 10; i++) s += k[Math.floor(rand() * k.length)]; return s;

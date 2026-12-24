@@ -1,7 +1,7 @@
 name: Artist City Expedition verification
 on:
   pull_request:
-    paths: ['play/surface/**', '.github/workflows/city-expedition.yml']
+    paths: ['play/surface/**', 'community/**', 'supabase/artist-events-v1.sql', 'supabase/tests/artist-events*', '.github/workflows/city-expedition.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
           node-version: '22'
       - run: |
           node play/surface/surface-city-expedition-test.mjs
+          node play/surface/surface-city-identity-test.mjs
           node play/surface/surface-city-living-test.mjs
           node play/surface/surface-city-bus-test.mjs
           node play/surface/surface-city-hallcam-test.mjs
@@ -28,9 +29,12 @@ jobs:
           python -m pip install playwright
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/city-expedition-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/play/surface/ >/dev/null && break; sleep 1; done
+          python community/city-exhibition-test.py
+          python community/city-events-test.py
           python play/surface/surface-city-expedition-browser-test.py
           CITY_INTEGRATION=1 python play/surface/surface-city-expedition-browser-test.py
           python play/surface/surface-city-living-browser-test.py
+          python play/surface/surface-city-studio-link-test.py
           python play/surface/surface-city-webgl-expedition-test.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -39,3 +43,30 @@ jobs:
           path: |
             /tmp/expedition-*.png
             /tmp/living-*.png
+            /tmp/studio-link-*.png
+  events-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: event-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: event-test-only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/artist-events-auth-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/artist-events-staging-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/artist-events-v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/artist-events-test.sql

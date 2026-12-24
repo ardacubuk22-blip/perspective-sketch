@@ -1,13 +1,13 @@
 import { createLook, RIVER } from './surface-city-look.mjs?v=8';
 import { createGallery, SITE } from './surface-city-gallery.mjs?v=8';
 import { createTown } from './surface-city-town.mjs?v=7';
-import { WORLDS } from './surface-city-worlds.mjs?v=12';
+import { WORLDS } from './surface-city-worlds.mjs?v=13';
 import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { TEMPLATES } from './surface-templates.mjs?v=1';
-import { startLiving } from './surface-city-living.mjs?v=3';
 import { startCalm } from './surface-city-calm.mjs?v=1';
-import { start as startExpedition } from './surface-city-expedition.mjs?v=6';
+import { startLiving } from './surface-city-living.mjs?v=3';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=9';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -299,8 +299,19 @@ export function start(S) {
     try { if (localStorage.getItem('ps-city-night') === '1') setNight(true); } catch (e) {}
   }
   const card = ui.querySelector('.city-card'), body = card.querySelector('.city-card-body');
-  const expedition = startExpedition({ ui, canvas, toast: S.toast, actions: {
+  // One studio/profile for buildings, gallery and passport. No new account or storage.
+  const openMyStudio = (sketch) => import('./surface-city-studio.mjs?v=7').then((m) => {
+    const own = plotMeta.find(p => p.mine), free = plotMeta.find(p => p.open && !p.mine);
+    card.hidden = true;
+    m.openStudio({ kind: 'mine', title: 'My studio', plot: own?.i, sketch, localOnly: true,
+      onBuild: !own && free ? () => showPlot(free.i) : undefined,
+      onGallery: gallery && !document.body.classList.contains('in-museum') && !document.body.classList.contains('in-gallery') ? showGallery : undefined,
+      onExhibition: gallery && !document.body.classList.contains('in-museum') && !document.body.classList.contains('in-gallery') ? showGallery : undefined });
+  }).catch(() => S.toast('Could not open your studio. Please try again.'));
+  const expedition = startExpedition({ ui, canvas, toast: S.toast, profile: () => import('./surface-city-studio.mjs?v=7').then(m=>m.readProfile()), actions: {
+    Studio: { available: () => true, run: openMyStudio },
     Gallery: { available: () => !!gallery, run: () => showGallery() },
+    Events: { available: () => { try { return sessionStorage.getItem('ps.horizon.kids')!=='1' && !['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode); } catch { return false; } }, run: () => location.assign('../../community/?from=surface#events') },
     Bus: { available: () => !!cam.quarter?.bus, run: () => cam.quarter?.bus?.() },
     Museums: { available: () => !!cam.quarter?.enter, run: () => { const i = expedition.state().stamps.findIndex(s => !s.visited); showMuseum(i < 0 ? 1 : i + 1); } },
     Letters: { available: () => !!cam.quarter?.letters, run: () => cam.quarter.letters() },
@@ -313,7 +324,7 @@ export function start(S) {
   body.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('[data-enter]'); if (!b) return;
     const sh = b.dataset.enter === 'show' ? SHOW.find((x) => x.id === b.dataset.show) : null, sd = b.dataset.enter === 'shared' ? shared[+b.dataset.shared] : null, pi = +b.dataset.plot, l = sh || sd || LOTS[pi];
-    const open = () => import('./surface-city-studio.mjs?v=5').then((m) => {
+    const open = () => import('./surface-city-studio.mjs?v=7').then((m) => {
       card.hidden = true;
       if (sh) m.openStudio({ kind: 'show', title: sh.name, text: 'A showcase building drawn in Surface by the Perspective Sketch team.', href: '../surface/?cafe=' + (sh.id === 'kaede' ? 'kaede' : '1') });
       else if (sd) m.openStudio({ kind: 'visit', studio: sd.studio, artist: sd.artist });
@@ -324,9 +335,9 @@ export function start(S) {
   });
   ui.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { card.hidden = true; fly(VIEWS[b.dataset.v]); }; });
   // ---------- the Vanishing Point Gallery: walk from work to work ----------
-  let tour = null;
+  let tour = null, galleryPlan = null;
   const galleryWorks = async () => {
-    const own = [], add = [], m = await import('./surface-city-studio.mjs?v=5');
+    const own = [], add = [], m = await import('./surface-city-studio.mjs?v=7');
     const p = m.readProfile(); if (p) p.works.forEach((w) => own.push({ ...w, artist: (p.name || 'You') + ' · you' }));
     try {
       const { cloud } = await import('./surface-city-cloud.mjs'), rows = await cloud.list(), ids = [...new Map((Array.isArray(rows) ? rows : []).map((r) => [r.studio, r])).values()].slice(0, 6);
@@ -336,28 +347,34 @@ export function start(S) {
     const seen = new Set(), all = [...own, ...add].filter((w) => !seen.has(w.image) && seen.add(w.image)).slice(0, gallery.max - 3);
     return [...all, ...show, { empty: true, title: 'Your painting here', artist: 'This place is free' }];
   };
-  function showGallery() {
+  function showGallery(plan) {
+    galleryPlan = Array.isArray(plan?.works) && plan.works.length ? plan : null;
     fly(VIEWS.gallery, 1600); if (window.__cityPeople) window.__cityPeople.walkTo(-94, 7);
     body.innerHTML = '<small>THE END OF THE AVENUE</small><h2>Vanishing Point Gallery</h2><p>Eleven arches, each smaller than the last, all closing on one point of light. Inside hang the paintings of the city’s artists.</p><button class="city-go" data-gallery>Enter the gallery →</button>';
+    if(galleryPlan){body.querySelector('small').textContent='PRIVATE EXHIBITION';body.querySelector('h2').textContent=galleryPlan.title;body.querySelector('p').textContent=galleryPlan.works.length+' selected works in your private tour. Nothing is published.';body.querySelector('[data-gallery]').textContent='Enter private exhibition →';}
+    else {
+      const studio=document.createElement('button');studio.className='city-go';studio.textContent='Curate my exhibition';studio.onclick=()=>openMyStudio();body.append(studio);
+      import('./surface-city-studio.mjs?v=7').then(m=>{if(!card.hidden&&!galleryPlan&&body.querySelector('[data-gallery]')&&!body.querySelector('[data-community]')&&m.communityAllowed()){const a=document.createElement('a');a.className='city-go';a.dataset.community='1';a.textContent='Community exhibition · 18+';a.href=m.communityLink();body.append(a);const events=document.createElement('a');events.className='city-go';events.textContent='Live events · 18+';events.href='../../community/?from=surface#events';body.append(events);}}).catch(()=>{});
+    }
     card.hidden = false; track('gallery-view');
   }
   async function enterGallery() {
-    card.hidden = true; track('gallery-enter'); document.body.classList.add('in-gallery'); marks.visible = false; const pg = scene.getObjectByName('city-people'); if (pg) pg.visible = false;
+    const plan=galleryPlan;galleryPlan=null;card.hidden = true; track('gallery-enter'); document.body.classList.add('in-gallery'); marks.visible = false; const pg = scene.getObjectByName('city-people'); if (pg) pg.visible = false;
     fly({ t: [-134, 5, 0], r: tall ? 21 : 15, theta: Math.PI / 2, phi: 1.5 }, 2200);
     const bar = document.createElement('section'); bar.className = 'gal-bar'; bar.setAttribute('aria-label', 'Gallery tour');
     bar.innerHTML = '<button data-g="-1" aria-label="Previous work">‹</button><div aria-live="polite"><b>Vanishing Point Gallery</b><span>Hanging the works…</span></div><button data-g="1" aria-label="Next work">›</button><button class="gal-exit">Leave</button>'; ui.append(bar);
-    const me = tour = { i: -1, works: [], bar };
+    const me = tour = { i: -1, works: [], bar }; if(plan){bar.querySelector('b').textContent=plan.title;bar.setAttribute('aria-label','Private exhibition: '+plan.title);}
     me.leave = () => { if (tour !== me) return; tour = null; bar.remove(); document.body.classList.remove('in-gallery'); marks.visible = true; const g = scene.getObjectByName('city-people'); if (g) g.visible = true; fly(VIEWS.gallery, 1500); S.redraw(); };
     bar.querySelector('.gal-exit').onclick = me.leave;
-    me.go = (i) => { if (!me.works.length) return; me.i = (i + me.works.length) % me.works.length; const w = me.works[me.i]; bar.querySelector('b').textContent = w.title || 'Untitled'; bar.querySelector('span').textContent = [w.artist, w.medium].filter(Boolean).join(' · ') + ' · ' + (me.i + 1) + ' / ' + me.works.length; fly(gallery.viewOf(me.i, innerWidth < innerHeight), 1300); };
+    me.go = (i) => { if (!me.works.length) return; me.i = (i + me.works.length) % me.works.length; const w = me.works[me.i]; bar.querySelector('b').textContent = w.title || 'Untitled'; bar.querySelector('span').textContent = [plan?.title,w.artist,w.medium].filter(Boolean).join(' · ') + ' · ' + (me.i + 1) + ' / ' + me.works.length; fly(gallery.viewOf(me.i, innerWidth < innerHeight), 1300); };
     bar.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => me.go(me.i < 0 ? (b.dataset.g === '1' ? 0 : -1) : me.i + +b.dataset.g); });
-    const works = await galleryWorks(); if (tour !== me) return;
-    me.works = works; gallery.hangWorks(works); expedition.earn('gallery','vanishing-point'); bar.querySelector('span').textContent = works.length - 1 + ' works · tap › to walk';
+    const works = plan ? plan.works.slice(0,gallery.max) : await galleryWorks(); if (tour !== me) return;
+    me.works = works; gallery.hangWorks(works); expedition.earn('gallery','vanishing-point'); bar.querySelector('span').textContent = (plan?works.length:works.length-1) + ((plan?works.length:works.length-1)===1?' work':' works') + ' · tap › to walk';
   }
   function openWork(i) {
     const w = tour.works[i]; if (!w) return; if (tour.i !== i) { tour.go(i); return; }
-    if (w.empty) import('./surface-city-studio.mjs?v=5').then((m) => m.openStudio({ kind: 'mine', title: 'My studio' }));
-    else if (w.studio) import('./surface-city-studio.mjs?v=5').then((m) => m.openStudio({ kind: 'visit', studio: w.studio, artist: w.artist }));
+    if (w.empty) import('./surface-city-studio.mjs?v=7').then((m) => m.openStudio({ kind: 'mine', title: 'My studio' }));
+    else if (w.studio) import('./surface-city-studio.mjs?v=7').then((m) => m.openStudio({ kind: 'visit', studio: w.studio, artist: w.artist }));
   }
   body.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-gallery]')) enterGallery(); });
   if (gallery) ui.querySelector('#city-gallery').onclick = showGallery;
@@ -453,7 +470,7 @@ export function start(S) {
     const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=33').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=34').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { enter, plain: !webgl, redraw: () => S.redraw(), warm: () => (painter ? painter.warm() : Promise.resolve()), sound: expedition.sound, shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }
