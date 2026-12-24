@@ -1,17 +1,17 @@
 // My First Street: Mira's one next step, and the private atelier.
-import { ITEMS, balance, buy, hang, load } from './surface-city-room-core.mjs?v=1';
-import { read } from './surface-city-living-core.mjs?v=1';
-import { isKid } from './surface-city-lessons.mjs?v=1';
+import { ITEMS, wallet, buy, hang, inspectRoom } from './surface-city-room-core.mjs?v=2';
+import { inspect } from './surface-city-living-core.mjs?v=2';
+import { isKid } from './surface-city-lessons.mjs?v=2';
 const KEYS = ['horizon', 'road', 'volume', 'windows-doors', 'first-house'];
 const NAMES = ['The Horizon', 'The Road', 'The First Volume', 'Windows & Doors', 'My First House'];
 const SEEN = 'ps-city-mira-seen';
 
 // one goal at a time, from what is really saved on this device
-export function goal({ lessons, commission, hung }) {
+export function goal({ lessons, commission, hung, commissionBlocked = false, roomBlocked = false }) {
   const next = lessons.findIndex((done) => !done), count = lessons.filter(Boolean).length;
   const lesson = next < 0 ? null : { act: 'lesson', key: KEYS[next], label: (count ? 'Continue · ' : 'Start your story · ') + NAMES[next] };
-  if (commission && !hung) return { say: 'Your drawing is ready. Give it a place in your atelier.', main: { act: 'atelier', label: 'Open my atelier' }, other: lesson };
-  if (!commission && count >= 2) return { say: 'My café needs a drawing of the avenue. Will you make it?', main: { act: 'draw', label: 'Draw for Mira · 45 C' }, other: lesson };
+  if (!roomBlocked && commission && !hung) return { say: 'Your drawing is ready. Give it a place in your atelier.', main: { act: 'atelier', label: 'Open my atelier' }, other: lesson };
+  if (!commissionBlocked && !commission && count >= 2) return { say: 'My café needs a drawing of the avenue. Will you make it?', main: { act: 'draw', label: 'Draw for Mira · 45 C' }, other: lesson };
   if (!lesson) return null;
   return { say: count ? 'Welcome back. Your street is waiting for its next part.' : 'Welcome to Artist Avenue. Let’s draw your first street.', main: lesson, other: null };
 }
@@ -75,10 +75,11 @@ export function startGame({ ui, toast, living, expedition }) {
     else if (a.act === 'draw') living.startJob('avenue');
     else atelier();
   }
-  function mira() {
+  function mira(explicit = true) {
     card?.remove();
-    const g = goal({ lessons: lessonsDone(localStorage, kid), commission: read(localStorage).done.includes('avenue'), hung: load(localStorage).hung.length > 0 });
-    if (!g) return;
+    const commissions = inspect(localStorage), room = inspectRoom(localStorage);
+    const g = goal({ lessons: lessonsDone(localStorage, kid), commission: commissions.state.done.includes('avenue'), hung: room.room.hung.length > 0, commissionBlocked: commissions.status === 'blocked', roomBlocked: room.status === 'blocked' });
+    if (!g) { if (explicit) toast('No story step right now. Explore the city or open your atelier.'); return; }
     card = el('section', '', ui, 'mira'); card.setAttribute('aria-label', 'Mira');
     const p = el('p', '', card); el('b', 'MIRA · CAFÉ OWNER', p); p.append(g.say);
     button(card, '×', () => card.remove(), 'x').setAttribute('aria-label', 'Close and explore');
@@ -101,27 +102,32 @@ export function startGame({ ui, toast, living, expedition }) {
     const list = el('div', '', d, 'works');
     if (!works.length) { el('p', 'Nothing to hang yet. Draw for Mira and it will wait for you here.', d); button(el('div', '', d, 'row'), 'Draw for Mira', () => { d.close(); living.startJob('avenue') || toast('Mira already has her drawing. Use Sketch to make a new one.'); }, 'main'); }
     el('h3', 'Make it yours', d);
+    const notice = el('p', '', d); notice.setAttribute('role', 'status');
     const shop = el('div', '', d, 'shop');
     el('p', 'Private · saved on this device. Credits come from commissions, never from money.', d);
+    let revision = 0;
     async function show() {
-      const room = load(localStorage), places = room.owned.includes('wall') ? 3 : 1;
+      const ticket = ++revision, funds = wallet(localStorage), room = funds.room.room, places = room.owned.includes('wall') ? 3 : 1;
       const hung = room.hung.map((id) => works.find((w) => w.id === id)).filter(Boolean).slice(0, places);
-      paintRoom(canvas, room, await Promise.all(hung.map((w) => picture(w.image))));
+      const images = await Promise.all(hung.map((w) => picture(w.image)));
+      if (ticket !== revision || !d.isConnected) return;
+      paintRoom(canvas, room, images);
       canvas.setAttribute('aria-label', 'Your room, ' + hung.length + ' drawing' + (hung.length === 1 ? '' : 's') + ' on the wall');
-      money.textContent = balance(localStorage) + ' C';
+      money.textContent = funds.blocked ? '— C' : funds.credits + ' C';
+      notice.textContent = funds.blocked ? 'Saved progress needs recovery. Existing records have been kept. Purchases are paused.' : '';
       list.replaceChildren(); shop.replaceChildren();
-      works.forEach((w, i) => { const b = button(list, '', () => { if (!hang(localStorage, w.id)) toast('Could not save your room.'); show(); }); b.setAttribute('aria-label', 'Hang ' + (w.title || 'sketch') + ' ' + (works.length - i)); b.setAttribute('aria-pressed', String(hung.includes(w))); el('img', '', b).src = w.image; });
+      works.forEach((w, i) => { const b = button(list, '', () => { if (!hang(localStorage, w.id)) toast('Could not save your room.'); show(); }); b.setAttribute('aria-label', 'Hang ' + (w.title || 'sketch') + ' ' + (works.length - i)); b.disabled = funds.room.status === 'blocked'; b.setAttribute('aria-pressed', String(hung.includes(w))); el('img', '', b).src = w.image; });
       for (const item of ITEMS) {
         const row = el('div', '', shop, 'item'), text = el('div', item.name, row); el('small', item.note, text);
-        const owned = room.owned.includes(item.id), b = button(row, owned ? 'Yours ✓' : item.price + ' C', () => { const r = buy(localStorage, item.id); if (r === 'unsaved') toast('Could not save. Nothing was spent.'); dispatchEvent(new Event('ps-city-wallet')); show(); });
-        b.disabled = owned || balance(localStorage) < item.price; b.setAttribute('aria-label', (owned ? 'Owned: ' : 'Buy ') + item.name);
+        const owned = room.owned.includes(item.id), b = button(row, owned ? 'Yours ✓' : item.price + ' C', () => { const r = buy(localStorage, item.id); if (r === 'unsaved' || r === 'blocked') toast('Could not save. Existing progress was kept.'); dispatchEvent(new Event('ps-city-wallet')); show(); });
+        b.disabled = owned || funds.blocked || funds.credits < item.price; b.setAttribute('aria-label', (owned ? 'Owned: ' : 'Buy ') + item.name);
       }
     }
     d.showModal(); await show(); d.scrollTop = 0;
   }
   const nav = ui.querySelector('.city-views');
-  if (nav) button(nav, 'My atelier', atelier);
+  if (nav) { button(nav, 'My next step', mira); button(nav, 'My atelier', atelier); }
   let seen = false; try { seen = sessionStorage.getItem(SEEN) === '1'; } catch { /* private window */ }
-  if (!came && !seen) { mira(); try { sessionStorage.setItem(SEEN, '1'); } catch { /* private window */ } }
+  if (!came && !seen) { mira(false); try { sessionStorage.setItem(SEEN, '1'); } catch { /* private window */ } }
   return { atelier, mira };
 }
