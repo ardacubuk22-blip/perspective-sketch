@@ -183,6 +183,12 @@ function mount(host,kid,base='',lesson=-1){
     heading.textContent+=' · Finish The First Volume to see it on your house.'
   }
  }
+ // the way from a finished lesson to the same street inside the city (adults; the city has public places)
+ if(!base&&!kid&&d.rows[lesson]?.done){
+  const city=document.createElement('a');city.className='to-city';
+  city.href='../../play/surface/?city=1&street='+keys[lesson];city.textContent='See it in the City →';
+  host.querySelector('.street-report').insertBefore(city,host.querySelector('.light'))
+ }
  redraw();
  if(next>=0){
  const show=document.createElement('button');show.textContent='Preview finished house';

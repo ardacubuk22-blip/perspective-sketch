@@ -6,6 +6,7 @@ import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { TEMPLATES } from './surface-templates.mjs?v=1';
 import { startLiving } from './surface-city-living.mjs?v=3';
+import { startLessons } from './surface-city-lessons.mjs?v=1';
 import { startCalm } from './surface-city-calm.mjs?v=1';
 import { start as startExpedition } from './surface-city-expedition.mjs?v=6';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
@@ -307,6 +308,7 @@ export function start(S) {
     Build: { available: () => true, run: () => { const m = plotMeta.find(p => p.open && !p.mine); showPlot(m ? m.i : 0); } }
   }});
   startLiving({ui,canvas,cam,scenes:SCENES,fly,expedition,toast:S.toast,nightBtn});
+  startLessons({ ui, toast: S.toast });
   built.forEach((b, i) => { if (b) expedition.earn('building', String(i), true); });
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };
   // "Go inside": the little figure walks to the door, then the studio window opens
