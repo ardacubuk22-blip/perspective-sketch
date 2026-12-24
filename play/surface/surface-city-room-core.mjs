@@ -1,4 +1,5 @@
 // Private atelier. Completed commissions and owned items remain the sources of earned/spent credits.
+import { inspect as inspectGarage, earned, spent as paidForParts } from './surface-garage-core.mjs?v=1';
 import { inspect as inspectCommissions, coins } from './surface-city-living-core.mjs?v=2';
 export const ROOM = 'ps-city-room-v1';
 export const ITEMS = [
@@ -30,9 +31,9 @@ export function inspectRoom(storage) {
 export function load(storage) { return inspectRoom(storage).room; }
 const spent = room => room.owned.reduce((n, id) => n + ITEMS.find(i => i.id === id).price, 0);
 export function wallet(storage) {
-  const commission = inspectCommissions(storage), room = inspectRoom(storage);
-  const blocked = commission.status === 'blocked' || room.status === 'blocked';
-  return { blocked, room, commission, credits: blocked ? null : Math.max(0, coins(commission.state) - spent(room.room)) };
+  const commission = inspectCommissions(storage), room = inspectRoom(storage), garage = inspectGarage(storage);
+  const blocked = commission.status === 'blocked' || room.status === 'blocked' || garage.status === 'blocked';
+  return { blocked, room, commission, credits: blocked ? null : Math.max(0, coins(commission.state) + earned(garage.state) - spent(room.room) - paidForParts(garage.state)) };
 }
 export function balance(storage) { return wallet(storage).credits ?? 0; }
 function save(storage, before, room) {

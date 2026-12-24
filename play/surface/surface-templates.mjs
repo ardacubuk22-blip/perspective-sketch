@@ -67,7 +67,7 @@ export const PART = {
 export function shade(c, k) { const n = parseInt(c.slice(1), 16); return '#' + [16, 8, 0].map((s) => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * k))).toString(16).padStart(2, '0')).join(''); }
 
 // ---------- the building itself ----------
-function site(id, name, seed) {
+export function site(id, name, seed) {
   const doc = { next: 1, active: 1, name, mode: 'learn', brush: 'pen', size: 3, color: '#c0392b', opacity: 100, guides: false, grid: false, solidInk: true, tpl: { id, v: 1, g: 0 }, planes: [] };
   let pl = null; const P = pen(() => pl.strokes, seed), B = { doc, P };
   B.page = (name, O, U, V, f, group = 2, sh) => { const n = unit(cross(U, V)); pl = { id: doc.next++, kind: doc.planes.length ? 'card' : 'root', name, O: O.map(r3), U: U.map((v) => Math.round(v * 1e6) / 1e6), V: V.map((v) => Math.round(v * 1e6) / 1e6), group, sh: sh ?? light(n), strokes: [], ext: [0, 1, 0, 1] }; if (f) pl.f = f; doc.planes.push(pl); return pl; };

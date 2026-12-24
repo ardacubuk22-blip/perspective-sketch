@@ -4,7 +4,8 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
-import { PARTS, partStrokes, templateOf, changes, under, recolour } from './surface-templates.mjs?v=1';
+import { jobOf } from './surface-garage-core.mjs?v=1';
+import { PARTS, partStrokes, templateOf, changes, under, recolour } from './surface-templates.mjs?v=2';
 import { kaede } from './kaede.js?v=31';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
@@ -23,6 +24,7 @@ const NIGHT = QS.get('light') === 'night';
 const BARE = QS.get('bare') === '1';
 const cityMode = QS.get('city') === '1'; // Artist City: a view-only scene made of artists' Surface drawings
 const PLOT = /^[0-9]$/.test(QS.get('plot') || '') ? +QS.get('plot') : -1; // building for a city plot
+const CAR = jobOf(QS.get('car')); // a car on the bench of the art garage
 const STORE = kaedeMode ? 'ps-cafe-kaede-1' + (NIGHT ? 'n' : '') + (BARE ? 'b' : '') : cafeMode ? 'ps-cafe-moda-2' : 'ps-surface-v2';
 const PALETTE = ['#2f2b2e', '#6b625b', '#a8a097', '#ffffff', '#c0392b', '#e8862f', '#f2c14e', '#9cc95a', '#4f9a5b', '#2f6f8f', '#7fb8d8', '#6c4fa3', '#d97aa6', '#8b5a3c', '#e9d5b5'];
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1564,7 +1566,7 @@ canvas.addEventListener('pointerdown', (ev) => {
     gesture = { mode: 'touch', multi: touches.length >= 2, t0: was ? was.t0 : performance.now(), moved: was ? was.moved : 0, maxN: Math.max(touches.length, was ? was.maxN : 0) }; resetPinch(); return;
   }
   // on a ready building, a drag that starts beside it turns the view
-  if (!gesture && doc.tpl && !pageUnder(ev.clientX, ev.clientY).wall) { gesture = ev.pointerType === 'touch' ? { mode: 'touch', multi: false, t0: performance.now(), moved: 0, maxN: 1 } : { mode: 'orbit' }; resetPinch(); return; }
+  if (!gesture && doc.tpl && (garageLook() || !pageUnder(ev.clientX, ev.clientY).wall)) { gesture = ev.pointerType === 'touch' ? { mode: 'touch', multi: false, t0: performance.now(), moved: 0, maxN: 1 } : { mode: 'orbit' }; resetPinch(); return; }
   if (!gesture) startTool(ev);
 });
 canvas.addEventListener('pointermove', (ev) => {
@@ -3054,11 +3056,17 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=44').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=45').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));
-} else if (PLOT >= 0) queueMicrotask(plotSession); // after the rest of this file is ready
+} else if (CAR) queueMicrotask(carSession);
+else if (PLOT >= 0) queueMicrotask(plotSession); // after the rest of this file is ready
+// ---------- the art garage (?car=…): a driver's car on the bench, then back to the street ----------
+function garageLook() { return !!(CAR && document.body.classList.contains('car-look')); } // while you choose a painter or a part, a finger only turns the car
+function carSession() {
+  import('./surface-garage-bench.mjs?v=1').then((m) => m.start({ job: CAR, THREE, objs, cam, get doc() { return doc; }, get tool() { return tool; }, openDoc, storeCurrent, rebuildAll, snapshot, undo, save, setTool, setMode, updateUI, toast, animateTo, boxOf, camera, closePops, colorMenu: () => $('color-btn').click(), straight(on) { if (!!doc.ruler !== on) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); }, redraw() { dirty = true; } }));
+}
 // ---------- building for a city plot: draw, then place it in the Artist City ----------
 function plotSession() {
   const KEY = 'ps-city3d-v1';

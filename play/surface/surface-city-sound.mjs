@@ -2,7 +2,7 @@
 // Everything goes through one AudioContext, opened by a touch. Files are loaded when they are needed and dropped when you leave.
 const BEDS = { 0: ['bed-town', 0.8], 1: ['bed-museum', 0.9], 2: ['bed-museum', 0.9], 3: ['bed-museum', 0.9], 4: ['bed-museum', 0.9], 5: ['bed-dream', 0.75], 6: ['bed-starry', 0.7], 7: ['bed-room', 0.9], 8: ['bed-shadows', 0.9] }, PAD = 0.2;
 export function createSound({ on = () => false } = {}) {
-  let ctx = null, main = null, wet = null, bed = null, river = null, call = null, voice = null, last = 0, foot = 0; const files = new Map(), once = new Set(['found', 'paper', 'busbell', 'door', 'steps', 'drop', 'hoof']);
+  let ctx = null, main = null, wet = null, bed = null, river = null, call = null, voice = null, last = 0, foot = 0; const files = new Map(), once = new Set(['found', 'paper', 'busbell', 'door', 'steps', 'drop', 'hoof', 'coin', 'horn', 'engine']);
   const url = (f) => new URL('audio/' + f + '.mp3?v=1', import.meta.url).href, ramp = (p, v, t = 0.25) => p.setTargetAtTime(v, ctx.currentTime, t);
   const load = (f) => { if (!files.has(f)) files.set(f, fetch(url(f)).then((r) => { if (!r.ok) throw new Error(f); return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => { const p = ctx.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(no); })).catch((e) => { files.delete(f); throw e; })); return files.get(f); };
   const forget = (f) => { if (!once.has(f)) files.delete(f); };
