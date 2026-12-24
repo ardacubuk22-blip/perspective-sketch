@@ -1,6 +1,5 @@
-// The private atelier. Credits are never stored as a number: what was earned comes from the finished
-// commissions, what was spent from the things owned, so nothing can be paid or charged twice.
-import { read, coins } from './surface-city-living-core.mjs?v=1';
+// Private atelier. Completed commissions and owned items remain the sources of earned/spent credits.
+import { inspect as inspectCommissions, coins } from './surface-city-living-core.mjs?v=2';
 export const ROOM = 'ps-city-room-v1';
 export const ITEMS = [
   { id: 'frame', name: 'Picture frame', price: 15, note: 'A wooden frame for your drawing' },
@@ -9,22 +8,53 @@ export const ITEMS = [
   { id: 'desk', name: 'New desk', price: 60, note: 'A wider oak desk with a lamp' },
   { id: 'wall', name: 'Gallery wall', price: 100, note: 'Room for three drawings' }
 ];
+const known = id => ITEMS.some(i => i.id === id);
+const artId = id => typeof id === 'string' && id.length > 0;
 export function clean(raw) {
-  return { owned: ITEMS.map((i) => i.id).filter((id) => Array.isArray(raw?.owned) && raw.owned.includes(id)), hung: Array.isArray(raw?.hung) ? raw.hung.filter((x) => typeof x === 'string').slice(0, 3) : [] };
+  return { owned: ITEMS.map(i => i.id).filter(id => Array.isArray(raw?.owned) && raw.owned.includes(id)),
+    hung: Array.isArray(raw?.hung) ? [...new Set(raw.hung.filter(artId))].slice(0, 3) : [] };
 }
-export function load(storage) { try { return clean(JSON.parse(storage.getItem(ROOM))); } catch { return clean(null); } }
-const save = (storage, room) => { try { storage.setItem(ROOM, JSON.stringify(clean(room))); return true; } catch { return false; } };
-const spent = (room) => room.owned.reduce((n, id) => n + ITEMS.find((i) => i.id === id).price, 0);
-export function balance(storage) { return Math.max(0, coins(read(storage)) - spent(load(storage))); }
-// reads again at the moment of buying, so a second tab or a double tap cannot charge twice
+export function inspectRoom(storage) {
+  let raw = null;
+  try {
+    raw = storage.getItem(ROOM) ?? null;
+    if (raw === null) return { status: 'missing', raw, room: clean(null) };
+    const data = JSON.parse(raw);
+    const supported = data && typeof data === 'object' && !Array.isArray(data)
+      && Object.keys(data).every(k => k === 'owned' || k === 'hung')
+      && Array.isArray(data.owned) && data.owned.every(known)
+      && Array.isArray(data.hung) && data.hung.every(artId) && data.hung.length <= 3;
+    return { status: supported ? 'ready' : 'blocked', raw, room: clean(data) };
+  } catch { return { status: 'blocked', raw, room: clean(null) }; }
+}
+export function load(storage) { return inspectRoom(storage).room; }
+const spent = room => room.owned.reduce((n, id) => n + ITEMS.find(i => i.id === id).price, 0);
+export function wallet(storage) {
+  const commission = inspectCommissions(storage), room = inspectRoom(storage);
+  const blocked = commission.status === 'blocked' || room.status === 'blocked';
+  return { blocked, room, commission, credits: blocked ? null : Math.max(0, coins(commission.state) - spent(room.room)) };
+}
+export function balance(storage) { return wallet(storage).credits ?? 0; }
+function save(storage, before, room) {
+  const current = inspectRoom(storage);
+  if (current.status === 'blocked' || before.raw !== current.raw || current.room.owned.some(id => !room.owned.includes(id))) return false;
+  try { storage.setItem(ROOM, JSON.stringify(clean(room))); return true; } catch { return false; }
+}
+// A compare-before-write guard; localStorage does not offer atomic cross-tab transactions.
 export function buy(storage, id) {
-  const item = ITEMS.find((i) => i.id === id), room = load(storage);
+  const item = ITEMS.find(i => i.id === id);
   if (!item) return 'unknown';
+  const before = wallet(storage), room = before.room.room;
+  if (before.blocked) return 'blocked';
   if (room.owned.includes(id)) return 'owned';
-  if (balance(storage) < item.price) return 'short';
-  return save(storage, { ...room, owned: [...room.owned, id] }) ? 'ok' : 'unsaved';
+  if (before.credits < item.price) return 'short';
+  const current = inspectCommissions(storage);
+  if (current.status === 'blocked' || current.raw !== before.commission.raw) return 'unsaved';
+  return save(storage, before.room, { ...room, owned: [...room.owned, id] }) ? 'ok' : 'unsaved';
 }
 export function hang(storage, sketch) {
-  const room = load(storage), places = room.owned.includes('wall') ? 3 : 1;
-  return save(storage, { ...room, hung: [sketch, ...room.hung.filter((x) => x !== sketch)].slice(0, places) });
+  const before = inspectRoom(storage), room = before.room;
+  if (before.status === 'blocked' || !artId(sketch)) return false;
+  const places = room.owned.includes('wall') ? 3 : 1;
+  return save(storage, before, { ...room, hung: [sketch, ...room.hung.filter(x => x !== sketch)].slice(0, places) });
 }

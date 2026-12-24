@@ -1,6 +1,6 @@
 // node play/surface/surface-city-store-test.mjs — upgrading the sketchbook loses nothing
 import assert from 'node:assert/strict';
-import { makeBook, LEGACY } from './surface-city-store.mjs';
+import { makeBook, LEGACY, GONE } from './surface-city-store.mjs';
 const png = 'data:image/png;base64,AAAA', entry = (i) => ({ id: 'e' + i, image: png, date: i });
 const local = () => ({ s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); } });
 const memory = () => { const m = new Map(); return { all: async () => [...m.values()], put: async (x) => m.set(x.id, x), del: async (id) => m.delete(id) }; };
@@ -16,3 +16,20 @@ const p = local(); p.s[LEGACY] = old; const noDb = makeBook(p, broken);
 assert.equal((await noDb.list()).length, 8); assert.equal(await noDb.add(entry(30)), false, 'says so instead of dropping'); assert.equal(p.s[LEGACY], old);
 p.s[LEGACY] = 'broken'; assert.deepEqual(await makeBook(p, memory()).list(), []);
 console.log('sketchbook store: ok');
+
+const damaged = local(); damaged.s[LEGACY] = '{broken';
+const damagedBook = makeBook(damaged, broken);
+assert.equal(await damagedBook.add(entry(99)), false); assert.equal(damaged.s[LEGACY],'{broken');
+assert.equal(await damagedBook.add({id:'invalid',image:'nope',date:1}),false);
+const fallback = local(), fb=makeBook(fallback,broken);
+const editable={...entry(100),title:'Mira',w:400,h:300,strokes:[{p:[[1,2],[3,4]]}],passed:'avenue'};
+assert.equal(await fb.add(editable),true);
+assert.deepEqual((await fb.list())[0],editable,'fallback preserves editable strokes and reward evidence');
+assert.equal(await fb.add({...editable,title:'overwrite'}),false);
+assert.deepEqual((await fb.list())[0],editable);
+fallback.s[GONE]='{corrupt';
+const orig=fallback.s[LEGACY];assert.equal(await fb.remove(editable.id),false);
+assert.equal(fallback.s[GONE],'{corrupt');assert.equal(await fb.add(entry(101)),false);assert.equal(fallback.s[LEGACY],orig);
+fallback.s[GONE]=JSON.stringify([]);assert.equal(await fb.remove(editable.id),true);
+assert.equal(await fb.add(editable),false,'deleted ID cannot be resurrected');
+console.log('sketchbook recovery: ok');

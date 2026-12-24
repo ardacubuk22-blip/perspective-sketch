@@ -9,3 +9,8 @@ assert.equal(goal({ lessons: n(2), commission: true, hung: false }).main.act, 'a
 assert.equal(goal({ lessons: n(2), commission: true, hung: true }).main.key, 'volume');
 assert.equal(goal({ lessons: n(5), commission: true, hung: true }), null);
 console.log('mira goals: ok');
+
+assert.equal(goal({ lessons:n(2), commissionBlocked:true }).main.key,'volume');
+assert.equal(goal({ lessons:n(2), commission:true, roomBlocked:true }).main.key,'volume');
+assert.equal(goal({ lessons:n(5), commissionBlocked:true }),null);
+console.log('mira recovery route: ok');
