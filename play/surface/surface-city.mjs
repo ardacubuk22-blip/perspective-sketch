@@ -5,9 +5,9 @@ import { WORLDS } from './surface-city-worlds.mjs?v=12';
 import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { TEMPLATES } from './surface-templates.mjs?v=2';
-import { startLiving } from './surface-city-living.mjs?v=6';
+import { startLiving } from './surface-city-living.mjs?v=7';
 import { startLessons } from './surface-city-lessons.mjs?v=2';
-import { startGame } from './surface-city-game.mjs?v=6';
+import { startGame } from './surface-city-game.mjs?v=7';
 import { startCalm } from './surface-city-calm.mjs?v=1';
 import { start as startExpedition } from './surface-city-expedition.mjs?v=8';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
@@ -252,8 +252,8 @@ export function start(S) {
       const q = cam.eyes; cam.r = 5; cam.phi = m(cam.phi, 0.7, 2.35); const s = Math.sin(cam.phi) * 5; cam.target.set(q.x - s * Math.sin(cam.theta), q.y - 5 * Math.cos(cam.phi), q.z - s * Math.cos(cam.theta));
       if (Math.abs(camera.near - 0.15) > 0.01) { camera.near = 0.15; camera.updateProjectionMatrix(); } return;
     }
-    cam.r = m(cam.r, 5, 330 * NEARER); cam.phi = m(cam.phi, 0.12, Math.min(2.5, Math.acos(m(((cam.look === -1 ? 0.6 : 1.4) - cam.target.y) / cam.r, -1, 1)))); // the eye never sinks below the street, but it may look up
-    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, cam.look === -1 ? -4 : 0, 30), m(cam.target.z, -230, 310));
+    cam.r = m(cam.r, cam.close || 5, 330 * NEARER); cam.phi = m(cam.phi, 0.12, Math.min(2.5, Math.acos(m(((cam.close ? 0.35 : cam.look === -1 ? 0.6 : 1.4) - cam.target.y) / cam.r, -1, 1)))); // the eye never sinks below the street, but it may look up
+    cam.target.set(m(cam.target.x, -230, 230), m(cam.target.y, cam.look === -1 ? -4 : cam.close ? -1 : 0, 30), m(cam.target.z, -230, 310));
     // a near plane that follows the distance keeps far, almost-touching surfaces from flickering
     const near = m(cam.r * 0.02, 0.2, 5); if (Math.abs(camera.near - near) > near * 0.05 || camera.far !== 2200) { camera.near = near; camera.far = 2200; camera.updateProjectionMatrix(); }
   };
@@ -458,7 +458,7 @@ export function start(S) {
     const look = async (back) => { if (shown && !back) return; if (performance.now() - asked < 20000) return; asked = performance.now(); try { const r = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }), v = r.ok ? at(await r.text()) : 0; if (!v || v === mine || !document.body.classList.contains('city')) return; if (back && !cam.brush) { location.reload(); return; } if (shown) return; shown = true; const b = document.createElement('button'); b.textContent = 'New version · Refresh'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:50;border:0;border-radius:24px;min-height:48px;padding:0 20px;background:#14554c;color:#fffaf0;font:600 15px system-ui;box-shadow:0 8px 24px #0004'; b.onclick = () => location.reload(); ui.append(b); } catch (e) { /* offline */ } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); }); setInterval(() => { if (document.visibilityState === 'visible') look(false); }, 180000);
   })();
-  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=38').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
+  if (new URLSearchParams(location.search).get('people') !== 'off') import('./surface-city-people.mjs?v=39').then((m) => m.start({ night(on) { const own = nightBtn && nightBtn.getAttribute('aria-pressed') === 'true', n = on === null ? own : on; town.setNight(n); if (painter) painter.setNight(n); document.body.classList.toggle('city-night', !!n); }, THREE, scene, camera, renderer: S.renderer, canvas, cam, ui, record: expedition.earn, sound: expedition.sound, toast: S.toast, redraw: () => S.redraw(), fly, applyCamera: S.applyCamera, carry: S.carry, touching: S.touching, trees: () => (town ? town.trees() : []), walls: () => (town ? town.walls() : []), town: () => town, melt: () => (town ? town.melt() : 0), stopGoal: () => { anim = null; S.stopGoal(); }, houses: () => entries.filter((e) => e.fit).map((e) => { const a = e.fit.size[0] * e.fit.k, b = e.fit.size[2] * e.fit.k, t = Math.abs(Math.cos(e.face)) < 0.5; return { x: e.x, z: e.z, w: t ? b : a, d: t ? a : b, h: e.fit.size[1] * e.fit.k }; }) })).catch(() => {});
   if (!document.getElementById('ps-tabs')) { const t = document.createElement('script'); t.src = '/ps-nav.js'; t.dataset.active = 'city'; document.body.append(t); }
   window.__city = { enter, plain: !webgl, redraw: () => S.redraw(), warm: () => (painter ? painter.warm() : Promise.resolve()), sound: expedition.sound, shared: () => shared.length, pose(v) { anim = null; S.stopGoal(); if (cam.follow) cam.follow.stop(); cam.theta = v.theta; cam.phi = v.phi; cam.r = v.r; cam.target.set(...v.t); S.applyCamera(); }, plots: plotMeta.map((m) => ({ open: m.open, built: !!m.mine })), entries: entries.length, fits: entries.map((e) => e.fit), showPlot, fly, VIEWS, townReady: () => !!(town && town.ready()), galleryReady: () => !!(gallery && gallery.finished()), gallery: showGallery, enterGallery, tour: () => tour };
 }

@@ -1,7 +1,7 @@
 // The bench of the art garage: a painter's manner with one tap, parts that click into place, colours and your own pencil, then back to the driver.
 import { SLOTS, STYLES, START, wishes, inspect, finish, buyPart, owns, priceOf } from './surface-garage-core.mjs?v=1';
 import { makeCar, fit, paint, pack, unpack, stateOf } from './surface-garage.mjs?v=1';
-import { wallet } from './surface-city-room-core.mjs?v=3';
+import { wallet } from './surface-city-room-core.mjs?v=4';
 const COLOURS = ['#c0392b', '#e0673a', '#f2b63d', '#f3c98f', '#fff3da', '#ffffff', '#ec9f86', '#d97aa6', '#6c4fa3', '#1f6f9c', '#7fb8d8', '#2fa6a3', '#1f5a55', '#4f9a5b', '#9cc95a', '#8b5a3c', '#8d8278', '#2f2b33'];
 const VIEWS = [['3D', 0.78, 1.12], ['Right', 0, 1.42], ['Front', Math.PI / 2, 1.38], ['Left', Math.PI, 1.42], ['Back', -Math.PI / 2, 1.38], ['Top', 0.02, 0.2]], AT = { wheels: [0.5, 1.4], wing: [-1.05, 1.2], lights: [1.25, 1.25], roof: [0.6, 0.95] };
 const CSS = `

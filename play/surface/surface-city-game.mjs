@@ -1,5 +1,5 @@
 // My First Street: Mira's one next step, and the private atelier.
-import { ITEMS, wallet, buy, hang, inspectRoom } from './surface-city-room-core.mjs?v=3';
+import { ITEMS, wallet, buy, hang, inspectRoom } from './surface-city-room-core.mjs?v=4';
 import { inspect } from './surface-city-living-core.mjs?v=2';
 import { isKid } from './surface-city-lessons.mjs?v=2';
 const KEYS = ['horizon', 'road', 'volume', 'windows-doors', 'first-house'];

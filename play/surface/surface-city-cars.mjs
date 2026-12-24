@@ -1,7 +1,7 @@
 // Drivers who want their car painted, and the painted cars that drive through the town: yours, and those of the artists who are here now.
 import { JOBS, inspect, nextJob, wishes, jobOf } from './surface-garage-core.mjs?v=1';
 import { makeCar, unpack } from './surface-garage.mjs?v=1';
-import { createCars } from './surface-garage-mesh.mjs?v=1';
+import { createCars } from './surface-garage-mesh.mjs?v=2';
 import { drive, pose, aside, S0, LENGTH, wrap, KERB, ahead } from './surface-city-cars-core.mjs?v=1';
 import { soft } from './surface-city-paint.mjs?v=6';
 const STAND = { x: KERB.x + 3.5, z: KERB.z + 0.35 }, PEERS = 5, LOOKS = { tomas: 0.62, aiko: 0.18, rosa: 0.83 };
@@ -60,11 +60,11 @@ export function createTraffic(S) {
     mineToSend() { const s = inspect(localStorage).state, r = Object.values(s.cars).sort((a, b) => b.t - a.t)[0]; if (!r) return null; let car = r.car; if (JSON.stringify(car).length > 12000) { let n = 0; car = { ...car, o: (car.o || []).filter((x) => (n += JSON.stringify(x).length) < 9000), c: (car.c || []).slice(0, 80) }; } return car; },
     show(v) { root.visible = v; if (driver && driver.fig) { driver.fig.obj.visible = v; driver.tag.visible = v; } if (!v && talk) { talk.remove(); talk = null; } if (!v && ride) leave(); },
     riding: () => !!ride, state: () => ({ cars: cars.map((c) => ({ job: c.job, peer: c.peer, state: c.state, x: c.p.x, z: c.p.z, v: c.v, held: c.held })), driver: driver && driver.job.id, ride: !!ride }), watch: (i) => watch(cars[i]),
-    frame(dt, now, awake, steered, crowd) {
+    frame(dt, now, awake, steered, crowd, painting) {
       kit.setNight(document.body.classList.contains('city-night') ? 1 : 0); if (show) premiere(dt); if (steered && ride && !show) leave(); let busy = !!ride; moved += Math.hypot(me.x - lx, me.z - lz); lx = me.x; lz = me.z;
       const things = [{ x: me.x, z: me.z, r: 0.45 }], bus = S.bus(); if (bus) things.push({ x: bus.x, z: bus.z, r: 1.3 }); for (const o of crowd) things.push({ x: o.x, z: o.z, r: 0.35 });
       const full = kerbBusy(); for (const c of cars) {
-        const near = Math.hypot(c.p.x - camera.position.x, c.p.z - camera.position.z); c.m.obj.visible = near < 160 && !(bus && Math.hypot(bus.x - c.p.x, bus.z - c.p.z) < 5.4);
+        const near = Math.hypot(c.p.x - camera.position.x, c.p.z - camera.position.z); c.m.obj.visible = near < 160 && !(painting && near < 7) && !(bus && Math.hypot(bus.x - c.p.x, bus.z - c.p.z) < 5.4);
         if (c.state !== 'kerb' && (awake || ride)) { const d = drive(c, dt, things, cars, full); if (d > 0) { c.m.roll(d); put(c); if (near < 160) busy = true; } if (c.state === 'kerb') { put(c); if (driver && driver.c === c && !driver.fig) { stand(); toast(driver.job.name + ' is looking for an artist'); } busy = true; } if (c.held > 2.5) { c.held = -9; if (S.sound() && near < 40) S.shot('horn', 0.35); } }
         const p = aside(c.p, me.x, me.z); if (p && !S.aboard()) { me.x = p[0]; me.z = p[1]; }
       }

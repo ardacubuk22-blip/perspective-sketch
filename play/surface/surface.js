@@ -3056,7 +3056,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=45').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=46').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));
@@ -3065,7 +3065,7 @@ else if (PLOT >= 0) queueMicrotask(plotSession); // after the rest of this file 
 // ---------- the art garage (?car=…): a driver's car on the bench, then back to the street ----------
 function garageLook() { return !!(CAR && document.body.classList.contains('car-look')); } // while you choose a painter or a part, a finger only turns the car
 function carSession() {
-  import('./surface-garage-bench.mjs?v=1').then((m) => m.start({ job: CAR, THREE, objs, cam, get doc() { return doc; }, get tool() { return tool; }, openDoc, storeCurrent, rebuildAll, snapshot, undo, save, setTool, setMode, updateUI, toast, animateTo, boxOf, camera, closePops, colorMenu: () => $('color-btn').click(), straight(on) { if (!!doc.ruler !== on) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); }, redraw() { dirty = true; } }));
+  import('./surface-garage-bench.mjs?v=2').then((m) => m.start({ job: CAR, THREE, objs, cam, get doc() { return doc; }, get tool() { return tool; }, openDoc, storeCurrent, rebuildAll, snapshot, undo, save, setTool, setMode, updateUI, toast, animateTo, boxOf, camera, closePops, colorMenu: () => $('color-btn').click(), straight(on) { if (!!doc.ruler !== on) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); }, redraw() { dirty = true; } }));
 }
 // ---------- building for a city plot: draw, then place it in the Artist City ----------
 function plotSession() {
