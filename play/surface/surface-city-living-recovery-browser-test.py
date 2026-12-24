@@ -24,13 +24,13 @@ const toast=t=>document.getElementById('notice').textContent=t;
 const living=startLiving({ui,canvas:ui.querySelector('canvas'),cam,scenes,
   fly:(v)=>{cam.target={x:v.t[0],z:v.t[2]}},
   expedition,toast});
-startGame({ui,toast,living,expedition});
-startLessons({ui,toast});
+const game=startGame({ui,toast,living,expedition});
+startLessons({ui,toast,openAtelier:game.atelier});
 </script></body></html>"""
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path == '/fixture':
+        if self.path.split('?',1)[0] == '/fixture':
             payload = FIXTURE.encode()
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -115,6 +115,34 @@ try:
             assert page.evaluate("localStorage.getItem('ps-city-room-v1')")=='{broken'
             page.screenshot(path=f'/tmp/my-first-street-recovery-{width}.png')
             checks+=1
+            atelier.get_by_role('button',name='Close',exact=True).click()
+            artwork=json.dumps({'done':True,'art':[[[10,30],[240,120],[480,300]]]})
+            page.evaluate("(v)=>{localStorage.removeItem('ps-city-room-v1'); localStorage.setItem('ps.preview.op.horizon',JSON.stringify({done:true})); localStorage.setItem('ps.preview.op.road',v)}",artwork)
+            page.goto(url+'?street=road')
+            street=page.get_by_role('dialog',name='My street')
+            street.get_by_role('heading',name='Your street grew!').wait_for()
+            street.get_by_role('img',name='Your drawing for The Road').wait_for()
+            street.get_by_role('button',name='Open in my atelier').click()
+            atelier=page.get_by_role('dialog',name='My atelier')
+            road=atelier.get_by_role('button',name='Hang The Road',exact=False)
+            road.wait_for()
+            road.click()
+            atelier.get_by_role('img',name='Your room, 1 drawing on the wall').wait_for()
+            assert page.evaluate("JSON.parse(localStorage.getItem('ps-city-room-v1')).hung")==['lesson:op:road']
+            assert page.evaluate("localStorage.getItem('ps.preview.op.road')")==artwork
+            page.screenshot(path=f'/tmp/my-first-street-lesson-{width}.png')
+            page.reload()
+            page.get_by_role('button',name='My atelier').click()
+            atelier.get_by_role('img',name='Your room, 1 drawing on the wall').wait_for()
+            atelier.get_by_role('button',name='Close',exact=True).click()
+            page.evaluate("(v)=>{sessionStorage.setItem('ps.horizon.kids','1');localStorage.setItem('ps.preview.kd.volume',v)}",artwork)
+            page.reload()
+            page.get_by_role('button',name='My atelier').click()
+            atelier.get_by_role('button',name='Hang The First Volume',exact=False).wait_for()
+            assert atelier.get_by_role('button',name='Hang The Road',exact=False).count()==0
+            atelier.get_by_role('img',name='Your room, 0 drawings on the wall').wait_for()
+            assert page.evaluate("localStorage.getItem('ps.preview.op.road')")==artwork
+            checks+=3
             assert not errors, errors
             ctx.close()
             checks+=1

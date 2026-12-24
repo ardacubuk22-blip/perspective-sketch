@@ -11,7 +11,7 @@ const CSS = `
 .lessons-dialog .street-report canvas,.lessons-dialog figure canvas{display:block;width:100%;border-radius:12px}
 .lessons-dialog .street-report>a{display:inline-flex;align-items:center;margin:8px 0;background:#14554c;color:#fff;text-decoration:none}
 .lessons-dialog summary{cursor:pointer;padding:12px 0}
-.lessons-dialog figure{margin:12px 0}
+.lessons-dialog figure{margin:16px 0}.lessons-dialog figcaption{margin:8px 0}.lessons-dialog figure button{background:#14554c;color:white}.lessons-dialog .street-report>a{padding:10px 14px}
 .lessons-dialog .note{font-size:13px;opacity:.8}`;
 
 const json = (store, key) => { try { return JSON.parse(store.getItem(key)); } catch { return null; } };
@@ -42,7 +42,23 @@ function painter() {
   });
 }
 
-export function startLessons({ ui, toast }) {
+// Stable references, not a second drawing database. The lesson remains the source of truth.
+export function lessonArtworkId(kid, key) {
+  return [...KEYS, 'box'].includes(key) ? 'lesson:' + (kid ? 'kd' : 'op') + ':' + key : null;
+}
+export async function lessonWorks(kid, study) {
+  study ||= await painter();
+  return study.drawings(kid).flatMap(work => {
+    const id = lessonArtworkId(kid, work.key);
+    if (!id) return [];
+    const canvas = document.createElement('canvas');
+    canvas.width = 520; canvas.height = 390;
+    study.drawStudy(canvas, work);
+    return [{ id, title: work.name, image: canvas.toDataURL('image/png'), source: 'lesson' }];
+  });
+}
+
+export function startLessons({ ui, toast, openAtelier }) {
   const from = arrival(location.search, location.hash), kid = isKid(sessionStorage, localStorage);
   // the address has done its job: a reload should not open the window again
   const url = new URL(location.href);
@@ -58,17 +74,24 @@ export function startLessons({ ui, toast }) {
     const d = dialog = el('dialog', '', ui); d.className = 'lessons-dialog'; d.setAttribute('aria-label', 'My street');
     d.addEventListener('close', () => { d.remove(); if (dialog === d) dialog = null; });
     d.addEventListener('keydown', (e) => { if (/^(Arrow|Key[WASD])/.test(e.code)) e.stopPropagation(); });
-    const head = el('header', '', d); el('h2', 'From your lessons', head);
+    const head = el('header', '', d); const title = el('h2', 'From your lessons', head);
     el('button', 'Walk the city →', head).onclick = () => d.close();
     const host = el('div', '', d), base = new URL('../../learn/horizon/', import.meta.url).href;
     const data = study.mount(host, kid, base, lesson);
     const next = data.next;
+    if (data.rows[lesson]?.done && (lesson < 3 || data.rows[2].done)) title.textContent = 'Your street grew!';
     // mount() leaves out the way onward when it is asked about one lesson
     if (lesson >= 0 && next >= 0) { const a = el('a', 'Continue · ' + data.rows[next].name + ' →', host.querySelector('.street-report')); a.href = base + (next ? 'chapter.html#' + KEYS[next] : './'); }
-    const work = exhibit && study.drawings(kid, data).find((w) => w.key === exhibit);
+    const source = exhibit || KEYS[lesson];
+    const work = source && study.drawings(kid, data).find((w) => w.key === source);
     if (work) {
       const fig = el('figure', '', d), c = el('canvas', '', fig); c.width = 1040; c.height = 780; study.drawStudy(c, work);
-      c.setAttribute('aria-label', 'Your drawing for ' + work.name); el('figcaption', 'Your drawing · ' + work.name, fig);
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Your drawing for ' + work.name);
+      el('figcaption', 'Your drawing · ' + work.name, fig);
+      if (openAtelier && lessonArtworkId(kid, work.key)) {
+        const b = el('button', 'Open in my atelier', fig);
+        b.type = 'button'; b.onclick = () => { d.close(); openAtelier(lessonArtworkId(kid, work.key)); };
+      }
     }
     const p = el('p', 'Private · saved on this device. The street is a picture built from your lessons, not a 3D model you made.', d); p.className = 'note';
     d.showModal(); d.scrollTop = 0;
