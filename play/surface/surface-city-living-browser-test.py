@@ -20,10 +20,11 @@ with sync_playwright() as p:
       d.get_by_role('button',name='Start commissioned sketch').click()
       sk=pg.get_by_role('dialog',name='The Avenue Café');sk.wait_for();c=sk.get_by_label('Drawing canvas');pg.wait_for_function("document.querySelector('.ex-paper canvas').getBoundingClientRect().width>30")
       box=c.bounding_box()
-      for offset in (0.1,0.3):
-        x,y=box['x']+box['width']*offset,box['y']+box['height']*.3
-        pg.mouse.move(x,y);pg.mouse.down();pg.mouse.move(x+box['width']*.4,y+box['height']*.35,steps=26);pg.mouse.up()
-      sk.get_by_role('button',name='Save sketch').click();assert pg.evaluate("JSON.parse(localStorage.getItem('ps-city-living-v1')).done.includes('avenue')")
+      def line(p,q):
+        pg.mouse.move(box['x']+box['width']*p[0],box['y']+box['height']*p[1]);pg.mouse.down();pg.mouse.move(box['x']+box['width']*q[0],box['y']+box['height']*q[1],steps=26);pg.mouse.up()
+      line((.04,.42),(.96,.42))  # horizon, then two road edges toward one point on it
+      for start in ((.05,.95),(.95,.95)): line(start,(start[0]+(.5-start[0])*.8,start[1]+(.42-start[1])*.8))
+      sk.get_by_role('button',name='Save sketch').click();pg.wait_for_timeout(800);assert pg.evaluate("JSON.parse(localStorage.getItem('ps-city-living-v1')).done.includes('avenue')")
       sk.get_by_role('button',name='Close').click();btn.click();assert d.get_by_text('45 C',exact=True).is_visible()
       pg.reload(wait_until='domcontentloaded');btn.click(timeout=60000);assert d.get_by_text('45 C',exact=True).is_visible();assert not errors,errors
       ctx.close();print(f'Living city {w} passed')

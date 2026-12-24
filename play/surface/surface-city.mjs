@@ -5,10 +5,11 @@ import { WORLDS } from './surface-city-worlds.mjs?v=12';
 import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { TEMPLATES } from './surface-templates.mjs?v=1';
-import { startLiving } from './surface-city-living.mjs?v=3';
+import { startLiving } from './surface-city-living.mjs?v=4';
 import { startLessons } from './surface-city-lessons.mjs?v=1';
+import { startGame } from './surface-city-game.mjs?v=1';
 import { startCalm } from './surface-city-calm.mjs?v=1';
-import { start as startExpedition } from './surface-city-expedition.mjs?v=6';
+import { start as startExpedition } from './surface-city-expedition.mjs?v=7';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
 // Every coloured building is a real Surface document placed on a plot; nothing is redrawn or simplified.
 // The base (streets, blocks, trees) is drawn as pencil and ink so artists' work is what stands out.
@@ -307,7 +308,8 @@ export function start(S) {
     Letters: { available: () => !!cam.quarter?.letters, run: () => cam.quarter.letters() },
     Build: { available: () => true, run: () => { const m = plotMeta.find(p => p.open && !p.mine); showPlot(m ? m.i : 0); } }
   }});
-  startLiving({ui,canvas,cam,scenes:SCENES,fly,expedition,toast:S.toast,nightBtn});
+  const living = startLiving({ui,canvas,cam,scenes:SCENES,fly,expedition,toast:S.toast,nightBtn});
+  startGame({ ui, toast: S.toast, living, expedition }); // before startLessons, which tidies the address
   startLessons({ ui, toast: S.toast });
   built.forEach((b, i) => { if (b) expedition.earn('building', String(i), true); });
   ui.querySelector('.city-x').onclick = () => { card.hidden = true; };

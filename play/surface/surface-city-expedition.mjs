@@ -1,5 +1,5 @@
 import { MAX_ENTRIES, load, save, stats, record } from './surface-city-expedition-core.mjs?v=2';
-const BOOK = 'ps-city-sketchbook-v1';
+import { indexed, makeBook } from './surface-city-store.mjs?v=1';
 const COLORS = ['#302d35','#78614d','#a84232','#cb8c2d','#2d7364','#336b9e','#744e9b','#ffffff'];
 const CSS = `
 .city-views .ex-btn{background:#17483e;color:#fffaf0;border-color:#17483e;min-height:44px;display:inline-flex;align-items:center;gap:6px}.ex-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -12,9 +12,6 @@ body.city-painting .ex-btn,body.riding .ex-btn{display:none!important}
 const el = (tag, cls, txt, root) => { const a = document.createElement(tag); if (cls) a.className = cls; if (txt) a.textContent = txt; if (root) root.append(a); return a; };
 const btn = (root, text, fn, cls = '') => { const b = el('button', cls, text, root); b.type = 'button'; b.onclick = fn; return b; };
 const download = (root, url, name) => { const a = el('a', 'ex-button', 'PNG', root); a.href = url; a.download = name; a.setAttribute('aria-label', 'Download ' + name); return a; };
-const safeImage = v => typeof v === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 1400000;
-const readBook = () => { try { const r = JSON.parse(localStorage.getItem(BOOK)); return Array.isArray(r) ? r.filter(x => x && typeof x.id === 'string' && safeImage(x.image) && Number.isFinite(x.date)).slice(0, MAX_ENTRIES) : []; } catch { return []; } };
-function writeBook(a) { try { localStorage.setItem(BOOK, JSON.stringify(a)); return true; } catch { return false; } }
 function snap(canvas) {
   if (!canvas.width || !canvas.height) throw Error('No city view');
   const s = Math.min(1, 1160 / Math.max(canvas.width, canvas.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(canvas.width * s)); c.height = Math.max(1, Math.round(canvas.height * s));
@@ -23,6 +20,7 @@ function snap(canvas) {
 export function start(S) {
   const { ui, canvas, actions, toast } = S;
   el('style', '', CSS, document.head); let state = load(localStorage), tab = 'missions', dialog = null;
+  const sketches = makeBook(localStorage, indexed());
   const nav = ui.querySelector('.city-views');
   const passport = btn(nav, 'Passport', () => open('missions'), 'ex-btn'); passport.setAttribute('aria-label', 'Artist Passport');
   const sketch = btn(nav, 'Sketch', () => draw(), 'ex-btn'); sketch.setAttribute('aria-label', 'Sketch this view');
@@ -52,9 +50,9 @@ export function start(S) {
   function open(t = tab) {
     tab = t; state=load(localStorage);update();const d = make('Artist Passport','Your creative journey · saved on this device'); const content = el('div','ex-content','',d), v = stats(state), summary = el('div','ex-progress','',content); el('strong','',v.xp + ' XP',summary); const progress = el('div','','',summary); el('b','',v.done === v.missions.length ? 'City artist' : 'Artist in training',progress); el('small','',v.done + ' / ' + v.missions.length + ' missions completed',progress); const meter=el('div','ex-meter','',progress); el('i','','',meter).style.width = (100*v.done/v.missions.length)+'%';
     const tabs = el('div','ex-tabs','',content); for (const [id,label] of [['missions','Missions'],['book','Sketchbook']]) {const b=btn(tabs,label,()=>open(id));b.setAttribute('aria-pressed',String(t===id));}
-    if (t === 'book') { const book = el('div','ex-book','',content), all = readBook(); if (!all.length) { const empty = el('div','ex-empty','',book); el('p','','',empty).textContent='Draw a view of the city to start your sketchbook.'; btn(empty,'Sketch this view',()=>go('Sketch',d),'primary'); }
-      for (const entry of all) { const row=el('article','ex-entry','',book), im=el('img','','',row); im.src=entry.image;im.alt='Your urban sketch'; const info=el('div','','',row);el('h3','','Urban sketch',info);el('small','',new Date(entry.date).toLocaleDateString(),info);const a=el('div','ex-actions','',info);download(a,entry.image,'artist-city-'+entry.id+'.png');btn(a,'Remove',()=>{if(!confirm('Remove this sketch from this device? Download a copy first if you want to keep it.'))return;if(writeBook(readBook().filter(q=>q.id!==entry.id)))open('book');else toast('Could not remove sketch.');}); }
-      el('p','ex-notice',all.length+' / '+MAX_ENTRIES+' local sketches. Download a PNG to keep a permanent copy.',content); return;
+    if (t === 'book') { const book = el('div','ex-book','',content); sketches.list().then((all) => { if (!d.isConnected) return; if (!all.length) { const empty = el('div','ex-empty','',book); el('p','','',empty).textContent='Draw a view of the city to start your sketchbook.'; btn(empty,'Sketch this view',()=>go('Sketch',d),'primary'); }
+      for (const entry of all) { const row=el('article','ex-entry','',book), im=el('img','','',row); im.src=entry.image;im.alt='Your urban sketch'; const info=el('div','','',row);el('h3','','Urban sketch',info);el('small','',new Date(entry.date).toLocaleDateString(),info);const a=el('div','ex-actions','',info);download(a,entry.image,'artist-city-'+entry.id+'.png');btn(a,'Remove',()=>{if(!confirm('Remove this sketch from this device? Download a copy first if you want to keep it.'))return;sketches.remove(entry.id).then(ok=>ok?open('book'):toast('Could not remove sketch.'));}); }
+      el('p','ex-notice',all.length+(all.length===1?' sketch':' sketches')+' on this device. Download a PNG to keep a permanent copy.',content); }); return;
     }
     const stamps=el('div','ex-stamps','',content); for(const s of v.stamps){const a=el('div','ex-stamp'+(s.visited?' visited':''),'',stamps);el('b','',s.visited?'✓':'○',a);el('span','',s.name,a);a.setAttribute('aria-label',s.name+(s.visited?' visited':' not yet visited'));}
     const list=el('div','','',content); for(const m of v.missions){const row=el('article','ex-task','',list), tx=el('div','','',row);el('h3','',m.title,tx);el('p','',m.hint,tx);el('small','',m.count+' / '+m.target+' · '+m.xp+' XP',tx); if(m.done)el('span','ex-done','✓ Complete',row);else {const b=btn(row,m.action,()=>go(m.action,d));b.disabled=!available(m);if(b.disabled)b.title='Not available in this view or on this device';}}
@@ -76,13 +74,17 @@ export function start(S) {
     const opacity=el('label','','Ref',tools), op=el('input','','',opacity);op.type='range';op.min=0;op.max=80;op.value=38;op.setAttribute('aria-label','Reference opacity');op.oninput=()=>img.style.opacity=String(+op.value/100);
     const undo=btn(tools,'Undo',()=>{const last=strokes.pop();if(last)points-=last.p.length;active=null;saved=false;render();});
     function hasInk(){const p=g.getImageData(0,0,c.width,c.height).data;for(let i=3;i<p.length;i+=4)if(p[i])return true;return false;}
-    const finish=btn(tools,'Save sketch',()=>{if(!strokes.some(s=>!s.erase)||saved)return;if(!hasInk()){say('The page is empty. Draw something first.');return;}const all=readBook();if(all.length>=MAX_ENTRIES){say('Sketchbook is full. Download your sketch below or remove a saved entry first.');return;}let image;try{image=exportImage();}catch{say('Could not export this drawing. Keep this window open and retry.');return;}if(!safeImage(image)){say('Sketch is too large for local storage. Download a PNG instead.');return;}const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);if(!writeBook([{id,image,date:Date.now()},...all])){say('Device storage is full. Download your sketch before closing.');return;}saved=true;finish.disabled=true;earn('sketch',id);say('Sketch saved in your private sketchbook.');try{options.onSaved?.({points:strokes.filter(s=>!s.erase).reduce((n,s)=>n+s.p.length,0),strokes:strokes.filter(s=>!s.erase).length});}catch(e){}},'primary');
+    let busy=false; const finish=btn(tools,'Save sketch',async()=>{if(busy||saved||!strokes.some(s=>!s.erase))return;if(!hasInk()){say('The page is empty. Draw something first.');return;}let image;try{image=exportImage();}catch{say('Could not export this drawing. Keep this window open and retry.');return;}busy=true;finish.disabled=true;
+      const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8), round=n=>Math.round(n*10)/10, lines=strokes.map(s=>({erase:s.erase,color:s.color,w:s.w,p:s.p.map(p=>[round(p[0]),round(p[1])])}));
+      const verdict=options.check?options.check(lines,c.width,c.height):null, entry={id,image,date:Date.now(),title:options.title||'Urban sketch',w:c.width,h:c.height,strokes:lines,passed:verdict?.ok?options.job:null};
+      const kept=await sketches.add(entry);busy=false;if(!kept){finish.disabled=false;say('Could not save on this device. Download your sketch before closing.');return;}
+      saved=true;earn('sketch',id);say(options.onSaved?.(verdict)||'Sketch saved in your private sketchbook.');},'primary');
     function exportImage(){const out=document.createElement('canvas');out.width=c.width;out.height=c.height;const gg=out.getContext('2d');gg.fillStyle='#fffdf8';gg.fillRect(0,0,out.width,out.height);gg.drawImage(c,0,0);return out.toDataURL('image/png');}
     btn(tools,'Download PNG',()=>{if(!strokes.length){say('Draw something first.');return;}try{const a=document.createElement('a');a.href=exportImage();a.download='artist-city-sketch.png';a.click();say('PNG prepared for download.');}catch{say('Export failed. Please retry.');}});
     const at=e=>{const r=c.getBoundingClientRect();return [Math.max(0,Math.min(c.width,(e.clientX-r.left)*c.width/r.width)),Math.max(0,Math.min(c.height,(e.clientY-r.top)*c.height/r.height))];};
-    c.addEventListener('pointerdown',e=>{if(active||e.button>0||strokes.length>=600||points>=30000)return;e.preventDefault();c.setPointerCapture(e.pointerId);const p=at(e),s={erase,color,w:erase?Math.max(w*2,8):w,p:[p]};strokes.push(s);active={id:e.pointerId,s};points++;saved=false;line(s,p,p);undo.disabled=false;finish.disabled=!strokes.some(q=>!q.erase);});
+    c.addEventListener('pointerdown',e=>{if(active||e.button>0||strokes.length>=600||points>=30000)return;e.preventDefault();window.psOnce?.('city-first-stroke');c.setPointerCapture(e.pointerId);const p=at(e),s={erase,color,w:erase?Math.max(w*2,8):w,p:[p]};strokes.push(s);active={id:e.pointerId,s};points++;saved=false;line(s,p,p);undo.disabled=false;finish.disabled=!strokes.some(q=>!q.erase);});
     c.addEventListener('pointermove',e=>{if(!active||active.id!==e.pointerId||points>=30000)return;const s=active.s;for(const q of e.getCoalescedEvents?.()||[e]){if(points>=30000)break;const p=at(q),prev=s.p[s.p.length-1];if(Math.hypot(p[0]-prev[0],p[1]-prev[1])<.45)continue;s.p.push(p);points++;line(s,prev,p);}});
     const stop=e=>{if(active&&active.id===e.pointerId)active=null;};for(const n of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,stop);render();
   }
-  update();return { sound: { on: () => listen, wanted, set: setSound, ready: () => ears.size > 0, listen(f) { ears.add(f); } }, earn, open, draw, state:()=>stats(state) };
+  update();return { book: sketches, sound: { on: () => listen, wanted, set: setSound, ready: () => ears.size > 0, listen(f) { ears.add(f); } }, earn, open, draw, state:()=>stats(state) };
 }
