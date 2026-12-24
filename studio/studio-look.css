@@ -113,3 +113,106 @@ html,body{overflow:hidden}
 @media(max-width:450px){.city-context .bar.top #studio-fullscreen{display:none}.city-context .tile.small-only{display:flex}}
 #sheet-persp .modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#sheet-persp .modes button{padding:0;font-size:13px;min-width:0}
 #sheet-persp .field{grid-template-columns:76px 1fr 60px}
+
+/* Drafting workspace. The bars occupy stable grid tracks, inspectors overlay the view. */
+:root{--stage:#d8dfe1;--ink:#192831;--muted:#53656c;--line:#dbe2e3;--bar:#fcfdfd;--sel:#e0f3ee;--accent:#087665;--dock:#18232c;--mint:#93ebce;--lift:0 6px 20px #081e3021,0 1px 3px #081e3012}
+html,body,.app{overscroll-behavior:none}
+.app .bar.top,.app .bar.bottom,.app .rail{background:var(--dock);color:#edf4f6;border:0;box-shadow:none;--muted:#b1c2ca;--line:#415059;--ink:#edf4f6;--accent:var(--mint)}
+.app .bar.top{gap:3px;padding:4px 10px;border-radius:0;justify-content:space-between}
+.app .bar.top .grp,.app .bar.top #zoom-chip,.app .bar.top .home,.app .bar.top [data-sheet=file],.app .bar.top #open-project-shortcut{background:none;box-shadow:none;color:inherit;border-radius:8px}
+.app .bar.top #zoom-chip{background:#273741;color:#e2ecef}
+.app .bar.top [data-sheet=file]{color:var(--mint)}
+.app .bar.top .word{font-size:15px;letter-spacing:-.45px}
+.word b{color:var(--mint)}
+.app .bar button,.app .rail button{border-radius:9px;position:relative;color:inherit;border:0;box-shadow:none}
+.app .bar button:hover,.app .rail button:hover{background:#ffffff12}
+.app .bar button:is([aria-pressed=true],[aria-expanded=true],.on),.app .rail button[aria-pressed=true],.app .bar.top #zoom-chip[aria-expanded=true],.app .bar.top [data-sheet=file][aria-expanded=true]{background:#324953;color:var(--mint)}
+.app .bar button[aria-pressed=true]:after,.app .bar.bottom button.on:after{content:"";position:absolute;bottom:0;left:27%;width:46%;height:2px;background:var(--mint);border-radius:1px}
+.app .bar.top .lit{color:var(--mint)}
+.app .bar.top .lit:after{background:var(--mint)}
+.app .bar .chip{outline:2px solid #fbffff;outline-offset:1px;border:0;border-radius:50%;width:18px;height:18px}
+.app .bar.bottom{border-radius:0;width:100%;max-width:none;margin:0;padding:5px 6px max(6px,env(safe-area-inset-bottom));gap:3px}
+.app .bar.bottom button{flex-direction:column;gap:4px;min-height:54px;font-size:12px}
+.app .bar.bottom .lbl{font-size:11px;line-height:1.15;font-weight:550;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.app .bar svg.i,.app .rail svg.i{width:21px;height:21px;stroke-width:1.65}
+.app .rail{border-radius:12px}
+.app .rail input{accent-color:var(--mint)}
+.app .rail .knob b{font-size:13px;color:var(--mint)}
+.app .rail small{text-transform:uppercase;letter-spacing:.06em;font-size:9px}
+.app .rail .pair{border-bottom:1px solid var(--line)}
+.app .sheet{background:#fcfdfd;padding:0 14px 16px;border-radius:15px;box-shadow:0 10px 38px #0b213134,0 0 0 1px #10282f14;scrollbar-width:thin}
+.app .sheet .sh{position:sticky;top:0;z-index:3;background:#fcfdfd;border-bottom:1px solid var(--line);min-height:52px;margin-bottom:12px}
+.app .sheet h2{font-size:17px;font-weight:680;letter-spacing:-.4px}
+.app .sheet h3{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:17px 0 7px}
+.app .sheet button:not(.tile),.area-controls button,.zoom-strip button{border-radius:9px;font-weight:550}
+.app .sheet .lib button,.app .sheet .tile,.planes button{background:#eff3f5;border-radius:10px;color:var(--ink);font-weight:550}
+.app .sheet .lib button[aria-pressed=true]{border-color:var(--accent);background:var(--sel)}
+.app .sheet button:is([aria-pressed=true],.bordered[aria-pressed=true]):not(.lib button){background:#126657;color:white;border-color:#126657}
+.app .sheet input[type=range]{accent-color:var(--accent)}
+.app .sheet .row[aria-label=Guides] button,#edit,.app .doc-links button{flex:1}
+.app .sheet .field{font-size:13px}
+.app .sheet .muted{line-height:1.5}
+.directions,.study-actions,.planes{display:grid;gap:5px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.directions button,.planes button{padding:0;min-width:0;background:#edf2f4;font-size:12px}
+.planes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.planes button{flex-direction:column;gap:3px;min-height:76px;background:#e4f4ee;color:#095f51}
+.planes svg{width:38px;height:32px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linejoin:round}
+.study-actions{grid-template-columns:1fr 1fr}
+.study-actions #pc-open,.study-actions #pc-check{padding:0 3px;font-size:13px}
+#axis-readout[hidden],.doc-links,.city-context .doc-links{display:none}
+#axis-readout{background:var(--sel);color:var(--accent);font-size:12px}
+#shape-strip{gap:2px}
+#shape-strip button{padding-inline:6px}
+#area-controls.drafting .ok,#area-controls.drafting #area-apply:not(:disabled){background:var(--accent);color:#fff}
+.app .area-controls,.app .zoom-strip{border-radius:12px}
+.app #sheet-tools .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.app #sheet-tools .tile{font-size:11px;line-height:1.2}
+.app #sheet-tools .tile svg{width:21px;height:21px}
+.app #sheet-tools .tile[data-go=full]{display:flex}
+#pc{background:#fcfdfd}
+@media(min-width:901px){
+ .app .sheet{width:366px}
+ .app .rail{left:12px;box-shadow:var(--lift)}
+}
+@media(max-width:900px){
+ .app .rail{max-width:none;padding:0 max(6px,calc((100vw - 590px)/2));border-radius:0;background:#24333e}
+ .app .rail .pair{border:0;border-right:1px solid var(--line)}
+ .app .bar.top .title{display:none}
+ .app .bar.top .lbl{display:none}
+ .app .sheet{left:0;bottom:0;right:0;margin:auto;max-width:490px;max-height:84%;border-radius:18px 18px 0 0}
+ .app #sheet-tools,.app #sheet-brush{max-height:84%}
+ .app .bar.top{padding:3px 6px;gap:0}
+ .app .bar.bottom{gap:0;padding-inline:4px}
+ .app .bar.bottom button{padding-inline:4px}
+}
+@media(max-width:759px){
+ .app .bar.bottom:not(.street-tools){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+ .app.clean .bar.bottom:not(.street-tools){display:none}
+ .app .bar.bottom:not(.street-tools)>button{width:100%;min-width:0!important;padding:3px 0}
+ .app .bar.bottom:not(.street-tools) .lbl{font-size:clamp(10px,2.74vw,11px)}
+ .app .bar.top #page-group{display:none}
+ html:not(.city-context) .app #sheet-file .doc-links{display:flex}
+ html:not(.city-context) .app #sheet-file:has(#project-list:not([hidden])) .doc-links{display:none}
+ .app .bar.top .grp{flex:1;justify-content:space-evenly}
+ .app .bar.top #studio-fullscreen{display:flex}
+ .app .bar.top [data-sheet=file] .file-label{display:none!important}
+ .app .bar.top [data-sheet=file] svg{display:block!important}
+ html:not(.city-context) .app .bar.top [data-sheet=file]{width:44px!important;min-width:44px!important}
+ .city-context .app .bar.top #studio-fullscreen{display:none}
+}
+@media(max-width:355px){
+ .app .bar.top{padding-inline:2px}
+ .app .sheet{padding-inline:9px}
+ .app .bar.top #studio-fullscreen{display:none}
+ .app .sheet .directions{gap:3px}
+ .app #sheet-persp .modes button{font-size:11px}
+ .app #sheet-tools .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .app:not(.clean){grid-template-rows:auto minmax(0,1fr) auto}
+ .app .rail{position:absolute;left:5px;top:50%;transform:translateY(-50%);width:44px;padding:0;flex-direction:column;border-radius:10px}
+ .app .rail .pair{flex-direction:column;border:none}
+ .app .rail input,.app .rail .rail-assist{display:none}
+ .app .sheet{left:auto;top:4px;bottom:auto;right:5px;width:min(370px,76vw);max-height:calc(100% - 8px)!important}
+}
+.app .status span:empty{display:none}

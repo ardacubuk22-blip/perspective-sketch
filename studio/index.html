@@ -143,7 +143,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
-<link rel="stylesheet" href="./studio-look.css?v=4">
+<link rel="stylesheet" href="./studio-look.css?v=draft2">
 <link rel="stylesheet" href="./perspective-coach.css?v=1"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -193,9 +193,10 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 <div class="app">
   <div class="bar top" role="toolbar" aria-label="Document">
     <a class="home" href="../studio-hub/" aria-label="Back to Studio"><svg class="i"><use href="#i-back"/></svg></a>
-    <span class="title grow"><span class="word">Studio</span></span>
+    <span class="title grow"><span class="word">Perspective <b>Studio</b></span></span>
     <button class="bordered" id="city-back-shortcut" hidden>Back to city</button><button class="bordered" id="city-send-shortcut" hidden aria-label="Send artwork to city plot"><span id="city-plot-label">Send to plot</span></button>
     <span class="grp" id="page-group"><button type="button" id="open-project-shortcut" aria-label="My drawings" title="My drawings" hidden><svg class="i"><use href="#i-gallery"/></svg></button><button type="button" id="new-page" aria-label="New page" title="New page: this drawing is kept in My drawings"><svg class="i"><use href="#i-newpage"/></svg></button></span>
+    <button id="view-pin" type="button" title="Lock canvas gestures" aria-label="Lock canvas gestures" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span class="lbl">Fixed</span></button>
     <button type="button" id="zoom-chip" aria-label="Zoom" aria-expanded="false">100%</button>
     <span class="grp"><button type="button" id="studio-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button data-sheet="layers" aria-label="Layers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span></button>
@@ -208,7 +209,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <div class="zoom-strip" id="zoom-strip" role="group" aria-label="Zoom" hidden><button id="zoom-out" aria-label="Zoom out">−</button><input id="zoom-range" type="range" min="-1.4" max="3.2" step="0.01" aria-label="Zoom"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-fit">Fit</button></div>
     <div class="area-controls" id="clean-pill" role="group" aria-label="Quick tools" hidden><button id="clean-undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button><button id="clean-erase" aria-label="Eraser" aria-pressed="false"><svg class="i"><use href="#i-eraser"/></svg></button><button id="clean-show" class="ok">Show tools</button></div>
     <div class="area-controls" id="shape-strip" role="group" aria-label="Shape" hidden>
-      <button data-shape="line" aria-label="Line"><svg class="i"><use href="#i-line"/></svg></button><button data-shape="rect" aria-label="Rectangle"><svg class="i"><use href="#i-rect"/></svg></button><button data-shape="ellipse" aria-label="Ellipse"><svg class="i"><use href="#i-ellipse"/></svg></button><button data-shape="circle" aria-label="Circle"><svg class="i"><use href="#i-circle"/></svg></button><button data-shape="box" aria-label="Perspective box"><svg class="i"><use href="#i-box"/></svg></button></div>
+      <button id="axis-readout" aria-label="Choose ruler direction" hidden>Auto</button><button data-shape="line" aria-label="Line"><svg class="i"><use href="#i-line"/></svg></button><button data-shape="rect" aria-label="Rectangle"><svg class="i"><use href="#i-rect"/></svg></button><button data-shape="ellipse" aria-label="Ellipse"><svg class="i"><use href="#i-ellipse"/></svg></button><button data-shape="circle" aria-label="Circle"><svg class="i"><use href="#i-circle"/></svg></button><button data-shape="box" aria-label="Perspective box"><svg class="i"><use href="#i-box"/></svg></button></div>
     <div class="area-controls" id="sel-controls" role="group" aria-label="Selection" hidden><button data-sel="copy">Copy</button><button data-sel="flip">Flip</button><button data-sel="color" aria-label="Recolour with the current colour"><span class="chip" id="sel-chip"></span></button><button data-sel="delete" aria-label="Delete selection"><svg class="i"><use href="#i-trash"/></svg></button><button data-sel="done" class="ok">Done</button></div>
     <div class="knob-tip" id="knob-tip" hidden><i></i><span></span></div>
     <button type="button" id="edit-done" class="fitbtn" hidden>Done</button>
@@ -269,7 +270,35 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-tools" hidden aria-label="Tools">
       <div class="sh"><h2>Tools</h2><button data-close aria-label="Close tools"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="tiles"><button class="tile" data-go="sketch"><svg class="i"><use href="#i-sketch"/></svg><span>Sketch ruler</span></button><button class="tile" data-go="liquify"><svg class="i"><use href="#i-liquify"/></svg><span>Liquify</span></button><button class="tile" data-go="mirror"><svg class="i"><use href="#i-mirror"/></svg><span>Mirror</span></button><button class="tile" data-go="pick"><svg class="i"><use href="#i-pick"/></svg><span>Eyedropper</span></button><button class="tile" data-go="bucket"><svg class="i"><use href="#i-bucket"/></svg><span>Bucket</span></button><button class="tile" data-go="repeat"><svg class="i"><use href="#i-repeat"/></svg><span>Repeat</span></button><button class="tile" data-go="shadow"><svg class="i"><use href="#i-shadow"/></svg><span>Cast shadow</span></button><button class="tile" data-go="shade"><svg class="i"><use href="#i-shade"/></svg><span>Shading</span></button><button class="tile" data-art-tool="gradient-linear" type="button"><svg class="i"><use href="#i-grad"/></svg><span>Gradient</span></button><button class="tile" data-art-tool="gradient-radial" type="button"><svg class="i"><use href="#i-radial"/></svg><span>Radial</span></button><button class="tile" data-go="assist"><svg class="i"><use href="#i-assist"/></svg><span>Assist</span></button><button class="tile" data-go="pen"><svg class="i"><use href="#i-pen"/></svg><span>Pen</span></button><button class="tile tiny-only" data-go="area"><svg class="i"><use href="#i-area"/></svg><span>Fill area</span></button><button class="tile" data-go="clean"><svg class="i"><use href="#i-hide"/></svg><span>Hide bars</span></button><button class="tile small-only" data-go="full"><svg class="i"><use href="#i-fit"/></svg><span>Full screen</span></button></div>
+      <h3>Draw on a plane</h3>
+      <div class="planes">
+        <button data-face="oval"><svg viewBox="0 0 40 32"><path d="M3 24 13 5 37 8 29 28Z"/><ellipse cx="20" cy="15.5" rx="12" ry="10" transform="rotate(-26 20 16)"/></svg>Ellipse</button>
+        <button data-face="mesh"><svg viewBox="0 0 40 32"><path d="M3 24 13 5 37 8 29 28Z M8 14 33 18M21 6 12 25M29 7 20 27"/></svg>Grid</button>
+        <button data-face="cross"><svg viewBox="0 0 40 32"><path d="M3 24 13 5 37 8 29 28Z M3 24 37 8M13 5 29 28"/></svg>Diagonals</button>
+      </div>
+      <div class="field"><label for="divisions">Grid cells</label><input id="divisions" type="range" min="2" max="16" value="5"><output id="div-count">5 × 5</output></div>
+      <p class="muted">Tap four corners around a flat surface. Preview the result before adding ink.</p>
+      <h3>Drawing</h3><div class="tiles">
+<button class="tile" data-go="sketch"><svg class="i"><use href="#i-sketch"/></svg><span>Sketch ruler</span></button>
+<button class="tile" data-go="pen"><svg class="i"><use href="#i-pen"/></svg><span>Pen</span></button>
+<button class="tile" data-go="assist"><svg class="i"><use href="#i-assist"/></svg><span>Assist</span></button>
+<button class="tile" data-go="mirror"><svg class="i"><use href="#i-mirror"/></svg><span>Mirror</span></button>
+</div>
+<h3>Paint &amp; edit</h3><div class="tiles">
+<button class="tile" data-go="pick"><svg class="i"><use href="#i-pick"/></svg><span>Eyedropper</span></button>
+<button class="tile" data-go="bucket"><svg class="i"><use href="#i-bucket"/></svg><span>Bucket</span></button>
+<button class="tile" data-go="area"><svg class="i"><use href="#i-area"/></svg><span>Fill area</span></button>
+<button class="tile" data-go="liquify"><svg class="i"><use href="#i-liquify"/></svg><span>Liquify</span></button>
+</div>
+<h3>Architecture</h3><div class="tiles">
+<button class="tile" data-go="repeat"><svg class="i"><use href="#i-repeat"/></svg><span>Repeat</span></button>
+<button class="tile" data-go="shadow"><svg class="i"><use href="#i-shadow"/></svg><span>Cast shadow</span></button>
+<button class="tile" data-go="shade"><svg class="i"><use href="#i-shade"/></svg><span>Shading</span></button>
+</div>
+<h3>Workspace</h3><div class="tiles">
+<button class="tile" data-go="clean"><svg class="i"><use href="#i-hide"/></svg><span>Hide bars</span></button>
+<button class="tile small-only" data-go="full"><svg class="i"><use href="#i-fit"/></svg><span>Full screen</span></button>
+</div>
       <div class="palname">Paper</div><div class="papers" id="papers" role="group" aria-label="Paper"></div>
       <details id="tool-settings"><summary>Bucket, repeat and shadow settings</summary>
       <fieldset id="set-bucket"><legend>Smart Bucket</legend><div class="field"><label for="bucket-tolerance">Tolerance</label><input id="bucket-tolerance" type="range" min="0" max="64" value="24"><span></span></div><button class="bordered" id="bucket-start" type="button">Tap to fill</button><p class="muted">Fill a closed, simple region using the selected color. Holes, open regions and complex outlines are rejected.</p></fieldset>
@@ -286,21 +315,29 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-persp" hidden aria-label="Perspective and guides">
       <div class="sh"><h2>Perspective</h2><button data-close aria-label="Close perspective"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="row"><button id="pc-open">Practice</button><button id="pc-check" aria-pressed="false">Pencil check</button></div>
+      <div class="study-actions"><button id="pc-open"><svg class="i"><use href="#i-persp"/></svg>Practice</button><button id="pc-check" aria-pressed="false"><svg class="i"><use href="#i-pencil"/></svg>Pencil check</button></div>
+      <h3>Projection</h3>
       <div class="row modes" role="group" aria-label="Perspective type">
         <button class="bordered" data-mode="1">1-point</button><button class="bordered" data-mode="2">2-point</button><button class="bordered" data-mode="3">3-point</button><button class="bordered" data-mode="4">4-point</button><button class="bordered" data-mode="5">5-point</button>
       </div>
       <div class="row"><button class="bordered" id="edit">Move vanishing points</button></div>
+      <h3>Ruler direction</h3>
+      <div class="directions" role="group" aria-label="Ruler direction">
+       <button data-axis="0">Auto</button><button data-axis="1">VP 1</button><button data-axis="2">VP 2</button><button data-axis="3">VP 3</button>
+       <button data-axis="h" aria-label="Horizontal">H</button><button data-axis="v" aria-label="Vertical">V</button>
+      </div>
+      <h3>Drawing guides</h3>
       <div class="row" role="group" aria-label="Guides">
         <button class="bordered" data-toggle="grid">Grid</button><button class="bordered" data-toggle="guide">Guide</button><button class="bordered" data-toggle="assist">Assist</button>
       </div>
       <div class="field"><label for="guide-density">Lines</label><input id="guide-density" type="range" min="1" max="5" step="1" value="3"><output id="guide-density-out" for="guide-density">Medium</output></div>
       <div class="field"><label for="guide-opacity">Strength</label><input id="guide-opacity" type="range" min="10" max="80" step="1" value="45"><output id="guide-opacity-out" for="guide-opacity">45%</output></div>
-      <p class="muted">Grid, Guide and Assist work independently. Assist keeps the Line tool on the perspective. In 4 and 5 point it draws the true curve.</p>
+      <p class="muted">Pick a VP to lock the ruler. H and V follow the paper. Auto uses Assist when it is on. In 4 and 5 point, use Assist for curves.</p>
     </section>
 
     <section class="sheet" id="sheet-file" hidden aria-label="Export and backup">
       <div class="sh"><h2><span class="export-heading">Drawings &amp; export</span><span class="gallery-heading">My drawings</span></h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="row file-options doc-links"><button class="bordered" id="desk-gallery">My drawings</button><button class="bordered" id="desk-new">New page</button></div>
       <div class="row file-options" id="city-transfer-row" hidden><button class="bordered" id="city-send">Send artwork to city</button><button class="bordered" id="city-return">Back to city plot</button></div><div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
       <div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
       <div class="row file-options"><button class="bordered" id="convert-3d">Create 3D box from sketch</button></div><div class="row file-options"><a class="bordered" id="universal-3d-link" href="../play/surface/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;text-decoration:none;color:inherit">3D Studio ↗</a></div><div class="row file-options"><a class="bordered" id="dog-lab-link" hidden href="lab/dog.html" target="_blank" rel="noopener" style="display:none">Dog Blockout Lab · Preview ↗</a></div><div class="project-fields">
@@ -366,7 +403,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=coach1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=draft2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
