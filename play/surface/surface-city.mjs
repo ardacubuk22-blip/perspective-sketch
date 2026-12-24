@@ -5,9 +5,9 @@ import { WORLDS } from './surface-city-worlds.mjs?v=12';
 import { MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createPainter, toScene, soft } from './surface-city-paint.mjs?v=6';
 import { TEMPLATES } from './surface-templates.mjs?v=1';
-import { startLiving } from './surface-city-living.mjs?v=5';
+import { startLiving } from './surface-city-living.mjs?v=6';
 import { startLessons } from './surface-city-lessons.mjs?v=3';
-import { startGame } from './surface-city-game.mjs?v=3';
+import { startGame } from './surface-city-game.mjs?v=4';
 import { startCalm } from './surface-city-calm.mjs?v=1';
 import { start as startExpedition } from './surface-city-expedition.mjs?v=8';
 // Artist City — a pencil-sketch city that artists colour in with their own Surface drawings.
