@@ -8,7 +8,7 @@ import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, m
 
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=9';
 import { TOP } from './surface-city-ride.mjs?v=1';
-import { createBus } from './surface-city-bus.mjs?v=8';
+import { createBus } from './surface-city-bus.mjs?v=9';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createLetters } from './surface-city-letters.mjs?v=12';
 import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=12';
@@ -348,7 +348,7 @@ export async function start(S) {
   function walkTo(x, z, done) { if (tour) strollOn(false); me.arrive = done || null; me.arriveBy = performance.now() + 3000; me.tx = atX(x); me.tz = atZ(z); sendPos(); S.redraw(); }
   window.__cityPeople = { tap, walkTo, state: () => ({ state, id: myId, me: { x: me.x, z: me.z, tx: me.tx, tz: me.tz, h: me.h, v: me.v, moving: me.moving, follow: !!(follow && follow.on), view: follow && follow.mode, eye: follow && follow.eye, strolling: !!tour, map: !!map, room, bus: bus && bus.state(), museum: museums && museums.state(), crowd: crowd.length }, others: [...people.values()].filter((o) => !o.me).map((o) => ({ id: o.id, name: o.label, x: o.x, z: o.z })), chat: chatOn }) };
   // ---------- the horse: it waits by the avenue, comes when it is called and carries you to the City of Long Shadows ----------
-  let stable = null, stableP = null, auto = false, rideB = null, rideBar = null, barKey = '', greeted = false, slow = 0; const HOME = { x: 13, z: 8.2, h: 2.2, v: 0 }, SHADOWS = 8;
+  let stable = null, stableP = null, auto = false, dest = null, rideB = null, rideBar = null, barKey = '', greeted = false, slow = 0; const HOME = { x: 13, z: 8.2, h: 2.2, v: 0 }, SHADOWS = 8;
   const nag = () => (room === 0 ? stable && stable.steed : room === SHADOWS && worlds && worlds.world() && worlds.world().beings && worlds.world().beings() ? worlds.world().beings().steed : null);
   const hoof = (v) => letters && letters.shot && letters.shot('hoof', v, Math.floor(Math.random() * 4) * 0.25 + 0.01, 0.23, 0.92 + Math.random() * 0.14);
   function townHorse() {
@@ -365,14 +365,16 @@ export async function start(S) {
   function callHorse() { const go = () => { const n = nag(); if (!n) return; if (n.far() < 3.4) { mount(); return; } if (n.call()) S.toast && S.toast('Your horse is coming'); wake(); }; if (nag()) go(); else if (!room) { S.toast && S.toast('Your horse is coming'); townHorse().then(go).catch(() => { S.toast && S.toast('The horse could not come. Check the connection and try again.'); }); } track('city-horse-call'); }
   function toShadows() { if (!me.ride || room) return; goTo(0, 300); auto = true; follow.set('behind'); track('city-ride-shadows'); }
   // once a frame: the horse that nobody rides, and the buttons that belong to it
+  // the horse goes where the rider points; a stop with a world opens its door, any other stop you get off there
+  function goHorse(q) { if (!me.ride || room) return; dest = q; auto = true; if (q.world === SHADOWS) { dest = null; toShadows(); return; } goTo(q.curb[0], q.curb[1]); follow.set('behind'); track('city-ride-to-' + q.id); }
   function nags(dt, now, steered) {
     let busy = false; const n = nag(), open = !document.body.classList.contains('city-painting') && !document.body.classList.contains('in-gallery') && !(bus && (bus.aboard() || bus.waiting())) && !(worlds && worlds.filming());
     if (stable) { stable.root.visible = !room; if (!room) { const c = document.body.classList, h = stable.steed; stable.U.time.value = (now / 1000) % 3600; stable.U.dusk.value = c.contains('city-night') ? 1 : 0; stable.U.mark.value = c.contains('city-painted') ? 1 : 0; if (stable.dust.step(dt)) busy = true; const seen = h.state !== 'home' || Math.hypot(camera.position.x - h.at.x, camera.position.z - h.at.z) < 75; if (h.state !== 'ridden') { h.show(seen); if (seen && (h.state !== 'home' || now - slow > 80)) { h.step(Math.min(0.1, (now - slow) / 1000), now / 1000); slow = now; busy = true; } } else slow = now; } }
     if (!me.ride && document.body.classList.contains('mounted')) { document.body.classList.remove('mounted'); follow.resize(room > 4 ? (room === 7 ? 2 : 0.95) : room ? 0.6 : 1); }
-    if (steered) auto = false; if (auto && me.ride && !me.moving && !me.way.length && now - me.rode < 60 && Math.hypot(me.x - me.tx, me.z - me.tz) < 1) auto = false;
+    if (steered) { auto = false; dest = null; } if (dest && me.ride && !room && !me.moving && !me.way.length && Math.hypot(me.x - me.tx, me.z - me.tz) < 1.2) { const q = dest; dest = null; auto = false; getOff(); if (q.world) worlds.enter(q.world); } if (auto && me.ride && !me.moving && !me.way.length && now - me.rode < 60 && Math.hypot(me.x - me.tx, me.z - me.tz) < 1) auto = false;
     const by = open && n && !me.ride && n.state !== 'come' && n.far() < 3.6 && !ui.querySelector('.mu-into:not(.ride-b)');
     if (!!rideB !== !!by) { if (rideB) { rideB.remove(); rideB = null; } else { rideB = document.createElement('button'); rideB.className = 'mu-into ride-b'; rideB.textContent = room ? 'Ride the horse' : 'Ride to the City of Long Shadows'; rideB.onclick = () => { const town = !room; mount(); if (town) setTimeout(toShadows, 750); }; ui.append(rideB); } }
-    const key = me.ride && open ? (room ? 'w' : auto ? 'a' : 't') : ''; if (key !== barKey) { barKey = key; if (rideBar) { rideBar.remove(); rideBar = null; } if (key) { rideBar = document.createElement('div'); rideBar.className = 'bs-ride rd-bar'; const add = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; rideBar.append(b); }; if (key === 'a') add('Skip the ride', () => { auto = false; worlds.enter(SHADOWS); }); if (key === 't') add('To the City of Long Shadows', toShadows); add('Get off', getOff); ui.append(rideBar); } }
+    const key = me.ride && open ? (room ? 'w' : auto ? 'a' : 't') : ''; if (key !== barKey) { barKey = key; if (rideBar) { rideBar.remove(); rideBar = null; } if (key) { rideBar = document.createElement('div'); rideBar.className = 'bs-ride rd-bar'; const add = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; rideBar.append(b); }; if (key === 'a') add('Skip the ride', () => { auto = false; worlds.enter(SHADOWS); }); if (key === 't') add('To the City of Long Shadows', toShadows); if (key === 't' || key === 'a') add('Where to?', () => bus && bus.ask(goHorse)); add('Get off', getOff); ui.append(rideBar); } }
     return busy;
   }
 
