@@ -242,7 +242,7 @@ export function createWorlds(S) {
 
   // ---------- in and out ----------
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const make = { 5: dream, 6: starry, 7: bedroom, 8: async () => { const m = await import('./surface-city-shadows.mjs?v=1'); const w = await m.shadows({ THREE, ROOM_Z, time, feet, makeMap, img, door, me, cam: S.cam, calm: still ? 0 : 1 }); w.film = w.film.map(([t, e, l]) => [t, [e[0], e[1], e[2] + ROOM_Z], [l[0], l[1], l[2] + ROOM_Z]]); w.spots.forEach((q, i) => { w.marks[i].z = seen.has(q.id) ? 1 : 0; }); return w; } };
+  const make = { 5: dream, 6: starry, 7: bedroom, 8: async () => { const m = await import('./surface-city-shadows.mjs?v=2'); const w = await m.shadows({ THREE, ROOM_Z, time, feet, makeMap, img, door, me, cam: S.cam, hoof: (v, k) => S.sound && S.sound.shot('hoof', v, k * 0.25 + 0.01, 0.23, 0.94 + Math.random() * 0.12), say: (x) => { if (!reel && toast) toast(x); }, calm: still ? 0 : 1 }); w.film = w.film.map(([t, e, l]) => [t, [e[0], e[1], e[2] + ROOM_Z], [l[0], l[1], l[2] + ROOM_Z]]); w.spots.forEach((q, i) => { w.marks[i].z = seen.has(q.id) ? 1 : 0; }); return w; } };
   // places in a world from where things fall into line: a brass ring, a button, and the eye is put exactly there
   const KEY = 'ps-illusions-v1', seen = (() => { try { const a = JSON.parse(localStorage.getItem(KEY)); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } })(); let spot = null, spotBtn = null;
   function atSpot(s) { if (s === spot) return; spot = s; if (spotBtn) { spotBtn.remove(); spotBtn = null; } if (!s) return; spotBtn = el('button', 'mu-into', 'Look from here', ui); spotBtn.onclick = () => lookFrom(s); }
@@ -275,5 +275,5 @@ export function createWorlds(S) {
       if (reel) { let u = (performance.now() - reel.t0) / 1000; if (u >= reel.len) { cut(); return true; } M[now].tick(time.value); shoot(u); return true; }
       const w = M[now]; feet.value.set(me.x, 0, me.z - ROOM_Z); if (w.spots && !busy) atSpot(w.spots.find((q) => Math.hypot(q.x - me.x, q.z + ROOM_Z - me.z) < 2.3) || null); if (me.moving && !busy) { const z = me.z - ROOM_Z; for (const [x, gz, r, dir, to] of w.gates) if (Math.abs(me.x - x) < r && (z - gz) * dir > 0) { if (to) enter(to); else leave(); return true; } if (z < 1.3 && Math.cos(me.h) < -0.3 && Math.abs(me.x) < 2.4) { leave(); return true; } }
       if (!me.moving && t - lastDraw < (w.fps || 95)) return false; lastDraw = t; w.tick(time.value); return true; }, // a painting that moves "on twos": calm enough for a phone to draw every picture in full
-    state: () => ({ now, busy }) };
+    state: () => ({ now, busy }), world: () => M[now] };
 }
