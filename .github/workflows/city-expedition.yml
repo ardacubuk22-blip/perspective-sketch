@@ -29,12 +29,12 @@ jobs:
           python -m pip install playwright
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/city-expedition-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/play/surface/ >/dev/null && break; sleep 1; done
+          python community/city-exhibition-test.py
           python play/surface/surface-city-expedition-browser-test.py
           CITY_INTEGRATION=1 python play/surface/surface-city-expedition-browser-test.py
           python play/surface/surface-city-living-browser-test.py
           python play/surface/surface-city-studio-link-test.py
           python play/surface/surface-city-webgl-expedition-test.py
-          python community/city-exhibition-test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -102,8 +102,9 @@ async function view(tab='feed',handle='',offset=0){
  if(tab==='share'){share();return}
  const rows=await rpc(tab,{handle,offset});shell(tab);
  const refresh=()=>view(tab,handle,offset);
- node(app,'h2',({feed:'Community exhibition',following:'Artists I follow',mine:'My submissions',queue:'Pending & reported',artist:'@'+handle})[tab]);
- if(tab==='mine')node(app,'p','Only approved works are visible to members. Removing a copy leaves your original untouched.');
+ node(app,'h2',({feed:'Community exhibition',following:'Artists I follow',mine:'My submissions',queue:'Pending & reported',artist:'Exhibition by @'+handle})[tab]);
+ if(tab==='mine'){node(app,'p','Only approved works are visible to members. Removing a copy leaves your original untouched.');button(app,'View my approved exhibition',()=>view('artist',profile.handle));}
+ if(tab==='artist')node(app,'p','Reviewed works visible to signed-in adult members.');
  if(tab==='queue')node(app,'p','Review both the artist name and drawing. Reject unsafe content, personal details or impersonation.');
  if(!rows.length)node(app,'p',tab==='queue'?'No works awaiting review.':tab==='following'?'Follow an artist in the exhibition to see their work here.':tab==='mine'?'Choose + Share to submit your first drawing.':'No approved works here yet.','notice');
  const list=node(app,'section');list.id='list';
@@ -226,5 +227,5 @@ function share(){
 }
 function start(){reset();if(kid()){clearChoice();node(app,'p','This area is for adult artists. Return to your lessons.');return}login()}
 addEventListener('pagehide',reset);addEventListener('pageshow',e=>{if(e.persisted)start()});
-addEventListener('storage',()=>{if(kid())start()});start()
+addEventListener('storage',()=>{if(kid())start()});addEventListener('hashchange',()=>{if(kid())start()});start()
 })();

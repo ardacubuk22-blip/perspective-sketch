@@ -62,8 +62,14 @@ with sync_playwright() as p:
     assert set(submitted[0])=={'title','jpeg','consent'}
     assert page.evaluate("JSON.parse(localStorage.getItem('ps-city-artist-v1'))")==original
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.get_by_role('button',name='View my approved exhibition').click()
+    page.get_by_role('heading',name='Exhibition by @test_artist').wait_for()
+    page.get_by_text('No approved works here yet.',exact=True).wait_for()
+    assert calls.count('artist')==1 and calls.count('submit')==1
     page.evaluate("sessionStorage.setItem('ps.horizon.kids','1')")
     page.goto(URL,wait_until='domcontentloaded')
+    page.get_by_text('This area is for adult artists. Return to your lessons.',exact=True).wait_for()
+    page.reload(wait_until='domcontentloaded')
     page.get_by_text('This area is for adult artists. Return to your lessons.',exact=True).wait_for()
     assert not page.locator('form').count() and calls.count('submit')==1
     assert not errors,errors
