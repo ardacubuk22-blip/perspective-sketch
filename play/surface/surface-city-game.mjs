@@ -21,12 +21,14 @@ export function lessonsDone(local, kid) {
 
 const CSS = `
 .mira{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:420px;margin:auto;padding:14px;border-radius:20px;background:#fbf8ef;color:#17483e;box-shadow:0 10px 34px #10252166;font:15px/1.4 system-ui;pointer-events:auto;z-index:6}
+.mira-chip{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);min-height:48px;padding:10px 18px;border-radius:24px;border:0;background:#a74726;color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px #10252166;pointer-events:auto;z-index:6;cursor:pointer}
+.mira-chip[hidden]{display:none}
 .mira p{margin:0 36px 10px 0}.mira b{display:block;color:#a74726;font-size:12px;letter-spacing:1px}
 .mira .row,.atelier .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mira button,.mira a,.atelier button,.atelier a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;border-radius:22px;border:1px solid #b1c2b8;background:#fffaf0;color:#17483e;font:600 14px system-ui;text-decoration:none;cursor:pointer}
 .mira .main,.atelier .main{background:#14554c;border-color:#14554c;color:#fff}
 .mira .x{position:absolute;top:8px;right:8px;width:44px;padding:0;border:0;font-size:22px;background:none}
-body.in-gallery .mira,body.in-museum .mira,body.city-painting .mira,body.riding .mira{display:none}
+body.in-gallery .mira,body.in-museum .mira,body.city-painting .mira,body.riding .mira,body.in-gallery .mira-chip,body.in-museum .mira-chip,body.city-painting .mira-chip,body.riding .mira-chip{display:none}
 .atelier{width:min(640px,calc(100% - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border:1px solid #d5d2c4;border-radius:20px;background:#faf5e9;color:#17483e;font:15px/1.4 system-ui;pointer-events:auto}
 .atelier::backdrop{background:#142e2bd9}.atelier header{display:flex;justify-content:space-between;align-items:center;gap:8px}.atelier h2,.atelier h3{font-family:Georgia,serif;margin:0}.atelier h3{margin:16px 0 8px}
 .atelier canvas{display:block;width:100%;border-radius:14px;margin-top:10px}
@@ -69,27 +71,31 @@ export function startGame({ ui, toast, living, expedition }) {
   const came = ['lesson', 'street', 'exhibit', 'lessonKey'].some((k) => q.get(k));
   let dialog = null, card = null;
   const lessonURL = (key) => new URL('../../learn/horizon/' + (key === 'horizon' ? './' : 'chapter.html#' + key), import.meta.url).href;
+  const chip = button(ui, 'Mira', () => mira(), 'mira-chip');
+  chip.setAttribute('aria-label', 'Talk to Mira');
+  const close = () => { card?.remove(); chip.hidden = false; };
   function act(a) {
-    card?.remove();
+    close();
     if (a.act === 'lesson') location.assign(lessonURL(a.key));
     else if (a.act === 'draw') living.startJob('avenue');
     else atelier();
   }
   function mira(explicit = true) {
-    card?.remove();
+    close();
     const commissions = inspect(localStorage), room = inspectRoom(localStorage);
     const g = goal({ lessons: lessonsDone(localStorage, kid), commission: commissions.state.done.includes('avenue'), hung: room.room.hung.length > 0, commissionBlocked: commissions.status === 'blocked', roomBlocked: room.status === 'blocked' });
     if (!g) { if (explicit) toast('No story step right now. Explore the city or open your atelier.'); return; }
+    chip.hidden = true;
     card = el('section', '', ui, 'mira'); card.setAttribute('aria-label', 'Mira');
     const p = el('p', '', card); el('b', 'MIRA · CAFÉ OWNER', p); p.append(g.say);
-    button(card, '×', () => card.remove(), 'x').setAttribute('aria-label', 'Close and explore');
+    button(card, '×', close, 'x').setAttribute('aria-label', 'Close and explore');
     const row = el('div', '', card, 'row');
     button(row, g.main.label, () => act(g.main), 'main');
     if (g.other) button(row, g.other.label, () => act(g.other));
     el('a', 'Studio', row).href = new URL('../../studio-hub/', import.meta.url).href;
   }
   async function atelier() {
-    card?.remove();
+    close();
     let works = [];
     try { works = await expedition.book.list(); } catch { toast('Your drawings could not be opened.'); }
     dialog?.remove();
