@@ -47,7 +47,7 @@ export function startLessons({ ui, toast }) {
   // the address has done its job: a reload should not open the window again
   const url = new URL(location.href);
   if (PARAMS.some((p) => url.searchParams.has(p))) { PARAMS.forEach((p) => url.searchParams.delete(p)); url.hash = ''; history.replaceState(history.state, '', url); }
-  if (!from.open && !started(localStorage, kid)) return;
+  // My street remains reachable even before the first lesson has started.
   const el = (tag, text, parent) => { const e = document.createElement(tag); if (text) e.textContent = text; parent.append(e); return e; };
   el('style', CSS, document.head);
   let dialog = null;
