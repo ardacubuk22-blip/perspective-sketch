@@ -84,6 +84,8 @@ try:
                 assert dialog.get_by_role('button',name='Accept commission').count()==4-('avenue' in raw)
                 for control in dialog.get_by_role('button',name='Accept commission').all():
                     assert control.is_disabled()
+                assert dialog.get_by_text('Progress unavailable',exact=True).is_visible()
+                dialog.get_by_text('City atmosphere',exact=True).click()
                 dialog.get_by_role('button',name='Rain',exact=True).click()
                 assert page.evaluate('localStorage.getItem("ps-city-living-v1")')==raw
                 dialog.get_by_role('button',name='Close city life').click()
@@ -93,8 +95,34 @@ try:
             page.reload()
             city.click()
             assert dialog.get_by_text('45 C',exact=True).is_visible()
+            assert dialog.get_by_text('1 of 4 commissions complete',exact=True).is_visible()
+            assert dialog.get_by_role('progressbar',name='Completed commissions').get_attribute('value')=='1'
+            assert dialog.get_by_text('Suggested next',exact=True).is_visible()
+            assert dialog.get_by_text('✓ The Avenue Café',exact=True).is_visible()
             dialog.get_by_role('button',name='Accept commission').first.click()
             assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1"))')=={'done':['avenue'],'active':'corner'}
+            assert dialog.get_by_role('region',name='Current commission').is_visible()
+            museum=dialog.get_by_role('article',name='Museum Quarter')
+            museum.get_by_role('button',name='Accept commission').click()
+            switch=dialog.get_by_role('region',name='Confirm commission switch')
+            assert switch.is_visible()
+            assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1")).active')=='corner'
+            switch.get_by_role('button',name='Keep current').click()
+            assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1")).active')=='corner'
+            museum.get_by_role('button',name='Accept commission').click()
+            # Another tab changed the active choice after this confirmation was opened.
+            page.evaluate("localStorage.setItem('ps-city-living-v1',JSON.stringify({done:['avenue'],active:'river'}))")
+            switch.get_by_role('button',name='Switch commission').click()
+            assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1")).active')=='river'
+            museum.get_by_role('button',name='Accept commission').click()
+            switch.get_by_role('button',name='Switch commission').click()
+            assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1"))')=={'done':['avenue'],'active':'museum'}
+            corner=dialog.get_by_role('article',name='A Corner in Color')
+            corner.get_by_role('button',name='Accept commission').click()
+            switch.get_by_role('button',name='Switch commission').click()
+            dialog.get_by_role('button',name='Close city life').click()
+            page.get_by_role('button',name='My next step').click()
+            page.get_by_role('button',name='Continue commission').click()
             dialog.get_by_role('button',name='Travel to Old town').click()
             page.wait_for_function("document.getElementById('notice').textContent.includes('Arrived')")
             city.click()
@@ -105,7 +133,18 @@ try:
             page.reload()
             city.click()
             assert dialog.get_by_text('110 C',exact=True).is_visible()
+            assert dialog.get_by_text('2 of 4 commissions complete',exact=True).is_visible()
+            page.screenshot(path=f'/tmp/my-first-street-missions-{width}.png')
+            checks+=4
             dialog.get_by_role('button',name='Close city life').click()
+            page.evaluate("localStorage.setItem('ps-city-living-v1',JSON.stringify({done:['avenue','corner','museum','river'],active:null}))")
+            city.click()
+            assert dialog.get_by_text('4 of 4 commissions complete',exact=True).is_visible()
+            assert dialog.get_by_text('All city commissions complete!',exact=True).is_visible()
+            assert dialog.get_by_role('button',name='Accept commission').count()==0
+            dialog.get_by_role('button',name='Close city life').click()
+            page.evaluate("localStorage.setItem('ps-city-living-v1',JSON.stringify({done:['avenue','corner'],active:null}))")
+            checks+=1
             page.evaluate("localStorage.setItem('ps-city-room-v1','{broken')")
             page.get_by_role('button',name='My atelier').click()
             atelier=page.get_by_role('dialog',name='My atelier')
