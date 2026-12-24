@@ -94,6 +94,13 @@ export function createFigures(THREE) {
         hips.position.y = 0.9 - amp * (0.012 + 0.032 * s * s) + run * 0.05 * Math.pow(Math.abs(c), 1.5) + (1 - amp) * 0.004 * Math.sin(t * 1.7); hips.rotation.y = -s * 0.07 * amp; hips.rotation.z = c * 0.022 * amp;
         body.rotation.y = s * 0.13 * amp; body.rotation.x = 0.03 * amp + run * 0.13 + dash * 0.16; body.rotation.z = -lean * 0.12; head.rotation.y = -s * 0.06 * amp + lean * 0.35; head.rotation.x = -run * 0.08 - 0.02 * amp * c * c;
       },
+      // in the saddle: q comes from the horse (surface-city-ride.mjs). Call it after pose()
+      sit(q) {
+        const k = q.k, m = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * k; }, soft = 0.35 + 0.65 * q.run, post = q.trot * 0.055 * Math.max(0, Math.sin(q.beat * 2)); // rising at the trot, going with it at the canter
+        root.position.set(q.dx, q.hop, q.dz); hips.position.y += (q.y - 0.05 + post - hips.position.y) * k; hips.rotation.y *= 1 - k; hips.rotation.z = hips.rotation.z * (1 - k) + q.roll * 0.6 * k; m(body, 'x', 0.05 + q.run * 0.30 - q.pitch * soft); m(body, 'y', 0); m(head, 'x', -q.run * 0.24 + q.pitch * 0.4);
+        for (const [l, n, s] of legs) { m(l, 'x', -0.92 - q.run * 0.16 + post * 2); m(l, 'z', s * 0.60); m(n, 'x', 1.02 + q.run * 0.25); m(n, 'z', -s * 0.42); }
+        for (const [a, f, s] of arms) { const w = s < 0 ? wave : 0; m(a, 'x', (-0.62 - q.run * 0.35 - 0.12 * q.run * Math.sin(q.beat)) * (1 - w)); if (!w) m(a, 'z', s * 0.10); m(f, 'x', (-0.62 + q.run * 0.25) * (1 - w)); }
+      }, stand() { root.position.set(0, 0, 0); for (const [l, n] of legs) { l.rotation.z = 0; n.rotation.z = 0; } },
       free() { all.traverse((m) => { if (m.isMesh && m.geometry !== shG && m.geometry !== ringG) m.geometry.dispose(); }); } };
   }
   return { make, kit: { part, at, ball, rod, lathe, skinM }, setLight() { const n = document.body.classList.contains('in-world') ? 0.4 : document.body.classList.contains('city-night') ? 1 : 0; if (U.night.value === n && this.done) return; this.done = true; U.night.value = n; U.mark.value = document.body.classList.contains('city-painted') ? 1 : 0; shM.opacity = n ? 0.35 : 0.8; } };

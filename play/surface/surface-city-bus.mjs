@@ -1,5 +1,5 @@
 // The bus itself, its stops and the little menu that asks where you want to go.
-import { STOPS, makeTrip, pickup, nearest, door, aside, around } from './surface-city-bus-core.mjs?v=4';
+import { STOPS, makeTrip, pickup, nearest, door, aside, around } from './surface-city-bus-core.mjs?v=5';
 import { soft } from './surface-city-paint.mjs?v=6';
 const CSS = `
 .bs-sheet{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:440px;margin:auto;background:#fffaf0;border:1px solid #d9d2be;border-radius:24px;padding:16px 14px 12px;box-shadow:0 16px 44px #17483e4d;color:#17483e;font:14px/1.4 system-ui;z-index:6;max-height:66vh;overflow:auto;overscroll-behavior:contain}
@@ -13,7 +13,7 @@ const CSS = `
 .bs-ride{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 150px);display:flex;justify-content:center;gap:8px;pointer-events:none}
 .bs-ride>*{pointer-events:auto;background:#fffaf0f0;color:#17483e;border:1px solid #d9d2be;border-radius:22px;padding:0 16px;min-height:44px;display:flex;align-items:center;font:600 14px system-ui;box-shadow:0 6px 18px #17483e2e}
 .bs-ride button{background:#14554c;color:#fffaf0;border:0;cursor:pointer}
-body.riding .cp-joy,body.riding [data-k=paint],body.riding [data-k=stroll],body.riding [data-k=bus],body.riding [data-k=me],body.riding .city-help{display:none!important}
+body.riding .cp-joy,body.riding [data-k=paint],body.riding [data-k=stroll],body.riding [data-k=bus],body.riding [data-k=horse],body.riding [data-k=me],body.riding .city-help{display:none!important}
 body.city-painting .bs-sheet,body.in-gallery .bs-sheet{display:none}`;
 
 export function createBus(S) {
@@ -44,14 +44,14 @@ export function createBus(S) {
   function ask() {
     if (trip && trip.phase !== 'gone' && trip.phase !== 'leave') return; close(); const card = ui.querySelector('.city-card'); if (card) card.hidden = true;
     sheet = el('section', 'bs-sheet', '', ui); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Bus'); el('h2', '', 'Where shall the bus take you?', sheet); const x = el('button', 'bs-x', '×', sheet); x.setAttribute('aria-label', 'Close'); x.onclick = close;
-    const list = [...STOPS.filter((q) => q.museum), ...STOPS.filter((q) => !q.museum)]; for (const q of list) { const d = Math.hypot(q.curb[0] - me.x, q.curb[1] - me.z); if (d < 26) continue; const b = el('button', 'bs-go', '', sheet), i = el('i', '', '', b), t = el('div', '', '', b), info = S.about(q); i.style.setProperty('--c', info.color); if (info.image) i.style.backgroundImage = `url("${info.image}")`; el('b', '', q.name, t); el('span', '', info.note, t); b.onclick = () => ride(q); }
+    const list = [...STOPS.filter((q) => q.direct), ...STOPS.filter((q) => q.museum), ...STOPS.filter((q) => !q.museum && !q.direct)]; for (const q of list) { const d = Math.hypot(q.curb[0] - me.x, q.curb[1] - me.z); if (d < 26 && !q.direct) continue; const b = el('button', 'bs-go', '', sheet), i = el('i', '', '', b), t = el('div', '', '', b), info = S.about(q); i.style.setProperty('--c', info.color); if (info.image) i.style.backgroundImage = `url("${info.image}")`; el('b', '', q.name, t); el('span', '', info.note, t); b.onclick = () => ride(q); }
     x.focus({ preventScroll: true }); track('city-bus-open');
   }
   function note(t, skip, on) { if (!bar) { bar = el('div', 'bs-ride', '', ui); bar.setAttribute('role', 'status'); } bar.innerHTML = ''; el('span', '', t, bar); if (skip) { const b = el('button', '', 'Skip the ride', bar); b.onclick = () => trip && trip.skip(); } if (on) { const b = el('button', '', 'Get on', bar); b.onclick = getOn; } }
   const clear = () => { if (bar) { bar.remove(); bar = null; } };
   let pick = null, allow = 9000, going = 0; // going: when you set off for the door
   function getOn() { if (!trip || trip.phase !== 'board') return; const [x, z] = door(trip, me.x, me.z); going = performance.now(); allow = 5000 + Math.hypot(me.x - x, me.z - z) * 600; S.go(x, z); note('Getting on…'); }
-  function ride(q) { close(); dest = q; pick = pickup(me.x, me.z); trip = makeTrip(pick.s, nearest(q.x, q.z).s); if (trip.len < 12) { S.go(q.curb[0], q.curb[1]); trip = null; return; } write(q.name); S.go(pick.curb[0], pick.curb[1]); going = 0; note('The bus is coming'); track('city-bus-to-' + q.id); }
+  function ride(q) { close(); if (q.direct && Math.hypot(q.curb[0] - me.x, q.curb[1] - me.z) < 34) { S.board(false, q); return; } dest = q; pick = pickup(me.x, me.z); trip = makeTrip(pick.s, nearest(q.x, q.z).s); if (trip.len < 12) { if (q.direct) { trip = dest = null; S.board(false, q); return; } S.go(q.curb[0], q.curb[1]); trip = null; return; } write(q.name); S.go(pick.curb[0], pick.curb[1]); going = 0; note('The bus is coming'); track('city-bus-to-' + q.id); }
   function step(dt) { // true while anything moves
     if (!trip) return false; const was = trip.phase, now = performance.now(), far = Math.hypot(me.x - trip.x, me.z - trip.z); let on = false;
     if (was === 'board') { const [x, z] = door(trip, me.x, me.z), d = Math.hypot(me.x - x, me.z - z); if (going > 0 && trip.wait === 0 && S.steering()) api.later(); on = trip.wait > 0 || d < 0.55 || (going > 0 && (d < 0.9 || now - going > allow)); if (going === 0 && far < 13 && !S.steering()) getOn(); } // at the door, or on the way there for too long: you are in

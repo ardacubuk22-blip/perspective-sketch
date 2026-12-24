@@ -1,0 +1,15 @@
+// node play/surface/surface-city-ride-test.mjs — riding: the gaits, and a horse that comes, carries, waits and goes home
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { steed, stride, hold, beats, TOP } from './surface-city-ride.mjs'; import { makeMap } from './surface-city-walk.mjs'; import { STOPS } from './surface-city-bus-core.mjs';
+const vec = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }), bone = () => ({ position: vec(), rotation: vec(), userData: { rest: vec(0, 1, 0.5) } });
+const by = new Proxy({}, { get: (o, k) => (o[k] = o[k] || bone()) }), horse = { by, base: bone(), body: {}, shade: {}, flush() {} };
+// a step grows with the speed, a hoof is down for less of it, and at a gallop the horse is off the ground for a moment
+for (let v = 0.5; v < TOP; v += 0.5) { assert.ok(stride(v + 0.5) >= stride(v) && hold(v + 0.5) <= hold(v), 'v ' + v); assert.ok(v / stride(v) < 2.4, 'legs never whirl'); } assert.ok(hold(1.4) > 0.55 && hold(TOP) < 0.25);
+const c = beats(3.6), w = beats(1.2); assert.ok(Math.abs(c.foreL - c.hindR) < 1e-9, 'the trot goes crosswise'); assert.deepEqual(Object.values(w), [0, 0.25, 0.5, 0.75]);
+const map = makeMap(new Uint8Array(gunzipSync(fs.readFileSync(new URL('city3d/walk.gz', import.meta.url))))), home = { x: 13, z: 8.2, h: 2.2, v: 0 }, me = { x: 40, z: 12, h: 0, v: 0, way: [] }; let hooves = 0;
+assert.ok(map.open(home.x, home.z)); for (let i = 0; i < 8; i++) assert.ok(map.open(home.x + Math.cos(i * 0.785) * 1.8, home.z + Math.sin(i * 0.785) * 1.8), 'room to stand');
+const q = map.nearest(me.x, me.z); me.x = q.x; me.z = q.z; const s = steed({ horse, me, land: () => hooves++, map: () => map, home: () => home, limit: 70 }); let t = 0; const go = (sec, f) => { for (let i = 0; i < sec * 30; i++) { t += 1 / 30; if (f) f(); s.step(1 / 30, t); for (const k in by) assert.ok(Number.isFinite(by[k].rotation.x), k); } };
+go(1); assert.equal(s.state, 'home'); assert.ok(s.call()); go(12); assert.ok(s.far() < 3.6, 'it came: ' + s.far()); assert.ok(hooves > 10); assert.equal(s.state, 'wait');
+s.mount(); assert.equal(me.ride, s); go(1); assert.equal(s.seat().k, 1); assert.ok(Math.hypot(me.x - s.at.x, me.z - s.at.z) < 0.01); me.v = 8; go(2, () => { me.z += 8 / 30; }); assert.ok(s.seat().run > 0.8 && s.seat().y > 1.3 && s.seat().y < 1.8);
+me.v = 0; const p = map.nearest(home.x, home.z + 6); me.x = p.x; me.z = p.z; go(0.5); s.leave(); assert.equal(me.ride, null); assert.ok(map.open(me.x, me.z) && s.far() > 0.9, 'you stand beside it'); go(20); assert.equal(s.state, 'wait', 'it stays while you are near'); me.x += 12; go(60); assert.equal(s.state, 'home'); assert.ok(Math.hypot(s.at.x - home.x, s.at.z - home.z) < 0.6, 'home again');
+const b = STOPS.find((x) => x.id === 'shadows'); assert.ok(b && b.direct && b.world === 8 && map.path(home.x, home.z, 0, 300).length, 'both roads lead to the City of Long Shadows'); console.log('city ride: ok', { hooves });
