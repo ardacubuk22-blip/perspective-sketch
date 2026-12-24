@@ -12,7 +12,7 @@ with sync_playwright() as p:
       pg.goto(URL,wait_until='domcontentloaded')
       btn=pg.get_by_role('button',name='City life and commissions');btn.wait_for(timeout=60000)
       pg.wait_for_timeout(2400);btn.click();d=pg.get_by_role('dialog',name='City life');d.wait_for()
-      d.get_by_role('button',name='Rain',exact=True).click();assert pg.locator('.living-weather').is_visible()
+      d.get_by_text('City atmosphere',exact=True).click();d.get_by_role('button',name='Rain',exact=True).click();assert pg.locator('.living-weather').is_visible()
       d.get_by_role('button',name='Sunset').click();assert pg.locator('.living-atmos').evaluate("(e)=>e.classList.contains('sunset')")
       pg.screenshot(path=f'/tmp/living-{w}-board.png')
       d.get_by_role('button',name='Accept commission').first.click();d.get_by_role('button',name='Travel to Artist Avenue').click()

@@ -35,4 +35,7 @@ jobs:
         if: always()
         with:
           name: first-street-recovery-screens
-          path: /tmp/my-first-street-recovery-*.png
+          path: |
+            /tmp/my-first-street-recovery-*.png
+            /tmp/my-first-street-lesson-*.png
+            /tmp/my-first-street-missions-*.png

@@ -7,9 +7,10 @@ const NAMES = ['The Horizon', 'The Road', 'The First Volume', 'Windows & Doors',
 const SEEN = 'ps-city-mira-seen';
 
 // one goal at a time, from what is really saved on this device
-export function goal({ lessons, commission, hung, commissionBlocked = false, roomBlocked = false }) {
+export function goal({ lessons, commission, hung, commissionBlocked = false, roomBlocked = false, active = null }) {
   const next = lessons.findIndex((done) => !done), count = lessons.filter(Boolean).length;
   const lesson = next < 0 ? null : { act: 'lesson', key: KEYS[next], label: (count ? 'Continue · ' : 'Start your story · ') + NAMES[next] };
+  if (!commissionBlocked && active) return { say: 'Your current commission is waiting. Continue when you are ready.', main: { act: 'missions', label: 'Continue commission' }, other: lesson };
   if (!roomBlocked && commission && !hung) return { say: 'Your drawing is ready. Give it a place in your atelier.', main: { act: 'atelier', label: 'Open my atelier' }, other: lesson };
   if (!commissionBlocked && !commission && count >= 2) return { say: 'My café needs a drawing of the avenue. Will you make it?', main: { act: 'draw', label: 'Draw for Mira · 45 C' }, other: lesson };
   if (!lesson) return null;
@@ -73,12 +74,13 @@ export function startGame({ ui, toast, living, expedition }) {
     card?.remove();
     if (a.act === 'lesson') location.assign(lessonURL(a.key));
     else if (a.act === 'draw') living.startJob('avenue');
+    else if (a.act === 'missions') living.open();
     else atelier();
   }
   function mira(explicit = true) {
     card?.remove();
     const commissions = inspect(localStorage), room = inspectRoom(localStorage);
-    const g = goal({ lessons: lessonsDone(localStorage, kid), commission: commissions.state.done.includes('avenue'), hung: room.room.hung.some(id => !id.startsWith('lesson:') || id.startsWith('lesson:' + (kid ? 'kd' : 'op') + ':')), commissionBlocked: commissions.status === 'blocked', roomBlocked: room.status === 'blocked' });
+    const g = goal({ lessons: lessonsDone(localStorage, kid), commission: commissions.state.done.includes('avenue'), hung: room.room.hung.some(id => !id.startsWith('lesson:') || id.startsWith('lesson:' + (kid ? 'kd' : 'op') + ':')), active: commissions.state.active, commissionBlocked: commissions.status === 'blocked', roomBlocked: room.status === 'blocked' });
     if (!g) { if (explicit) toast('No story step right now. Explore the city or open your atelier.'); return; }
     card = el('section', '', ui, 'mira'); card.setAttribute('aria-label', 'Mira');
     const p = el('p', '', card); el('b', 'MIRA · CAFÉ OWNER', p); p.append(g.say);

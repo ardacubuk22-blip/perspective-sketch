@@ -14,3 +14,8 @@ assert.equal(goal({ lessons:n(2), commissionBlocked:true }).main.key,'volume');
 assert.equal(goal({ lessons:n(2), commission:true, roomBlocked:true }).main.key,'volume');
 assert.equal(goal({ lessons:n(5), commissionBlocked:true }),null);
 console.log('mira recovery route: ok');
+
+assert.equal(goal({lessons:n(2),active:'corner'}).main.act,'missions');
+assert.equal(goal({lessons:n(5),active:'river'}).main.act,'missions');
+assert.equal(goal({lessons:n(2),active:'corner',commissionBlocked:true}).main.key,'volume');
+console.log('Mira resumes the active commission without replacing it');
