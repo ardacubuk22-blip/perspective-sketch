@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg.set_default_timeout(60000)
     pg.route('https://**/*', lambda route: route.abort())
     pg.add_init_script("window.__cityNetFactory=()=>({send(){},close(){}})")
-    pg.goto('http://127.0.0.1:8765/play/surface/?city=1&enter=off',wait_until='domcontentloaded')
+    pg.goto('http://127.0.0.1:8765/play/surface/?city=1&enter=off&hud=full',wait_until='domcontentloaded')
     pg.wait_for_function('window.__cityQuarter && window.__city?.townReady()', timeout=120000)
     pg.wait_for_function('window.__cityPeople?.appearance')
     before=pg.evaluate('window.__cityPeople.appearance()')

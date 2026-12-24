@@ -2,7 +2,7 @@
 import os, shutil
 from playwright.sync_api import sync_playwright
 
-URL = 'http://127.0.0.1:8765/play/surface/?city=1&people=off&enter=off'
+URL = 'http://127.0.0.1:8765/play/surface/?city=1&people=off&enter=off&hud=full'
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
 SEED = """() => {
  const c=document.createElement('canvas'); c.width=80;c.height=60;const g=c.getContext('2d');

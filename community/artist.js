@@ -23,6 +23,8 @@ async function request(path,data){
  const value=await res.json().catch(()=>null);
  if(version!==epoch||kid())throw Error('Session closed.');
  if(!res.ok){
+  if(path.endsWith('/ps_artist_events')&&(res.status===404||value?.code==='PGRST202'))throw Error('Live events are not activated on this server yet.');
+  if(path.endsWith('/ps_artist_events')&&value?.code==='42501')throw Error('This event is unavailable or not permitted.');
   if(res.status===401||value?.code==='42501'){reset();login();throw Error('Sign in again with a confirmed email.')}
   if(value?.code==='23505')throw Error('This artist name is taken. Try another.');
   if(value?.message==='Submission limit')throw Error('Wait 30 seconds between works. Keep up to 3 pending and 30 total.');
@@ -48,6 +50,9 @@ function pending(){
   return study&&Date.now()-study.at>=0&&Date.now()-study.at<1800000?study.key:null
  }catch{return null}
 }
+const eventId=()=>{const v=new URLSearchParams(location.search).get('event');return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v||'')?v:null};
+let initialEvent=eventId();
+function initialTab(){return wantsShare()?'share':location.hash==='#events'||initialEvent?'events':'feed'}
 function wantsShare(){return !!pending()||(fromSurface&&location.hash==='#share')}
 function clearChoice(){
  try{sessionStorage.removeItem('ps.share.study')}catch{}
@@ -75,7 +80,7 @@ function login(){
   if(signup){note('Check your inbox for a confirmation link. If already registered, sign in.');return}
   if(!auth?.access_token||!auth.user?.email_confirmed_at||auth.user.is_anonymous)throw Error('Confirm your email first.');
   token=auth.access_token;profile=await rpc('self');
-  if(profile.handle)await view(wantsShare()?'share':'feed');else join()
+  if(profile.handle)await view(initialTab());else join()
  })};
 }
 async function logout(){
@@ -88,18 +93,19 @@ function join(){
  <label><input type="checkbox" required> I am 18 or older and agree to share only my own work, without contact details or abusive content.</label>
  <button class="primary">Join the exhibition</button></form>`;
  button(app,'Sign out',logout);
- const f=app.querySelector('form');f.onsubmit=e=>{e.preventDefault();run(async()=>{profile=await rpc('join',{handle:f.elements.alias.value,adult:true});await view(wantsShare()?'share':'feed')})}
+ const f=app.querySelector('form');f.onsubmit=e=>{e.preventDefault();run(async()=>{profile=await rpc('join',{handle:f.elements.alias.value,adult:true});await view(initialTab())})}
 }
 function shell(tab){
  app.replaceChildren();
  const row=node(app,'div','','row');node(row,'strong','@'+profile.handle);button(row,'Sign out',logout);
  const nav=node(app,'nav');
- for(const [id,label] of [['feed','Exhibition'],['following','Following'],['mine','My work'],['share','+ Share'],...(profile.reviewer?[['queue','Review']]:[])]){
+ for(const [id,label] of [['feed','Exhibition'],['following','Following'],['mine','My work'],['events','Events'],['share','+ Share'],...(profile.reviewer?[['queue','Review']]:[])]){
   const b=button(nav,label,()=>view(id));b.setAttribute('aria-pressed',String(tab===id))
  }
 }
 async function view(tab='feed',handle='',offset=0){
  if(tab==='share'){share();return}
+ if(tab==='events'){const {open}=await import('./artist-events.mjs?v=1');if(kid()||!profile)return;const id=initialEvent;initialEvent=null;await open({app,profile,shell,node,button,note,run,request,eventId:id});return}
  const rows=await rpc(tab,{handle,offset});shell(tab);
  const refresh=()=>view(tab,handle,offset);
  node(app,'h2',({feed:'Community exhibition',following:'Artists I follow',mine:'My submissions',queue:'Pending & reported',artist:'Exhibition by @'+handle})[tab]);

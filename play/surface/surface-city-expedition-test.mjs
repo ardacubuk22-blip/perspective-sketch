@@ -8,6 +8,10 @@ check(!add('museum','unknown'),'unknown museum rejected');check(!add('hack','a')
 MUSEUM_IDS.forEach(id=>check(add('museum',id),id));check(!add('museum','monet'),'duplicate museum ignored');check(stats(state).stamps.every(s=>s.visited),'stamps reflect real visits');check(stats(state).xp===160,'museum completion XP');
 check(add('gallery','vanishing-point')&&stats(state).xp===190,'gallery event');check(add('bus','riverside')&&stats(state).xp===220,'bus event');
 for(let i=0;i<3;i++)check(add('work','work-'+i),'unique painting');check(!add('work','work-1')&&!add('work','work-4'),'work count capped');check(stats(state).xp===280,'work XP');
-check(add('building','0'),'valid building');check(stats(state).done===6&&stats(state).xp===360,'six missions');for(let i=0;i<7;i++)add('letter','l'+i);check(stats(state).done===7&&stats(state).xp===560,'completed all missions');
+check(add('building','0'),'valid building');check(stats(state).done===6&&stats(state).xp===360,'six missions');for(let i=0;i<7;i++)add('letter','l'+i);check(stats(state).done===7&&stats(state).xp===560,'completed seven existing missions');
 const storage={s:{},getItem(k){return this.s[k]||null;},setItem(k,v){this.s[k]=v;}};check(save(storage,state),'save');check(stats(load(storage)).xp===560,'persistence');storage.s[KEY]='broken';check(stats(load(storage)).xp===0,'damaged local data safe');check(save({setItem(){throw new Error('full')}},state)===false,'quota failure');check(clean({v:1,events:{museum:['monet','monet','fake'],work:[null,3,'ok'],sketch:'x'}}).events.museum.length===1,'sanitize state');
+const event='12345678-1234-1234-1234-123456789abc';
+check(!add('hosted','fake'),'non-UUID rejected');
+check(add('hosted',event)&&stats(state).xp===610&&stats(state).done===8,'one reviewed exhibition mission');
+check(!add('hosted',event)&&!add('hosted','12345678-1234-1234-1234-123456789abd'),'hosting XP cannot be repeated');
 console.log(tests+' expedition checks passed');

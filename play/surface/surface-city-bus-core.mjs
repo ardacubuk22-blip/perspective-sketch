@@ -7,6 +7,7 @@ export const STOPS = [
   { id: 'davinci', name: 'Leonardo da Vinci Museum', museum: 2, x: -22, z: 212, curb: [-22, 206.6] },
   { id: 'vermeer', name: 'Vermeer Museum', museum: 3, x: 22, z: 212, curb: [22, 206.6] },
   { id: 'monet', name: 'Monet Museum', museum: 4, x: 66, z: 212, curb: [66, 206.6] },
+  { id: 'shadows', name: 'The City of Long Shadows', note: 'An evening where nothing has its true size', world: 8, direct: true, x: 0, z: 212, curb: [0, 217.4] },
   { id: 'dream', name: 'The Upside-Down City', note: 'Your town hangs from the sky', world: 5, x: 84, z: 204, curb: [88, 205] },
   { id: 'starry', name: 'Inside The Starry Night', note: 'The wheat field and the village', world: 6, x: -84, z: 204, curb: [-88, 205] },
 ];

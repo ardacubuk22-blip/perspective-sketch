@@ -9,24 +9,26 @@ export const MISSIONS = [
   { id: 'museum', title: 'Museum collector', hint: 'Visit all four museums in the quarter.', target: 4, xp: 100, event: 'museum', action: 'Museums' },
   { id: 'work', title: 'An artist’s eye', hint: 'Open three different paintings at full scale.', target: 3, xp: 60, event: 'work', action: 'Museums' },
   { id: 'building', title: 'Leave your mark', hint: 'Draw a building in Surface and place it on a city plot.', target: 1, xp: 80, event: 'building', action: 'Build' },
-  { id: 'letters', title: 'The Lost Letters', hint: 'Follow the sound of the pen and find the seven letters of Van Gogh.', target: 7, xp: 200, event: 'letter', action: 'Letters' }
+  { id: 'letters', title: 'The Lost Letters', hint: 'Follow the sound of the pen and find the seven letters of Van Gogh.', target: 7, xp: 200, event: 'letter', action: 'Letters' },
+  { id: 'hosted', title: 'First live exhibition', hint: 'Host a reviewed exhibition and receive a confirmed visitor check-in.', target: 1, xp: 50, event: 'hosted', action: 'Events' }
 ];
 export const MAX_ENTRIES = 8;
 const EVENTS = Object.fromEntries(MISSIONS.map(m => [m.event, m.target]));
-const LIMITS = { sketch: MAX_ENTRIES, gallery: 1, bus: 1, museum: 4, work: 3, building: 8, letter: 7 };
+const LIMITS = { sketch: MAX_ENTRIES, gallery: 1, bus: 1, museum: 4, work: 3, building: 8, letter: 7, hosted: 1 };
 const safeId = v => typeof v === 'string' && v.length > 0 && v.length <= 220;
+const validEventId = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export function clean(raw) {
   const state = { v: 1, events: {} };
   if (!raw || raw.v !== 1 || !raw.events || typeof raw.events !== 'object') return state;
   for (const type of Object.keys(EVENTS)) {
     const values = raw.events[type]; if (!Array.isArray(values)) continue;
-    state.events[type] = [...new Set(values.filter(v => safeId(v) && (type !== 'museum' || MUSEUM_IDS.includes(v))))].slice(0, LIMITS[type]);
+    state.events[type] = [...new Set(values.filter(v => safeId(v) && (type !== 'museum' || MUSEUM_IDS.includes(v)) && (type !== 'hosted' || validEventId(v))))].slice(0, LIMITS[type]);
   }
   return state;
 }
 export function record(raw, type, id) {
   const state = clean(raw);
-  if (!Object.hasOwn(EVENTS, type) || !safeId(id) || (type === 'museum' && !MUSEUM_IDS.includes(id))) return { state, changed: false };
+  if (!Object.hasOwn(EVENTS, type) || !safeId(id) || (type === 'hosted' && !validEventId(id)) || (type === 'museum' && !MUSEUM_IDS.includes(id))) return { state, changed: false };
   const ids = state.events[type] || (state.events[type] = []);
   if (ids.includes(id) || ids.length >= LIMITS[type]) return { state, changed: false };
   ids.push(id); return { state, changed: true };
