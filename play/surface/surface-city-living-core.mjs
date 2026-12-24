@@ -10,5 +10,31 @@ export function coins(raw){return clean(raw).done.reduce((s,id)=>s+JOBS.find(j=>
 export function accept(raw,id){const s=clean(raw);if(!JOBS.some(j=>j.id===id)||s.done.includes(id))return s;return {...s,active:id};}
 export function complete(raw,id,quality){const s=clean(raw);if(s.active!==id||!quality||s.done.includes(id))return s;return {done:[...s.done,id],active:null};}
 export function phaseAt(seconds){const t=((Math.floor(seconds)%240)+240)%240;return t<150?'day':t<190?'sunset':'night';}
-export function read(storage){try{return clean(JSON.parse(storage.getItem(KEY)))}catch{return clean(null)}}
-export function write(storage,s){try{storage.setItem(KEY,JSON.stringify(clean(s)));return true}catch{return false}}
+// Keep the original key and payload. An unreadable or unknown record must never
+// be treated as a new player during a write, even if its safe read view is empty.
+const known=id=>JOBS.some(j=>j.id===id);
+function supported(raw){
+  return raw!==null&&typeof raw==='object'&&!Array.isArray(raw)
+    &&Object.keys(raw).every(k=>k==='done'||k==='active')
+    &&Array.isArray(raw.done)&&raw.done.every(known)
+    &&(raw.active===null||known(raw.active));
+}
+export function inspect(storage){
+  let raw=null;
+  try{
+    raw=storage.getItem(KEY)??null;
+    if(raw===null)return {status:'missing',raw,state:clean(null)};
+    const parsed=JSON.parse(raw);
+    return {status:supported(parsed)?'ready':'blocked',raw,state:clean(parsed)};
+  }catch{return {status:'blocked',raw,state:clean(null)};}
+}
+export function read(storage){return inspect(storage).state;}
+export function write(storage,s,expectedRaw){
+  const before=inspect(storage);
+  if(before.status==='blocked'||!supported(s))return false;
+  if(arguments.length>=3&&before.raw!==expectedRaw)return false;
+  const next=clean(s);
+  // Completed jobs are permanent in v1. Reject a stale or destructive write.
+  if(before.state.done.some(id=>!next.done.includes(id)))return false;
+  try{storage.setItem(KEY,JSON.stringify(next));return true;}catch{return false;}
+}
