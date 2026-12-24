@@ -17,7 +17,7 @@ def test(browser,w,h,tag):
     pg.screenshot(path=f'/tmp/expedition-{tag}-passport.png'); assert pg.get_by_text('First street sketch').is_visible()
     if not INTEGRATION:
         pg.get_by_role('button',name='Gallery',exact=True).last.click();pg.get_by_role('button',name='Artist Passport, 30 XP').click();assert pg.get_by_text('1 / 7 missions completed').is_visible()
-    pg.get_by_role('button',name='Close').click();pg.get_by_role('button',name='Sketch this view').click();d=pg.get_by_role('dialog',name='Sketch this view');d.wait_for();c=d.get_by_label('Drawing canvas');c.wait_for();pg.wait_for_function("document.querySelector('.ex-paper canvas').getBoundingClientRect().width>30")
+    pg.get_by_role('dialog',name='Artist Passport').get_by_role('button',name='Close',exact=True).click();\n    if INTEGRATION:\n        guide=pg.get_by_role('button',name='Close and explore',exact=True)\n        if guide.is_visible(): guide.click()\n    pg.get_by_role('button',name='Sketch this view').click();d=pg.get_by_role('dialog',name='Sketch this view');d.wait_for();c=d.get_by_label('Drawing canvas');c.wait_for();pg.wait_for_function("document.querySelector('.ex-paper canvas').getBoundingClientRect().width>30")
     box=c.bounding_box();assert box['width']>100 and box['height']>100,box
     x,y=box['x'],box['y'];ww,hh=box['width'],box['height'];pg.mouse.move(x+.2*ww,y+.3*hh);pg.mouse.down();pg.mouse.move(x+.7*ww,y+.65*hh,steps=20);pg.mouse.up();assert d.get_by_role('button',name='Save sketch').is_enabled()
     d.get_by_role('button',name='Undo').click();assert d.get_by_role('button',name='Save sketch').is_disabled()
