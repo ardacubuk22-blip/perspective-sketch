@@ -1,5 +1,5 @@
 import { MAX_ENTRIES, load, save, stats, record } from './surface-city-expedition-core.mjs?v=2';
-import { indexed, makeBook } from './surface-city-store.mjs?v=1';
+import { indexed, makeBook } from './surface-city-store.mjs?v=2';
 const COLORS = ['#302d35','#78614d','#a84232','#cb8c2d','#2d7364','#336b9e','#744e9b','#ffffff'];
 const CSS = `
 .city-views .ex-btn{background:#17483e;color:#fffaf0;border-color:#17483e;min-height:44px;display:inline-flex;align-items:center;gap:6px}.ex-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
