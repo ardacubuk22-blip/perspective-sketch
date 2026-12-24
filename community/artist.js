@@ -3,6 +3,8 @@
 const endpoint='https://qrbojitoclgqulokyobf.supabase.co',key='sb_publishable_pjbLqnnn_GpmSglIsFrmZw_jeHyRi6B';
 const app=document.querySelector('#app'),status=document.querySelector('#status');
 let token='',profile=null,busy=false,epoch=0;
+const fromSurface=new URLSearchParams(location.search).get('from')==='surface';
+if(fromSurface){const back=document.querySelector('header a');back.href='../play/surface/?city=1&from=home';back.textContent='← Artist City'}
 if(new URLSearchParams(location.search).get('from')==='city'){
  const back=document.querySelector('header a');
  back.href='../world/?view=city#gallery';back.textContent='← City Gallery';
@@ -40,12 +42,13 @@ async function run(fn){
 function node(parent,tag,text,cls){const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;parent.append(el);return el}
 function button(parent,text,fn,cls){const b=node(parent,'button',text,cls);b.type='button';b.onclick=()=>run(fn);return b}
 function pending(){
- if(kid()||location.hash!=='#share')return null;
+ if(kid()||fromSurface||location.hash!=='#share')return null;
  try{
   const study=JSON.parse(sessionStorage.getItem('ps.share.study'));
   return study&&Date.now()-study.at>=0&&Date.now()-study.at<1800000?study.key:null
  }catch{return null}
 }
+function wantsShare(){return !!pending()||(fromSurface&&location.hash==='#share')}
 function clearChoice(){
  try{sessionStorage.removeItem('ps.share.study')}catch{}
  if(location.hash==='#share')history.replaceState(null,'',location.pathname+location.search)
@@ -58,8 +61,8 @@ function login(){
  <div class="row"><button class="primary">Sign in</button><button value="signup">Create account</button></div>
  <p>New account? Use at least 12 characters. Confirm your email, then return here to sign in.</p><p>Your private drawings stay on this device. Leaving this page signs you out of this view.</p></form>`;
  const form=app.querySelector('form');
- if(pending()){
-  form.querySelector('h2').textContent='Preview your study';
+ if(wantsShare()){
+  form.querySelector('h2').textContent=fromSurface?'Share from your studio':'Preview your study';
   form.querySelector('p').textContent='Sign in to preview your drawing. It stays on this device until you submit it for review.';
  }
  form.onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';
@@ -72,7 +75,7 @@ function login(){
   if(signup){note('Check your inbox for a confirmation link. If already registered, sign in.');return}
   if(!auth?.access_token||!auth.user?.email_confirmed_at||auth.user.is_anonymous)throw Error('Confirm your email first.');
   token=auth.access_token;profile=await rpc('self');
-  if(profile.handle)await view(pending()?'share':'feed');else join()
+  if(profile.handle)await view(wantsShare()?'share':'feed');else join()
  })};
 }
 async function logout(){
@@ -85,7 +88,7 @@ function join(){
  <label><input type="checkbox" required> I am 18 or older and agree to share only my own work, without contact details or abusive content.</label>
  <button class="primary">Join the exhibition</button></form>`;
  button(app,'Sign out',logout);
- const f=app.querySelector('form');f.onsubmit=e=>{e.preventDefault();run(async()=>{profile=await rpc('join',{handle:f.elements.alias.value,adult:true});await view(pending()?'share':'feed')})}
+ const f=app.querySelector('form');f.onsubmit=e=>{e.preventDefault();run(async()=>{profile=await rpc('join',{handle:f.elements.alias.value,adult:true});await view(wantsShare()?'share':'feed')})}
 }
 function shell(tab){
  app.replaceChildren();
@@ -140,21 +143,21 @@ function share(){
  shell('share');
  const form=node(app,'form');
  form.innerHTML=`<h2>Share one drawing</h2><p>Choose a private study or a file. Reviewers see a resized copy, title and artist name. Once approved, all adult members can view and copy it.</p>
- <div id="studies"></div>
+ <div id="studies"></div><div id="studio-works" hidden><h3>My city studio</h3><div id="studio-studies"></div></div>
  <label>From a file<input type="file" accept="image/jpeg,image/png,image/webp"></label>
  <img alt="Selected drawing" hidden>
  <label>Title<input required name="titleText" maxlength="64"></label>
  <label><input type="checkbox" required disabled> This is my work. I agree to share this copy with members after review.</label>
  <button class="primary">Submit for review</button></form>`;
  const file=form.querySelector('input'),preview=form.querySelector('img'),send=form.querySelector('button'),consent=form.querySelector('[type=checkbox]');
- const title=form.elements.titleText,grid=form.querySelector('#studies');
+ const title=form.elements.titleText,grid=form.querySelector('#studies'),studioGrid=form.querySelector('#studio-studies');
  const works=window.streetStudy?.drawings(false)||[];
  title.oninput=()=>{consent.checked=false};
  let version=0;
  function clear(){
   version++;preview.hidden=true;preview.removeAttribute('src');send.disabled=true;
   consent.checked=false;consent.disabled=true;title.value='';
-  for(const b of grid.children)b.setAttribute('aria-pressed','false');
+  for(const b of [...grid.children,...studioGrid.children])b.setAttribute('aria-pressed','false');
  }
  function show(c){
   for(const q of [.86,.72,.55,.38]){
@@ -181,6 +184,27 @@ function share(){
   if(work.key===selected)select(work,b)
  }
  if(selected&&preview.hidden)note('This drawing is no longer available. Choose another study.',true);
+ // Read the canonical private studio only after entering Share. No copy or API request until consent.
+ import('../play/surface/surface-city-studio.mjs?v=7').then(m=>{
+  if(!form.isConnected||kid())return;
+  const local=m.readProfile(),section=form.querySelector('#studio-works');
+  if(!local?.works.length)return;section.hidden=false;
+  for(const work of local.works){
+   const b=button(studioGrid,work.title||'Untitled',async()=>{
+    clear();file.value='';const v=version;
+    try{
+     const im=new Image();im.src=work.image;await im.decode();
+     if(v!==version||!form.isConnected||kid())return;
+     const c=document.createElement('canvas'),scale=Math.min(1,960/Math.max(im.naturalWidth,im.naturalHeight));
+     c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+     const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);
+     show(c);title.value=(work.title||'Untitled').slice(0,64);b.setAttribute('aria-pressed','true');preview.scrollIntoView({block:'nearest'});
+    }catch{if(v===version&&form.isConnected)note('This studio work could not be opened. Choose another work.',true)}
+   });
+   b.setAttribute('aria-pressed','false');const thumb=document.createElement('img');thumb.src=work.image;thumb.alt='';thumb.loading='lazy';b.prepend(thumb);
+  }
+ }).catch(()=>{});
+
  file.onchange=async()=>{
   clear();const item=file.files[0],v=version;
   if(!item)return;

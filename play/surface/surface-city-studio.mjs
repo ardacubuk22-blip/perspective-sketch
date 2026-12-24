@@ -32,6 +32,7 @@ const CSS = `
 .cs-big p{color:#fff;text-align:center;margin-top:10px}
 .cs-note{font-size:13px;color:#52625a}.cs-note[role=status]{margin-top:10px}.cs-edit-actions{position:sticky;bottom:0;z-index:1;background:#fffaf0;border-top:1px solid #d9d2be;padding:10px 0;margin-top:14px}
 .cs-edit-work .f{min-width:0}.cs-edit-work .f input,.cs-edit-work .f select{min-width:0}
+.cs-curate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px;margin-top:12px}.cs-win .cs-curate-tile{display:grid;gap:6px;align-content:start;text-align:left;background:#fff;border:1px solid #d8cebb;border-radius:12px;padding:8px;min-height:44px;cursor:pointer}.cs-win .cs-curate-tile[aria-pressed=true]{border:2px solid #14554c;background:#e5eee3;padding:7px}.cs-curate-tile img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#ece4d6;border-radius:8px}.cs-curate-tile span{font:600 13px system-ui;color:#17483e;overflow-wrap:anywhere}.cs-curate-tile small{font:12px system-ui;letter-spacing:0}.cs-btn:disabled{opacity:.45;cursor:default}.cs-show-preview{display:grid;gap:10px;margin-top:14px;text-align:center}.cs-show-preview img{width:100%;max-height:48vh;object-fit:contain;border-radius:12px;background:#eae2d0}.cs-show-preview .cs-row{justify-content:space-between;align-items:center;margin-top:0}
 @media(max-width:520px){.cs-back{padding:8px 8px 76px}.cs-win{padding:16px;box-sizing:border-box;max-height:calc(100dvh - 92px)}.cs-win h2{font-size:23px}.cs-edit-work{grid-template-columns:56px minmax(0,1fr);gap:8px}.cs-edit-work img{width:56px;height:56px}.cs-edit-work .f{grid-template-columns:minmax(0,1fr) minmax(0,76px)}.cs-edit-work .f input:first-child{grid-column:1/-1}.cs-edit-work>.cs-btn{grid-column:2;justify-self:end}.cs-row .cs-btn{padding:0 14px}}
 
 `;
@@ -77,6 +78,12 @@ const isSketchPNG = image => typeof image === 'string' && image.length <= 140000
 
 let styled = false;
 const host = () => document.getElementById('city-ui') || document.body; // the city page hides every other body child
+// Match the existing Artist Network child-mode check. Never bypass its own sign-in and consent.
+export function communityAllowed() {
+  try { return sessionStorage.getItem('ps.horizon.kids') !== '1' && !['kid','kids'].includes(JSON.parse(localStorage.getItem('ps-proto-v1'))?.mode); }
+  catch { return false; }
+}
+export function communityLink(share = false) { return '../../community/?from=surface' + (share ? '#share' : ''); }
 export function openStudio(o) {
   if (!styled) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); styled = true; }
   if (document.querySelector('.cs-back')) return;
@@ -130,9 +137,42 @@ export function openStudio(o) {
     const row = el('div', 'cs-row', null, win);
     el('button', 'cs-btn', p && (p.name || p.works.length) ? 'Edit my studio' : 'Set up my studio', row).onclick = () => edit();
     if (o.onGallery && p?.works.length) el('button', 'cs-btn q', 'View in gallery', row).onclick = () => { close(); o.onGallery(); };
+    if ((o.onExhibition || o.localOnly) && p?.works.length) el('button','cs-btn q','Curate exhibition',row).onclick=()=>curate(p);
+    if (p?.works.length && communityAllowed()) { const link=el('a','cs-btn q','Submit to community exhibition',row);link.href=communityLink(true); }
+
     if (o.onBuild) el('button', 'cs-btn q', 'Build my studio', row).onclick = () => { close(); o.onBuild(); };
     if (o.plot != null) { const a = el('a', 'cs-btn q', 'Edit the building', row); a.href = '../surface/?plot=' + o.plot; }
     el('button', 'cs-btn q', 'Close', row).onclick = close;
+  }
+  function curate(profile) {
+    win.textContent='';header('VANISHING POINT GALLERY','Curate exhibition');
+    el('p','cs-note','Choose the order of your works. This is a private tour on this device, not an online event.',win);
+    const label=el('label',null,'Exhibition title',win),title=el('input',null,null,label);title.maxLength=64;title.value=profile.name ? profile.name+' · Exhibition' : 'My exhibition';title.setAttribute('aria-label','Exhibition title');
+    const grid=el('div','cs-curate-grid',null,win),selected=[];
+    const status=el('p','cs-note','0 works selected',win);status.setAttribute('role','status');
+    const row=el('div','cs-row cs-edit-actions',null,win);
+    const cancel=el('button','cs-btn q','Cancel',row);cancel.onclick=view;
+    const start=el('button','cs-btn','Preview exhibition',row);start.disabled=true;
+    const choices=profile.works.map((w,i)=>{
+      const b=el('button','cs-curate-tile',null,grid);b.type='button';b.setAttribute('aria-label','Select '+(w.title||'Untitled')+' ('+(i+1)+')');b.setAttribute('aria-pressed','false');
+      const im=el('img',null,null,b);im.src=w.image;im.alt='';el('span',null,w.title||'Untitled',b);const position=el('small',null,'Not selected',b);
+      b.onclick=()=>{const at=selected.indexOf(i);if(at>=0)selected.splice(at,1);else selected.push(i);sync();};return {b,position};
+    });
+    function sync(){choices.forEach(({b,position},i)=>{const at=selected.indexOf(i);b.setAttribute('aria-pressed',String(at>=0));position.textContent=at>=0?'Work '+(at+1):'Not selected';});status.textContent=selected.length+' of '+choices.length+' works selected';start.disabled=!selected.length||!title.value.trim();}
+    title.oninput=sync;
+    start.onclick=()=>{
+      const fresh=readProfile(),name=title.value.trim().slice(0,64);
+      if(!fresh||!name||!selected.length||selected.some(i=>JSON.stringify(fresh.works[i])!==JSON.stringify(profile.works[i]))){status.textContent='Your studio changed. Cancel and select the works again.';return;}
+      const plan={title:name,works:selected.map(i=>({...fresh.works[i],artist:(fresh.name||'You')+' · you'}))};if(o.onExhibition){close();o.onExhibition(plan);}else previewExhibition(plan);
+    };sync();
+  }
+  function previewExhibition(plan) {
+    win.textContent='';header('PRIVATE EXHIBITION',plan.title);el('p','cs-note','Lightweight exhibition preview · saved studio works only',win);
+    const stage=el('div','cs-show-preview',null,win),image=el('img',null,null,stage),caption=el('div',null,null,stage);caption.setAttribute('aria-live','polite');
+    const row=el('div','cs-row',null,stage),prev=el('button','cs-btn q','Previous work',row),position=el('span',null,null,row),next=el('button','cs-btn q','Next work',row);let at=0;
+    function show(){const w=plan.works[at];image.src=w.image;image.alt=w.title||'Untitled';caption.textContent=[w.title||'Untitled',w.medium,w.year].filter(Boolean).join(' · ');position.textContent=(at+1)+' / '+plan.works.length;prev.disabled=at===0;next.disabled=at===plan.works.length-1;}
+    prev.onclick=()=>{if(at>0)at--;show()};next.onclick=()=>{if(at<plan.works.length-1)at++;show()};
+    el('button','cs-btn q','Back to studio',win).onclick=view;show();
   }
   function edit(sketch = null) {
     let original = null, readable = true;

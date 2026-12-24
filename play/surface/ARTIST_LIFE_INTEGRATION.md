@@ -20,3 +20,9 @@
 - Save is explicit; Cancel keeps the original. Valid fields in older personas are preserved when missing/invalid fields are repaired. A new appearance refreshes the existing local figure in the city when safe, or is saved for the next visit. Existing peer presence messages reuse the same appearance fields; already-connected peers may not reflect the update until they encounter the character again.
 - Appearance and portfolio remain device-local. No new account, public publication, credits, or gallery. Existing older prototype avatar records are not migrated.
 - Regression coverage: identity core, phone and desktop no-WebGL workflow, and real WebGL avatar-to-studio-to-gallery flow.
+
+### Curated exhibition and moderated community bridge
+- Main's existing new artist templates, wanderer, shadows and creative-world changes are retained in the preview merge.
+- Curate saved portfolio works in any selection order with a private title; preview the selected works in the same Vanishing Point Gallery (or the existing studio's lightweight viewer). The plan is transient; no duplicate images, new permanent storage, new gallery, new XP or currency. Existing gallery mission credits remain unchanged.
+- The studio and gallery route to the existing adult Artist Network. Its Share form now reads the canonical local studio alongside the existing street-study and file choices. No upload occurs until a member signs in, selects a work, consents and explicitly submits. The existing submit/review/feed endpoint is unchanged; only one resized copy is submitted; private profile and original remain untouched.
+- No production database or moderation settings changed. Real public events, booking, attendance tracking, public exhibition metadata, rewards and public counts are not implemented; production moderation and age assurance must be verified before release. No fabricated visitors. The existing community flow is tested with mocked responses only.

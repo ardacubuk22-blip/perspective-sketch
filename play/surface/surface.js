@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
+import { PARTS, partStrokes, templateOf, changes, under, recolour } from './surface-templates.mjs?v=1';
 import { kaede } from './kaede.js?v=31';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
@@ -181,7 +182,7 @@ const I4 = new THREE.Matrix4();
 // v25 state: merged lines while the view moves, and the eased camera
 const batchMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 let batched = false;
-const batchMatSolid = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const batchMatSolid = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
 let camGoal = null, glide = null, goalSamples = [], smoothOn = !(globalThis.location && location.search.includes('test'));
 let lastMove = 0;
 function curveGeo(c, g, S) {
@@ -259,6 +260,7 @@ function canvasRenderer(canvas) {
   if (!ctx) throw Error('No drawing context');
   let ratio = 1, alpha = 0;
   function paint(obj,camera) {
+    if (obj.material.colorWrite === false) return;
     const g = obj.geometry, m = obj.material, a = g.attributes.position;
     const matrix = new THREE.Matrix4().multiplyMatrices(pv, obj.matrixWorld);
     const v = new THREE.Vector3(), pts = [];
@@ -528,15 +530,18 @@ function stripeMat(c1, c2, period, op) {
     fragmentShader: 'uniform vec3 c1; uniform vec3 c2; uniform float per; uniform float op; varying float vU; void main(){ float k = mod(floor(vU / per), 2.0); gl_FragColor = vec4(mix(c1, c2, k), op);\n#include <colorspace_fragment>\n}' });
 }
 function disposeObj(o) { o?.parent?.remove(o); o?.traverse?.((c) => { c.geometry?.dispose(); c.material?.dispose(); }); }
-function strokeMesh(s, order) {
+function strokeMesh(s, order, sh) {
   const m = flatStrokeMesh(s, order);
+  // a ready building knows how much light each page gets: any colour put on it still shows the form
+  if (m && sh && sh < 1) m.traverse((c) => { const k = [sh, Math.pow(sh, 0.97), Math.pow(sh, 0.86)].map((v) => Math.pow(v, 2.2)); for (const q of [c.material && c.material.color, c.userData.base]) if (q) q.setRGB(q.r * k[0], q.g * k[1], q.b * k[2]); });
   if (m && (s.b === 'glow' || s.b === 'bulbs' || (s.b === 'stamp' && s.k === 'sparkle') || (doc && doc.neon && s.t === 'line'))) m.traverse((c) => c.layers.enable(GLOW_LAYER));
-  if (m && doc.solidInk && !s.pat && m.isMesh) {
+  if (m && doc.solidInk && !s.pat && m.isMesh && !m.material.map && !s.tr) {
     // Native solid ink uses painter order on each surface and depth between surfaces.
     m.material.transparent = (s.o ?? 100) < 100;
     m.material.opacity = (s.o ?? 100)/100;
-    m.material.depthWrite = !m.material.transparent;
-    m.material.polygonOffset = false;
+    // depth is written once for the whole page (pageDepth), so marks on the same page never flicker through each other
+    m.material.depthWrite = false; m.userData.solid = !m.material.transparent;
+    m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -4;
     m.renderOrder = 1 + order/10000;
     const pos = m.geometry.attributes.position;
     for(let i=0;i<pos.count;i++) pos.setZ(i,0);
@@ -577,6 +582,17 @@ function flatStrokeMesh(s, order) {
   const m = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ color: col, transparent: op < 1 || tr, vertexColors: tr, opacity: op, side: THREE.DoubleSide, depthWrite: !tr, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   m.renderOrder = 2; return m;
 }
+// solid ink: one invisible sheet per page, made of everything opaque on it, goes to the depth buffer before any colour.
+// The marks then paint over each other in the order they were drawn, and pages still hide what stands behind them.
+function pageDepth(o) {
+  if (o.depth) { o.group.remove(o.depth); o.depth.geometry.dispose(); o.depth.material.dispose(); o.depth = null; }
+  if (!doc.solidInk) return; const use = o.strokes.children.filter((c) => c.userData.solid); if (!use.length) return;
+  let n = 0, m = 0; for (const c of use) { const g = c.geometry; n += g.attributes.position.count; m += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(n * 3), idx = new Uint32Array(m); let vo = 0, io = 0;
+  for (const c of use) { const g = c.geometry, k = g.attributes.position.count, ix = g.index ? g.index.array : null, a = g.attributes.position.array; for (let i = 0; i < k; i++) { pos[(vo + i) * 3] = a[i * 3]; pos[(vo + i) * 3 + 1] = a[i * 3 + 1]; } const l = ix ? ix.length : k; for (let i = 0; i < l; i++) idx[io + i] = (ix ? ix[i] : i) + vo; vo += k; io += l; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  o.depth = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); o.depth.renderOrder = 0.95; o.group.add(o.depth);
+}
 function buildPlane(pl) {
   const group = new THREE.Group(); group.matrixAutoUpdate = false;
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paperMat()); paper.renderOrder = 0;
@@ -587,7 +603,7 @@ function buildPlane(pl) {
   group.add(paper, border, strokes); scene.add(group);
   const o = { group, paper, border, strokes, hinge: null };
   objs.set(pl.id, o);
-  pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) strokes.add(m); });
+  pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i, pl.sh); if (m) strokes.add(m); }); pageDepth(o);
   if (pl.ref && refTex) addPhoto(pl, o);
   sizePaper(pl);
   return o;
@@ -699,7 +715,7 @@ function shadeCurved(c, S, pl) {
 }
 let gridObj = null;
 // Pro: the sheet and grid are a helper you switch on, not where drawing has to happen
-const gridOn = () => (doc.mode === 'pro' ? !!doc.proGrid : doc.grid !== false);
+const gridOn = () => (doc.tpl && doc.mode !== 'pro' ? false : doc.mode === 'pro' ? !!doc.proGrid : doc.grid !== false);
 // the grid runs past the sheet and fades out, so the page reads as endless
 const GRID_FADE = 6;
 function gridMat(op, ext) {
@@ -725,7 +741,7 @@ function rebuildStrokes(pl) {
   setBatched(false);
   const o = objs.get(pl.id); if (!o) return; o.walls = null;
   for (const c of [...o.strokes.children]) disposeObj(c);
-  pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i); if (m) o.strokes.add(m); }); if (doc.render) shadeFills(); dirty = true;
+  pl.strokes.forEach((s, i) => { const m = strokeMesh(s, i, pl.sh); if (m) o.strokes.add(m); }); pageDepth(o); if (doc.render) shadeFills(); dirty = true;
 }
 
 // ---------- picking ----------
@@ -766,6 +782,7 @@ const HINTS = {
   fold: 'Draw a line — the page folds along it',
   bend: 'Draw a line — the page bends smoothly along it',
   loft: 'Draw two edges — a surface is stretched between them',
+  part: 'Tap a wall to put it there · drag to move it first',
   card: 'Tap where a new standing page should go',
   spin: 'Draw half an outline beside the dashed centre line — it spins into a 3D shape',
 };
@@ -778,7 +795,8 @@ function setTool(t, brush) {
   document.body.classList.toggle('brush-chain', t === 'pen' && !!doc && doc.brush === 'chain');
   document.body.classList.toggle('brush-stamp', t === 'pen' && !!doc && doc.brush === 'stamp');
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t && (!b.dataset.brush || b.dataset.brush === (doc.brush || 'pen'))));
-  $('hint').textContent = HINTS[t] || ''; if (t !== 'pen' && HINTS[t] && doc) toast(HINTS[t]);
+  const say = doc && doc.tpl ? { ...HINTS, fill: 'Tap a wall, a window or the roof', erase: 'Tap a window or a door to take it away · rub to erase your lines', select: 'Draw a loop round a window or a door, then drag it' } : HINTS;
+  $('hint').textContent = say[t] || ''; if (t !== 'pen' && say[t] && doc) toast(say[t]);
   updateStatus();
 }
 
@@ -943,16 +961,17 @@ function showTip(pl, u, v) {
 }
 function hideTip() { if (tipObj) { disposeObj(tipObj); tipObj = null; dirty = true; } }
 function autoPickEnabled() {
-  return doc.mode === 'pro' && !doc.surfaceLock && DRAW_TOOLS.has(tool) && !(tool === 'curve' && curveP);
+  return (doc.mode === 'pro' || !!doc.tpl) && !doc.surfaceLock && (DRAW_TOOLS.has(tool) || (doc.tpl && (tool === 'part' || tool === 'erase'))) && !(tool === 'curve' && curveP);
 }
 function startTool(ev) {
-  setBatched(false);
+  if (!doc.tpl) setBatched(false);
   if (doc.mode === 'pro' && !$('foldbar').hidden) showFoldbar(false);
   if (autoPickEnabled()) {
     const { pl: under, wall } = pageUnder(ev.clientX, ev.clientY);
-    if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); toast('Drawing on ' + planeLabel(under)); flashWall(under, wall); }
+    if (under.id !== doc.active) { setActive(under.id); styleActive(); updateUI(); if (!doc.tpl) toast('Drawing on ' + planeLabel(under)); flashWall(under, wall); }
   }
   const pl = activePlane(), h = hitPlane(pl, ev.clientX, ev.clientY);
+  if (tool === 'part') { if (h && !h.grazing) { live = { kind: 'part', pl, at: [h.u, h.v] }; partGhost(live); } return; }
   if (tool === 'anchor') { anchorAt(ev.clientX, ev.clientY); return; }
   if (tool === 'select') {
     const h0 = hitPlane(pl, ev.clientX, ev.clientY); if (!h0 || h0.grazing) return;
@@ -1005,6 +1024,7 @@ function moveTool(ev) {
     else if (live.kind === 'move') moveSel(h);
     else if (live.kind === 'curveAB') { live.b = snapFold(live.pl, live.a, [h.u, h.v]); drawCurvePreview(live.a, live.b, null); }
     else if (live.kind === 'curveBend') { const c = curveP; c.through = [h.u, h.v]; drawCurvePreview(c.a, c.b, c.through); }
+    else if (live.kind === 'part') { live.at = [h.u, h.v]; partGhost(live); }
     else if (live.kind === 'erase') eraseAt(live.pl, h);
     else if (live.kind === 'liquify') liquifyAt(live, h);
     else if (live.kind === 'fold') live.b = snapFold(live.pl, live.a, [h.u, h.v]);
@@ -1074,10 +1094,11 @@ function redrawLive() {
   if (L.circle) s = { ...s, p: L.circle.rx > 0 ? ellipsePts(L.circle, L.w) : s.p };
   if (s.t === 'fill' && s.p.length < 3) s = { ...s, t: 'line' };
   if (s.t === 'line' && !L.straight && !L.shape) s = { ...s, p: taper(s.p, L.pen, s.b) };
-  L.mesh = strokeMesh(s, L.pl.strokes.length); if (L.mesh) o.strokes.add(L.mesh); dirty = true;
+  L.mesh = strokeMesh(s, L.pl.strokes.length, L.pl.sh); if (L.mesh) { if (L.mesh.userData.solid) L.mesh.material.depthWrite = true; o.strokes.add(L.mesh); } dirty = true;
 }
 function endTool() {
   const L = live; live = null; hideTip(); if (!L) return;
+  if (L.kind === 'part') { partGhost(L, true); placePart(L); return; }
   if (L.kind === 'draw') {
     clearTimeout(L.holdT);
     if (L.circle) { if (L.circle.rx < unitPerPx() * 4) { if (L.mesh) objs.get(L.pl.id).strokes.remove(L.mesh); dirty = true; return; } L.s.p = ellipsePts(L.circle, L.w); L.shape = true; }
@@ -1127,6 +1148,7 @@ function endTool() {
 // a fill stroke that hardly moved is a tap: fill the closed area under it
 function isTap(L) { let d = 0; const p = L.s.p; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]); return d < unitPerPx() * 10; }
 function bucketAt(pl, at, s) {
+  if (doc.tpl) return tplFill(pl, at, s);
   let r = bucketRegion(pl.strokes, at, { gap: unitPerPx() * 6 });
   if (!r && pl.kind === 'prim') {
     // nothing closed around the tap on a 3D shape: paint the whole shape, so it becomes a solid object
@@ -1153,7 +1175,7 @@ function liquifyAt(L, h) {
   const du = h.u - L.last[0], dv = h.v - L.last[1]; if (Math.hypot(du, dv) < unitPerPx() * 0.8) return;
   const r = liquifyR(); let any = false;
   for (const s of L.pl.strokes) {
-    if ((s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
+    if (s.L || (s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
     const out = liquifyPush(s.p, L.last[0], L.last[1], du, dv, r); if (out) { s.p = out.map((q) => q.map((x) => Math.round(x * 1e4) / 1e4)); any = true; }
   }
   L.last = [h.u, h.v]; showLiquifyRing(L.pl, h.u, h.v);
@@ -1177,7 +1199,7 @@ function liquify3dAt(L, x, y) {
   L.last = [x, y]; if (!hits.length) return;
   hits.sort((p, q) => p.d - q.d); const { pl, a, du, dv, r } = hits[0]; let any = false;
   for (const s of pl.strokes) {
-    if ((s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
+    if (s.L || (s.t !== 'line' && s.t !== 'fill') || !s.p || s.p.length > 4000) continue;
     let pts = s.p, shift = 0;
     if (pl.kind === 'prim') { const P = measure(pl).P; shift = Math.round((a.u - pts[0][0]) / P) * P; if (shift) pts = pts.map((q) => [q[0] + shift, q[1], q[2]]); }
     const out = liquifyPush(pts, a.u, a.v, du, dv, r); if (out) { s.p = out.map((q) => [Math.round((q[0] - shift) * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4, q[2]]); any = true; }
@@ -1198,6 +1220,7 @@ function showLiquifyRing(pl, u, v) {
 function hideLiquifyRing() { if (liqRing) { disposeObj(liqRing); liqRing = null; dirty = true; } }
 function cancelTool() {
   const L = live; live = null; hideTip(); if (!L) return;
+  if (L.kind === 'part') partGhost(L, true);
   if (L.kind === 'draw') { clearTimeout(L.holdT); if (L.mesh) disposeObj(L.mesh); }
   if (L.kind === 'curveAB') clearCurve();
   if (L.kind === 'fold' && L.line) disposeObj(L.line);
@@ -1218,6 +1241,7 @@ function strokeNear(points, x, y, r) {
   return false;
 }
 function eraseAt(pl, h) {
+  if (doc.tpl) { tplErase(pl, h); return; }
   const r = unitPerPx() * 14, before = pl.strokes.length;
   pl.strokes = pl.strokes.filter((s) => {
     if (s.t === 'fill') return !pointInPoly(h.u, h.v, s.p);
@@ -1539,6 +1563,8 @@ canvas.addEventListener('pointerdown', (ev) => {
     const was = gesture && gesture.mode === 'touch' ? gesture : null;
     gesture = { mode: 'touch', multi: touches.length >= 2, t0: was ? was.t0 : performance.now(), moved: was ? was.moved : 0, maxN: Math.max(touches.length, was ? was.maxN : 0) }; resetPinch(); return;
   }
+  // on a ready building, a drag that starts beside it turns the view
+  if (!gesture && doc.tpl && !pageUnder(ev.clientX, ev.clientY).wall) { gesture = ev.pointerType === 'touch' ? { mode: 'touch', multi: false, t0: performance.now(), moved: 0, maxN: 1 } : { mode: 'orbit' }; resetPinch(); return; }
   if (!gesture) startTool(ev);
 });
 canvas.addEventListener('pointermove', (ev) => {
@@ -1984,6 +2010,7 @@ function fillLayerMenu() {
 }
 function selectPlane(id) { setActive(id); styleActive(); updateUI(); save(); faceActive(); }
 function deletePlane(id) {
+  if (doc.tpl && planeById(id)?.strokes.some((s) => s.L)) { toast('This wall holds the building up. Paint it or draw on it'); return; }
   snapshot(); const gone = new Set([id, ...descendants(id).map((p) => p.id)]);
   doc.planes = doc.planes.filter((p) => !gone.has(p.id)); if (gone.has(doc.active)) doc.active = doc.planes[0].id;
   rebuildAll(); updateUI(); save();
@@ -2206,7 +2233,8 @@ function clearLasso() { if (lassoLine) { lassoLine.parent?.remove(lassoLine); la
 function selectInLasso(pl, poly) {
   if (poly.length < 3) { clearSel(); return; }
   const idx = [];
-  pl.strokes.forEach((s, i) => { let n = 0; for (const q of s.p) if (pointInPoly(q[0], q[1], poly)) n++; if (n >= s.p.length * 0.5) idx.push(i); });
+  pl.strokes.forEach((s, i) => { if (s.L) return; let n = 0; for (const q of s.p) if (pointInPoly(q[0], q[1], poly)) n++; if (n >= s.p.length * 0.5) idx.push(i); });
+  { const G = new Set(idx.map((i) => pl.strokes[i].g).filter(Boolean)); if (G.size) pl.strokes.forEach((s, i) => { if (s.g && G.has(s.g) && !idx.includes(i)) idx.push(i); }); idx.sort((a, b) => a - b); } // a window goes as a whole
   if (!idx.length) { toast('Nothing inside — draw around the lines'); clearSel(); return; }
   sel = { pl, idx }; showSel();
 }
@@ -2224,6 +2252,7 @@ function showSel() {
 function clearSel() { sel = null; showSel(); }
 function moveSel(h) { const d = [h.u - live.last[0], h.v - live.last[1]]; live.last = [h.u, h.v]; xformSel((q) => [q[0] + d[0], q[1] + d[1]]); }
 function xformSel(fn) {
+  if (doc.tpl) for (const i of sel.idx) if (sel.pl.strokes[i].g) sel.pl.strokes[i].m = 1; // moved by the artist
   for (const i of sel.idx) sel.pl.strokes[i].p = sel.pl.strokes[i].p.map((q) => { const r = fn(q); return [Math.round(r[0] * 1e4) / 1e4, Math.round(r[1] * 1e4) / 1e4, q[2]]; });
   for (const i of sel.idx) for (const q of sel.pl.strokes[i].p) extend(sel.pl, q[0], q[1]);
   rebuildStrokes(sel.pl); showSel(); save();
@@ -2231,16 +2260,17 @@ function xformSel(fn) {
 function selCentre() { const [u0, u1, v0, v1] = selBox(); return [(u0 + u1) / 2, (v0 + v1) / 2]; }
 function selOp(op) {
   if (!sel) return; snapshot(); const [cx, cy] = selCentre();
+  const fresh = new Map(), own = (s) => { if (s.g) { if (!fresh.has(s.g)) fresh.set(s.g, newPart()); s = { ...s, g: fresh.get(s.g) }; } return s; }; // a copy is a part of its own
   if (op === 'bigger' || op === 'smaller') { const k = op === 'bigger' ? 1.15 : 1 / 1.15; xformSel((q) => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]); }
   if (op === 'rotate') { const a = Math.PI / 12, c = Math.cos(a), s2 = Math.sin(a); xformSel((q) => [cx + (q[0] - cx) * c - (q[1] - cy) * s2, cy + (q[0] - cx) * s2 + (q[1] - cy) * c]); }
   if (op === 'flip') xformSel((q) => [2 * cx - q[0], q[1]]);
   if (op === 'repeat-r' || op === 'repeat-u') {
     const [u0, u1, v0, v1] = selBox(), d = op === 'repeat-r' ? [sel.rep?.[0] || (u1 - u0) * 1.3, 0] : [0, sel.rep?.[1] || (v1 - v0) * 1.3];
-    const n = sel.pl.strokes.length; sel.idx.forEach((i) => sel.pl.strokes.push({ ...sel.pl.strokes[i], p: sel.pl.strokes[i].p.map((q) => [Math.round((q[0] + d[0]) * 1e4) / 1e4, Math.round((q[1] + d[1]) * 1e4) / 1e4, q[2]]) }));
+    const n = sel.pl.strokes.length; sel.idx.forEach((i) => sel.pl.strokes.push({ ...own(sel.pl.strokes[i]), p: sel.pl.strokes[i].p.map((q) => [Math.round((q[0] + d[0]) * 1e4) / 1e4, Math.round((q[1] + d[1]) * 1e4) / 1e4, q[2]]) }));
     for (let i = n; i < sel.pl.strokes.length; i++) for (const q of sel.pl.strokes[i].p) extend(sel.pl, q[0], q[1]);
     sel.idx = sel.idx.map((_, k) => n + k); sel.rep = [d[0] || sel.rep?.[0], d[1] || sel.rep?.[1]]; rebuildStrokes(sel.pl); showSel(); save();
   }
-  if (op === 'copy') { const n = sel.pl.strokes.length; const d = unitPerPx() * 30; sel.idx.forEach((i) => sel.pl.strokes.push({ ...sel.pl.strokes[i], p: sel.pl.strokes[i].p.map((q) => [q[0] + d, q[1] - d, q[2]]) })); sel.idx = sel.idx.map((_, k) => n + k); rebuildStrokes(sel.pl); showSel(); save(); }
+  if (op === 'copy') { const n = sel.pl.strokes.length; const d = unitPerPx() * 30; sel.idx.forEach((i) => sel.pl.strokes.push({ ...own(sel.pl.strokes[i]), p: sel.pl.strokes[i].p.map((q) => [q[0] + d, q[1] - d, q[2]]) })); sel.idx = sel.idx.map((_, k) => n + k); rebuildStrokes(sel.pl); showSel(); save(); }
   if (op === 'delete') { const set = new Set(sel.idx); sel.pl.strokes = sel.pl.strokes.filter((_, i) => !set.has(i)); rebuildStrokes(sel.pl); clearSel(); save(); }
 }
 
@@ -2814,7 +2844,7 @@ $('selbar').addEventListener('click', (e) => { const op = e.target.closest('[dat
 function setMode(m) {
   doc.mode = m; if (m === 'learn') showFoldbar(false); updateStatus(); document.body.classList.toggle('mode-learn', m === 'learn'); document.body.classList.toggle('mode-pro', m === 'pro');
   $('mode-learn').classList.toggle('on', m === 'learn'); $('mode-pro').classList.toggle('on', m === 'pro');
-  closePops(); if (m === 'learn' && !['pen', 'erase'].includes(tool)) setTool('pen');
+  document.body.classList.toggle('tpl', !!doc.tpl); closePops(); if (m === 'learn' && !(doc.tpl ? ['pen', 'erase', 'fill', 'part', 'select'] : ['pen', 'erase']).includes(tool)) setTool(doc.tpl ? 'fill' : 'pen');
   $('grid-btn').classList.toggle('on', gridOn()); if (objs.size) styleActive(); syncLens(); save();
 }
 $('mode-learn').onclick = () => setMode('learn'); $('mode-pro').onclick = () => setMode('pro');
@@ -3024,31 +3054,37 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=35').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=39').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));
-} else if (PLOT >= 0) plotSession();
+} else if (PLOT >= 0) queueMicrotask(plotSession); // after the rest of this file is ready
 // ---------- building for a city plot: draw, then place it in the Artist City ----------
 function plotSession() {
   const KEY = 'ps-city3d-v1';
   let rec = {}; try { rec = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
   const plots = rec.plots || {}, mine = plots[PLOT];
   let opened = false;
-  if (mine && mine.doc) { try { const nd = JSON.parse(localStorage.getItem('ps-surface-doc-' + mine.doc)); if (nd && nd.planes) { storeCurrent(); openDoc(nd); opened = true; } } catch (e) {} }
+  if (mine && mine.doc && !QS.get('tpl') && !(doc.tpl && doc.plot === PLOT && doc.id !== mine.doc)) { try { const nd = JSON.parse(localStorage.getItem('ps-surface-doc-' + mine.doc)); if (nd && nd.planes) { storeCurrent(); openDoc(nd); opened = true; } } catch (e) {} }
+  // a ready building chosen in the city: a fresh copy for this artist; a reload goes on with the same one
+  const ready = templateOf(QS.get('tpl'));
+  if (ready) { storeCurrent(); const nd = ready.make(); nd.id = 'd' + Date.now().toString(36); nd.plot = PLOT; openDoc(nd); setMode('learn'); opened = true; history.replaceState(null, '', location.pathname + '?plot=' + PLOT); }
+  else if (doc.tpl && doc.plot === PLOT && (!mine || mine.doc !== doc.id) && !opened) { opened = true; openDoc(doc); }
   if (!opened) { newDrawing(); doc.name = 'Plot ' + (PLOT + 1); }
   const bar = document.createElement('div'); bar.className = 'plot-bar';
   bar.innerHTML = '<a href="../../city/" class="plot-back">← City</a><button class="plot-place">Place on plot ' + (PLOT + 1) + ' →</button>';
   document.body.append(bar);
   bar.querySelector('.plot-place').onclick = () => {
     if (!doc.planes.some((p) => p.strokes.length)) { toast('Draw your building first'); return; }
+    if (doc.tpl && changes(doc) < NEED) { toast('Make it yours first: ' + (NEED - changes(doc)) + ' more change' + (NEED - changes(doc) > 1 ? 's' : '') + '. Colour a wall, draw on it or add a part'); return; }
     storeCurrent();
     plots[PLOT] = { doc: doc.id, name: doc.name || ('Plot ' + (PLOT + 1)), t: Date.now() };
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, plots })); } catch (e) { toast('Storage is full. Delete an old drawing first.'); return; }
     location.href = '../../city/?placed=' + PLOT;
   };
   const track = (n) => { try { window.psTrack && window.psTrack(n); } catch (e) {} };
-  track(opened ? 'plot-edit' : 'plot-guide-start');
+  track(ready ? 'plot-ready-' + ready.id : opened ? 'plot-edit' : 'plot-guide-start');
+  if (doc.tpl) { tplBench(); return; }
   if (opened) toast('Editing your building for plot ' + (PLOT + 1));
   else startLesson([
     { t: 'Draw the front of your building: walls, a door and windows. Tap Straight for clean lines.', ok: () => (planeById(1)?.strokes.length || 0) >= 3 },
@@ -3062,7 +3098,68 @@ function plotSession() {
 // call per page instead of one per line (the café scene went from 3,193 calls). When the view rests the real
 // lines come back at once, so drawing, erasing, selecting and exporting always work on the real lines.
 // solid ink keeps painter order inside a page, so merging in stroke order draws the same picture
-const batchable = (c) => c.isMesh && c.visible && c.layers.mask === 1 && c.material && c.material.isMeshBasicMaterial && !c.material.map && !c.material.vertexColors && !c.material.transparent && c.material.opacity === 1 && (doc.solidInk ? c.renderOrder >= 1 && c.renderOrder < 2 && !c.material.polygonOffset : c.renderOrder === 2 && c.material.polygonOffset) && c.matrixAutoUpdate && c.position.lengthSq() === 0 && c.rotation.x === 0 && c.rotation.y === 0 && c.rotation.z === 0 && c.scale.x === 1 && c.scale.y === 1 && c.scale.z === 1 && c.geometry && c.geometry.index && !c.geometry.userData.flat;
+// ---------- a ready building on the workbench ----------
+// The body stays, so all four sides and the roof are always there. Everything else is the artist's: colours, own lines, parts added, moved and taken away.
+let partNow = 0, partGhostObj = null, lastTint = null;
+function newPart() { let n = 0; for (const p of doc.planes) for (const s of p.strokes) if (s.g && s.g[0] === 'u') n = Math.max(n, parseInt(s.g.slice(1), 36) || 0); newPart.n = Math.max(newPart.n || 0, n) + 1; return 'u' + newPart.n.toString(36); }
+function tplFill(pl, at, s) {
+  const own = pl.strokes.filter((q) => !q.L && !q.g && q.t === 'line'), hit = under(pl.strokes, at[0], at[1]), r = own.length ? bucketRegion(own, at, { gap: unitPerPx() * 6 }) : null;
+  if (r && !(hit && !hit.s.L && !hit.s.g)) { // a shape the artist drew
+    let a = 0; r.poly.forEach((q, i) => { const p = r.poly[(i + r.poly.length - 1) % r.poly.length]; a += (p[0] + q[0]) * (p[1] - q[1]); });
+    if (!hit || hit.s.L || Math.abs(a / 2) < hit.size) { snapshot(); pl.strokes.splice(pl.strokes.indexOf(own[0]), 0, { ...s, p: r.poly.map((q) => [r4(q[0]), r4(q[1]), 0.03]) }); rebuildStrokes(pl); save(); return true; }
+  }
+  if (!hit) return false; const q = hit.s;
+  if (!q.L && !q.g) { snapshot(); q.c = s.c; q.o = s.o; rebuildStrokes(pl); save(); return true; }
+  // the same colour on the same thing again: everything like it, on every side
+  if (q.c === s.c && lastTint && lastTint.c === s.c && lastTint.s === q) {
+    snapshot(); q.c = lastTint.old; recolour(doc.planes, pl, q, s.c, true); lastTint = null; for (const p of doc.planes) rebuildStrokes(p); save(); toast('Every side has this colour now'); return true;
+  }
+  if (q.c === s.c) return false;
+  snapshot(); const old = q.c; recolour(doc.planes, pl, q, s.c, false); lastTint = { s: q, old, c: s.c }; rebuildStrokes(pl); save(); if (!tplFill.told) { tplFill.told = true; toast('Tap it again to colour every side'); } return true;
+}
+function tplErase(pl, h) {
+  const r = unitPerPx() * 14, hit = (s) => (s.t === 'fill' ? pointInPoly(h.u, h.v, s.p) : strokeNear(s.p, h.u, h.v, r)), own = pl.strokes.filter((s) => !s.L && !s.g && hit(s));
+  let gone = null;
+  if (own.length) { live.own = true; const S = new Set(own); gone = (s) => S.has(s); }
+  else if (!live.own && !live.part) { let k = null; for (const s of pl.strokes) if (s.g && s.t === 'fill' && pointInPoly(h.u, h.v, s.p)) k = s.g; if (k) { live.part = true; gone = (s) => s.g === k; } }
+  if (gone) { pl.strokes = pl.strokes.filter((s) => !gone(s)); live.changed = true; rebuildStrokes(pl); }
+}
+function partAt(L) { const y = L.at[1] < 1.3 && /^(Door|Plant|Ivy)$/.test(PARTS[partNow][1]) && L.pl.V[1] > 0.9 && L.pl.O[1] < 0.1 ? 0.02 : L.at[1] - (PARTS[partNow][1] === 'Door' ? 1.2 : 0.9); return partStrokes(partNow, L.at[0], y, 5 + L.pl.strokes.length); }
+function partGhost(L, off) {
+  if (partGhostObj) { disposeObj(partGhostObj); partGhostObj = null; dirty = true; } if (off) return;
+  partGhostObj = new THREE.Group(); partAt(L).forEach((s, i) => { const m = strokeMesh(s, 5000 + i, L.pl.sh); if (m) { m.material.depthTest = false; m.renderOrder = 20 + i / 1000; partGhostObj.add(m); } }); objs.get(L.pl.id).group.add(partGhostObj); dirty = true;
+}
+function placePart(L) { snapshot(); const g = newPart(); for (const s of partAt(L)) L.pl.strokes.push({ ...s, g }); rebuildStrokes(L.pl); save(); navigator.vibrate?.(10); }
+const SIDES = [['3D', 0.62, 1.16], ['Front', 0, 1.5], ['Right', Math.PI / 2, 1.5], ['Back', Math.PI, 1.5], ['Left', -Math.PI / 2, 1.5], ['Roof', 0.35, 0.42]];
+function seeSide(i) {
+  const [, theta, phi] = SIDES[i], b = boxOf(doc.planes), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), vf = THREE.MathUtils.degToRad(camera.fov / 2), free = Math.max(0.35, (innerHeight - 350) / innerHeight);
+  const w = i === 1 || i === 3 ? s.x : i === 2 || i === 4 ? s.z : Math.hypot(s.x, s.z) * 0.96, h = i === 5 ? Math.hypot(s.z, s.x) * 0.8 + s.y * 0.35 : s.y * 1.02 + (i ? 0 : s.z * 0.35), deep = i === 1 || i === 3 ? s.z / 2 : i === 2 || i === 4 ? s.x / 2 : 0;
+  const r = Math.max(h / 2 / Math.tan(vf) / free, w / 2 / (Math.tan(vf) * Math.min(1.2, camera.aspect)) * 1.07) + deep; c.y -= 14 / innerHeight * 2 * r * Math.tan(vf); animateTo({ target: c, r, theta, phi }, 620);
+  document.querySelectorAll('.tpl-sides button').forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
+}
+const NEED = 3;
+function tplBench() {
+  const el = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; document.body.append(d); return d; }, ico = (p) => `<svg viewBox="0 0 24 24">${p}</svg>`;
+  const sides = el('tpl-sides tpl-only', SIDES.map((s) => `<button aria-pressed="false">${s[0]}</button>`).join('')); [...sides.children].forEach((b, i) => { b.onclick = () => seeSide(i); });
+  const strip = el('tpl-strip tpl-only', ''), dock = el('tpl-dock tpl-only', [['fill', 'Colour', '<path d="M5 11l7-7 7.5 7.5-6.5 6.5a2 2 0 01-2.8 0L5 13a1.4 1.4 0 010-2z"/><path d="M5 12h14M20.5 15.5s-1.5 2-1.5 3a1.5 1.5 0 003 0c0-1-1.5-3-1.5-3z"/>'], ['pen', 'Pencil', '<path d="M4 20l1.2-4.4L16 4.8l3.2 3.2L8.4 18.8z"/><path d="M14 6.8l3.2 3.2"/>'], ['line', 'Straight', '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.6" class="dot"/><circle cx="20" cy="5" r="1.6" class="dot"/>'], ['part', 'Add', '<rect x="4" y="4" width="11" height="16" rx="1"/><path d="M9.5 4v16M4 12h11M19 9v6M16.5 12h5"/>'], ['select', 'Move', '<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>'], ['erase', 'Eraser', '<path d="M8 20h12M5 15.5l8.5-9.5 6 6-7 8H9z"/>'], ['undo', 'Undo', '<path d="M9 6L4 11l5 5"/><path d="M4 11h10a5 5 0 010 10h-2"/>']].map(([k, n, p]) => `<button data-k="${k}">${ico(p)}<span>${n}</span></button>`).join(''));
+  // small pictures of the parts, drawn from the same strokes that go on the wall
+  const pic = (i) => { const S = partStrokes(i, 0, 0), q = S.flatMap((s) => s.p), x0 = Math.min(...q.map((p) => p[0])) - 0.1, x1 = Math.max(...q.map((p) => p[0])) + 0.1, y0 = Math.min(...q.map((p) => p[1])) - 0.1, y1 = Math.max(...q.map((p) => p[1])) + 0.1; return `<svg viewBox="${x0} ${-y1} ${x1 - x0} ${y1 - y0}">` + S.map((s) => `<path d="M${s.p.map((p) => p[0].toFixed(2) + ' ' + (-p[1]).toFixed(2)).join('L')}" ${s.t === 'fill' ? `style="fill:${s.c};stroke:none"` : `style="fill:none;stroke:${s.c};stroke-width:${Math.max(0.03, s.p[0][2])}"`}/>`).join('') + '</svg>'; };
+  const COLOURS = ['#c0392b', '#e0673a', '#f2b63d', '#f3c98f', '#fff3da', '#ffffff', '#ec9f86', '#d97aa6', '#6c4fa3', '#1f6f9c', '#7fb8d8', '#2fa6a3', '#1f5a55', '#4f9a5b', '#9cc95a', '#8b5a3c', '#8d8278', '#2f2b33'];
+  let shown = '';
+  const sync = () => {
+    const k = tool === 'pen' ? (doc.ruler ? 'line' : 'pen') : tool; dock.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+    const want = tool === 'part' ? 'parts' : tool === 'fill' || tool === 'pen' ? 'colours' : ''; if (want !== shown) { shown = want; strip.hidden = !want; strip.innerHTML = ''; strip.scrollLeft = 0;
+      if (want === 'parts') PARTS.forEach((p, i) => { const b = document.createElement('button'); b.className = 'pt'; b.innerHTML = pic(i) + `<span>${p[1]}</span>`; b.onclick = () => { partNow = i; sync(); toast('Tap a wall to put it there'); }; strip.append(b); });
+      if (want === 'colours') { COLOURS.forEach((c) => { const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { doc.color = c; updateUI(); save(); }; strip.append(b); }); const m = document.createElement('button'); m.className = 'sw more'; m.setAttribute('aria-label', 'More colours'); m.onclick = (e) => { e.stopPropagation(); $('color-btn').click(); }; strip.prepend(m); } }
+    [...strip.children].forEach((b, i) => b.setAttribute('aria-pressed', String(shown === 'parts' ? i === partNow : b.dataset.c === doc.color)));
+    if (sync.c !== shown + doc.color) { sync.c = shown + doc.color; const b = strip.querySelector('[aria-pressed="true"]'); if (b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + 20 }); }
+    const place = document.querySelector('.plot-place'), n = doc.tpl ? changes(doc) : NEED; if (place) { const t = n < NEED ? 'Make it yours · ' + n + '/' + NEED : 'Place in the city →'; if (place.textContent !== t) place.textContent = t; place.classList.toggle('wait', n < NEED); if (n >= NEED && !sync.done) { sync.done = true; if (sync.ran) toast('It is yours now. Go on, or place it in the city'); } sync.ran = true; }
+  };
+  dock.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; closePops(); if (k === 'undo') { undo(); return; } if (k === 'pen' || k === 'line') { if (!!doc.ruler !== (k === 'line')) $('ruler').click(); if (doc.circleMode) $('circle-btn').click(); setTool('pen', 'pen'); } else setTool(k); sync(); save(); };
+  if (doc.color === '#2f2b2e') doc.color = '#c0392b'; document.body.classList.add('tpl'); if (tool !== 'fill') setTool('fill'); sync(); setInterval(sync, 300); seeSide(0); toast(changes(doc) ? 'Your ' + doc.name : 'Pick a colour, then tap a wall, a window or the roof');
+}
+
+const batchable = (c) => c.isMesh && c.visible && c.layers.mask === 1 && c.material && c.material.isMeshBasicMaterial && !c.material.map && !c.material.vertexColors && !c.material.transparent && c.material.opacity === 1 && (doc.solidInk ? c.renderOrder >= 1 && c.renderOrder < 2 && c.userData.solid : c.renderOrder === 2 && c.material.polygonOffset) && c.matrixAutoUpdate && c.position.lengthSq() === 0 && c.rotation.x === 0 && c.rotation.y === 0 && c.rotation.z === 0 && c.scale.x === 1 && c.scale.y === 1 && c.scale.z === 1 && c.geometry && c.geometry.index && !c.geometry.userData.flat;
 function inkBatch(o) {
   const kids = o.strokes.children, sig = kids.length + ':' + (kids[0] && kids[0].id) + ':' + (kids.length && kids[kids.length - 1].id) + ':' + !!doc.solidInk + !!doc.render + !!doc.dark + lightKey();
   if (o.batchSig === sig) return o.batch;
@@ -3088,9 +3185,12 @@ function setBatched(on) {
   }
   dirty = true;
 }
+let keptLight = '';
 function frame(now) { if (inXR) { requestAnimationFrame(frame); return; } if (turntable) { if (spinT) { cam.theta += Math.min(0.05, (now - spinT) / 1000) * 0.32; applyCamera(); dirty = true; } spinT = now; } stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
   const mv = now - lastMove < 160;
-  if (mv && !batched && gl && !sel && !live && doc && !doc.neon) setBatched(true); else if (!mv && batched) setBatched(false);
+  // the city and ready buildings have thousands of marks: there each page stays one mesh all the time, not only while the view moves
+  const keep = !!doc && (cityMode || !!doc.tpl) && !doc.neon; if (keep && batched && keptLight !== lightKey()) setBatched(false); keptLight = keep ? lightKey() : '';
+  if ((mv || keep) && !batched && gl && !sel && (!live || keep) && doc && !doc.neon) setBatched(true); else if (!mv && !keep && batched) setBatched(false);
   if (dirty && !window.__cityHold) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 

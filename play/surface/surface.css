@@ -331,6 +331,10 @@ body.city{background:#f3eddf}
 .plot-bar a,.plot-bar button{border:0;border-radius:20px;padding:10px 14px;font:600 14px system-ui;text-decoration:none;cursor:pointer;white-space:nowrap}
 .plot-bar a{color:#17483e;background:transparent}
 .plot-bar button{background:#14554c;color:#fff}
+/* Pro keeps its Layer, Guide and lens buttons under the top bar, so the plot bar sits bottom left, above Undo */
+body.mode-pro>.plot-bar{left:calc(env(safe-area-inset-left) + 12px);transform:none;top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px)}
+/* short screens: the tool rail reaches the bottom, so the bar goes just under the Layer row instead */
+@media (max-height:700px){body.mode-pro>.plot-bar{left:50%;transform:translateX(-50%);bottom:auto;top:calc(env(safe-area-inset-top) + 100px)}}
 body.showcase>.plot-bar{display:none!important}
 body.plot-ready .plot-place{animation:plotPulse 1.4s ease-in-out infinite}
 @keyframes plotPulse{0%,100%{box-shadow:0 0 0 0 #14554c66}50%{box-shadow:0 0 0 8px #14554c00}}
@@ -375,7 +379,7 @@ body.in-gallery .city-head,body.in-gallery .city-views,body.in-gallery .city-hel
 /* City: readable header over any view, and no buttons on top of an open card */
 body.city .city-head::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:-60px;height:210px;background:linear-gradient(180deg,#fbf3e2 0%,#fbf3e2e0 45%,#fbf3e200 100%)}
 body.city.city-night .city-head::before{background:linear-gradient(180deg,#101a33 0%,#101a33d9 45%,#101a3300 100%)}
-.city-card:not([hidden])~.cp-side,.city-card:not([hidden])~.cp-log{display:none}
+.city-card:not([hidden])~.cp-side,.city-card:not([hidden])~.cp-log,.city-card:not([hidden])~.lt-ear{display:none!important}
 
 /* the name of a composed viewpoint, shown for a moment */
 .city-cap{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:62vw;background:#fffaf0ee;border:1px solid #d9c391;border-radius:18px;padding:9px 16px;text-align:center;color:#17483e;font:12.5px/1.35 system-ui;pointer-events:none}
@@ -399,3 +403,33 @@ body.city>#city-enter{display:block!important}
 #city-enter.open{pointer-events:none;background:none;transition:background .1s}#city-enter.open .ce-ear,#city-enter.open header{opacity:0}
 #city-enter.gone,#city-enter.open .ce-plain{opacity:0;transition:opacity .7s}
 @media(prefers-reduced-motion:reduce){.ce-go,#city-enter header,.ce-ear{transition:none}}
+
+/* a ready building on the workbench */
+.tpl-only{display:none}
+body.tpl.mode-learn .tpl-only:not([hidden]){display:flex}
+body.tpl .learn-dock,body.tpl .learn-plane,body.tpl .learn-hint{display:none!important}
+.tpl-sides{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 122px);z-index:4;gap:2px;padding:4px;background:var(--ui);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.tpl-sides button{min-height:40px;padding:0 11px;border-radius:18px;font:600 13px system-ui;color:var(--ink)}
+.tpl-sides button[aria-pressed="true"]{background:var(--ink);color:var(--ui)}
+.tpl-dock{position:fixed;left:8px;right:8px;bottom:calc(var(--sb) + 12px);max-width:480px;margin:0 auto;justify-content:space-between;background:var(--ui);border:1px solid var(--line);border-radius:24px;padding:6px;box-shadow:var(--shadow);z-index:4}
+.tpl-dock button{flex:1;min-width:0;height:58px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 11px system-ui;color:var(--ink)}
+.tpl-dock button[aria-pressed="true"]{background:var(--ink);color:var(--ui)}
+.tpl-dock svg{width:23px;height:23px}
+.tpl-strip{position:fixed;left:8px;right:8px;bottom:calc(var(--sb) + 92px);max-width:480px;margin:0 auto;gap:7px;overflow-x:auto;padding:7px 8px;background:var(--ui);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);z-index:4;scrollbar-width:none}
+.tpl-strip::-webkit-scrollbar{display:none}
+.tpl-strip .sw{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #00000026}
+.tpl-strip .sw[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ink)}
+.tpl-strip .more{background:conic-gradient(#c0392b,#f2c14e,#4f9a5b,#2f6f8f,#6c4fa3,#c0392b)}
+.tpl-strip .pt{flex:none;width:66px;height:84px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 2px 4px;font:600 11px system-ui;color:var(--ink)}
+.tpl-strip .pt svg{width:52px;height:56px;stroke-linejoin:round;stroke-linecap:round}
+.tpl-strip .pt[aria-pressed="true"]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--ink)}
+.tpl-only button:focus-visible{outline:3px solid #aa642c;outline-offset:2px}
+.plot-bar .plot-place.wait{background:#e6ddc9;color:#17483e}
+.city-ready{display:flex;gap:10px;overflow-x:auto;margin:0 -18px 12px;padding:2px 18px 6px;scroll-snap-type:x proximity}
+.city-ready a{flex:none;width:136px;scroll-snap-align:start;scroll-margin-left:18px;text-decoration:none;color:#17483e;background:#fff;border:1px solid #d9d2be;border-radius:16px;overflow:hidden;font:12px/1.35 system-ui}
+.city-ready img{display:block;width:100%;height:136px;object-fit:cover;background:#f6f1e7}
+.city-ready b,.city-ready span{display:block;padding:0 10px}.city-ready b{font:600 14px system-ui;padding-top:8px}.city-ready span{color:#3d544c;padding-bottom:10px}
+.city-ready a:focus-visible{outline:3px solid #aa642c;outline-offset:-3px}
+a.city-go{margin:0 8px 8px 0}
+body.tpl.mode-learn .toast{top:calc(var(--st) + 182px);bottom:auto}
+body.tpl.mode-learn #selbar{top:auto!important;bottom:calc(var(--sb) + 92px)}

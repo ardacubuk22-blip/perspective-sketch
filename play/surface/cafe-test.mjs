@@ -16,7 +16,7 @@ for(const pl of doc.planes){
   for (const [i,s] of pl.strokes.entries()){
     const m=build(s,i),g=m.geometry;
     assert.ok(g.index?.count && g.attributes.position.array.every(Number.isFinite),pl.name+' '+i);
-    assert.ok(m.material.depthWrite && !m.material.transparent);
+    assert.ok(m.userData.solid && !m.material.depthWrite && !m.material.transparent);
     stats.triangles+=g.index.count/3;
     stats.strokes++;
     m.geometry.dispose();m.material.dispose();

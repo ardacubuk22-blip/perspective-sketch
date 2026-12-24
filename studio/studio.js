@@ -1,3 +1,4 @@
+import {inspect,mountCoach} from './perspective-coach.mjs?v=1';
 import {croppedPNG} from '../world/city-object.mjs';
 import {AREA_KEY,areaStorage} from './studio-area-storage.mjs?v=integrated-1';
 import {AREA_LIMIT,validArea} from './studio-area.mjs';
@@ -313,6 +314,46 @@ function drawMarker(c, m, col, label, selected) {
   if (selected) { c.lineWidth = 2.5; c.beginPath(); c.arc(m.x, m.y, 16, 0, Math.PI * 2); c.stroke(); }
   pill(c, m.x + 14, m.y - 20, label, col);
 }
+const openCoach=mountCoach($('pc'));
+let checking=false;
+$('pc-open').onclick=()=>{
+  if(drag||gesture)return;
+  openSheet(null);
+  openCoach(proj.geometry.mode);
+};
+$('pc-check').onclick=()=>{
+  if(drag||gesture)return;
+  if(!checking && proj.geometry.mode>3){hint('Choose 1, 2 or 3 point for straight edges.');return;}
+  checking=!checking;
+  $('pc-check').setAttribute('aria-pressed',String(checking));
+  if(checking){
+    if(ui.edit)setEdit(false);
+    chooseTool('pencil');
+    openSheet(null);
+  }
+  renderGuides();
+  hint(checking?'Pencil check on. Draw a straight edge toward a VP.':'Pencil check off.');
+};
+function checkPencil(path){
+  const choices=proj.geometry.vps.map((v,i)=>{
+    const vp=toScreen(v);
+    // Measure from the farther endpoint even when the artist starts at the VP.
+    const distance=p=>Math.hypot(p.x-vp.x,p.y-vp.y);
+    const samples=distance(path[0])<distance(path.at(-1))?[...path].reverse():path;
+    return {i,vp,samples,result:inspect(samples,vp)};
+  }).filter(x=>x.result).sort((a,b)=>a.result.angle-b.result.angle);
+  renderGuides();
+  if(!choices.length){hint('Try a longer pencil stroke.');return;}
+  const {i,vp,samples,result}=choices[0], a=samples[0], b=samples.at(-1);
+  const c=cx.guides;
+  c.save();c.setTransform(dpr,0,0,dpr,0,0);
+  c.setLineDash([5,5]);c.strokeStyle=FAMILY['vp'+(i+1)];c.lineWidth=1.6;
+  c.beginPath();c.moveTo(a.x,a.y);c.lineTo(vp.x,vp.y);c.stroke();
+  c.strokeStyle='#bd562d';c.setLineDash([2,5]);
+  c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x+100*(b.x-a.x),b.y+100*(b.y-a.y));c.stroke();c.restore();
+  hint('VP '+(i+1)+' · '+result.angle.toFixed(1)+'° off · '+(result.bend>.1?'Check the bend':result.angle<=5?'On target':'Follow the dashed guide'));
+}
+
 function renderGuides() {
   const c = cx.guides, g = proj.geometry;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.guides.width, cv.guides.height);
@@ -746,7 +787,7 @@ view.addEventListener('pointerdown', (e) => {
   studio.setPressureCurve(e.pointerType === 'pen' && tool === 'pencil' ? prefs.curve : IDENTITY);   // no fake pressure for mouse/finger
   const raw0 = rawPressure(e, .5), pr = feel(e, raw0);
   if (!studio.begin(e.pointerId, { ...p, pressure: pr }, { cssPerDoc: zoomOf(V), timeMs: e.timeStamp })) { hint('Stroke not added. Capacity: '+capacityHint()+'. Check the selected layer or export a backup.'); return; }
-  drag = { id: e.pointerId, kind: 'draw', pointerType: e.pointerType, lastPressure: raw0, last: p, acceptedPressure: pr, feel: { p: pr, t: e.timeStamp, x: e.clientX, y: e.clientY } }; capture(e); queueLive(); syncUI();
+  drag = { id: e.pointerId, kind: 'draw', check: checking && tool==='pencil' && proj.geometry.mode<=3 ? [toScreen(p)] : null, pointerType: e.pointerType, lastPressure: raw0, last: p, acceptedPressure: pr, feel: { p: pr, t: e.timeStamp, x: e.clientX, y: e.clientY } }; capture(e); queueLive(); syncUI();
 });
 view.addEventListener('pointermove', (e) => {
   if (touches.has(e.pointerId)) {
@@ -780,6 +821,7 @@ view.addEventListener('pointermove', (e) => {
   for (const ev of (evs.length ? evs : [e])) {
     const raw = rawPressure(ev, drag.lastPressure), pr = feel(ev, raw, drag.feel); drag.lastPressure = raw;
     const q = clampPage(toDoc(ev));
+    if (drag.check && drag.check.length<8192) drag.check.push(toScreen(q));
     if (drag.last && Math.hypot(q.x - drag.last.x, q.y - drag.last.y) < minD && Math.abs(pr - drag.acceptedPressure) < .035) continue; // keep meaningful pressure changes
     drag.last = q; drag.acceptedPressure = pr;
     studio.sample(drag.id, { ...q, pressure: pr }, { timeMs: ev.timeStamp });
@@ -832,6 +874,7 @@ function finish(e) {
   proj = studio.snapshot().project;
   for (const s of selected().strokes.slice(ui.mirror && !studio.tool().startsWith('gradient-') ? -2 : -1)) paintStroke(selCache.getContext('2d'), s, X);
   drawSel(); syncUI(); scheduleSave();
+  if(d.check)checkPencil([...d.check,toScreen(clampPage(toDoc(e)))]);
 }
 function cancelled(e) {
   if (touchUp(e, true)) return;
@@ -1347,6 +1390,7 @@ for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('cl
   if (drag) return;
   const m = +b.dataset.mode;
   if (studio.setMode(m)) {
+    if(m>3 && checking){checking=false;$('pc-check').setAttribute('aria-pressed','false');}
     if (m > 3 && ui.edit) setEdit(false);
     ui.selectedVP = 0; proj = studio.snapshot().project; computeView(); changed();
     hint(m === 4 ? '4-point: 360° panorama.' : m === 5 ? '5-point: fisheye.' : m + '-point perspective.');

@@ -1,5 +1,5 @@
 import { MAX_ENTRIES, load, save, stats, record } from './surface-city-expedition-core.mjs?v=2';
-import { loadPersona, saveAppearance, personaName, COLORS as COATS, SKIN, HAIR } from './surface-city-people-core.mjs?v=6';
+import { loadPersona, saveAppearance, personaName, COLORS as COATS, SKIN, HAIR } from './surface-city-people-core.mjs?v=8';
 import { read as readCareer, coins } from './surface-city-living-core.mjs?v=1';
 const BOOK = 'ps-city-sketchbook-v1';
 const COLORS = ['#302d35','#78614d','#a84232','#cb8c2d','#2d7364','#336b9e','#744e9b','#ffffff'];
