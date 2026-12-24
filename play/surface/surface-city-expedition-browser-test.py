@@ -22,12 +22,12 @@ def test(browser,w,h,tag):
     x,y=box['x'],box['y'];ww,hh=box['width'],box['height'];pg.mouse.move(x+.2*ww,y+.3*hh);pg.mouse.down();pg.mouse.move(x+.7*ww,y+.65*hh,steps=20);pg.mouse.up();assert d.get_by_role('button',name='Save sketch').is_enabled()
     d.get_by_role('button',name='Undo').click();assert d.get_by_role('button',name='Save sketch').is_disabled()
     pg.mouse.move(x+.15*ww,y+.55*hh);pg.mouse.down();pg.mouse.move(x+.48*ww,y+.18*hh,steps=16);pg.mouse.move(x+.8*ww,y+.55*hh,steps=16);pg.mouse.up();pg.screenshot(path=f'/tmp/expedition-{tag}-sketch.png')
-    d.get_by_role('button',name='Save sketch').click();assert d.get_by_text('Sketch saved in your private sketchbook.').is_visible();assert d.get_by_role('button',name='Save sketch').is_disabled()
+    d.get_by_role('button',name='Save sketch').click();d.get_by_text('Sketch saved in your private sketchbook.').wait_for(timeout=15000);assert d.get_by_role('button',name='Save sketch').is_disabled()
     with pg.expect_download() as dl: d.get_by_role('button',name='Download PNG').click()
     assert dl.value.suggested_filename.endswith('.png');assert dl.value.path().stat().st_size>200
     d.get_by_role('button',name='Close').click(); xp=60 if INTEGRATION else 90
-    pg.get_by_role('button',name=f'Artist Passport, {xp} XP').click();pg.get_by_role('button',name='Sketchbook').click();assert pg.get_by_alt_text('Your urban sketch').is_visible();pg.screenshot(path=f'/tmp/expedition-{tag}-book.png')
-    pg.reload(wait_until='domcontentloaded');pg.get_by_role('button',name=f'Artist Passport, {xp} XP').click(timeout=60000);pg.get_by_role('button',name='Sketchbook').click();assert pg.get_by_alt_text('Your urban sketch').is_visible();assert not errors,errors
+    pg.get_by_role('button',name=f'Artist Passport, {xp} XP').click();pg.get_by_role('button',name='Sketchbook').click();pg.get_by_alt_text('Your urban sketch').wait_for(timeout=15000);pg.screenshot(path=f'/tmp/expedition-{tag}-book.png')
+    pg.reload(wait_until='domcontentloaded');pg.get_by_role('button',name=f'Artist Passport, {xp} XP').click(timeout=60000);pg.get_by_role('button',name='Sketchbook').click();pg.get_by_alt_text('Your urban sketch').wait_for(timeout=15000);assert not errors,errors
     ctx.close(); print(tag,'passed')
 with sync_playwright() as p:
     kwargs={'args':['--no-sandbox','--disable-webgl']}
