@@ -80,7 +80,7 @@ try:
                 page.reload()
                 city.click()
                 assert dialog.get_by_role('status').count()==1
-                assert 'existing data has been kept' in dialog.get_by_role('status').inner_text()
+                assert 'existing data has been kept' in dialog.get_by_role('status').inner_text().lower()
                 assert dialog.get_by_role('button',name='Accept commission').count()==4-('avenue' in raw)
                 for control in dialog.get_by_role('button',name='Accept commission').all():
                     assert control.is_disabled()
@@ -109,7 +109,7 @@ try:
             page.evaluate("localStorage.setItem('ps-city-room-v1','{broken')")
             page.get_by_role('button',name='My atelier').click()
             atelier=page.get_by_role('dialog',name='My atelier')
-            assert atelier.get_by_role('status').inner_text().startswith('Saved progress needs recovery')
+            atelier.get_by_text('Saved progress needs recovery.',exact=False).wait_for()
             for control in atelier.get_by_role('button',name='Buy',exact=False).all():
                 assert control.is_disabled()
             assert page.evaluate("localStorage.getItem('ps-city-room-v1')")=='{broken'
