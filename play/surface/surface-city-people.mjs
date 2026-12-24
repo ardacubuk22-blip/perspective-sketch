@@ -14,6 +14,7 @@ import { createLetters } from './surface-city-letters.mjs?v=12';
 import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=12';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=4';
 import { createFigures, EYES } from './surface-city-figure.mjs?v=8';
+import { createPigeons } from './surface-city-pigeons.mjs?v=2';
 
 const HILL = 64; // the houses climb a hill beyond this line; people stay on the level streets
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
@@ -184,21 +185,26 @@ export async function start(S) {
   ];
   const crowd = []; let awake = performance.now() + 14000;
   const wake = () => { awake = performance.now() + 14000; S.redraw(); };
+  let pigeons = null; const MIRA_LOOP = [[8, 11], [19, 11], [19, 18], [8, 18]]; // Mira walks her own round outside her café, always
   function fillStreets() {
-    if (!map || crowd.length) return; const n = matchMedia('(max-width: 700px)').matches ? 16 : 22;
+    if (!map || crowd.length) return; if (!pigeons) pigeons = createPigeons({ THREE, group, map, camera, me, spots: LANES.flat(), kit: figures.kit }); const n = matchMedia('(max-width: 700px)').matches ? 16 : 22;
     for (let i = 0; i < n; i++) {
       const lane = LANES[i % LANES.length].slice(); if (i % 2) lane.reverse(); const k = Math.floor(Math.random() * lane.length), a = lane[k], b = lane[(k + 1) % lane.length], u = Math.random(), q = map.nearest(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); if (!q) continue;
       const fig = figures.make(makePersona(), false); group.add(fig.obj); const side = (Math.random() - 0.5) * 1.1;
       crowd.push({ x: q.x, z: q.z, h: Math.atan2(b[0] - a[0], b[1] - a[1]), way: [], fig, lane, next: (k + 1) % lane.length, side, pace: 1.05 + Math.random() * 0.5, rest: 0 }); fig.pose(q.x, q.z, crowd[crowd.length - 1].h, 0, 0, 0, false);
     }
+    // Mira: the café owner is out on her round, with her name over her head
+    const loop = MIRA_LOOP.map(([x, z]) => { const q = map.nearest(x, z) || { x, z }; return [q.x, q.z]; }), fig = figures.make(makePersona(() => 0.37), false), mira = { x: loop[0][0], z: loop[0][1], h: 0, way: [], fig, lane: loop, next: 1, side: 0, pace: 0.85, rest: 0, stay: true, mira: true, tag: nameTag('Mira', me) };
+    group.add(fig.obj, mira.tag); crowd.push(mira); fig.pose(mira.x, mira.z, 0, 0, 0, 0, false);
   }
   function townsfolk(dt, now) {
-    let busy = false; const go = now < awake && cam.r < 70;
+    let busy = false; const goAll = now < awake && cam.r < 70;
     for (const o of crowd) {
-      const dx = o.x - camera.position.x, dz = o.z - camera.position.z, d = Math.hypot(dx, dz); o.fig.obj.visible = d < 95 && d > 0.9;
+      const go = (goAll || o.stay) && cam.r < 70;
+      const dx = o.x - camera.position.x, dz = o.z - camera.position.z, d = Math.hypot(dx, dz); o.fig.obj.visible = d < 95 && d > 0.9; if (o.tag) { o.tag.position.set(o.x, 2.02, o.z); o.tag.visible = o.fig.obj.visible; }
       // someone who is far from you by now turns up again round another corner, out of sight, so your streets are never empty
       const mx = o.x - me.x, mz = o.z - me.z;
-      if (go && Math.hypot(mx, mz) > 58) { const lane = LANES[Math.floor(Math.random() * LANES.length)], k = Math.floor(Math.random() * lane.length), a = lane[k], b = lane[(k + 1) % lane.length], u = Math.random(), q = map.nearest(a[0] + (b[0] - a[0]) * u + o.side, a[1] + (b[1] - a[1]) * u + o.side);
+      if (go && !o.stay && Math.hypot(mx, mz) > 58) { const lane = LANES[Math.floor(Math.random() * LANES.length)], k = Math.floor(Math.random() * lane.length), a = lane[k], b = lane[(k + 1) % lane.length], u = Math.random(), q = map.nearest(a[0] + (b[0] - a[0]) * u + o.side, a[1] + (b[1] - a[1]) * u + o.side);
         if (q) { const g = Math.hypot(q.x - me.x, q.z - me.z), ahead = ((q.x - camera.position.x) * (me.x - camera.position.x) + (q.z - camera.position.z) * (me.z - camera.position.z)) > 0; if (g < 52 && g > (ahead ? 34 : 9)) { o.lane = Math.random() < 0.5 ? lane : lane.slice().reverse(); o.x = q.x; o.z = q.z; o.way = []; o.v = 0; o.far = 0; const n = o.lane.indexOf(b), i = o.lane.indexOf(a); o.next = o.lane === lane ? n : i; const t = o.lane[o.next]; o.h = Math.atan2(t[0] - q.x, t[1] - q.z); } } }
       if (!go && !(o.v > 0)) continue;
       if (go) {
@@ -255,7 +261,7 @@ export async function start(S) {
       if (o.moving || was || o.bubble || o.fig.working() || (o.me && (turned || faced)) || o.fig.amp() > 0.004 || o.wave > now - 600 || (o.sat && !o.ride)) { place(o, long); busy = true; } else o.tag.visible = !o.bubble && !o.hidden && !(o.me && o.z > 900);
       if (o.bubble && now > o.bubbleUntil) { group.remove(o.bubble); o.bubble.material.map.dispose(); o.bubble.material.dispose(); o.bubble = null; place(o); busy = true; }
     }
-    if (group.visible && !room && townsfolk(long, now)) busy = true; if (nags(long, now, !!drive)) busy = true;
+    if (group.visible && !room && townsfolk(long, now)) busy = true; if (pigeons) { const on = group.visible && !room; pigeons.show(on); if (on && pigeons.tick(long, now)) busy = true; } if (nags(long, now, !!drive)) busy = true;
     if (busy) S.redraw();
     requestAnimationFrame(loop);
   }
@@ -394,7 +400,7 @@ export async function start(S) {
     cam.quarter = Object.assign(cam.quarter || {}, { world: (i) => worlds.enter(i),  enter: (i) => museums.enter(i), bus: () => bus.ask(), ride: (id) => bus.ride(id), inside: () => room, tapBus: (ray) => !room && bus.tap(ray), tapWork(ray) { if (room > 4) return false; const h = ray.intersectObjects(museums.targets(), false)[0]; if (!h) return museums.tapDoor(ray.ray); const w = ray.intersectObject ? h.object.userData.work : 0; museums.open(w); return true; }, far: (i) => Math.hypot(me.x - MUSEUMS[i].door[0], me.z - MUSEUMS[i].door[1]) });
     const halt = () => { if (tour) strollOn(false); me.tx = me.forX = me.x; me.tz = me.forZ = me.z; me.way = []; me.arrive = null; sendPos(true); };
     if (S.sound) { letters = createLetters({ THREE, group, kit: figures.kit, ui, me, cam, map: () => map, toast: S.toast, track, record: S.record, redraw: S.redraw, sound: S.sound, room: () => room, bus: () => (bus.state() || {}).phase || null, ready: () => !!townMap && S.town().ready(), go: goTo, halt, leave: () => (room > 4 ? worlds.leave() : museums.leave()), ride: (id) => bus.ride(id), bedroom: () => worlds.enter(7, room ? { door: 6, quit: () => museums.quit() } : null), finished: () => worlds.unlock() }); cam.quarter.letters = () => letters.tell(); }
-    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus, worlds, letters, horse: { state: () => ({ state: nag() && nag().state, riding: !!me.ride, auto, at: nag() && { x: nag().at.x, z: nag().at.z, v: nag().at.v } }), call: callHorse, mount: () => mount(), off: getOff, go: toShadows, ready: () => !!nag() } }; const hb = side.querySelector('[data-k=horse]'); hb.hidden = (navigator.deviceMemory || 8) <= 2; hb.onclick = () => { closePop(); closeChat(); emo.hidden = true; if (me.ride) getOff(); else callHorse(); }; setTimeout(() => townHorse().catch(() => {}), 5000);
+    const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus, worlds, letters, pigeons: () => (pigeons ? pigeons.birds.map((o) => [o.x, o.z, o.state]) : []), mira: () => { const m = crowd.find((o) => o.mira); return m ? [m.x, m.z] : null; }, horse: { state: () => ({ state: nag() && nag().state, riding: !!me.ride, auto, at: nag() && { x: nag().at.x, z: nag().at.z, v: nag().at.v } }), call: callHorse, mount: () => mount(), off: getOff, go: toShadows, ready: () => !!nag() } }; const hb = side.querySelector('[data-k=horse]'); hb.hidden = (navigator.deviceMemory || 8) <= 2; hb.onclick = () => { closePop(); closeChat(); emo.hidden = true; if (me.ride) getOff(); else callHorse(); }; setTimeout(() => townHorse().catch(() => {}), 5000);
   }
   // the paint box: comes once the town and its trees are there
   if (follow) (function ready() {
