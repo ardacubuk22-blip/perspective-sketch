@@ -1,0 +1,100 @@
+"""Exercise the real City life component in an isolated browser, without 3D assets."""
+import functools
+import http.server
+import json
+import os
+import pathlib
+import shutil
+import threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+KEY = 'ps-city-living-v1'
+FIXTURE = """<!doctype html><html lang="en"><meta charset="utf-8">
+<style>body{font:16px system-ui;margin:0}.city-views{padding:8px}</style>
+<body><div id="ui"><div class="city-views"></div><canvas></canvas></div><div id="notice"></div>
+<script type="module">
+import {startLiving} from '/play/surface/surface-city-living.mjs';
+const ui=document.getElementById('ui'),cam={target:{x:0,z:0}};
+const scenes=Array.from({length:7},(_,i)=>[null,null,{t:[i*2,0,0]}]);
+startLiving({ui,canvas:ui.querySelector('canvas'),cam,scenes,
+  fly:(v)=>{cam.target={x:v.t[0],z:v.t[2]}},
+  expedition:{draw:opts=>{window.saveSketch=opts.onSaved}},
+  toast:t=>document.getElementById('notice').textContent=t});
+</script></body></html>"""
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/fixture':
+            payload = FIXTURE.encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        else:
+            super().do_GET()
+    def log_message(self, *_):
+        pass
+
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=str(ROOT)))
+thread = threading.Thread(target=server.serve_forever, daemon=True)
+thread.start()
+url = f'http://127.0.0.1:{server.server_port}/fixture'
+chrome = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
+checks = 0
+
+try:
+    with sync_playwright() as p:
+        options={'args':['--no-sandbox','--disable-webgl']}
+        if chrome:
+            options['executable_path']=chrome
+        browser=p.chromium.launch(**options)
+        for width,height in [(393,851),(1280,860)]:
+            ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=width<600)
+            page=ctx.new_page()
+            errors=[]
+            page.on('pageerror',lambda error:errors.append(str(error)))
+            page.goto(url)
+            city=page.get_by_role('button',name='City life and commissions')
+            city.wait_for()
+            dialog=page.get_by_role('dialog',name='City life')
+            for raw in ['{broken',json.dumps({'done':['avenue','future'],'active':None})]:
+                page.evaluate('(v)=>localStorage.setItem("ps-city-living-v1",v)',raw)
+                page.reload()
+                city.click()
+                assert dialog.get_by_role('status').count()==1
+                assert 'existing data has been kept' in dialog.get_by_role('status').inner_text()
+                assert dialog.get_by_role('button',name='Accept commission').count()==4-('avenue' in raw)
+                for control in dialog.get_by_role('button',name='Accept commission').all():
+                    assert control.is_disabled()
+                dialog.get_by_role('button',name='Rain',exact=True).click()
+                assert page.evaluate('localStorage.getItem("ps-city-living-v1")')==raw
+                dialog.get_by_role('button',name='Close city life').click()
+                checks+=1
+            raw=json.dumps({'done':['avenue'],'active':None})
+            page.evaluate('(v)=>localStorage.setItem("ps-city-living-v1",v)',raw)
+            page.reload()
+            city.click()
+            assert dialog.get_by_text('45 C',exact=True).is_visible()
+            dialog.get_by_role('button',name='Accept commission').first.click()
+            assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1"))')=={'done':['avenue'],'active':'corner'}
+            dialog.get_by_role('button',name='Travel to Old town').click()
+            page.wait_for_function("document.getElementById('notice').textContent.includes('Arrived')")
+            city.click()
+            dialog.get_by_role('button',name='Start commissioned sketch').click()
+            page.wait_for_function("typeof window.saveSketch==='function'")
+            page.evaluate("window.saveSketch({points:20,strokes:2})")
+            assert page.evaluate('JSON.parse(localStorage.getItem("ps-city-living-v1"))')=={'done':['avenue','corner'],'active':None}
+            page.reload()
+            city.click()
+            assert dialog.get_by_text('110 C',exact=True).is_visible()
+            assert not errors, errors
+            ctx.close()
+            checks+=1
+            print(f'{width} × {height}: corrupted/future data preserved; normal commission and reload passed')
+        browser.close()
+finally:
+    server.shutdown()
+    server.server_close()
+print(f'{checks} isolated browser recovery scenarios passed')
