@@ -1,7 +1,7 @@
 // My First Street: Mira's one next step, and the private atelier.
 import { ITEMS, wallet, buy, hang, inspectRoom } from './surface-city-room-core.mjs?v=2';
 import { inspect } from './surface-city-living-core.mjs?v=2';
-import { isKid } from './surface-city-lessons.mjs?v=2';
+import { isKid, lessonWorks } from './surface-city-lessons.mjs?v=3';
 const KEYS = ['horizon', 'road', 'volume', 'windows-doors', 'first-house'];
 const NAMES = ['The Horizon', 'The Road', 'The First Volume', 'Windows & Doors', 'My First House'];
 const SEEN = 'ps-city-mira-seen';
@@ -30,7 +30,7 @@ body.in-gallery .mira,body.in-museum .mira,body.city-painting .mira,body.riding 
 .atelier{width:min(640px,calc(100% - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border:1px solid #d5d2c4;border-radius:20px;background:#faf5e9;color:#17483e;font:15px/1.4 system-ui;pointer-events:auto}
 .atelier::backdrop{background:#142e2bd9}.atelier header{display:flex;justify-content:space-between;align-items:center;gap:8px}.atelier h2,.atelier h3{font-family:Georgia,serif;margin:0}.atelier h3{margin:16px 0 8px}
 .atelier canvas{display:block;width:100%;border-radius:14px;margin-top:10px}
-.atelier .works{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.atelier .works button{flex:none;padding:4px;border-radius:12px}.atelier .works button[aria-pressed=true]{outline:3px solid #c76a3d}.atelier .works img{width:110px;height:82px;object-fit:cover;border-radius:8px}
+.atelier .works{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.atelier .works button{flex:none;flex-direction:column;gap:3px;padding:6px;border-radius:12px;max-width:128px}.atelier .works small{font-size:11px;line-height:1.3;max-width:110px;overflow-wrap:anywhere}.atelier .works button[aria-pressed=true]{outline:3px solid #c76a3d}.atelier .works img{width:110px;height:82px;object-fit:cover;border-radius:8px}
 .atelier .shop{display:grid;gap:8px}.atelier .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#fffdf6}.atelier .item small{display:block;opacity:.75}.atelier button:disabled{opacity:.5;cursor:default}`;
 
 export function paintRoom(canvas, room, pictures) {
@@ -78,7 +78,7 @@ export function startGame({ ui, toast, living, expedition }) {
   function mira(explicit = true) {
     card?.remove();
     const commissions = inspect(localStorage), room = inspectRoom(localStorage);
-    const g = goal({ lessons: lessonsDone(localStorage, kid), commission: commissions.state.done.includes('avenue'), hung: room.room.hung.length > 0, commissionBlocked: commissions.status === 'blocked', roomBlocked: room.status === 'blocked' });
+    const g = goal({ lessons: lessonsDone(localStorage, kid), commission: commissions.state.done.includes('avenue'), hung: room.room.hung.some(id => !id.startsWith('lesson:') || id.startsWith('lesson:' + (kid ? 'kd' : 'op') + ':')), commissionBlocked: commissions.status === 'blocked', roomBlocked: room.status === 'blocked' });
     if (!g) { if (explicit) toast('No story step right now. Explore the city or open your atelier.'); return; }
     card = el('section', '', ui, 'mira'); card.setAttribute('aria-label', 'Mira');
     const p = el('p', '', card); el('b', 'MIRA · CAFÉ OWNER', p); p.append(g.say);
@@ -88,10 +88,18 @@ export function startGame({ ui, toast, living, expedition }) {
     if (g.other) button(row, g.other.label, () => act(g.other));
     el('a', 'Studio', row).href = new URL('../../studio-hub/', import.meta.url).href;
   }
-  async function atelier() {
+  let opening = 0;
+  async function atelier(preferred) {
     card?.remove();
+    const request = ++opening;
+    const [book, lessons] = await Promise.allSettled([expedition.book.list(), lessonWorks(kid)]);
+    if (request !== opening) return;
     let works = [];
-    try { works = await expedition.book.list(); } catch { toast('Your drawings could not be opened.'); }
+    if (book.status === 'fulfilled') works = book.value;
+    else toast('Your City drawings could not be opened.');
+    if (lessons.status === 'fulfilled') works = [...works, ...lessons.value];
+    else toast('Lesson drawings could not be opened. Your City drawings are still available.');
+    if (typeof preferred === 'string') works = [...works].sort((a, b) => Number(b.id === preferred) - Number(a.id === preferred));
     dialog?.remove();
     const d = dialog = el('dialog', '', ui, 'atelier'); d.setAttribute('aria-label', 'My atelier');
     d.addEventListener('close', () => { d.remove(); if (dialog === d) dialog = null; });
@@ -100,7 +108,8 @@ export function startGame({ ui, toast, living, expedition }) {
     const canvas = el('canvas', '', d); canvas.setAttribute('role', 'img');
     el('h3', 'My drawings', d);
     const list = el('div', '', d, 'works');
-    if (!works.length) { el('p', 'Nothing to hang yet. Draw for Mira and it will wait for you here.', d); button(el('div', '', d, 'row'), 'Draw for Mira', () => { d.close(); living.startJob('avenue') || toast('Mira already has her drawing. Use Sketch to make a new one.'); }, 'main'); }
+    if (works.some(w => w.source === 'lesson')) el('p', 'Choose a lesson drawing or a City sketch to hang. Lesson originals stay in Learn.', d);
+    if (!works.length) { el('p', 'Nothing to hang yet. Finish a drawing in Learn or draw for Mira.', d); button(el('div', '', d, 'row'), 'Draw for Mira', () => { d.close(); living.startJob('avenue') || toast('Mira already has her drawing. Use Sketch to make a new one.'); }, 'main'); }
     el('h3', 'Make it yours', d);
     const notice = el('p', '', d); notice.setAttribute('role', 'status');
     const shop = el('div', '', d, 'shop');
@@ -116,7 +125,7 @@ export function startGame({ ui, toast, living, expedition }) {
       money.textContent = funds.blocked ? '— C' : funds.credits + ' C';
       notice.textContent = funds.blocked ? 'Saved progress needs recovery. Existing records have been kept. Purchases are paused.' : '';
       list.replaceChildren(); shop.replaceChildren();
-      works.forEach((w, i) => { const b = button(list, '', () => { if (!hang(localStorage, w.id)) toast('Could not save your room.'); show(); }); b.setAttribute('aria-label', 'Hang ' + (w.title || 'sketch') + ' ' + (works.length - i)); b.disabled = funds.room.status === 'blocked'; b.setAttribute('aria-pressed', String(hung.includes(w))); el('img', '', b).src = w.image; });
+      works.forEach((w, i) => { const b = button(list, '', () => { if (!hang(localStorage, w.id)) toast('Could not save your room.'); show(); }); b.setAttribute('aria-label', 'Hang ' + (w.title || 'sketch') + ' ' + (works.length - i)); b.disabled = funds.room.status === 'blocked'; b.setAttribute('aria-pressed', String(hung.includes(w))); const img = el('img', '', b); img.src = w.image; img.alt = ''; el('small', (w.source === 'lesson' ? 'Lesson · ' : 'City · ') + (w.title || 'Sketch'), b); });
       for (const item of ITEMS) {
         const row = el('div', '', shop, 'item'), text = el('div', item.name, row); el('small', item.note, text);
         const owned = room.owned.includes(item.id), b = button(row, owned ? 'Yours ✓' : item.price + ' C', () => { const r = buy(localStorage, item.id); if (r === 'unsaved' || r === 'blocked') toast('Could not save. Existing progress was kept.'); dispatchEvent(new Event('ps-city-wallet')); show(); });
@@ -126,7 +135,7 @@ export function startGame({ ui, toast, living, expedition }) {
     d.showModal(); await show(); d.scrollTop = 0;
   }
   const nav = ui.querySelector('.city-views');
-  if (nav) { button(nav, 'My next step', mira); button(nav, 'My atelier', atelier); }
+  if (nav) { button(nav, 'My next step', mira); button(nav, 'My atelier', () => atelier()); }
   let seen = false; try { seen = sessionStorage.getItem(SEEN) === '1'; } catch { /* private window */ }
   if (!came && !seen) { mira(false); try { sessionStorage.setItem(SEEN, '1'); } catch { /* private window */ } }
   return { atelier, mira };
