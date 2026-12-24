@@ -20,7 +20,7 @@ const HILL = 64; // the houses climb a hill beyond this line; people stay on the
 const INK = '#3b3531', PAPER = '#f3eddf', ORANGE = '#d9773f';
 const CSS = `
 .cp-pill{position:absolute;top:calc(env(safe-area-inset-top) + 54px);right:16px;background:#fffaf0e6;border:1px solid #d9d2be;border-radius:20px;padding:6px 12px;font:600 12px system-ui;color:#17483e;pointer-events:none}
-.cp-side{position:absolute;right:12px;bottom:106px;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.cp-side{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 66px);bottom:auto;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 body.mounted [data-k=paint],body.mounted [data-k=stroll],body.mounted [data-k=bus]{display:none!important}body.mounted .city-views,body.mounted .city-help{display:none!important}.bs-ride.rd-bar{top:calc(env(safe-area-inset-top) + 92px)}.rd-bar button{white-space:nowrap}
 .cp-btn{width:48px;height:48px;border-radius:24px;border:1px solid #c9c0aa;background:#fffaf0;font:22px system-ui;cursor:pointer;box-shadow:0 4px 14px #17483e24;padding:0}
 .cp-btn:focus-visible,.cp-emo button:focus-visible,.cp-chat button:focus-visible{outline:3px solid #a65b22;outline-offset:2px}
@@ -185,7 +185,7 @@ export async function start(S) {
   ];
   const crowd = []; let awake = performance.now() + 14000;
   const wake = () => { awake = performance.now() + 14000; S.redraw(); };
-  let pigeons = null; const MIRA_LOOP = [[8, 11], [19, 11], [19, 18], [8, 18]]; // Mira walks her own round outside her café, always
+  const MIRA_WALKS = false; let pigeons = null; const MIRA_LOOP = [[8, 11], [19, 11], [19, 18], [8, 18]]; // Mira walks her own round outside her café, always
   function fillStreets() {
     if (!map || crowd.length) return; if (!pigeons) pigeons = createPigeons({ THREE, group, map, camera, me, spots: LANES.flat(), kit: figures.kit }); const n = matchMedia('(max-width: 700px)').matches ? 16 : 22;
     for (let i = 0; i < n; i++) {
@@ -195,7 +195,7 @@ export async function start(S) {
     }
     // Mira: the café owner is out on her round, with her name over her head
     const loop = MIRA_LOOP.map(([x, z]) => { const q = map.nearest(x, z) || { x, z }; return [q.x, q.z]; }), fig = figures.make(makePersona(() => 0.37), false), mira = { x: loop[0][0], z: loop[0][1], h: 0, way: [], fig, lane: loop, next: 1, side: 0, pace: 0.85, rest: 0, stay: true, mira: true, tag: nameTag('Mira', me) };
-    group.add(fig.obj, mira.tag); crowd.push(mira); fig.pose(mira.x, mira.z, 0, 0, 0, 0, false);
+    if (MIRA_WALKS) { group.add(fig.obj, mira.tag); crowd.push(mira); fig.pose(mira.x, mira.z, 0, 0, 0, 0, false); } // off until her spot and look are checked: see MIRA_WALKS
   }
   function townsfolk(dt, now) {
     let busy = false; const goAll = now < awake && cam.r < 70;

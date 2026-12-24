@@ -21,7 +21,7 @@ export function lessonsDone(local, kid) {
 
 const CSS = `
 .mira{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:420px;margin:auto;padding:14px;border-radius:20px;background:#fbf8ef;color:#17483e;box-shadow:0 10px 34px #10252166;font:15px/1.4 system-ui;pointer-events:auto;z-index:6}
-.mira-chip{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);min-height:48px;padding:10px 18px;border-radius:24px;border:0;background:#a74726;color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px #10252166;pointer-events:auto;z-index:6;cursor:pointer}
+.mira-chip{position:absolute;left:max(12px,calc(50% - 150px));top:calc(env(safe-area-inset-top) + 12px);bottom:auto;min-height:48px;padding:10px 18px;border-radius:24px;border:0;background:#a74726;color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px #10252166;pointer-events:auto;z-index:6;cursor:pointer}
 .mira-chip[hidden]{display:none}
 .mira p{margin:0 36px 10px 0}.mira b{display:block;color:#a74726;font-size:12px;letter-spacing:1px}
 .mira .row,.atelier .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -134,6 +134,6 @@ export function startGame({ ui, toast, living, expedition }) {
   const nav = ui.querySelector('.city-views');
   if (nav) { button(nav, 'My next step', mira); button(nav, 'My atelier', atelier); }
   let seen = false; try { seen = sessionStorage.getItem(SEEN) === '1'; } catch { /* private window */ }
-  if (!came && !seen) { mira(false); try { sessionStorage.setItem(SEEN, '1'); } catch { /* private window */ } }
+  if (!came && !seen) { try { sessionStorage.setItem(SEEN, '1'); } catch { /* private window */ } }
   return { atelier, mira };
 }
