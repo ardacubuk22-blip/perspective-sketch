@@ -1,3 +1,4 @@
+import {directedEdge,faceEdges} from './studio-drafting.mjs?v=1';
 import {inspect,mountCoach} from './perspective-coach.mjs?v=1';
 import {croppedPNG} from '../world/city-object.mjs';
 import {AREA_KEY,areaStorage} from './studio-area-storage.mjs?v=integrated-1';
@@ -83,7 +84,7 @@ const cv = Object.fromEntries(names.map((n) => { const c = document.createElemen
 const cx = Object.fromEntries(names.map((n) => [n, cv[n].getContext('2d')]));
 const selCache = makeCanvas(1, 1), scratch = makeCanvas(1, 1);
 
-const C = { stage: '#EDE6D8', grid: 'rgba(120,110,90,.26)', vp1: '#2F6F8F', vp2: '#9A4F2B', vp3: '#5B5E8F', horizon: '#2F6F8F' };
+const C = { stage: '#d8dfe1', grid: 'rgba(120,110,90,.26)', vp1: '#2F6F8F', vp2: '#9A4F2B', vp3: '#5B5E8F', horizon: '#2F6F8F' };
 // Guides stay behind the drawing: greyed colours, main lines a little stronger than the ones between them.
 const SOFT = { vp1: '#6F96A6', vp2: '#B58A73', vp3: '#9090B0' };
 const DENSITY = [null, ['Few', 10], ['Light', 16], ['Medium', 28], ['Many', 44], ['Dense', 64]];
@@ -121,7 +122,7 @@ const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], fi
 const LIBRARY = ['pencil', 'pen', 'marker', 'wash', 'soft', 'foliage', 'ribbon', 'halftone', 'glow', 'rainbow', 'chain', 'stamp'];
 const SIZES = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1, liquify: 120 };
 const maxSize = (t) => t === 'soft' || t === 'liquify' || ['marker', 'wash', 'ribbon', 'halftone', 'foliage', 'stamp'].includes(t) ? 200 : 60;
-const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 50, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 45, guideDensity: 3, guideStyle: 2 }, readPrefs());
+const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 50, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 30, guideDensity: 2, guideStyle: 2 }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
@@ -147,6 +148,13 @@ function writePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pre
 // ---------- view ----------
 // One invertible document -> CSS-pixel affine V (uniform zoom, rotation, translation). Device pixels only at render.
 // View changes never touch the document, saved strokes, vanishing points or export.
+let viewFixed=true, axis='0', face=null;
+const faceNames={oval:'Ellipse',mesh:'Grid',cross:'Diagonals'};
+function surfaceLines(){
+  if(!face||areaPoints.length!==4)return null;
+  const edges=faceEdges(areaPoints,face,+$('divisions').value);
+  return edges?.map(edge=>edge.map(clampPage))||null;
+}
 const ui = { special: null, mirror: false, sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
 const selectedTool = () => ui.special?ui.special:ui.area?'area':ui.sketch?'sketch':studio.tool();
 let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false,bucketMode=false,customMotif=null;
@@ -511,11 +519,21 @@ $('mirror').onclick = () => setMirror(!ui.mirror);
 
 // ---------- UI sync ----------
 function syncUI() {
+  const mode=proj.geometry.mode;
+  if(mode>3||Number(axis)>mode)axis='0';
+  for(const b of document.querySelectorAll('[data-axis]')){
+    b.disabled=mode>3||Number(b.dataset.axis)>mode;
+    b.setAttribute('aria-pressed',String(axis===b.dataset.axis));
+  }
+  $('axis-readout').hidden=prefs.shape!=='line'||mode>3;
+  $('axis-readout').textContent=axis==='0'?'Auto':Number(axis)?'VP '+axis:axis.toUpperCase();
+  $('area-controls').classList.toggle('drafting',!!face);
   const tool = selectedTool();
   if(areaLayer&&areaLayer!==studio.selectedId()){areaLayer=null;areaPoints=[];}
   if (pick.list.length && (pick.layer !== studio.selectedId() || pick.list.some((i) => !selected().strokes[i]))) setPick([]);
+  document.querySelector('.bottom [data-sheet=tools]').classList.toggle('on',!!face);
   syncArea(); syncRail();
-  for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!ui.edit && b.dataset.tool === tool));
+  for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(!face && !ui.edit && b.dataset.tool === tool));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(+b.dataset.mode === proj.geometry.mode));
   for (const b of document.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', String(proj[b.dataset.toggle]));
   $('edit').setAttribute('aria-pressed', String(ui.edit)); $('edit').disabled = proj.geometry.mode > 3;
@@ -714,6 +732,7 @@ function startPinch() {
   clearTimeout(idleTimer);
 }
 function updatePinch() {
+  if(viewFixed)return;
   const [p, q] = [...touches.values()], { p0, q0, d0 } = gesture;
   const c0 = { x: (p0.x + q0.x) / 2, y: (p0.y + q0.y) / 2 }, c1 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   const usable = d0 >= 10;                                   // fingers almost on top of each other: pan only
@@ -729,7 +748,7 @@ function holdPage() {
   const dx = x1 < mx ? mx - x1 : x0 > W - mx ? W - mx - x0 : 0, dy = y1 < my ? my - y1 : y0 > H - my ? H - my - y0 : 0;
   if (dx || dy) V = { ...V, e: V.e + dx, f: V.f + dy };
 }
-function panBy(dx, dy) { V = { ...V, e: V.e + dx, f: V.f + dy }; holdPage(); ui.userView = true; showView(); }
+function panBy(dx, dy) { if(viewFixed)return; V = { ...V, e: V.e + dx, f: V.f + dy }; holdPage(); ui.userView = true; showView(); }
 function zoomAt(cx, cy, k) { k = clampScale(zoomOf(V), k); V = mul(about(cx, cy, k, 0), V); holdPage(); ui.userView = true; showView(); }
 function endGesture() { gesture = null; settleNow(); }
 function abortTouches() { if (gesture && gesture.kind === 'pinch') gesture = null; if (touches.size) suppressTouches = true; if (tap) tap.eligible = false; settleNow(); }
@@ -740,7 +759,7 @@ view.addEventListener('pointerdown', (e) => {
   if(libraryBusy)return;
   if (e.pointerType === 'pen' && !prefs.penPolicySet) {
     prefs.penPolicySet = true; prefs.fingerDraw = false; writePrefs();
-    hint('Stylus detected: the pen draws, one finger moves the page. Change it in Brush.');
+    hint('Stylus active. Enable finger drawing in Brushes.');
   }
   if (e.pointerType === 'touch') {
     const [x, y] = localXY(e); touches.set(e.pointerId, { x, y, x0: x, y0: y });
@@ -749,6 +768,10 @@ view.addEventListener('pointerdown', (e) => {
     const now = performance.now();
     if (touches.size === 1) tap = { start: now, max: 1, moved: 0, eligible: true };
     else if (tap) { tap.max = Math.max(tap.max, touches.size); if (now - tap.start > 160 || tap.moved > 12) tap.eligible = false; }
+    // A second contact during a long stroke should not cancel the ink on a fixed view.
+    if(viewFixed && drag && touches.size>=2 && tap && !tap.eligible){
+      suppressTouches=true;return;
+    }
     if (touches.size >= 2) { if (ui.sheet && sheetOverlays()) openSheet(null); startPinch(); return; }
     if (!prefs.fingerDraw && !ui.edit) { if (ui.sheet && sheetOverlays()) { openSheet(null); return; } startPan(e.pointerId, x, y); return; }
   }
@@ -779,7 +802,7 @@ view.addEventListener('pointerdown', (e) => {
     drag = { id:e.pointerId, kind:'shape', sketch:true, start:p, artPressure:rawPressure(e,.5), pointerType:e.pointerType, layerId:studio.selectedId(), geometryRevision:studio.geometryRevision(), family:null, style:styleFor('sketch') };
     capture(e); updateShape(p); return;
   }
-  if (tool === 'line' && (prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist) || (proj.assist && proj.geometry.mode > 3))) {
+  if (tool === 'line' && (axis!=='0' || prefs.shape !== 'line' || (prefs.snapAngle && !proj.assist) || (proj.assist && proj.geometry.mode > 3))) {
     drag = { id: e.pointerId, kind: 'shape', start: p, pointerType: e.pointerType }; capture(e);
     updateShape(p); return;
   }
@@ -794,7 +817,7 @@ view.addEventListener('pointermove', (e) => {
     const [x, y] = localXY(e), t = touches.get(e.pointerId);
     touches.set(e.pointerId, { ...t, x, y });
     if (tap) tap.moved = Math.max(tap.moved, Math.hypot(x - t.x0, y - t.y0));
-    if (suppressTouches || (penDrawing() && !(drag && drag.id === e.pointerId))) return;
+    if ((suppressTouches && drag?.id!==e.pointerId) || (penDrawing() && !(drag && drag.id === e.pointerId))) return;
     if (gesture && gesture.kind === 'pinch') { if (touches.size >= 2) updatePinch(); return; }
   }
   if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) {
@@ -853,7 +876,7 @@ function finish(e) {
   if (gesture && gesture.kind === 'pan' && gesture.pointer === e.pointerId) { endGesture(); return; }
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag;
-  if(d.sketch)updateShape(toDoc(e));
+  if(d.sketch||(d.kind==='shape'&&axis!=='0'))updateShape(toDoc(e));
   drag = null; rootMark();
   if (d.kind === 'select') { endSelect(d); return; }
   if (d.kind === 'pick') { setColor(d.color); chooseTool(ui.beforePick && ui.beforePick !== 'pick' && ui.beforePick !== 'eraser' ? ui.beforePick : 'pencil'); hint('Colour picked: ' + d.color + '.'); return; }
@@ -888,7 +911,7 @@ window.addEventListener('blur', () => { if (drag) cancelDrag(); if (gesture) end
 
 // Trackpad and mouse: pinch (ctrl+wheel) zooms at the cursor, scroll pans. Space + drag or middle button pans.
 view.addEventListener('wheel', (e) => {
-  e.preventDefault(); if (drag) return;
+  e.preventDefault(); if (drag || viewFixed) return;
   const [x, y] = localXY(e), unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1;
   if (e.ctrlKey || e.metaKey) zoomAt(x, y, Math.exp(-e.deltaY * unit * .0022));
   else panBy(-(e.shiftKey ? e.deltaY : e.deltaX) * unit, -(e.shiftKey ? 0 : e.deltaY) * unit);
@@ -913,12 +936,12 @@ view.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); setPick([]); return; }
   }
   if(ui.area&&!ui.edit&&e.key==='Enter'){e.preventDefault();commitArea();return;}
-  if(ui.area&&!ui.edit&&e.key==='Escape'&&areaPoints.length){e.preventDefault();clearArea();return;}
+  if(ui.area&&!ui.edit&&e.key==='Escape'&&(face||areaPoints.length)){e.preventDefault();$('area-cancel').click();return;}
   const zk = { '+': 1.25, '=': 1.25, '-': .8, '_': .8 }[e.key];
   if (zk) { e.preventDefault(); zoomAt(W / 2, H / 2, zk); settleSoon(); return; }
   if (e.key === '0') { e.preventDefault(); resetView(); return; }
   if (e.key === 'Escape' && ui.edit) { e.preventDefault(); setEdit(false); return; }
-  if (e.key === '[' || e.key === ']') { e.preventDefault(); V = mul(about(W / 2, H / 2, 1, (e.key === ']' ? 15 : -15) * Math.PI / 180), V); ui.userView = true; showView(); settleSoon(); return; }
+  if (!viewFixed && (e.key === '[' || e.key === ']')) { e.preventDefault(); V = mul(about(W / 2, H / 2, 1, (e.key === ']' ? 15 : -15) * Math.PI / 180), V); ui.userView = true; showView(); settleSoon(); return; }
   if (!ui.edit) return;
   const g = proj.geometry;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.selectedVP = (ui.selectedVP + 1) % g.vps.length; renderGuides(); hint('Point ' + (ui.selectedVP + 1) + ' selected. Arrow keys move it.'); return; }
@@ -945,8 +968,16 @@ function paintAreaDraft(c){
  const pts=areaPoints.map(p=>apply(X,p.x,p.y)),okay=validArea(areaPoints,PAGE.width,PAGE.height);
  c.save();c.setLineDash([5*dpr,4*dpr]);c.strokeStyle=okay?'#2F6F8F':'#956233';c.lineWidth=1.5*dpr;
  c.beginPath();pts.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(pts.length>=3)c.closePath();
- if(okay&&!repeatMode){c.fillStyle=prefs.color;c.globalAlpha=.22;c.fill();c.globalAlpha=1;}
+ if(okay&&!repeatMode&&!face){c.fillStyle=prefs.color;c.globalAlpha=.22;c.fill();c.globalAlpha=1;}
  c.stroke();c.setLineDash([]);
+ if(face){
+   c.strokeStyle=prefs.color;c.lineWidth=Math.max(dpr,prefs.size.line*zoomOf(V)*dpr);
+   for(const path of surfaceLines()||[]){
+     c.beginPath();
+     for(const p of path){const q=apply(X,p.x,p.y);c.lineTo(q.x,q.y);}
+     c.stroke();
+   }
+ }
  const windows=repeatPolygons();if(windows){c.fillStyle=prefs.color;c.globalAlpha=.65;for(const polygon of windows){c.beginPath();polygon.forEach((p,i)=>{const q=apply(X,p.x,p.y);i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y);});c.closePath();c.fill();}c.globalAlpha=1;}
  c.fillStyle='#2F6F8F';
  if(areaCursor){const q=apply(X,areaCursor.x,areaCursor.y);c.beginPath();c.moveTo(q.x-8*dpr,q.y);c.lineTo(q.x+8*dpr,q.y);c.moveTo(q.x,q.y-8*dpr);c.lineTo(q.x,q.y+8*dpr);c.stroke();}
@@ -955,29 +986,38 @@ function paintAreaDraft(c){
 }
 function syncArea(){
  $('area-controls').hidden=!ui.area||bucketMode||ui.edit||!!ui.sheet;
- $('area-apply').textContent=repeatMode?'Repeat':'Fill';
- $('area-apply').disabled=ui.storageBlocked||!(repeatMode?repeatPolygons():validArea(areaPoints,PAGE.width,PAGE.height))||selected().locked||!selected().visible;
+ $('area-apply').textContent=face?faceNames[face]+' '+areaPoints.length+'/4':repeatMode?'Repeat':'Fill';
+ $('area-apply').disabled=ui.storageBlocked||!(face?surfaceLines():repeatMode?repeatPolygons():validArea(areaPoints,PAGE.width,PAGE.height))||selected().locked||!selected().visible;
  $('area-back').disabled=!areaPoints.length;
- $('area-cancel').disabled=!areaPoints.length;
+ $('area-cancel').disabled=!face&&!areaPoints.length;
  const quiet=ui.edit||!!ui.sheet||ui.clean;
  $('sel-controls').hidden=quiet||!pick.list.length;
  $('rail').style.visibility=ui.edit&&innerWidth>900?'hidden':'';
  $('shape-strip').hidden=quiet||selectedTool()!=='line';
 }
-function clearArea(){areaPoints=[];areaLayer=null;areaCursor=null;syncArea();queueLive();}
+function clearArea(){face=null;areaPoints=[];areaLayer=null;areaCursor=null;syncArea();queueLive();}
 function addAreaPoint(p){
  if(bucketMode){applyBucket(p);return;}
  // Explicit Apply prevents accidental closure of tiny polygons.
+ if(face&&areaPoints.length>=4){hint('Apply the preview or remove a corner.');return;}
  if(repeatMode&&areaPoints.length>=4){hint('Four corners selected. Repeat or remove the last point.');return;}
  if(areaPoints.length>=AREA_LIMIT){hint('64 corners maximum. Fill or remove the last corner.');return;}
  if(areaPoints.some(q=>Math.hypot(p.x-q.x,p.y-q.y)*zoomOf(V)<.5))return;
  areaLayer=studio.selectedId();areaPoints.push({x:p.x,y:p.y});syncArea();queueLive();
+ if(face){hint(areaPoints.length<4?'Tap the next corner around the face.':surfaceLines()?'Tap '+faceNames[face]+' to add the lines.':'Choose four corners in order without crossing.');return;}
  if(repeatMode){hint(areaPoints.length<4?'Select the next facade corner ('+areaPoints.length+'/4).':$('area-apply').disabled?'Use a larger convex face or fewer objects.':'Preview ready. Tap Repeat.');}
  else if(areaPoints.length>2&&$('area-apply').disabled)hint('Use at least three corners without crossing the boundary.');
  else hint(HINTS.area);
 }
 function commitArea(){
  if(drag||libraryBusy||ui.storageBlocked||$('area-apply').disabled)return;
+ if(face){
+   const edges=surfaceLines();
+   if(!edges)return;
+   const result=studio.commitShape({kind:'subdivision',tool:'pen',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges,style:styleFor('line')});
+   if(!result.ok){hint('Could not draw the face · '+result.reason);return;}
+   chooseTool('pencil');changed();hint('Plane added. One undo removes it.');return;
+ }
  const windows=repeatMode?repeatPolygons():null;
  const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:styleFor('area',1)});
  if(!res.ok){hint((repeatMode?'Repeat':'Fill')+' not added · '+res.reason);return;}
@@ -996,7 +1036,7 @@ $('bucket-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.s
 $('repeat-preset').addEventListener('change',()=>{const presets={window:[6,8,18],door:[3,1,8],column:[5,1,8],tile:[8,8,5],baluster:[8,1,5]};const p=presets[$('repeat-preset').value];if(!p)return;['repeat-columns','repeat-rows','repeat-gap'].forEach((id,i)=>$(id).value=p[i]);syncArea();queueLive();});
 $('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);if($('repeat-preset').value==='custom'){const last=selected().strokes.filter(s=>s.tool==='fill').at(-1);customMotif=normalizeMotif(last?.points);if(!customMotif){hint('Draw a filled shape on this layer first.');return;}}else customMotif=null;clearArea();bucketMode=false;repeatMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
 for(const id of ['repeat-columns','repeat-rows','repeat-gap','repeat-preset'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
-$('area-cancel').onclick=clearArea;
+$('area-cancel').onclick=()=>face?chooseTool('pencil'):clearArea();
 $('area-back').onclick=()=>{areaPoints.pop();if(!areaPoints.length)areaLayer=null;syncArea();queueLive();};
 let shapeDraft = null;
 const SHAPE_HINTS = {
@@ -1033,6 +1073,12 @@ function shapeEdges(a, b) {
 }
 function updateShape(p) {
   const a = drag.start;
+  if(!drag.sketch && prefs.shape==='line' && axis!=='0' && proj.geometry.mode<=3){
+    const target=axis==='h'?{x:a.x+1,y:a.y}:axis==='v'?{x:a.x,y:a.y+1}:proj.geometry.vps[+axis-1];
+    const edges=directedEdge(a,p,target,PAGE.width,PAGE.height);
+    shapeDraft={edges,ok:true,style:styleFor('line')};
+    queueLive();return;
+  }
   // 4 and 5 point: Assist bends the line along the true curve through its start, like a curved ruler.
   if (proj.assist && proj.geometry.mode > 3 && (drag.sketch || prefs.shape === 'line')) {
     const r = constrainCurve(proj.geometry, a, clampPage(p), { assist: true, maxAngleDeg: 60, lockedFamily: drag.family }), far = Math.hypot(p.x - a.x, p.y - a.y) * zoomOf(V);
@@ -1072,8 +1118,38 @@ function commitShapeDraft() {
   changed(); hint(prefs.shape === 'box' ? 'Box drawn as 12 edges. One undo removes it.' : 'Shape drawn. One undo removes it.');
 }
 
+$('view-pin').onclick=()=>{
+  if(drag||gesture||touches.size)return;
+  settleNow();viewFixed=!viewFixed;
+  const button=$('view-pin');
+  button.setAttribute('aria-pressed',String(viewFixed));
+  button.querySelector('.lbl').textContent=viewFixed?'Fixed':'Move';
+  button.querySelector('path').setAttribute('d',viewFixed?'M8 10V7a4 4 0 0 1 8 0v3M12 14v3':'M8 10V7a4 4 0 0 1 8 0M12 14v3');
+  hint(viewFixed?'View fixed. Zoom controls still work.':'Use two fingers to zoom, pan or rotate.');
+};
+$('desk-gallery').onclick=()=>$('open-project-shortcut').click();
+$('desk-new').onclick=()=>{openSheet(null);$('new-page').click();};
+$('axis-readout').onclick=()=>openSheet('persp');
+for(const b of document.querySelectorAll('[data-axis]'))b.onclick=()=>{
+  if(drag||gesture||touches.size)return;
+  if(ui.edit)setEdit(false);
+  axis=b.dataset.axis;prefs.shape='line';
+  chooseTool('line');openSheet(null);
+  hint(axis==='0'?'Standard ruler. Assist follows the nearest direction when enabled.':'Ruler locked to '+$('axis-readout').textContent+'.');
+};
+$('divisions').oninput=()=>{
+  const n=$('divisions').value;
+  $('div-count').textContent=n+' × '+n;syncArea();queueLive();
+};
+for(const b of document.querySelectorAll('[data-face]'))b.onclick=()=>{
+  if(drag||gesture||touches.size||ui.storageBlocked)return;
+  if(ui.edit)setEdit(false);
+  chooseTool('area');face=b.dataset.face;openSheet(null);syncUI();
+  hint('Tap four corners in order around the surface.');
+};
 // ---------- sheets ----------
 function openSheet(name) {
+  if(name){$('zoom-strip').hidden=true;$('zoom-chip').setAttribute('aria-expanded','false');}
   if(ui.sheet==='file')closeGallery();
   if (ui.sheet === name) name = null;
   ui.sheet = name; renaming = null;
@@ -1260,7 +1336,7 @@ function renderPapers() {
   for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.paper === now));
 }
 function syncRail() {
-  const t = selectedTool(), sized = !(['area', 'select', 'pick'].includes(t) || t.startsWith('gradient-'));
+  const t = face?'line':selectedTool(), sized = !(['area', 'select', 'pick'].includes(t) || t.startsWith('gradient-'));
   $('rail-size').disabled = !sized; $('rail-op').disabled = !fades(t);
   $('rail-size').firstChild.textContent = sized ? Math.round(prefs.size[t]) : '–'; $('rail-op').firstChild.textContent = fades(t) ? prefs.op[t] ?? 100 : '–';
   $('q-size').disabled = !sized; $('q-op').disabled = !fades(t);
@@ -1271,15 +1347,15 @@ function setSize(t, v) { prefs.size[t] = Math.max(1, Math.min(maxSize(t), Math.r
 function setOpacity(t, v) { v = Math.max(5, Math.min(100, Math.round(v))); if (v === 100) delete prefs.op[t]; else prefs.op[t] = v; }
 for (const id of ['rail-size', 'rail-op']) {
   const b = $(id), isSize = id === 'rail-size', tip = $('knob-tip'); let g = null;
-  const value = (t) => isSize ? prefs.size[t] : prefs.op[t] ?? 100, put = (t, v) => { (isSize ? setSize : setOpacity)(t, v); applyStyle(); syncRail(); };
+  const value = (t) => isSize ? prefs.size[t] : prefs.op[t] ?? 100, put = (t, v) => { (isSize ? setSize : setOpacity)(t, v); applyStyle(); syncRail(); if(face)queueLive(); };
   const show = (t) => { const r = isSize ? Math.min(150, Math.max(2, prefs.size[t] * (t === 'liquify' ? 2 : 1) * zoomOf(V))) : 56, i = tip.firstChild; tip.hidden = false; tip.classList.toggle('low', innerWidth <= 900); i.style.cssText = `width:${r}px;height:${r}px;background:${prefs.color};opacity:${isSize ? 1 : value(t) / 100}`; tip.lastChild.textContent = value(t) + (isSize ? '' : '%'); };
-  b.addEventListener('pointerdown', (e) => { if (drag || b.disabled) return; const t = selectedTool(); g = { y: e.clientY, v: value(t), t }; b.setPointerCapture(e.pointerId); show(t); });
+  b.addEventListener('pointerdown', (e) => { if (drag || b.disabled) return; const t = face?'line':selectedTool(); g = { y: e.clientY, v: value(t), t }; b.setPointerCapture(e.pointerId); show(t); });
   b.addEventListener('pointermove', (e) => { if (!g) return; const d = g.y - e.clientY; put(g.t, isSize ? g.v * Math.exp(d / 70) + d / 25 : g.v + d * .6); show(g.t); });
-  const q = $(isSize ? 'q-size' : 'q-op'); q.oninput = () => { const t = selectedTool(), u = +q.value; put(t, isSize ? 1 + (maxSize(t) - 1) * (u / 100) ** 2 : u); show(t); }; q.onchange = () => { tip.hidden = true; writePrefs(); };
+  const q = $(isSize ? 'q-size' : 'q-op'); q.oninput = () => { const t = face?'line':selectedTool(), u = +q.value; put(t, isSize ? 1 + (maxSize(t) - 1) * (u / 100) ** 2 : u); show(t); }; q.onchange = () => { tip.hidden = true; writePrefs(); };
   const stop = () => { if (g) { g = null; tip.hidden = true; writePrefs(); } }; b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
-  b.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const t = selectedTool(); put(t, value(t) + d * (e.shiftKey ? 10 : isSize ? 1 : 5)); writePrefs(); });
+  b.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const t = face?'line':selectedTool(); put(t, value(t) + d * (e.shiftKey ? 10 : isSize ? 1 : 5)); writePrefs(); });
 }
-$('ink-opacity').oninput = (e) => { setOpacity(selectedTool(), +e.target.value); $('ink-opacity-out').textContent = e.target.value + '%'; applyStyle(); syncRail(); };
+$('ink-opacity').oninput = (e) => { setOpacity(selectedTool(), +e.target.value); $('ink-opacity-out').textContent = e.target.value + '%'; applyStyle(); syncRail(); if(face)queueLive(); };
 $('ink-opacity').onchange = writePrefs;
 const GO = { clean: () => setClean(true), full: () => { openSheet(null); $('studio-fullscreen').click(); }, mirror: () => setMirror(!ui.mirror), assist: () => document.querySelector('.bottom [data-toggle=assist]').click(), bucket: () => $('bucket-start').click(), repeat: () => { $('tool-settings').open = true; $('set-repeat').scrollIntoView({ block: 'nearest' }); }, shadow: () => $('shadow-area').click(), shade: () => $('shadow-pencil').click() };
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { const k = b.dataset.go; if (GO[k]) GO[k](); else { if (ui.edit) setEdit(false); chooseTool(k); openSheet(null); } };
@@ -1380,7 +1456,7 @@ for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('cl
   if (b.dataset.tool === 'line' && selectedTool() === 'line' && !ui.edit && oneBrush()) { openSheet('brush'); return; }   // second tap: angle snap, box depth
   if (ui.edit) setEdit(false);
   if (ui.sheet && ui.sheet !== 'brush' && sheetOverlays()) openSheet(null);
-  if(ui.area&&(b.dataset.tool!=='area'||repeatMode))clearArea();
+  if(ui.area&&(b.dataset.tool!=='area'||repeatMode||face))clearArea();
   repeatMode=false;bucketMode=false;customMotif=null;
   if(['select','liquify'].includes(b.dataset.tool)){setSpecial(b.dataset.tool);return;}
   ui.special=null;setPick([]);
@@ -1398,6 +1474,7 @@ for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('cl
 });
 for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => {
   if (drag) return; const k = b.dataset.toggle;
+  if(k==='assist')axis='0';
   if (studio.setToggle(k, !proj[k])) { changed(); hint(k[0].toUpperCase() + k.slice(1) + (proj[k] ? ' on.' : ' off.')); }
 });
 $('edit').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(!ui.edit); view.focus(); });
@@ -1431,11 +1508,11 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && focusFallbac
 $('fit').addEventListener('click', () => { if (drag || gesture || touches.size) return; if (!ui.edit) { resetView(); return; } ui.editOverview = !ui.editOverview; ui.userView = false; computeView(); rebuild(); hint(ui.editOverview ? 'All points view. Fit page enlarges the drawing.' : 'Page fitted. Drag an edge arrow to move a distant point.'); });
 { // zoom without two fingers
   const strip = $('zoom-strip'), chip = $('zoom-chip'), step = (k) => { if (drag || gesture) return; zoomAt(W / 2, H / 2, k); settleSoon(); };
-  chip.onclick = () => { strip.hidden = !strip.hidden; chip.setAttribute('aria-expanded', String(!strip.hidden)); updateFitButton(); };
+  chip.onclick = () => { if(ui.sheet)openSheet(null); strip.hidden = !strip.hidden; chip.setAttribute('aria-expanded', String(!strip.hidden)); updateFitButton(); };
   $('zoom-in').onclick = () => step(1.4); $('zoom-out').onclick = () => step(1 / 1.4); $('zoom-fit').onclick = resetView;
   $('zoom-range').oninput = (e) => step(2 ** +e.target.value * fitZoom() / zoomOf(V));
 }
-function setClean(on) { ui.clean = on; rootApp.classList.toggle('clean', on); openSheet(null); $('zoom-strip').hidden = true; $('clean-pill').hidden = !on; if (on) hint('Bars hidden. Two fingers still move and zoom the page.'); }
+function setClean(on) { ui.clean = on; rootApp.classList.toggle('clean', on); openSheet(null); $('zoom-strip').hidden = true; $('clean-pill').hidden = !on; if (on) hint(viewFixed?'Canvas fixed. Show tools to unlock.':'Two fingers move and zoom the page.'); }
 $('clean-show').onclick = () => setClean(false); $('clean-undo').onclick = () => $('undo').click();
 $('clean-erase').onclick = () => { if (!drag) chooseTool(selectedTool() === 'eraser' ? prefs.last : 'eraser'); };
 $('edit-done').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(false); view.focus(); });
@@ -1710,7 +1787,7 @@ loadedOnce=true;
 proj = studio.snapshot().project;
 new ResizeObserver(resize).observe(view);
 resize();
-if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Two fingers: zoom, move, rotate. Two-finger tap: undo.');
+if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Canvas fixed. Tap the lock to move. Two fingers tap to undo.');
 if (!prefs.toured) { prefs.toured = true; writePrefs(); }
 if (new URLSearchParams(location.search).has('test')) {
   window.__studio = { get studio(){return studio;}, X: () => ({ ...X }), V: () => ({ ...V }), dpr: () => dpr, render: (scale) => renderDocument(studio.snapshot().project, scale, PAGE),
