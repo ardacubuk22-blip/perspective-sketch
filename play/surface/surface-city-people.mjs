@@ -10,8 +10,8 @@ import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk
 import { TOP } from './surface-city-ride.mjs?v=1';
 import { createBus } from './surface-city-bus.mjs?v=9';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
-import { createLetters } from './surface-city-letters.mjs?v=14';
-import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=12';
+import { createLetters } from './surface-city-letters.mjs?v=15';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=13';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=4';
 import { createFigures, EYES } from './surface-city-figure.mjs?v=8';
 import { createTraffic } from './surface-city-cars.mjs?v=2';
