@@ -8,7 +8,7 @@ import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, m
 
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=9';
 import { TOP } from './surface-city-ride.mjs?v=1';
-import { createBus } from './surface-city-bus.mjs?v=9';
+import { createBus } from './surface-city-bus.mjs?v=10';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
 import { createLetters } from './surface-city-letters.mjs?v=16';
 import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=15';
@@ -401,7 +401,7 @@ export async function start(S) {
   }
   if (follow && S.town && S.town()) {
     museums = createMuseums({ world: (id) => worlds.enter(id, { quit: () => museums.quit(), back: () => museums.enter(1) }), THREE, scene, group, ui, cam, me, toast: S.toast, track, record: S.record, redraw: S.redraw, town: S.town(), painted: () => document.body.classList.contains('city-painted'), go: goTo, move: moveTo, camera, mode: () => follow.mode, again: () => hallcam.again(), ready() { const w = new URLSearchParams(location.search).get('museum'), i = MUSEUMS.findIndex((m) => m && m.id === w); if (i > 0) (function wait() { if (townMap && S.town().ready()) museums.enter(i); else setTimeout(wait, 400); })(); } });
-    bus = createBus({ steering: () => !!stick || keys.size > 0, THREE, group, kit: figures.kit, ui, me, toast: S.toast, track, record: S.record, go: goTo, about: (q) => (q.museum ? museums.cover(q.id) : { color: q.world ? WORLDS[q.world].sign : q.id === 'riverside' ? '#4fa3c7' : q.id === 'gallery' ? '#2f7f6f' : '#c86a35', image: q.direct ? new URL('city3d/gate-shadows.webp', import.meta.url).href : '', note: q.note }),
+    bus = createBus({ steering: () => !!stick || keys.size > 0, THREE, group, kit: figures.kit, ui, me, toast: S.toast, track, record: S.record, go: goTo, about: (q) => (q.museum ? museums.cover(q.id) : { color: q.world ? WORLDS[q.world].sign : q.id === 'riverside' ? '#4fa3c7' : q.id === 'gallery' ? '#2f7f6f' : '#c86a35', image: q.img ? new URL('city3d/' + q.img, import.meta.url).href : '', note: q.note }),
       board(on, q) { if (!on && q.direct) setTimeout(() => { if (!room && !me.ride) worlds.enter(q.world); }, 650); if (on) { follow.resize(1.75); follow.start(); return; } const p = map.nearest(q.curb[0], q.curb[1]); me.x = me.tx = me.forX = p.x; me.z = me.tz = me.forZ = p.z; me.h = me.aim = q.direct ? 0 : q.world ? (q.world === 5 ? Math.PI / 2 : -Math.PI / 2) : q.museum ? Math.PI : q.id === 'riverside' ? 0 : q.z ? Math.PI : 0; follow.resize(1); follow.start(); place(me); sendPos(true); if (q.world && !q.direct && !room) setTimeout(() => S.toast && S.toast('Walk to the golden door'), 900); if (q.museum && cam.quarter) setTimeout(() => { if (!room) cam.quarter.card(q.museum, true); }, 700); } });
     traffic = createTraffic({ THREE, group, camera, cam, me, ui, toast: S.toast, track, applyCamera: S.applyCamera, stopGoal: S.stopGoal, touching: S.touching, wake, figure: (k) => figures.make(makePersona(() => k), false), tag: (t) => nameTag(t, true), aboard: () => !!(bus && bus.aboard()), bus: () => (bus && (bus.aboard() || bus.waiting()) ? bus.at() : null),
       sound: () => !!(letters && letters.shot && S.sound && S.sound.on()), shot: (f, v) => letters.shot(f, v) });
