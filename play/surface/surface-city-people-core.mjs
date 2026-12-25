@@ -2,7 +2,7 @@
 // Nothing a stranger sends is ever trusted: names come from fixed lists, emotes from a fixed list,
 // positions are clamped, and chat text is cleaned again on every receiving device.
 
-export const SOUTH = 300, ROOMS = 10, ROOM_Z = 1000;  // the museum quarter ends here; museum halls stand far away from the town, one room number each
+export const SOUTH = 300, ROOMS = 11, ROOM_Z = 1000;  // the museum quarter ends here; museum halls stand far away from the town, one room number each
 export const LIMIT = 95;                 // people stay inside the drawn city
 export const MAX_PEERS = 40;             // most other people drawn at once
 export const CHAT_MAX = 60;              // characters in one message

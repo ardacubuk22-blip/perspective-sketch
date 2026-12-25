@@ -16,6 +16,7 @@ export const STAGES = [
 export const WAYS = [
   { id: 'duel', name: 'Watch the duel', where: 'Blue door, fountain square', each: 10, max: 1 },
   { id: 'night', name: 'Wake the night', where: 'Red door, fountain square', each: 5, max: 5 },
+  { id: 'skies', name: 'Paint the two skies', where: 'Red door by the river', each: 5, max: 6 },
   { id: 'lesson', name: 'Finish a lesson', where: 'Learn', each: 5, max: 10 },
   { id: 'daily', name: 'Do a job of the day', where: 'On the avenue', each: 10, max: 1e4 },
   { id: 'car', name: 'Paint a car', where: 'Art garage', each: 25, max: 1e4 },
@@ -26,6 +27,7 @@ export function counts(storage, kid = false) {
   return {
     duel: get(() => { const a = JSON.parse(storage.getItem('ps-illusions-v1')); return Array.isArray(a) && a.includes('film-9') ? 1 : 0; }),
     night: get(() => { const a = JSON.parse(storage.getItem('ps-night-v1')); return Array.isArray(a) ? Math.min(5, new Set(a).size) : 0; }),
+    skies: get(() => { const a = JSON.parse(storage.getItem('ps-skies-v1')); return Array.isArray(a) ? Math.min(6, new Set(a).size) : 0; }),
     lesson: get(() => lessonsDone(storage, kid).filter(Boolean).length),
     daily: get(() => Object.values(daily(storage).state.days).reduce((n, l) => n + l.length, 0)),
     car: get(() => Object.keys(garage(storage).state.cars).length),

@@ -4,14 +4,14 @@ import { cityNet } from './surface-city-net.mjs';
 import { chat } from './surface-city-cloud.mjs';
 import { toScene, toScreen, soft } from './surface-city-paint.mjs?v=6';
 import { LIMIT, SOUTH, ROOM_Z, MAX_PEERS, SEND_GAP, STALE_MS, BEAT_MS, EMOTES, makePersona, personaName, randomId,
-  cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=8';
+  cleanPos, cleanEmote, cleanChat, makeChatGate } from './surface-city-people-core.mjs?v=9';
 
 import { makeMap, makeFollow, loadMap, stroll, MODES } from './surface-city-walk.mjs?v=9';
 import { TOP } from './surface-city-ride.mjs?v=1';
-import { createBus } from './surface-city-bus.mjs?v=10';
+import { createBus } from './surface-city-bus.mjs?v=11';
 import { createMuseums, gateAt, MUSEUMS } from './surface-city-museum.mjs?v=7';
-import { createLetters } from './surface-city-letters.mjs?v=16';
-import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=15';
+import { createLetters } from './surface-city-letters.mjs?v=17';
+import { createWorlds, edgeAt, WORLDS } from './surface-city-worlds.mjs?v=16';
 import { makeHallCam } from './surface-city-hallcam.mjs?v=4';
 import { createFigures, EYES } from './surface-city-figure.mjs?v=9';
 import { createTraffic } from './surface-city-cars.mjs?v=2';
@@ -413,7 +413,7 @@ export async function start(S) {
     if (S.sound) { letters = createLetters({ THREE, group, kit: figures.kit, ui, me, cam, map: () => map, toast: S.toast, track, record: S.record, redraw: S.redraw, sound: S.sound, room: () => room, bus: () => (bus.state() || {}).phase || null, ready: () => !!townMap && S.town().ready(), go: goTo, halt, leave: () => (room > 4 ? worlds.leave() : museums.leave()), ride: (id) => bus.ride(id), bedroom: () => worlds.enter(7, room ? { door: 6, quit: () => museums.quit() } : null), finished: () => worlds.unlock() }); cam.quarter.letters = () => letters.tell(); }
     const b = side.querySelector('[data-k=bus]'); b.hidden = false; b.onclick = () => { closePop(); closeChat(); emo.hidden = true; bus.ask(); }; window.__cityQuarter = { museums, bus, worlds, letters, pigeons: () => (pigeons ? pigeons.birds.map((o) => [o.x, o.z, o.state]) : []), mira: () => { const m = crowd.find((o) => o.mira); return m ? [m.x, m.z] : null; }, horse: { state: () => ({ state: nag() && nag().state, riding: !!me.ride, auto, at: nag() && { x: nag().at.x, z: nag().at.z, v: nag().at.v } }), call: callHorse, mount: () => mount(), off: getOff, go: toShadows, ready: () => !!nag() } }; const hb = side.querySelector('[data-k=horse]'); hb.hidden = (navigator.deviceMemory || 8) <= 2; hb.onclick = () => { closePop(); closeChat(); emo.hidden = true; if (me.ride) getOff(); else callHorse(); }; setTimeout(() => townHorse().catch(() => {}), 5000);
     // the magic brush: comes when the town is there, so that nothing waits for it
-    (function wand() { if (!townMap || !S.town().ready()) { setTimeout(wand, 500); return; } Promise.all([import('./surface-city-magic.mjs?v=2'), import('./surface-garage-core.mjs?v=1')]).then(([m, g]) => { magic = m.createMagic({ THREE, group, camera, me, ui, toast: S.toast, track, soft, kids, map: () => (room ? null : townMap), room: () => room, close() { if (!follow.on || cam.r > 26) { S.stopGoal(); if (follow.mode !== 'eyes') follow.set('behind'); follow.start(); wake(); } }, aboard: () => !!(bus && bus.aboard()), sound: () => !!(letters && letters.shot && S.sound && S.sound.on()), shot: (f, v) => letters.shot(f, v), told: () => false, wake, redraw: S.redraw, halt, closePops() { closePop(); closeChat(); emo.hidden = true; },
+    (function wand() { if (!townMap || !S.town().ready()) { setTimeout(wand, 500); return; } Promise.all([import('./surface-city-magic.mjs?v=3'), import('./surface-garage-core.mjs?v=1')]).then(([m, g]) => { magic = m.createMagic({ THREE, group, camera, me, ui, toast: S.toast, track, soft, kids, map: () => (room ? null : townMap), room: () => room, close() { if (!follow.on || cam.r > 26) { S.stopGoal(); if (follow.mode !== 'eyes') follow.set('behind'); follow.start(); wake(); } }, aboard: () => !!(bus && bus.aboard()), sound: () => !!(letters && letters.shot && S.sound && S.sound.on()), shot: (f, v) => letters.shot(f, v), told: () => false, wake, redraw: S.redraw, halt, closePops() { closePop(); closeChat(); emo.hidden = true; },
       heading: () => (me.moving && follow.mode !== 'behind' ? me.h : follow.mode === 'front' ? cam.theta : cam.theta + Math.PI), turn(h) { if (!me.moving) { me.h = me.aim = h; me.tx = me.forX = me.x; me.tz = me.forZ = me.z; place(me); sendPos(true); } }, send: (d) => net.send('m', { id: myId, ...d }), go: (x, z) => goTo(x, z), daily: () => daily.board(), commission: () => cam.quarter.commissions && cam.quarter.commissions(), nextCar: () => { const j = g.nextJob(g.inspect(localStorage).state); return j ? j.id : ''; }, watching: () => !!(daily && daily.painting()) || document.body.classList.contains('car-ride') }); magic.hello(); window.__magic = magic; S.redraw(); }).catch((e) => console.warn('magic brush', e)); })();
   }
   // the paint box: comes once the town and its trees are there

@@ -1,5 +1,5 @@
 // The magic brush in the hand of your artist: the powers beside the screen, the step up to the next one, and what other artists cast.
-import { KEY, STAGES, WAYS, RANGE, counts, power, stageOf, progress, strength, clear, cleanCast, seen, mark } from './surface-city-magic-core.mjs?v=2';
+import { KEY, STAGES, WAYS, RANGE, counts, power, stageOf, progress, strength, clear, cleanCast, seen, mark } from './surface-city-magic-core.mjs?v=3';
 import { createEffects } from './surface-city-magic-mesh.mjs?v=1';
 const CSS = `
 .mg{position:absolute;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 172px);width:132px;display:grid;grid-template-columns:1fr 1fr;gap:8px;pointer-events:auto;z-index:4}.mg[hidden]{display:none}
@@ -44,7 +44,7 @@ export function createMagic(S) {
     cheer = { x: me.x, z: me.z, at: now + 700, until: now + 4200 }; if (i !== 4) S.send({ k: i, s: stage, x: +me.x.toFixed(1), z: +me.z.toFixed(1), h: +way.h.toFixed(2), l: way.L, q: o.q }); if (st.fresh && i + 1 === stage) { st.fresh = false; paint(); } navigator.vibrate?.(12); S.wake(); track('magic-' + s.id); return true;
   }
   // ---------- how it grows ----------
-  function go(id) { card().hidden = true; if (id === 'duel') S.go(89, 20); else if (id === 'night') S.go(89, -20); else if (id === 'daily') S.daily(); else if (id === 'lesson') location.assign(new URL('../../', import.meta.url).href); else if (id === 'car') location.assign(new URL('./?car=' + S.nextCar(), import.meta.url).href); else S.commission(); }
+  function go(id) { card().hidden = true; if (id === 'duel') S.go(89, 20); else if (id === 'night') S.go(89, -20); else if (id === 'skies') S.go(89, 115); else if (id === 'daily') S.daily(); else if (id === 'lesson') location.assign(new URL('../../', import.meta.url).href); else if (id === 'car') location.assign(new URL('./?car=' + S.nextCar(), import.meta.url).href); else S.commission(); }
   function board() {
     const b = body(); if (!b) return; have = counts(localStorage, kids); const p = power(have), q = progress(p); b.replaceChildren(); el('small', '', 'MAGIC BRUSH · STAGE ' + stage + ' OF 6', b); el('h2', '', q.next ? q.left + ' power to ' + q.next.name : 'Your brush is fully awake', b); el('p', '', 'It grows with the art you make. Every stage wakes a power and makes the older ones bigger.', b); const m = el('div', 'mg-meter', '', b), bar = el('i', 'mg-bar', '', m); el('i', '', '', bar).style.width = Math.round(q.k * 100) + '%';
     const w = el('div', 'mg-list', '', b); w.setAttribute('aria-label', 'Ways to grow'); for (const x of WAYS) { const n = have[x.id], full = n >= x.max || (x.id === 'car' && !S.nextCar()) || (x.id === 'commission' && n >= 4), r = el('button', '', '', w), t = el('span', '', x.name, r); r.type = 'button'; el('small', '', x.where + (n ? ' · ' + n + ' done' : ''), t); el('b', '', full ? '✓' : '+' + x.each + ' →', r); r.disabled = full; r.onclick = () => go(x.id); }

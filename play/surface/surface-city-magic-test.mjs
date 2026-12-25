@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { STAGES, WAYS, counts, power, stageOf, progress, strength, clear, cleanCast, seen, mark, KEY } from './surface-city-magic-core.mjs';
 import { DAILY, jobs } from './surface-city-daily-core.mjs';
 const store = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
-assert.deepEqual(counts(store()), { duel: 0, night: 0, lesson: 0, daily: 0, car: 0, commission: 0 }); assert.equal(stageOf(0), 1);
+assert.deepEqual(counts(store()), { duel: 0, night: 0, skies: 0, lesson: 0, daily: 0, car: 0, commission: 0 }); assert.equal(stageOf(0), 1);
 STAGES.forEach((s, i) => { assert.equal(stageOf(s.at), i + 1); if (i) { assert.equal(stageOf(s.at - 1), i); assert.ok(s.at > STAGES[i - 1].at); } });
 assert.equal(power(counts(store({ 'ps-illusions-v1': '["film-9"]' }))), 10); assert.equal(power(counts(store({ 'ps-illusions-v1': '{' }))), 0);
 const ids = jobs('2026-12-25').map((j) => j.thing), s = store({ [DAILY]: JSON.stringify({ v: 1, days: { '2026-12-25': ids }, paint: {} }), 'ps-city-living-v1': '{"done":["avenue"],"active":null}' }); assert.equal(counts(s).daily, 3); assert.equal(counts(s).commission, 1); assert.equal(power(counts(s)), 55); assert.equal(stageOf(55), 3);

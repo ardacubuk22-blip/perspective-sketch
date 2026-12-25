@@ -1,7 +1,7 @@
 // The way to a letter is a line of paint drops. Every drop makes you faster, plays the next note of a scale,
 // and lets sunflowers grow where you ran. The flowers stay: the town slowly turns into your own Van Gogh.
 import { beads, touch, lost, pitch, boost, AHEAD } from './surface-city-trail-core.mjs?v=1';
-import { nearest } from './surface-city-bus-core.mjs?v=6';
+import { nearest } from './surface-city-bus-core.mjs?v=7';
 import { marked, soft } from './surface-city-paint.mjs?v=6';
 const KEY = 'ps-city-bloom-v1', MAX = 260, COLORS = [0xf2b62c, 0xe8752a, 0x3f86d8, 0x35b3a4, 0xf6df7a];
 const CSS = `.tr-pop{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none;font:600 34px Georgia,serif;color:#fff3c9;text-shadow:0 2px 0 #7a3a10,0 0 18px #e8752acc;animation:tr-pop .9s ease-out both}@keyframes tr-pop{0%{transform:scale(.5);opacity:0}25%{transform:scale(1.15);opacity:1}100%{transform:translateY(-46px);opacity:0}}@media(prefers-reduced-motion:reduce){.tr-pop{animation-duration:.01s}}`;
