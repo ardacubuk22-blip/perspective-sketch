@@ -32,6 +32,18 @@ export function createFigures(THREE) {
   const ball = (r, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b), rod = (r0, r1, h, s = 10) => { const g = new THREE.CylinderGeometry(r0, r1, h, s); g.translate(0, -h / 2, 0); return g; };
   const lathe = (pts) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 18);
 
+  // the magic brush, taller than its painter; every stage adds something to it
+  const TIP = ['#5f9e4a', '#d9364a', '#ee7a52', '#9fd0e6', '#3b3f9e', '#f2b632'];
+  function wand(L, g) {
+    const wood = g < 4 ? '#8a5a32' : g < 6 ? '#3a3f6a' : '#7a2f3f', wood2 = ['#a87444', '#a87444', '#f3e2bd', '#dfe6ea', '#7f8ad6', '#f2cf6a'][g - 1], gold = g > 3 ? '#e8bf55' : '#9a9384';
+    for (let i = 0; i < 12; i++) L.push([rod(0.021 + 0.0006 * i, 0.0204 + 0.0006 * i, 0.171, 8), i % 2 && g > 1 ? wood2 : wood, at(0, -0.78 + 0.17 * i, 0)]);
+    L.push([ball(0.034, 8, 6), gold, at(0, -0.95, 0)], [rod(0.052, 0.036, 0.13, 12), gold, at(0, 1.2, 0)], [lathe([[0.05, 0], [0.095, 0.10], [0.088, 0.2], [0.05, 0.33], [0.012, 0.44], [0, 0.46]]), '#3b2f28', at(0, 1.19, 0, 0.94, 0.72, 0.94)], [lathe([[0.075, 0], [0.098, 0.06], [0.085, 0.15], [0.045, 0.27], [0.01, 0.37], [0, 0.38]]), TIP[g - 1], at(0, 1.27, 0)]);
+    if (g > 1) for (let i = 0; i < 9; i++) { const a = i * 1.9; L.push([ball(0.034, 6, 5), i % 3 === 2 ? '#d9364a' : '#4f8f45', at(Math.sin(a) * 0.036, 0.32 + i * 0.085, Math.cos(a) * 0.036, 0.8, i % 3 === 2 ? 0.8 : 1.5, 0.5, 0.5, a, 0)]); }
+    if (g > 2) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; L.push([ball(0.022, 6, 5), i % 2 ? '#ee6a4e' : '#1f8c8a', at(Math.sin(a) * 0.056, 1.13, Math.cos(a) * 0.056)]); }
+    if (g > 3) for (let i = 0; i < 3; i++) { const a = i * 2.094; L.push([ball(0.042, 12, 9), '#d5edf6', at(Math.sin(a) * 0.115, 1.06 + i * 0.03, Math.cos(a) * 0.115)], [ball(0.014, 6, 5), '#ffffff', at(Math.sin(a) * 0.14, 1.085 + i * 0.03, Math.cos(a) * 0.14)]); }
+    if (g > 4) L.push([new THREE.TorusGeometry(0.13, 0.013, 6, 22, 4.2), '#f7e3a0', at(0, 1.27, 0, 1, 1, 1, 0, 0, 0.9)]);
+    if (g > 5) for (let i = 0; i < 7; i++) { const a = i * Math.PI * 2 / 7; L.push([new THREE.ConeGeometry(0.02, 0.11, 6), '#f2cf6a', at(Math.sin(a) * 0.085, 1.27, Math.cos(a) * 0.085, 1, 1, 1, Math.cos(a) * 0.55, 0, -Math.sin(a) * 0.55)]); }
+  }
   function make(look, me) {
     const skin = SKIN[look.s] || SKIN[0], hair = { '#b5452f': '#94482f' }[HAIR[look.k]] || HAIR[look.k] || HAIR[0], coat = COLORS[look.c] || COLORS[0], accent = COLORS[(look.c + 3) % COLORS.length], deep = '#' + C(coat).multiplyScalar(0.72).getHexString(), trousers = ['#4a4540', '#3b4658', '#5a4a3c'][(look.s + look.c) % 3], shoe = '#2b2523';
     const root = new THREE.Group(), hips = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); root.add(hips); hips.add(body); body.add(head); hips.position.y = 0.9; head.position.y = 0.6;
@@ -66,11 +78,12 @@ export function createFigures(THREE) {
       k.add(part([[ball(0.062, 9, 7), trousers, at(0, 0, 0)], [rod(0.062, 0.05, 0.38), trousers, at(0, 0, 0)], [ball(0.062, 10, 7), shoe, at(0, -0.418, 0.045, 0.82, 0.72, 1.75)], [new THREE.BoxGeometry(0.095, 0.022, 0.215), '#e9dcc0', at(0, -0.452, 0.045)]])); hips.add(l); legs.push([l, k, s]);
     }
     const sh = new THREE.Mesh(shG, shM); sh.renderOrder = 3; const ring = me ? new THREE.Mesh(ringG, ringM) : null; const ground = new THREE.Group(); ground.add(sh); if (ring) { ring.position.y = 0.02; ring.renderOrder = 4; ground.add(ring); }
-    const all = new THREE.Group(); all.add(root, ground); let ph = Math.random() * 6, amp = 0, run = 0, dash = 0, wave = 0, lean = 0, work = 0, up = 0, busy = 0, held = null; const hand = arms[1][1];
-    return { obj: all, solid: root, ground, phase: () => ph, amp: () => amp, working: () => (held ? work < 0.99 : work > 0.01) || busy > 0.01,
+    const all = new THREE.Group(); all.add(root, ground); let ph = Math.random() * 6, amp = 0, run = 0, dash = 0, wave = 0, lean = 0, work = 0, up = 0, busy = 0, held = null, ct = 9; const hand = arms[1][1];
+    return { obj: all, solid: root, ground, phase: () => ph, amp: () => amp, working: () => (held ? work < 0.99 : work > 0.01) || busy > 0.01 || ct < 1.5,
       // put a tool in the right hand: brush, roller, pencil, spray, bucket, eraser, or nothing
       hold(kind, color) {
         if (held) { hand.remove(held); held.geometry.dispose(); held = null; } if (!kind) return; const wood = '#c08a4a', iron = '#8d9298', L = [], y = -0.27;
+        if (kind === 'magic') { wand(L, color); held = part(L); held.userData.kind = kind; held.position.set(0, y, 0.02); hand.add(held); return; }
         if (kind === 'spray') L.push([rod(0.036, 0.036, 0.17, 14), color, at(0, y - 0.02, 0.02)], [rod(0.036, 0.036, 0.03, 14), '#ded8cc', at(0, y - 0.19, 0.02)], [rod(0.012, 0.012, 0.03, 8), '#3a3634', at(0, y - 0.22, 0.02)]);
         else if (kind === 'bucket') L.push([rod(0.12, 0.09, 0.2, 16), iron, at(0, y - 0.12, 0.02)], [rod(0.108, 0.1, 0.02, 16), color, at(0, y - 0.115, 0.02)], [new THREE.TorusGeometry(0.115, 0.006, 5, 16, Math.PI), iron, at(0, y - 0.12, 0.02)]);
         else if (kind === 'pencil') L.push([rod(0.034, 0.034, 1.0, 6), '#e6b43a', at(0, y + 0.42, 0.02)], [rod(0.034, 0.012, 0.09, 6), '#efcfa4', at(0, y - 0.58, 0.02)], [rod(0.012, 0.001, 0.035, 6), color, at(0, y - 0.67, 0.02)], [rod(0.035, 0.035, 0.05, 8), '#d98a86', at(0, y + 0.47, 0.02)]);
@@ -79,6 +92,9 @@ export function createFigures(THREE) {
         else L.push([rod(0.017, 0.022, 0.94, 8), wood, at(0, y + 0.42, 0.02)], [rod(0.034, 0.04, 0.07, 12), iron, at(0, y - 0.5, 0.02)], [rod(0.042, 0.05, 0.1, 12), '#3b2f28', at(0, y - 0.56, 0.02)], [rod(0.05, 0.012, 0.1, 12), color, at(0, y - 0.65, 0.02)]);
         held = part(L); held.userData.kind = kind; hand.add(held);
       },
+      holding: () => (held ? held.userData.kind : null), tip: (v) => (held ? held.localToWorld(v.set(0, 1.42, 0)) : all.localToWorld(v.set(0, 1.6, 0.5))),
+      // the great brush goes up and comes down pointing ahead
+      cast() { ct = 0; },
       // the arm works while a stroke is drawn; high: the brush is up in a tree
       paint(high) { busy = 1; up += ((high ? 1 : 0) - up) * 0.2; },
       // pose for this frame: heading, speed (m/s), distance walked, waving
@@ -89,7 +105,9 @@ export function createFigures(THREE) {
         for (const [l, k, sd] of legs) { const S = s * sd, D = c * sd; l.rotation.x = -T * S - 0.05 * amp - run * 0.12; k.rotation.x = 0.04 + amp * (0.12 + (0.78 + run * 0.75) * Math.pow(Math.max(0, D), 1.4)); }
         for (const [a, f, sd] of arms) { const S = s * sd, w = sd < 0 ? wave : 0; a.rotation.x = (T * 0.85 * S) * (1 - w); a.rotation.z = sd * (0.10 + run * 0.06) * (1 - w) - w * 2.55; f.rotation.x = -(0.16 + amp * 0.18 + run * 1.05 + amp * 0.16 * Math.max(0, -S)) * (1 - w); f.rotation.z = w * Math.sin(t * 9) * 0.45; }
         work += ((held ? 1 : 0) - work) * e; busy *= Math.exp(-dt * 2.2);
-        if (work > 0.002) { const [a, f] = arms[1], w = work * (1 - wave), k = held && (held.userData.kind === 'spray' || held.userData.kind === 'bucket') ? 1 : 0, sw = Math.sin(t * 8.5) * busy, mixTo = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * w; };
+        ct += dt; if (work > 0.002 && held && held.userData.kind === 'magic') { const [a, f] = arms[1], w = work * (1 - wave), q = (p0, p1) => { const u = Math.min(1, Math.max(0, (ct - p0) / (p1 - p0))); return u * u * (3 - 2 * u); }, up2 = q(0, 0.28) * (1 - q(0.3, 0.46)), out = q(0.3, 0.46) * (1 - q(0.85, 1.4)), mix = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * w; };
+          mix(a, 'x', -0.42 + s * 0.10 * amp - up2 * 2.1 - out * 0.85); mix(a, 'z', -0.16); mix(f, 'x', -0.86 + up2 * 0.5 + out * 0.72); mix(f, 'z', 0); held.rotation.x = -(a.rotation.x + f.rotation.x + body.rotation.x) + 0.07 + s * 0.05 * amp - up2 * 0.55 + out * 1.28; held.rotation.z = -a.rotation.z + 0.05; }
+        else if (work > 0.002) { const [a, f] = arms[1], w = work * (1 - wave), k = held && (held.userData.kind === 'spray' || held.userData.kind === 'bucket') ? 1 : 0, sw = Math.sin(t * 8.5) * busy, mixTo = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * w; };
           mixTo(a, 'x', -(k ? 0.35 + busy * 0.75 : 0.28 + busy * 0.12) - up * busy * 1.75 + sw * 0.13); mixTo(a, 'z', -0.10 + sw * 0.16); mixTo(f, 'x', -(k ? 0.5 : 0.42) - up * busy * 0.25); mixTo(f, 'z', 0); }
         hips.position.y = 0.9 - amp * (0.012 + 0.032 * s * s) + run * 0.05 * Math.pow(Math.abs(c), 1.5) + (1 - amp) * 0.004 * Math.sin(t * 1.7); hips.rotation.y = -s * 0.07 * amp; hips.rotation.z = c * 0.022 * amp;
         body.rotation.y = s * 0.13 * amp; body.rotation.x = 0.03 * amp + run * 0.13 + dash * 0.16; body.rotation.z = -lean * 0.12; head.rotation.y = -s * 0.06 * amp + lean * 0.35; head.rotation.x = -run * 0.08 - 0.02 * amp * c * c;
