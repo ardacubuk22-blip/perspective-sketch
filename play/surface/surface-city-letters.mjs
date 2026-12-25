@@ -1,6 +1,6 @@
 // The Lost Letters on the screen: a letter that floats where its story belongs, the sheet that tells it, and the little ear that helps you look.
 import { LETTERS, EPILOGUE, left, clueTo, says, where, ROOM_Z, REACH, place, load, save, current, find, near, bars, side, line, spent } from './surface-city-letters-core.mjs?v=4';
-import { createSound } from './surface-city-sound.mjs?v=9';
+import { createSound } from './surface-city-sound.mjs?v=10';
 import { createTrail } from './surface-city-trail.mjs?v=3';
 import { marked, soft } from './surface-city-paint.mjs?v=6';
 const CSS = `
