@@ -1,8 +1,8 @@
 // Paint the town: your figure takes a brush, a roller, a pencil, a spray can, a bucket or an eraser and colours the streets and the trees.
 // It also takes the walls of the houses. The paint lies in the street and the wall itself, so light, shadow and ink fall on it.
 // It is kept on this device; an artist with an account may share it, and then everyone in the city sees it.
-import { street, toScene } from './surface-city-paint.mjs?v=6';
-import { KINDS, PIECES, WIDTH, COLORS, MAX_POINTS, AREA, CROWN, WALL, rgb, spacing, inArea, clean, points, hitTree, hitWall, house, sheets, tiles, dab, whole } from './surface-city-brush-core.mjs?v=4';
+import { street, toScene } from './surface-city-paint.mjs?v=7';
+import { KINDS, PIECES, WIDTH, COLORS, MAX_POINTS, AREA, CROWN, WALL, rgb, spacing, inArea, clean, points, hitTree, hitWall, house, sheets, tiles, dab, whole } from './surface-city-brush-core.mjs?v=5';
 import { paints, session, logIn, signUp } from './surface-city-cloud.mjs';
 const KEY = 'ps-city-paint-v1', HALF = 22;
 const ic = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

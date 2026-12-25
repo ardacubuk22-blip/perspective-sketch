@@ -2,7 +2,7 @@
 import { THINGS, PAINTS, MANY, MAX, jobs, wishes, thingOf, dayOf, splash, cleanPaint, look, inspect, keep, finish, shown } from './surface-city-daily-core.mjs?v=1';
 import { makeThing, spotsOf } from './surface-city-things.mjs?v=1';
 import { createCars, SCALE } from './surface-garage-mesh.mjs?v=2';
-import { soft, marked, toScene } from './surface-city-paint.mjs?v=6';
+import { soft, marked, toScene } from './surface-city-paint.mjs?v=7';
 const CSS = `
 .dp{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:460px;margin:auto;padding:10px;border-radius:24px;background:#fffaf0f5;border:1px solid #d9d2be;box-shadow:0 12px 34px #10252155;color:#17483e;font:600 13px system-ui;display:grid;gap:9px;pointer-events:auto;z-index:7}
 .dp-w{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.dp-w span{position:relative;overflow:hidden;display:flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:16px;background:#ece4d2}.dp-w span>i{position:absolute;inset:0;background:#cfe3cd;transform-origin:left;transition:transform .25s}.dp-w b{position:relative;font-weight:600}.dp-w .ok{background:#cfe3cd}.dp-w .ok b::after{content:' ✓';color:#2c7a55}

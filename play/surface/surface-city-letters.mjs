@@ -1,8 +1,8 @@
 // The Lost Letters on the screen: a letter that floats where its story belongs, the sheet that tells it, and the little ear that helps you look.
 import { LETTERS, EPILOGUE, left, clueTo, says, where, ROOM_Z, REACH, place, load, save, current, find, near, bars, side, line, spent } from './surface-city-letters-core.mjs?v=4';
 import { createSound } from './surface-city-sound.mjs?v=11';
-import { createTrail } from './surface-city-trail.mjs?v=4';
-import { marked, soft } from './surface-city-paint.mjs?v=6';
+import { createTrail } from './surface-city-trail.mjs?v=5';
+import { marked, soft } from './surface-city-paint.mjs?v=7';
 const CSS = `
 .lt-ear{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 222px);display:flex;align-items:center;gap:9px;min-height:48px;padding:0 14px 0 12px;border-radius:24px;border:1px solid #c9b27a;background:#fff6dcf5;color:#4a2c12;font:600 14px system-ui;box-shadow:0 6px 18px #17483e33;cursor:pointer}
 .lt-ear svg{width:22px;height:22px}.lt-bars{display:flex;align-items:flex-end;gap:3px;height:20px}.lt-bars i{width:4px;border-radius:2px;background:#d9c79a;transition:background .25s}.lt-bars i.on{background:#c8642a}

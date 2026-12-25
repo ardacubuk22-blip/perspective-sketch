@@ -355,7 +355,8 @@ function canvasRenderer(canvas) {
     }
   };
 }
-const gl = canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true,alpha:true});
+// the city smooths its own edges (surface-city-paint.mjs), and on a laptop with two graphics cards it asks for the strong one
+const gl = canvas.getContext('webgl2',{antialias:!cityMode,preserveDrawingBuffer:true,alpha:true,...(cityMode?{powerPreference:'high-performance'}:{})});
 const renderer = gl ? new THREE.WebGLRenderer({canvas,context:gl,antialias:true,preserveDrawingBuffer:true,alpha:true}) : canvasRenderer(canvas);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.setClearColor(0xf6f1e7, 0);
@@ -3056,7 +3057,7 @@ try { const r = localStorage.getItem(REF_KEY); if (r) { setRefImage(r, false); p
 if(cafeMode) cafeView();
 if (cityMode) {
   document.body.classList.add('showcase', 'city');
-  import('./surface-city.mjs?v=50').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
+  import('./surface-city.mjs?v=51').then((m) => m.start({ THREE, scene, camera, renderer, canvas, cam, objs, applyCamera, placeAll, kaede, cafe, toast,
     get doc() { return doc; }, show(nd) { doc = nd; rebuildAll(); applyLook(); dirty = true; }, redraw() { dirty = true; }, stopGoal() { fling = null; stopGoal(); },
     // move the whole view along, fingers and all: a turn or pinch in progress goes on from the new place
     carry(x, y, z) { const d = new THREE.Vector3(x, y, z); cam.target.add(d); if (camGoal) camGoal.t.add(d); if (glide) glide.A.add(d); if (pinch && pinch.A) pinch.A.add(d); }, touching: () => pointers.size }));

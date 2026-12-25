@@ -3,7 +3,7 @@ import { JOBS, inspect, nextJob, wishes, jobOf } from './surface-garage-core.mjs
 import { makeCar, unpack } from './surface-garage.mjs?v=1';
 import { createCars } from './surface-garage-mesh.mjs?v=2';
 import { drive, pose, aside, S0, LENGTH, wrap, KERB, ahead } from './surface-city-cars-core.mjs?v=1';
-import { soft } from './surface-city-paint.mjs?v=6';
+import { soft } from './surface-city-paint.mjs?v=7';
 const STAND = { x: KERB.x + 3.5, z: KERB.z + 0.35 }, PEERS = 5, LOOKS = { tomas: 0.62, aiko: 0.18, rosa: 0.83 };
 const CSS = `
 .car-talk{background:#a74726!important;border-color:#ffd9a0!important;color:#fff8e8!important;font:700 16px system-ui!important}
