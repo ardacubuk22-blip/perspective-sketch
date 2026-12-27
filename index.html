@@ -6064,7 +6064,7 @@ document.addEventListener('click',e=>{
     const fallback=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('tagtext'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Copy it from here.')};
     try{navigator.clipboard.writeText(txt).then(()=>toast('Tags copied'),fallback)}catch(err){fallback()}return}
   if(a==='day'){selDay=+el.dataset.d;render();if(el.dataset.scroll){const dp=document.getElementById('daypanel');if(dp)dp.scrollIntoView({behavior:'smooth',block:'start'})}return}
-  if(a==='daydone'){const before=earned();const d=S.days.length+1;S.days.push(d);S.xp+=10;S.gems+=1;bumpStreak();const qd=questDone('day',d);save();selDay=Math.min(d+1,30);toast(qd?`Day ${d} done · mission complete · +${1+QUEST_GEMS} gems`:`Day ${d} done · +1 gem`);render();badgeToast(newBadges(before));return}
+  if(a==='daydone'){const d=S.days.length+1;if(view.name!=='challenge'||selDay!==d||d>30||(d>FREE_DAYS&&!isPro()))return;const before=earned();S.days.push(d);S.xp+=10;S.gems+=1;bumpStreak();const qd=questDone('day',d);save();selDay=Math.min(d+1,30);toast(qd?`Day ${d} done · mission complete · +${1+QUEST_GEMS} gems`:`Day ${d} done · +1 gem`);render();badgeToast(newBadges(before));return}
   if(a==='paper'){const pp=PAPERS.find(x=>x.id===el.dataset.p);if(!pp)return;
     if(S.owned.includes(pp.id)){S.paper=pp.id;save();render();toast(pp.name+' selected');return}
     if(S.gems<pp.cost){toast(`You need ${pp.cost-S.gems} more gems. Finish lessons to earn them.`);return}
