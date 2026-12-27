@@ -11,7 +11,7 @@ with sync_playwright() as p:
   assert page.locator('[data-act=aeclaim][data-level="2"]').is_disabled()
   assert page.locator('[data-act=artistavset][data-k=shirt][data-i="4"]').is_disabled()
   assert page.locator('[data-act=aeworld][data-id="5"]').is_disabled()
-  page.evaluate("""()=>{S.done={road:true,box1:true,room:true,stairs:true,box2:true};save();render(true)}""")
+  page.evaluate("""()=>{for(const key of ['horizon','road','volume','windows-doors','first-house'])localStorage.setItem('ps.preview.op.'+key,JSON.stringify({done:true}));save();render(true)}""")
   page.locator('[data-act=aeclaim][data-level="2"]').click()
   assert page.evaluate("artOwn(S,'pencil-h') && artToolAvailable('brush','pencilh') && S.gems===17")
   assert page.locator('[data-act=aeclaim][data-level="2"]').is_disabled()

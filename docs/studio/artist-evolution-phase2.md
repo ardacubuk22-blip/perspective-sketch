@@ -4,3 +4,5 @@ Atelier grants: level 3 easel, level 4 lamp, level 5 bookshelf. Optional one-tim
 Creative path (Architect / Illustrator / Designer) recommends existing academy skills, optional and freely switchable. No branching restriction.
 World passport grants an optional travel shortcut to four existing 3D world doors at ranks 2/3/4/5. Does not hard-lock the existing walkable doors or claim new worlds were created. WebGL is required for the doors; fallback remains in town. Surface entry allowlists four IDs.
 No new currency or storage database, no migration, no server claims. Progress and rewards remain local device state. Tests include unit, old regression, actual browser profile with synthetic saved lesson evidence, avatar, supply ownership, and room insertion. Physical Safari and 3D travel visual QA remain release follow-ups.
+
+Active course integration: recognize the actual ps.preview.op/kd lesson results (not drafts); group equivalent standalone/legacy lessons by canonical key and award once. Main progress popup now offers direct Artist Evolution entry.

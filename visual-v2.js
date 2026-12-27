@@ -249,7 +249,7 @@
       <dialog aria-labelledby="my-path-title"><button type="button">Close</button><h2 id="my-path-title">My progress</h2>
         <p>${kids?'Kids':'Adult'} · <span id="artist-name"></span></p>
         ${chapters.map(c=>'<p>'+c.name+' · '+c.count+' of '+c.available.length+' lessons</p><progress value="'+c.count+'" max="'+c.available.length+'" aria-label="'+c.name+'"></progress>').join('')}
-        ${kids?'':'<button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
+        ${kids?'':'<button data-act="cu-route" data-route="artist">Artist Evolution →</button><button data-act="cu-route" data-route="profile">Profile &amp; settings →</button>'}
       </dialog>
     </div>`;
     const panel=h.querySelector('dialog');

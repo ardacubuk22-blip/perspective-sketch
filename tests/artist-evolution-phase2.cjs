@@ -4,6 +4,11 @@ const p=level=>({level,skills:[{id:'one',best:80}]});
 const empty={gems:17,artistOwned:[],artistAvatar:{shirt:3},pw:{unrelated:'keep'}};
 const st={built:true,interior:{items:[],wall:'#F0EBDF',art:'keep'}};
 const checks=[
+ ['active course first street completion counts',()=>assert.equal(a.progress({}, {}, {horizon:true,road:true,volume:true,'windows-doors':true,'first-house':true}).lessonXP,100)],
+ ['course Road and legacy variants deduplicate',()=>assert.equal(a.progress({done:{road:true,kroad:true}},{1:{stars:2,at:1}}, {road:true}).lessonXP,20)],
+ ['course depth and standalone level 4 deduplicate',()=>assert.equal(a.progress({}, {4:{stars:2,at:1,completed:true}}, {'depth-steps':true}).lessonXP,20)],
+ ['course room and legacy and standalone level 5 deduplicate',()=>assert.equal(a.progress({done:{room:true}}, {5:{stars:2,at:1,completed:true}}, {room:true}).lessonXP,20)],
+ ['course rejects drafts and malformed records',()=>assert.deepEqual(a.readCourse({getItem:k=>k==='ps.preview.op.horizon'?JSON.stringify({done:true}):k==='ps.preview.kd.horizon'?JSON.stringify({done:true}):k==='ps.preview.op.road'?JSON.stringify({n:3}):k==='ps.preview.op.room'?JSON.stringify({completed:true}):null}),{horizon:true,room:true})],
  ['rank reward below threshold rejected',()=>assert.equal(a.claimRank(empty,p(1),2),null)],
  ['unknown rank rejected',()=>assert.equal(a.claimRank(empty,p(5),99),null)],
  ['claim grants actual existing 2H',()=>assert.deepEqual(a.claimRank(empty,p(2),2).artistOwned,['ae-rank-2','pencil-h'])],

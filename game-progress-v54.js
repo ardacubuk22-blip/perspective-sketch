@@ -3,12 +3,19 @@
 'use strict';
 const SKILLS=['line','shape','one','ellipse','two','circle','cube'];
 const RANKS=[{min:0,name:'Apprentice'},{min:100,name:'Sketcher'},{min:250,name:'Explorer'},{min:450,name:'Architect'},{min:700,name:'Atelier Artist'}];
-// Guided completions are distinct from geometric mastery. Road variants share one award.
+// Guided completions are distinct from geometric mastery. Equivalent course and practice lesson variants share one award.
 const LESSON_GROUPS=[['road','kroad'],...['box1','room','stairs','box2','house','glass','tower','birdseye','kgift','khouse','kcastle','kblock','kbus','fishcity','face','tree','bookshelf','bedroom','dog','cat','robot','train','rocket','treehouse','street','cafe'].map(id=>[id])];
 const LESSON_XP=20;
 function readPlay(storage){const records={};for(let i=1;i<=20;i++){try{const raw=storage.getItem('ps-play-l'+i);if(raw&&raw.length<4096)records[i]=JSON.parse(raw)}catch(_){}}return records}
 function validPlay(r,i){return !!r&&Number.isInteger(r.stars)&&r.stars>=1&&r.stars<=3&&Number.isFinite(r.at)&&r.at>0&&(i===1||r.completed===true)}
-function lessonCount(s,records={}){const done=s?.done||{};const road=LESSON_GROUPS[0].some(id=>done[id]===true)||validPlay(records?.[1],1);return Number(road)+LESSON_GROUPS.slice(1).filter(ids=>ids.some(id=>done[id]===true)).length+Array.from({length:19},(_,i)=>i+2).filter(i=>validPlay(records?.[i],i)).length}
+// Active My First Street course records share awards with equivalent guided/standalone lessons.
+const COURSE_GROUPS=[
+ ['horizon','horizon',true],['road','road',true,1],['volume','volume',true],['windows-doors','windows-doors',true],['first-house','first-house',true],
+ ['depth-steps','depth-steps',false,4],['room','room',false,5],['street','street',false],['stairs','stairs',false,11],['bedroom','bedroom',false],['bookshelf','bookshelf',false],['window-rhythm','window-rhythm',false,13],
+ ['box','box2',false],['atelier','atelier',false,2],['kiosk','kiosk',false,14],['house','house',false],['gables','gables',false,8],['cafe','cafe',false]
+];
+function readCourse(storage){const out={};for(const [key,,first] of COURSE_GROUPS){for(const mode of ['op','kd'])try{const raw=storage.getItem('ps.preview.'+mode+'.'+key);if(raw&&raw.length<100000){const rec=JSON.parse(raw);if(rec?.[first?'done':'completed']===true)out[key]=true}}catch(_){}}return out}
+function lessonCount(s,records={},course={}){const done=s?.done||{},awards=new Set();for(const ids of LESSON_GROUPS)if(ids.some(id=>done[id]===true))awards.add(ids[0]);for(let i=1;i<=20;i++)if(validPlay(records?.[i],i))awards.add(COURSE_GROUPS.find(row=>row[3]===i)?.[1]||'play-'+i);for(const [key,id] of COURSE_GROUPS)if(course?.[key]===true)awards.add(id);return awards.size}
 const REWARDS=[
  {level:2,tool:'pencil-h',shirt:4,name:'Midnight apron',color:'#38576C',toolName:'2H Graphite'},
  {level:3,tool:'pencil-2b',shirt:5,name:'Terracotta apron',color:'#A64F43',toolName:'2B Graphite',furniture:'easel'},
@@ -27,9 +34,9 @@ function specialty(s){return SPECIALTIES.find(x=>x.id===s?.artistSpecialty)||nul
 function chooseSpecialty(s,id){return SPECIALTIES.some(x=>x.id===id)?{...s,artistSpecialty:id}:null}
 function nextSpecialtySkill(s,p){const path=specialty(s);return path?.skills.find(id=>!p.skills.some(k=>k.id===id&&k.best>=60))||path?.skills[0]||null}
 function passAvailable(s,p,id){const x=PASSES.find(v=>v.id===id);return !!x&&(p.level>=x.level||owned(s,'ae-rank-'+x.level))}
-function current(s){let records={};try{records=readPlay(g.localStorage)}catch(_){}return progress(s,records)}
+function current(s){let records={},course={};try{records=readPlay(g.localStorage);course=readCourse(g.localStorage)}catch(_){}return progress(s,records,course)}
 const n=(x,max=100)=>Number.isFinite(x)?Math.max(0,Math.min(max,Math.floor(x))):0;
-function progress(s={},records={}){
+function progress(s={},records={},course={}){
  s=s||{};
  const skills=SKILLS.map(id=>({id,best:n(s.academy?.[id]?.best),count:n(s.academy?.[id]?.count,100000)})).map(k=>({...k,best:k.count?k.best:0}));
  const mastery=skills.filter(k=>k.best>=60).length;
@@ -39,7 +46,7 @@ function progress(s={},records={}){
  const puzzleXP=(Math.max(...games)+Math.max(...cubes))*10;
  const foundation=Math.max(...Object.values(s.foundation||{}).map(v=>n(v,5)),0)===5?50:0;
  const missions=['academy','market','gallery'].filter(id=>s.pw?.life?.missions?.[id]?.rewarded===true&&s.pw?.life?.missions?.[id]?.quiz===true).length;
- const lessons=lessonCount(s,records),lessonXP=lessons*LESSON_XP;
+ const lessons=lessonCount(s,records,course),lessonXP=lessons*LESSON_XP;
  const xp=skillXP+puzzleXP+foundation+missions*40+lessonXP;
  let rank=0;for(let i=0;i<RANKS.length;i++)if(xp>=RANKS[i].min)rank=i;
  const next=RANKS[rank+1]?.min??RANKS[rank].min,base=RANKS[rank].min;
@@ -62,5 +69,5 @@ function city(st){const p=current(S),h=acHistory();return '<section class="v54-d
 function home(st){if(!st.built)return '';return '<section class="v54-home"><div>'+badge(current(S))+'<small>My creative space</small></div><button class="v54-quest" data-act="piopen">'+routeIcon('create')+'<b>Decorate</b></button><button class="v54-quest" data-act="pwvisit" data-id="gallery">'+routeIcon('world')+'<b>Gallery</b></button></section>'}
 let previous=null,timer=0;
 function afterRender(name,root){const p=current(S);if(name==='complete'&&root?.querySelector('.done-head')){const panel=document.createElement('section');panel.className='ae-completion';panel.innerHTML='<b>'+((previous&&p.xp>previous.xp)?'+'+(p.xp-previous.xp)+' Artist XP · ':'Artist Evolution · ')+'Level '+p.level+'</b><small>'+p.xp+' XP total · '+(p.next>p.xp?(p.next-p.xp)+' XP to next level':'Highest current rank')+'</small><button type="button" class="v54-done secondary" data-act="artistavatar">View my artist →</button>';root.querySelector('.done-head').after(panel)}if(previous===null){previous=p;return}const old=previous;previous=p;if(p.xp<=old.xp)return;const gain=p.xp-old.xp,up=p.level>old.level;const el=document.createElement('div');el.className='v54-reward';el.setAttribute('role','status');el.innerHTML='<span class="v54-reward-star" aria-hidden="true">✦</span><span class="v54-reward-avatar" aria-hidden="true">'+artAvatarSvg(artAvatarState(),42)+'</span><b>+'+gain+' Artist XP</b>'+(up?'<small>Level '+p.level+' · '+p.title+'</small>':'');document.querySelector('.v54-reward')?.remove();document.body.append(el);clearTimeout(timer);timer=setTimeout(()=>el.remove(),2400);if(up&&S.sfx!==false&&!document.hidden){try{sfx('chime')}catch(_){}}}
-g.PS54={progress,REWARDS,SPECIALTIES,PASSES,shirtAllowed,claimRank,claimFurniture,chooseSpecialty,specialty,nextSpecialtySkill,passAvailable,action,current,readPlay,lessonCount,frameFor,mini,badge,journey,avatar,city,home,afterRender,version:54};
+g.PS54={progress,REWARDS,SPECIALTIES,PASSES,shirtAllowed,claimRank,claimFurniture,chooseSpecialty,specialty,nextSpecialtySkill,passAvailable,action,current,readPlay,readCourse,lessonCount,frameFor,mini,badge,journey,avatar,city,home,afterRender,version:54};
 })(window);
