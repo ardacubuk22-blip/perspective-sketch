@@ -279,6 +279,8 @@ export function start(S) {
   let entered = false;
   function enter() {
     if (entered) return; entered = true;
+    const artistWorld=Number(new URLSearchParams(location.search).get('artistWorld'));
+    if ([5,6,8,11].includes(artistWorld)) { setTimeout(()=>{if(gallery)showWorld(artistWorld);else {fly(VIEWS.avenue);S.toast('World doors need WebGL. Explore the city instead.')}},350); return; }
     if (placed != null && LOTS[+placed]) { const e = entries.find((x) => x.mine === +placed); setTimeout(() => fly(viewFor(LOTS[+placed], e && e.top), arriving ? 3000 : 1600), 400); setTimeout(() => S.toast('Your building is in the city · plot ' + (+placed + 1)), arriving ? 2600 : 900); }
     else if (new URLSearchParams(location.search).has('drove')) setTimeout(() => fly(from([-6, 3.4, -2.2], [5, 1, 2.6]), arriving ? 3000 : 1600), 250); // the painted car is given back: surface-city-cars.mjs goes on from here
     else setTimeout(() => fly(VIEWS.avenue, arriving ? 3800 : 1800), arriving ? 250 : 300);

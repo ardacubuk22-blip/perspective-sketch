@@ -4,6 +4,9 @@ on:
     paths:
       - 'game-progress-v54.*'
       - 'tests/artist-evolution-phase1*'
+      - 'tests/artist-evolution-phase2*'
+      - 'play/surface/surface-city.mjs'
+      - 'index.html'
       - '.github/workflows/artist-evolution-phase1.yml'
 permissions:
   contents: read
@@ -20,6 +23,7 @@ jobs:
           node-version: '22'
       - run: node tests/game-progress-v54.cjs
       - run: node tests/artist-evolution-phase1.cjs
+      - run: node tests/artist-evolution-phase2.cjs
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
       - name: Browser smoke test
@@ -27,9 +31,12 @@ jobs:
           python -m http.server 8765 --bind 127.0.0.1 >/tmp/ae-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           python tests/artist-evolution-phase1-browser.py
+          python tests/artist-evolution-phase2-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: artist-evolution-responsive-screenshots
-          path: /tmp/ae-*.png
+          path: |
+            /tmp/ae-*.png
+            /tmp/ae2-*.png
           if-no-files-found: warn
