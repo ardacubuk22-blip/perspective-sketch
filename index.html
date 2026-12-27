@@ -3462,8 +3462,8 @@ const ART_GOODS=[
  {id:'paper-rough',kind:'paper',tool:'roughcotton',name:'Rough cotton paper',cost:8,desc:'Rich texture and pigment granulation.',color:'#F7F1E5'},
  {id:'paper-toned',kind:'paper',tool:'toned',name:'Toned sketch paper',cost:6,desc:'Warm midtone for graphite.',color:'#DCC9AE'}
 ];
-const ART_AV_COLORS={skin:['#F4D2B2','#DCA27D','#A96D4D','#704936'],hair:['#302A2A','#79513C','#C19A59','#B85E45'],shirt:['#76958A','#C58A73','#667FAD','#D9AC53']};
-function artAvatarState(p=S){const a=p.artistAvatar||{};const index=(k,n)=>Number.isInteger(a[k])&&a[k]>=0&&a[k]<n?a[k]:0;return {skin:index('skin',4),hair:index('hair',4),shirt:index('shirt',4),style:index('style',3),hat:index('hat',2)}}
+const ART_AV_COLORS={skin:['#F4D2B2','#DCA27D','#A96D4D','#704936'],hair:['#302A2A','#79513C','#C19A59','#B85E45'],shirt:['#76958A','#C58A73','#667FAD','#D9AC53','#38576C','#A64F43','#504675','#96753B']};
+function artAvatarState(p=S){const a=p.artistAvatar||{};const index=(k,n)=>Number.isInteger(a[k])&&a[k]>=0&&a[k]<n?a[k]:0;return {skin:index('skin',4),hair:index('hair',4),shirt:(window.PS54?.shirtAllowed?.(p,a.shirt)?a.shirt:index('shirt',4)),style:index('style',3),hat:index('hat',2)}}
 function artAvatarSvg(a,size=90){
  const sk=ART_AV_COLORS.skin[a.skin],hr=ART_AV_COLORS.hair[a.hair],sh=ART_AV_COLORS.shirt[a.shirt];
  const hair=['<path d="M23 48Q18 15 50 16Q79 15 77 48Q63 40 58 28Q45 43 23 48Z"/>','<path d="M19 59V36Q20 13 50 13Q81 13 81 38V64L69 58V36Q53 24 31 38V59Z"/>','<path d="M22 43Q18 17 49 18Q77 13 78 44L68 36L58 26L41 36Z"/><circle cx="68" cy="17" r="10"/>'][a.style];
@@ -5938,7 +5938,8 @@ document.addEventListener('click',e=>{
   if(a==='v54home'&&view.name==='games'&&!view.game&&pwState().built){pwOpen('pwplace');return}
   if(a==='artistshop'||a==='artistavatar'){if(view.name==='pstudio'){if(!psCanLeave())return;psDiscard()}view={name:a};render(true);return}
   if(a==='artistbuy'&&view.name==='artistshop'){artBuy(el.dataset.id);return}
-  if(a==='artistavset'&&view.name==='artistavatar'){const k=el.dataset.k,i=+el.dataset.i,limits={skin:4,hair:4,shirt:4,style:3,hat:2};if(Object.hasOwn(limits,k)&&Number.isInteger(i)&&i>=0&&i<limits[k]){if(artSaveState({...S,artistAvatar:{...artAvatarState(),[k]:i}}))render()}return}
+  if(window.PS54?.action?.(a,el))return;
+  if(a==='artistavset'&&view.name==='artistavatar'){const k=el.dataset.k,i=+el.dataset.i,limits={skin:4,hair:4,shirt:ART_AV_COLORS.shirt.length,style:3,hat:2};if(Object.hasOwn(limits,k)&&Number.isInteger(i)&&i>=0&&i<limits[k]&&(k!=='shirt'||i<4||window.PS54?.shirtAllowed?.(S,i))){if(artSaveState({...S,artistAvatar:{...artAvatarState(),[k]:i}}))render()}return}
   if(a==='psprojects'){psGallery();return}
   if(a==='pscanvascreate'){psCanvasCreate(el.dataset.free==='1');return}
   if(a==='psprojectnew'){psNewDrawing(el.dataset.free==='1');return}
