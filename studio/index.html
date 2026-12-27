@@ -143,15 +143,15 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
-<link rel="stylesheet" href="./studio-look.css?v=draft2">
+<link rel="stylesheet" href="./studio-look.css?v=workspace-1">
 <link rel="stylesheet" href="./perspective-coach.css?v=1"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14 6.6l3.4 3.4M4 20l4.6-1.2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 20 2-6L16 4l4 4L10 18Z" fill="currentColor" fill-opacity=".18"/><path d="m6 14 4 4M14 6l4 4M8 16 16 8M4 20l3-1"/><path d="M3 22c5-2 9-1 13-2" stroke-width=".9"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 3l4 9-4 9-4-9z"/><path d="M12 12v9M10 12h4"/></symbol>
   <symbol id="i-area" viewBox="0 0 24 24"><path d="m3 12 7-8 11 6-6 10-12-3Z"/><path d="M6 15l8-8m-5 10 8-8m-5 10 6-6" opacity=".55"/></symbol>
   <symbol id="i-sketch" viewBox="0 0 24 24"><path d="M4.5 19.5L19.5 4.5M7 20l5-5m3-3 3-3" stroke-linecap="round"/><path d="M5 16l2-2m3-3 6-6" opacity=".55"/></symbol>
-  <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/></symbol>
+  <symbol id="i-line" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21Z" fill="currentColor" fill-opacity=".12"/><path d="m7 12 2 2m2-6 2 2m2-6 2 2M5 16l3 3"/></symbol>
   <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 19.5L3.6 14.6a1.6 1.6 0 010-2.3l8.7-8.7a1.6 1.6 0 012.3 0l5.8 5.8a1.6 1.6 0 010 2.3L12.3 19.5z"/><path d="M8 9l7.6 7.6M8.5 19.5H20"/></symbol>
   <symbol id="i-brush" viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
   <symbol id="i-assist" viewBox="0 0 24 24"><path d="M3 18L12 6l9 12"/><path d="M12 6v12" stroke-dasharray="2 2.5"/><circle cx="12" cy="6" r="1.6"/></symbol>
@@ -179,8 +179,8 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   <symbol id="i-liquify" viewBox="0 0 24 24"><path d="M3 9c4 0 4-4 9-4s5 4 9 4"/><path d="M3 15c4 0 5 4 9 4s5-4 9-4" opacity=".5"/><path d="M12 9v5m-2-2 2 2 2-2"/></symbol>
   <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2.4 2"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></symbol>
   <symbol id="i-pick" viewBox="0 0 24 24"><path d="M14.5 3.5l6 6-2.2 2.2-6-6z"/><path d="M13.4 7.6L5 16v3h3l8.4-8.4"/></symbol>
-  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 20c4 0 5-1.6 5-4a3 3 0 0 1 5 0c.6 3-3 5-10 4z"/><path d="M11 13.5 19 4l1.5 1.4-7.4 9.4"/></symbol>
-  <symbol id="i-more" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="m13 13 6-10 2 1-5 11Z" fill="currentColor" fill-opacity=".15"/><path d="m12 13 4 2-2 3c-2 3-5 4-10 3 3-1 4-3 4-5 1-2 3-3 4-3Z"/><path d="m8 16 5 3M17 6l2 1"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm5 0V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M3 13h18"/><path d="M10 12h4v3h-4Z" fill="currentColor" fill-opacity=".25"/></symbol>
   <symbol id="i-bucket" viewBox="0 0 24 24"><path d="M4 12.5 11.5 5l7 7-7 7z"/><path d="M8 3.5l3.5 3.5M4.5 12.5h13.5"/><path d="M20.5 15.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M3 5l18 3v8L3 19zM9 6v12M15 7v10M3 12h18"/></symbol>
   <symbol id="i-shadow" viewBox="0 0 24 24"><rect x="6" y="4" width="8" height="10"/><path d="M6 14l5 6h9l-6-6z" fill="currentColor" fill-opacity=".3"/></symbol>
@@ -199,7 +199,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button id="view-pin" type="button" title="Lock canvas gestures" aria-label="Lock canvas gestures" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span class="lbl">Fixed</span></button>
     <button type="button" id="zoom-chip" aria-label="Zoom" aria-expanded="false">100%</button>
     <span class="grp"><button type="button" id="studio-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button data-sheet="layers" aria-label="Layers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span></button>
+    <button id="focus-canvas" type="button" aria-label="Canvas focus" title="Canvas focus: hide toolbars"><svg class="i"><use href="#i-hide"/></svg><span class="lbl">Focus</span></button><button data-sheet="layers" aria-label="Layers" aria-expanded="false"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span></button>
     <button data-sheet="persp" aria-label="Perspective and guides" aria-expanded="false"><svg class="i"><use href="#i-persp"/></svg><span class="lbl">Perspective</span></button></span>
     <button data-sheet="file" aria-label="Export and backup" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl file-label">Export</span></button>
   </div>
@@ -288,7 +288,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 <button class="tile" data-go="pick"><svg class="i"><use href="#i-pick"/></svg><span>Eyedropper</span></button>
 <button class="tile" data-go="bucket"><svg class="i"><use href="#i-bucket"/></svg><span>Bucket</span></button>
 <button class="tile" data-go="area"><svg class="i"><use href="#i-area"/></svg><span>Fill area</span></button>
-<button class="tile" data-go="liquify"><svg class="i"><use href="#i-liquify"/></svg><span>Liquify</span></button>
+<button class="tile" data-go="select"><svg class="i"><use href="#i-select"/></svg><span>Select</span></button><button class="tile" data-go="liquify"><svg class="i"><use href="#i-liquify"/></svg><span>Liquify</span></button>
 </div>
 <h3>Architecture</h3><div class="tiles">
 <button class="tile" data-go="repeat"><svg class="i"><use href="#i-repeat"/></svg><span>Repeat</span></button>
@@ -362,13 +362,13 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
     <button id="redo" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button></span>
     <button id="rail-size" class="knob" aria-label="Brush size" title="Size: drag up or down"><b></b><small>size</small></button><input type="range" id="q-size" min="0" max="100" step="0.5" aria-label="Brush size">
     <button id="rail-op" class="knob" aria-label="Opacity" title="Opacity: drag up or down"><b></b><small>%</small></button><input type="range" id="q-op" min="5" max="100" step="1" aria-label="Opacity">
-    <button data-toggle="assist" class="rail-assist" aria-label="Perspective assist" title="Assist: lines follow the perspective"><svg class="i"><use href="#i-assist"/></svg></button>
+    <button id="stylus-settings" type="button" aria-label="Stylus pressure settings" title="Stylus pressure settings"><svg class="i" viewBox="0 0 24 24"><path d="M3 19h18M5 16c3-9 5-1 8-7s5-5 7-6"/><circle cx="13" cy="9" r="1.6" fill="currentColor"/></svg><small id="pressure-readout">Pen</small></button><button data-toggle="assist" class="rail-assist" aria-label="Perspective assist" title="Assist: lines follow the perspective"><svg class="i"><use href="#i-assist"/></svg></button>
   </div>
   <div class="bar bottom" role="toolbar" aria-label="Drawing tools">
     <button data-tool="pencil" class="own" aria-label="Pencil"><svg class="i"><use href="#i-pencil"/></svg><span class="lbl">Pencil</span></button>
     <button data-tool="pen" aria-label="Technical pen" class="wide"><svg class="i"><use href="#i-pen"/></svg><span class="lbl">Pen</span></button>
     <button data-sheet="brush" aria-label="Brush library and settings" aria-expanded="false"><svg class="i"><use id="brush-icon" href="#i-lib"/></svg><span class="lbl" id="brush-name">Brushes</span></button>
-    <button data-tool="line" aria-label="Ruler and shapes"><svg class="i"><use id="i-line-use" href="#i-line"/></svg><span class="lbl" id="line-name">Line</span></button>
+    <button data-tool="line" aria-label="Ruler and shapes"><svg class="i"><use id="i-line-use" href="#i-line"/></svg><span class="lbl" id="line-name">Ruler</span></button>
     <button data-tool="sketch" aria-label="Sketch Ruler" class="wide"><svg class="i"><use href="#i-sketch"/></svg><span class="lbl">Sketch</span></button>
     <button data-tool="area" aria-label="Fill Area"><svg class="i"><use href="#i-area"/></svg><span class="lbl">Fill</span></button>
     <button data-tool="select" aria-label="Select and move"><svg class="i"><use href="#i-select"/></svg><span class="lbl">Select</span></button>
@@ -403,7 +403,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=draft2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=workspace-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
