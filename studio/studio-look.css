@@ -216,3 +216,54 @@ html,body,.app{overscroll-behavior:none}
  .app .sheet{left:auto;top:4px;bottom:auto;right:5px;width:min(370px,76vw);max-height:calc(100% - 8px)!important}
 }
 .app .status span:empty{display:none}
+
+/* Studio workspace: viewport-safe and pen-first without changing the drawing engine. */
+.app:not(:fullscreen){height:var(--visible-height,100svh);max-height:var(--visible-height,100svh)}
+.app .bar.top{padding-top:max(4px,env(safe-area-inset-top));padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+.app .bar.bottom{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+.app main{min-width:0;overflow:hidden}
+.app .bar.bottom .lbl{display:block}
+.app .bar.bottom button{min-height:48px}
+.app .bar.bottom svg.i{width:25px;height:25px;stroke-width:1.5}
+.app .bar.bottom button[aria-pressed=true]{background:#335249;color:#c9f5dd}
+.app #stylus-settings{flex-direction:column;gap:0;min-width:44px;padding:0;min-height:44px}
+.app #stylus-settings svg{width:20px;height:20px}
+.app #pressure-readout{font-size:10px;color:#c9f5dd}
+.app #focus-canvas{display:flex}
+.app .rail .knob small{font-size:10px}
+@media(min-width:760px),(orientation:landscape) and (min-width:560px){
+ .app:not(.clean){grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ .app:not(.clean)>.bar.top,.app:not(.clean)>.bar.bottom{grid-column:1/-1}
+ .app:not(.clean)>main{grid-column:2;grid-row:2}
+ .app:not(.clean)>.rail{grid-column:1;grid-row:2;position:static;transform:none;align-self:center;justify-self:center;flex-direction:column;width:48px;max-width:48px;padding:2px;gap:2px}
+ .app .rail .pair{flex-direction:column;border-right:0;border-bottom:1px solid var(--line)}
+ .app .rail input{display:none}
+ .app .rail .rail-assist{display:none}
+}
+.app.clean{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.app.clean>main{grid-column:1/-1;grid-row:1}
+.app.clean #clean-pill{bottom:max(8px,env(safe-area-inset-bottom));left:auto;right:max(8px,env(safe-area-inset-right));transform:none}
+@media(max-width:759px){
+ .app .bar.bottom:not(.street-tools) [data-tool=pencil]{display:flex;order:-4}
+ .app .bar.bottom:not(.street-tools) [data-tool=select]{display:none}
+ .app .bar.bottom:not(.street-tools) [data-sheet=brush]{order:-3}
+ .app .bar.bottom:not(.street-tools) [data-tool=eraser]{order:-1}
+ .app .bar.bottom:not(.street-tools) [data-sheet=color]{order:0}
+ .app .bar.bottom:not(.street-tools)>button{min-height:48px}
+ .app .bar.top #studio-fullscreen{display:none}
+ .app .bar.top #focus-canvas{display:flex!important}
+ .app .bar.top #zoom-chip{min-width:44px!important;flex-basis:44px!important}
+ .app .bar.top .grp{min-width:0}
+ .app .rail{padding-inline:4px}
+ .app .rail .knob{min-width:36px;flex-basis:36px;width:36px}
+ .app .rail .pair button{min-width:44px}
+}
+@media(max-height:400px) and (orientation:landscape){.app .rail{overflow:auto;max-height:100%;justify-content:flex-start;align-self:stretch}.app .rail .knob,.app .rail button{min-height:40px;height:40px}.app .bar.bottom button{min-height:44px}}
+
+@media(min-width:760px) and (max-width:1050px){
+ .app .bar.bottom:not(.street-tools){display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+ .app.clean .bar.bottom:not(.street-tools){display:none}
+ .app .bar.bottom:not(.street-tools) .wide,.app .bar.bottom:not(.street-tools) .sep{display:none}
+ .app .bar.bottom:not(.street-tools)>button{min-width:44px;width:100%;padding:3px 0}
+ .app .bar.bottom:not(.street-tools) .dock-only{display:block!important}
+}

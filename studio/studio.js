@@ -1,3 +1,4 @@
+import {screenPageSize,penPressure,pressureSensitivity,samplesFor,sampleThreshold} from './studio-input.mjs?v=1';
 import {directedEdge,faceEdges} from './studio-drafting.mjs?v=1';
 import {inspect,mountCoach} from './perspective-coach.mjs?v=1';
 import {croppedPNG} from '../world/city-object.mjs';
@@ -32,9 +33,11 @@ function savedPageSize() {
   }
   return null;
 }
+function setVisibleHeight(){const app=document.querySelector('.app'),vv=window.visualViewport;if(!app)return;if(vv&&Math.abs(vv.scale-1)<.02&&vv.height>0)app.style.setProperty('--visible-height',Math.floor(vv.height)+'px');else app.style.removeProperty('--visible-height');}
+setVisibleHeight();
 function screenPage() {
-  const r = Math.max(1, innerHeight - 150) / Math.max(1, innerWidth);
-  return FORMATS.reduce((a, b) => (Math.abs(Math.log(b.height / b.width / r)) < Math.abs(Math.log(a.height / a.width / r)) ? b : a));
+  const r = document.getElementById('view')?.getBoundingClientRect();
+  return screenPageSize(r?.width || innerWidth, r?.height || Math.max(1, innerHeight-112));
 }
 // Older automated tests use the classic page; ?test&page=auto opts into screen-fitted pages.
 const QS = new URLSearchParams(location.search);
@@ -122,7 +125,7 @@ const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], fi
 const LIBRARY = ['pencil', 'pen', 'marker', 'wash', 'soft', 'foliage', 'ribbon', 'halftone', 'glow', 'rainbow', 'chain', 'stamp'];
 const SIZES = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1, liquify: 120 };
 const maxSize = (t) => t === 'soft' || t === 'liquify' || ['marker', 'wash', 'ribbon', 'halftone', 'foliage', 'stamp'].includes(t) ? 200 : 60;
-const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 50, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 30, guideDensity: 2, guideStyle: 2 }, readPrefs());
+const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 65, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 30, guideDensity: 2, guideStyle: 2 }, readPrefs());
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return p && typeof p === 'object' ? sanitizePrefs(p) : {}; } catch { return {}; } }
 function sanitizePrefs(p) {
   const out = {}, hex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
@@ -195,12 +198,13 @@ const clampPage = (p) => ({ x: Math.min(PAGE.width, Math.max(0, p.x)), y: Math.m
 const corners = () => [[0,0],[PAGE.width,0],[PAGE.width,PAGE.height],[0,PAGE.height]];
 
 function resize() {
+  const r = view.getBoundingClientRect(), nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (Math.abs(r.width-W)<.25 && Math.abs(r.height-H)<.25 && dpr===nextDpr && cv.paper.width>1) return;
   if (drag) cancelDrag();
   gesture = null; if (touches.size) suppressTouches = true; if (tap) tap.eligible = false;
   const keep = ui.userView ? apply(inv(V), W / 2, H / 2) : null;   // keep the same spot centred
-  const r = view.getBoundingClientRect();
   W = Math.max(1, r.width); H = Math.max(1, r.height);
-  dpr = Math.min(window.devicePixelRatio || 1, 2);       // cap: the screen buffers stay ~20 MB on phones
+  dpr = nextDpr;       // cap: the screen buffers stay ~20 MB on phones
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   for (const n of names) sizeCanvas(cv[n], pw, ph);
   sizeCanvas(selCache, pw, ph); sizeCanvas(scratch, pw, ph);
@@ -539,7 +543,7 @@ function syncUI() {
   $('edit').setAttribute('aria-pressed', String(ui.edit)); $('edit').disabled = proj.geometry.mode > 3;
   $('guide-opacity').value = String(prefs.guideOpacity); $('guide-opacity-out').textContent = prefs.guideOpacity + '%';
   $('guide-density').value = prefs.guideDensity; $('guide-density-out').textContent = DENSITY[prefs.guideDensity][0];
-  $('line-name').textContent = { line: 'Line', rect: 'Rectangle', ellipse: 'Ellipse', circle: 'Circle', box: 'Box' }[prefs.shape];
+  $('line-name').textContent = { line: 'Ruler', rect: 'Rectangle', ellipse: 'Ellipse', circle: 'Circle', box: 'Box' }[prefs.shape];
   $('undo').disabled = !studio.canUndo(); $('redo').disabled = !studio.canRedo();
   $('i-line-use').setAttribute('href', '#i-' + (prefs.shape === 'line' ? 'line' : prefs.shape));
   $('color-chip').style.background = $('sel-chip').style.background = prefs.color;
@@ -564,7 +568,7 @@ function applyStyle() {
   studio.setMirror(ui.mirror);
   studio.setStyle(t === 'eraser' ? { width: prefs.size[t], color: '#000000' } : styleFor(t));
   const smooth = steady(t) ? prefs.stab / 100 : 0;
-  studio.setSmoothing(smooth, smooth);
+  studio.setSmoothing(smooth, smooth * .30); // preserve quick pressure changes without reducing positional stabilization
 }
 const hint = (t) => { $('hint').textContent = t; };
 
@@ -680,14 +684,15 @@ function cancelDrag() {
   drag = null; rootMark(); proj = studio.snapshot().project; renderGuides(); drawSel(); syncUI();
 }
 const rootMark = () => document.querySelector('.app').classList.toggle('drawing', !!drag && drag.kind !== 'vp');
-const rawPressure = (e, last) => (e.pointerType === 'pen' && Number.isFinite(e.pressure) && e.pressure > 0 ? Math.min(1, e.pressure) : e.pointerType === 'pen' ? last : .5);
+const rawPressure = (e,last,kind=e.pointerType) => penPressure(e,last,kind);
+function showPenPressure(p){const v=$('pressure-readout');if(v){const t=Math.round(p*100)+'%';if(v.textContent!==t)v.textContent=t}}
 // Sensitivity: how much pressure (stylus) or speed (finger, mouse) changes the line. 0 is even, 50 is natural.
 // A finger has no pressure, so a quick stroke comes out lighter and a slow one fuller, and strokes start fine.
 const FEEL = !QS.has('test') || QS.has('sense');
 const feels = (t) => t === 'pencil' || ['ribbon', 'halftone', 'rainbow', 'foliage', 'stamp', 'wash'].includes(t);
-function feel(e, pr, d) {
+function feel(e, pr, d, kind=e.pointerType) {
   const k = prefs.sense / 50, t = selectedTool();
-  if (e.pointerType === 'pen') return Math.max(0, Math.min(1, .5 + (pr - .5) * k));
+  if (kind === 'pen') return pressureSensitivity(pr,prefs.sense);
   if (!FEEL || !k || !feels(t)) return pr;
   if (!d) return .5 - .16 * k;
   const dt = Math.max(1, e.timeStamp - d.t), v = Math.hypot(e.clientX - d.x, e.clientY - d.y) / dt; d.t = e.timeStamp; d.x = e.clientX; d.y = e.clientY;
@@ -760,6 +765,14 @@ view.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'pen' && !prefs.penPolicySet) {
     prefs.penPolicySet = true; prefs.fingerDraw = false; writePrefs();
     hint('Stylus active. Enable finger drawing in Brushes.');
+  }
+  // Palm contacts can reach the screen before the pen. The stylus takes ownership
+  // of the drawing immediately; latched touch contacts cannot start gestures until released.
+  if(e.pointerType==='pen'){
+    if(drag && drag.pointerType==='touch')cancelDrag();
+    if(gesture && touches.size){gesture=null;settleNow();}
+    if(touches.size){suppressTouches=true;if(tap)tap.eligible=false;}
+    showPenPressure(rawPressure(e,.5));
   }
   if (e.pointerType === 'touch') {
     const [x, y] = localXY(e); touches.set(e.pointerId, { x, y, x0: x, y0: y });
@@ -839,16 +852,17 @@ view.addEventListener('pointermove', (e) => {
     if(drag.sketch&&e.pointerType==='pen')drag.artPressure += .25*(rawPressure(e,drag.artPressure)-drag.artPressure);
     updateShape(toDoc(e)); return;
   }
-  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-  const minD = 1.25 / zoomOf(V);                       // document units for ~1.25 CSS px on screen
-  for (const ev of (evs.length ? evs : [e])) {
-    const raw = rawPressure(ev, drag.lastPressure), pr = feel(ev, raw, drag.feel); drag.lastPressure = raw;
+  const evs=samplesFor(e),kind=drag.pointerType;
+  const minD=sampleThreshold(kind,zoomOf(V));
+  for (const ev of evs) {
+    const raw = rawPressure(ev, drag.lastPressure,kind), pr = feel(ev, raw, drag.feel,kind); drag.lastPressure = raw;
     const q = clampPage(toDoc(ev));
     if (drag.check && drag.check.length<8192) drag.check.push(toScreen(q));
-    if (drag.last && Math.hypot(q.x - drag.last.x, q.y - drag.last.y) < minD && Math.abs(pr - drag.acceptedPressure) < .035) continue; // keep meaningful pressure changes
+    if (drag.last && Math.hypot(q.x - drag.last.x, q.y - drag.last.y) < minD && Math.abs(pr - drag.acceptedPressure) < (kind==='pen'?.012:.035)) continue; // keep meaningful pressure changes
     drag.last = q; drag.acceptedPressure = pr;
     studio.sample(drag.id, { ...q, pressure: pr }, { timeMs: ev.timeStamp });
   }
+  if(kind==='pen')showPenPressure(drag.lastPressure);
   queueLive();
 });
 function touchUp(e, cancelled) {
@@ -891,7 +905,7 @@ function finish(e) {
   }
   if (d.kind === 'vp') { proj = studio.snapshot().project; computeView(); changed(); return; }
   if (d.kind === 'shape') { commitShapeDraft(); return; }
-  const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: d.pointerType === 'pen' ? feel(e, rawPressure(e, d.lastPressure)) : d.acceptedPressure }, { timeMs: e.timeStamp });
+  const ok = studio.end(d.id, { ...clampPage(toDoc(e)), pressure: d.pointerType === 'pen' ? feel(e,d.lastPressure,undefined,'pen') : d.acceptedPressure }, { timeMs: e.timeStamp });
   if (!ok) { drawSel(); syncUI(); if(studio.lastCommitError()==='size-limit') hint('Stroke not added. Capacity: '+capacityHint()+'. Export a project backup.'); return; }
   // Incremental: only the new stroke is painted into the selected layer cache.
   proj = studio.snapshot().project;
@@ -1162,7 +1176,7 @@ function openSheet(name) {
   syncArea();
 }
 // Phones have one brush button: first tap returns to your brush, next tap opens the library.
-const oneBrush = () => innerWidth < 760 && !document.querySelector('.street-tools');
+const oneBrush = () => false; // Pencil and brush library are now separate one-tap controls.
 for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => {
   if (b.dataset.sheet === 'brush' && ui.sheet !== 'brush' && oneBrush() && !LIBRARY.includes(selectedTool()) && !drag) { if (ui.edit) setEdit(false); if (ui.sheet) openSheet(null); chooseTool(prefs.last); return; }
   openSheet(b.dataset.sheet);
@@ -1298,7 +1312,7 @@ function renderBrushPanel() {
   $('finger-draw').setAttribute('aria-pressed', String(prefs.fingerDraw));
   for (const b of document.querySelectorAll('[data-curve]')) b.setAttribute('aria-pressed', String(JSON.stringify(CURVES[b.dataset.curve]) === JSON.stringify(prefs.curve)));
   $('brush-note').textContent = {
-    pencil: 'Graphite with paper grain. With a stylus, the curve sets how pressure becomes width and darkness. Mouse and finger draw at even pressure.',
+    pencil: 'Graphite with paper grain. With a stylus, the curve sets how pressure becomes width and darkness. Lighter pen force is preserved. Use Soft for a more sensitive response; fingers use speed rather than true pressure.',
     soft:'Feathered round brush. Use layer opacity for intensity. This first version uses a fixed falloff, not pressure-driven width.',
     'gradient-linear':'Color to transparent across the page, along your drag direction.',
     'gradient-radial':'Color to transparent from the center outwards.',
@@ -1513,6 +1527,8 @@ $('fit').addEventListener('click', () => { if (drag || gesture || touches.size) 
   $('zoom-range').oninput = (e) => step(2 ** +e.target.value * fitZoom() / zoomOf(V));
 }
 function setClean(on) { ui.clean = on; rootApp.classList.toggle('clean', on); openSheet(null); $('zoom-strip').hidden = true; $('clean-pill').hidden = !on; if (on) hint(viewFixed?'Canvas fixed. Show tools to unlock.':'Two fingers move and zoom the page.'); }
+$('focus-canvas').onclick=()=>{if(!drag&&!gesture)setClean(true)};
+$('stylus-settings').onclick=()=>{if(drag||gesture)return;if(selectedTool()!=='pencil')chooseTool('pencil');if(ui.sheet!=='brush')openSheet('brush');$('f-curve').scrollIntoView({block:'nearest'});};
 $('clean-show').onclick = () => setClean(false); $('clean-undo').onclick = () => $('undo').click();
 $('clean-erase').onclick = () => { if (!drag) chooseTool(selectedTool() === 'eraser' ? prefs.last : 'eraser'); };
 $('edit-done').addEventListener('click', () => { if (drag || gesture || touches.size) return; setEdit(false); view.focus(); });
@@ -1785,6 +1801,7 @@ if(FRESH&&loaded.ok&&!activeRecord){
 if(QS.has('resume')){QS.delete('resume');history.replaceState(null,'',location.pathname+(QS.size?'?'+QS:''));}
 loadedOnce=true;
 proj = studio.snapshot().project;
+setVisibleHeight();window.visualViewport?.addEventListener('resize',setVisibleHeight,{passive:true});window.addEventListener('resize',setVisibleHeight,{passive:true});
 new ResizeObserver(resize).observe(view);
 resize();
 if (!$('hint').textContent) hint(prefs.toured ? HINTS[studio.tool()] : 'Canvas fixed. Tap the lock to move. Two fingers tap to undo.');
