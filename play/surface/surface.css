@@ -433,3 +433,25 @@ body.tpl .learn-dock,body.tpl .learn-plane,body.tpl .learn-hint{display:none!imp
 a.city-go{margin:0 8px 8px 0}
 body.tpl.mode-learn .toast{top:calc(var(--st) + 182px);bottom:auto}
 body.tpl.mode-learn #selbar{top:auto!important;bottom:calc(var(--sb) + 92px)}
+
+/* Architecture workbench — stays outside the ink rail, touch-friendly handles. */
+#arch-toggle,#arch-panel{position:fixed;right:12px;z-index:12;background:var(--ui);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow)}
+#arch-toggle{top:calc(var(--st) + 107px);display:flex;align-items:center;gap:6px;border-radius:22px;padding:8px 11px;min-height:44px;font:650 13px system-ui}
+#arch-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#arch-toggle[aria-pressed=true]{background:#174d45;color:#fff}
+#arch-panel{top:calc(var(--st) + 158px);width:min(190px,calc(100vw - 100px));border-radius:16px;padding:10px 12px;font:13px system-ui;display:grid;gap:6px}
+.arch-head{display:flex;align-items:center;justify-content:space-between}
+#arch-close{height:36px;width:36px;font-size:24px;border-radius:12px;color:var(--ink)}
+#arch-section{width:100%;min-height:44px;background:var(--ui);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px;font:600 13px system-ui}
+#arch-panel label,#arch-panel small{font-size:11px;line-height:1.35}#arch-size{font-weight:650;font-variant-numeric:tabular-nums}
+#arch-overlay{position:fixed;inset:0;z-index:11;pointer-events:none}
+#arch-overlay button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;border:2px solid white;background:#9b422f;color:white;font:bold 24px system-ui;box-shadow:0 2px 8px #0005;touch-action:none;display:grid;place-items:center;line-height:1;cursor:grab}
+#arch-overlay button span{font:700 10px system-ui;margin-top:-11px}
+#arch-overlay button[data-axis=y]{background:#27785e}
+#arch-overlay button[data-axis=z]{background:#315aab}
+#arch-overlay button:active{cursor:grabbing;outline:3px solid #fff8}
+#arch-overlay button:focus-visible,#arch-toggle:focus-visible,#arch-close:focus-visible{outline:3px solid #d89c44;outline-offset:2px}
+#arch-toggle[hidden],#arch-panel[hidden],#arch-overlay[hidden]{display:none!important}
+body.tpl.mode-learn #arch-toggle{top:calc(var(--st) + 180px)}
+body.tpl.mode-learn #arch-panel{top:calc(var(--st) + 230px)}
+@media(max-height:490px){#arch-toggle{top:calc(var(--st) + 70px)}#arch-panel{top:calc(var(--st) + 118px);width:180px}body.tpl.mode-learn #arch-toggle{top:calc(var(--st) + 110px)}body.tpl.mode-learn #arch-panel{top:calc(var(--st) + 160px)}}
