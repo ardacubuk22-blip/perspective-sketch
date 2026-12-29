@@ -1,3 +1,5 @@
+import {MATERIALS,ARCH_PRESETS,validLabel,labelBox,fontFor} from './studio-architecture-pro.mjs';
+import {makeTimelapse} from './studio-timelapse.mjs';
 import {screenPageSize,penPressure,pressureSensitivity,samplesFor,sampleThreshold} from './studio-input.mjs?v=1';
 import {directedEdge,faceEdges} from './studio-drafting.mjs?v=1';
 import {inspect,mountCoach} from './perspective-coach.mjs?v=1';
@@ -14,12 +16,12 @@ import {openLibrary,record} from './studio-library.mjs';
 import { guideNet, constrainLine } from './studio-geometry.mjs?v=net-1';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors, constrainCurve } from './studio-curved-guides.mjs?v=net-1';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=tools-1';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=architecture-pro-1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { ART_BRUSHES, STAMPS, CHAINS, PAPER_LIST, fillPaper } from './studio-brushes.mjs?v=1';
-import { boxOf, lassoPick, tapPick, matrix, transformSelection, recolour, pushStrokes } from './studio-select.mjs?v=1';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=tools-3';
+import { boxOf, lassoPick, tapPick, matrix, transformSelection, recolour, pushStrokes } from './studio-select.mjs?v=architecture-pro-1';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=architecture-pro-1';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
@@ -122,7 +124,7 @@ const HINTS = {
 // ---------- preferences (tool settings, not artwork) ----------
 const IDENTITY = [[0, 0], [1, 1]];
 const CURVES = { soft: [[0, 0], [.5, .72], [1, 1]], linear: [[0, 0], [1, 1]], firm: [[0, 0], [.5, .3], [1, 1]] };
-const LIBRARY = ['pencil', 'pen', 'marker', 'wash', 'soft', 'foliage', 'ribbon', 'halftone', 'glow', 'rainbow', 'chain', 'stamp'];
+const LIBRARY = ['pencil', 'pen', 'marker', 'wash', 'soft', 'foliage', 'ribbon', 'halftone', 'glow', 'rainbow', 'chain', 'stamp', 'gradient-linear', 'gradient-radial'];
 const SIZES = { ...DEFAULT_WIDTH, sketch: 7, soft: 48, 'gradient-linear': 1, 'gradient-radial': 1, liquify: 120 };
 const maxSize = (t) => t === 'soft' || t === 'liquify' || ['marker', 'wash', 'ribbon', 'halftone', 'foliage', 'stamp'].includes(t) ? 200 : 60;
 const prefs = Object.assign({ size: { ...SIZES }, op: {}, kind: { chain: 'balls', stamp: 'lace' }, color: '#2E3238', recent: [], stab: 30, sense: 65, last: 'pencil', curve: CURVES.linear, fingerDraw: true, penPolicySet: false, shape: 'line', snapAngle: false, boxDepth: 25, toured: false, guideOpacity: 30, guideDensity: 2, guideStyle: 2 }, readPrefs());
@@ -160,7 +162,7 @@ function surfaceLines(){
 }
 const ui = { special: null, mirror: false, sketch: false, area:false, edit: false, editOverview: false, selectedVP: 0, storageBlocked: false, sheet: null, userView: false, savedView: null, spaceDown: false };
 const selectedTool = () => ui.special?ui.special:ui.area?'area':ui.sketch?'sketch':studio.tool();
-let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false,bucketMode=false,customMotif=null;
+let areaPoints=[],areaLayer=null,areaCursor=null,repeatMode=false,bucketMode=false,customMotif=null,areaMaterial=null,labelPending=null;
 function repeatPolygons(){if(!repeatMode||areaPoints.length!==4)return null;const p=facadeRepeat(areaPoints,Number($('repeat-columns').value),Number($('repeat-rows').value),Number($('repeat-gap').value)/100,$('repeat-preset').value,customMotif);return p&&p.every(q=>validArea(q,PAGE.width,PAGE.height))?p:null;}
 let W = 1, H = 1, dpr = 1, V = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, Vr = V, X = affine(1);
 let proj = studio.snapshot().project;
@@ -497,11 +499,12 @@ function colourAt(p) {                                           // the colour t
   const d = c.getImageData(0, 0, 1, 1).data; return rgb2hex(d[0] / 255, d[1] / 255, d[2] / 255);
 }
 function setSpecial(k) {
+  labelPending=null;areaMaterial=null;
   if (drag || libraryBusy) return; if (ui.edit) setEdit(false); if (k === 'pick') ui.beforePick = selectedTool();
   clearArea(); repeatMode = bucketMode = false; ui.area = ui.sketch = false; setPick([]); ui.special = k; studio.setTool('pencil');
   if (ui.sheet && (sheetOverlays() || k === 'pick')) openSheet(null); syncUI(); hint(HINTS[k]);
 }
-function chooseTool(t) { if (['select', 'liquify', 'pick'].includes(t)) { setSpecial(t); return; } ui.special = null; setPick([]); clearArea(); repeatMode = bucketMode = false; ui.area = t === 'area'; ui.sketch = t === 'sketch'; studio.setTool(ui.area || ui.sketch ? 'pencil' : t); syncUI(); hint(HINTS[t]); }
+function chooseTool(t) { labelPending=null;areaMaterial=null; if (['select', 'liquify', 'pick'].includes(t)) { setSpecial(t); return; } ui.special = null; setPick([]); clearArea(); repeatMode = bucketMode = false; ui.area = t === 'area'; ui.sketch = t === 'sketch'; studio.setTool(ui.area || ui.sketch ? 'pencil' : t); syncUI(); hint(HINTS[t]); }
 function drawOver() {
   const c = cx.over; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.over.width, cv.over.height); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const line = (pts, close) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); if (close) c.closePath(); for (const [col, w, dash] of [['rgba(255,255,255,.9)', 3, []], ['#2F6F8F', 1.5, [6, 4]]]) { c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash); c.stroke(); } c.setLineDash([]); };
@@ -592,6 +595,7 @@ function queueLibrarySave(raw){
 }
 function capacityHint(){const c=studio.capacity().limiting;return c.kind+' '+c.used.toLocaleString('en-US')+' / '+c.limit.toLocaleString('en-US');}
 function scheduleSave() {
+  recorder.changed();
   if (ui.storageBlocked || libraryBusy) return;
   if(activeRecord)$('save').textContent='Unsaved changes…';
   clearTimeout(saveTimer);
@@ -638,6 +642,7 @@ async function keepDrawing(){
 }
 function clearAutosave(engine){standaloneStorage=openStandalone();return engine.save(standaloneStorage).ok;}
 async function newPage(){
+  if(!checkRecording())return;
   if(inCity||libraryBusy||drag||gesture||touches.size||ui.storageBlocked)return;
   if(!activeRecord&&!hasInk(studio.snapshot().project)){hint('This is already a new page.');return;}
   libraryBusy=true;clearTimeout(saveTimer);
@@ -645,7 +650,7 @@ async function newPage(){
     await keepDrawing();
     const size=screenPage(),engine=createLayerStudio(size);clearAutosave(engine);
     activeRecord=null;try{sessionStorage.removeItem(SESSION_PROJECT);}catch{}
-    clearArea();setPick([]);studio=engine;PAGE=size;repeatMode=bucketMode=false;if(ui.edit)setEdit(false);ui.userView=false;shapeDraft=null;
+    clearArea();labelPending=null;areaMaterial=null;setPick([]);studio=engine;PAGE=size;repeatMode=bucketMode=false;if(ui.edit)setEdit(false);ui.userView=false;shapeDraft=null;
     if(ui.area||ui.sketch||ui.special)chooseTool(prefs.last);else studio.setTool(prefs.last);
     labelExports();computeView();rebuild();$('save').textContent='';openSheet(null);hint('New page. Your last drawing is in My drawings.');
   }catch(e){hint('New page not opened: this drawing could not be stored ('+e.message+'). It is still here.');}
@@ -805,6 +810,7 @@ view.addEventListener('pointerdown', (e) => {
   if (special !== 'select' && !onPage(p)) return;
   const l = selected();
   if (!l.visible || l.locked) { hint(l.locked ? 'This layer is locked. Unlock it in Layers to draw.' : 'This layer is hidden. Show it in Layers to draw.'); return; }
+  if(labelPending){placeArchitectureLabel(p);return;}
   if (special === 'select') { startSelect(e); return; }
   if (special === 'liquify') { drag = { id: e.pointerId, kind: 'liquify', last: p, work: null, pointerType: e.pointerType }; capture(e); queueLive(); return; }
   const tool = selectedTool();
@@ -982,7 +988,7 @@ function paintAreaDraft(c){
  const pts=areaPoints.map(p=>apply(X,p.x,p.y)),okay=validArea(areaPoints,PAGE.width,PAGE.height);
  c.save();c.setLineDash([5*dpr,4*dpr]);c.strokeStyle=okay?'#2F6F8F':'#956233';c.lineWidth=1.5*dpr;
  c.beginPath();pts.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(pts.length>=3)c.closePath();
- if(okay&&!repeatMode&&!face){c.fillStyle=prefs.color;c.globalAlpha=.22;c.fill();c.globalAlpha=1;}
+ if(okay&&!repeatMode&&!face){if(areaMaterial){paintStroke(c,{tool:'fill',points:areaPoints,style:{...styleFor('area',1),kind:areaMaterial,opacity:.65}},X);c.beginPath();pts.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}else{c.fillStyle=prefs.color;c.globalAlpha=.22;c.fill();c.globalAlpha=1;}}
  c.stroke();c.setLineDash([]);
  if(face){
    c.strokeStyle=prefs.color;c.lineWidth=Math.max(dpr,prefs.size.line*zoomOf(V)*dpr);
@@ -1000,7 +1006,7 @@ function paintAreaDraft(c){
 }
 function syncArea(){
  $('area-controls').hidden=!ui.area||bucketMode||ui.edit||!!ui.sheet;
- $('area-apply').textContent=face?faceNames[face]+' '+areaPoints.length+'/4':repeatMode?'Repeat':'Fill';
+ $('area-apply').textContent=face?faceNames[face]+' '+areaPoints.length+'/4':repeatMode?'Repeat':areaMaterial?'Paint':'Fill';
  $('area-apply').disabled=ui.storageBlocked||!(face?surfaceLines():repeatMode?repeatPolygons():validArea(areaPoints,PAGE.width,PAGE.height))||selected().locked||!selected().visible;
  $('area-back').disabled=!areaPoints.length;
  $('area-cancel').disabled=!face&&!areaPoints.length;
@@ -1033,9 +1039,9 @@ function commitArea(){
    chooseTool('pencil');changed();hint('Plane added. One undo removes it.');return;
  }
  const windows=repeatMode?repeatPolygons():null;
- const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:styleFor('area',1)});
+ const res=studio.commitShape({kind:repeatMode?'facade-array':'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:areaLayer,edges:repeatMode?windows:[areaPoints],style:{...styleFor('area',1),...(!repeatMode&&areaMaterial?{kind:areaMaterial}:{})}});
  if(!res.ok){hint((repeatMode?'Repeat':'Fill')+' not added · '+res.reason);return;}
- clearArea();changed();hint(repeatMode?windows.length+' objects added. One undo removes the array.':'Area filled. One undo removes the color.');
+ clearArea();changed();hint(repeatMode?windows.length+' objects added. One undo removes the array.':areaMaterial?MATERIALS[areaMaterial].name+' surface painted.':'Area filled. One undo removes the color.');
 }
 $('area-apply').onclick=commitArea;
 function applyBucket(p){
@@ -1046,9 +1052,9 @@ function applyBucket(p){
  const res=studio.commitShape({kind:'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:studio.selectedId(),edges:[r.points],style:styleFor('area',1)});
  if(!res.ok){hint('Bucket not added · '+res.reason);return;}changed();hint('Region filled. One undo removes it.');
 }
-$('bucket-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();repeatMode=false;bucketMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap inside a closed, simple color region.');};
+$('bucket-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);clearArea();labelPending=null;areaMaterial=null;repeatMode=false;bucketMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap inside a closed, simple color region.');};
 $('repeat-preset').addEventListener('change',()=>{const presets={window:[6,8,18],door:[3,1,8],column:[5,1,8],tile:[8,8,5],baluster:[8,1,5]};const p=presets[$('repeat-preset').value];if(!p)return;['repeat-columns','repeat-rows','repeat-gap'].forEach((id,i)=>$(id).value=p[i]);syncArea();queueLive();});
-$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);if($('repeat-preset').value==='custom'){const last=selected().strokes.filter(s=>s.tool==='fill').at(-1);customMotif=normalizeMotif(last?.points);if(!customMotif){hint('Draw a filled shape on this layer first.');return;}}else customMotif=null;clearArea();bucketMode=false;repeatMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
+$('repeat-start').onclick=()=>{if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;if(ui.edit)setEdit(false);if($('repeat-preset').value==='custom'){const last=selected().strokes.filter(s=>s.tool==='fill').at(-1);customMotif=normalizeMotif(last?.points);if(!customMotif){hint('Draw a filled shape on this layer first.');return;}}else customMotif=null;clearArea();labelPending=null;areaMaterial=null;bucketMode=false;repeatMode=true;ui.special=null;ui.area=true;ui.sketch=false;studio.setTool('pencil');openSheet(null);syncUI();view.focus();hint('Tap four facade corners in order, starting at top left.');};
 for(const id of ['repeat-columns','repeat-rows','repeat-gap','repeat-preset'])$(id).addEventListener('input',()=>{syncArea();queueLive();});
 $('area-cancel').onclick=()=>face?chooseTool('pencil'):clearArea();
 $('area-back').onclick=()=>{areaPoints.pop();if(!areaPoints.length)areaLayer=null;syncArea();queueLive();};
@@ -1325,14 +1331,14 @@ function renderBrushPanel() {
   drawBrushPreview(); drawCurve();
 }
 const fades = (t) => t !== 'eraser' && !ui.special;
-const SHORT = { pen: 'Pen', soft: 'Soft' };
+const SHORT = { pen: 'Pen', soft: 'Soft', 'gradient-linear':'Linear light', 'gradient-radial':'Radial light' };
 const SAMPLE = { pencil: 7, pen: 5, marker: 20, wash: 34, soft: 34, foliage: 26, ribbon: 24, halftone: 40, glow: 6, rainbow: 9, chain: 13, stamp: 30 };
 // Cards show the brush itself, drawn by the same engine in the current colour.
 function sampleCard(c, tool, kind) {
   const d = Math.min(devicePixelRatio || 1, 2), w = 116, h = kind ? 40 : 52; c.width = w * d; c.height = h * d; const g = c.getContext('2d'), pts = [];
   if (tool === 'glow') { g.fillStyle = '#1F232B'; g.fillRect(0, 0, c.width, c.height); }
   for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push({ x: 14 + 88 * u, y: h * (.5 + .2 * Math.sin(u * 6.283)), pressure: tool === 'pencil' ? .25 + .6 * Math.sin(u * Math.PI) : .5 }); }
-  paintStroke(g, { tool, points: pts, style: { width: kind ? 20 : SAMPLE[tool], color: prefs.color, kind: kind || prefs.kind[tool] } }, affine(d));
+  paintStroke(g, { tool, points: pts, style: { width: kind ? 20 : (SAMPLE[tool]||1), color: prefs.color, kind: kind || prefs.kind[tool] } }, affine(d));
 }
 function cards(box, list, on, choose) {
   const key = list.map((x) => x.id).join() + prefs.color + JSON.stringify(prefs.kind);
@@ -1444,7 +1450,7 @@ function startShadowLayer(area){
  const id=studio.addLayer(area?'Cast shadow':'Graphite shade',alpha);
  if(!id){hint('Shadow layer unavailable. Check the layer or drawing limit.');return;}
  if(ui.edit)setEdit(false);
- clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;ui.area=area;ui.sketch=false;studio.setTool('pencil');
+ clearArea();areaMaterial=null;labelPending=null;repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;ui.area=area;ui.sketch=false;studio.setTool('pencil');
  openSheet(null);changed();setColor(color);
  if(!area){prefs.size.pencil=36;writePrefs();syncUI();}
  view.focus();
@@ -1454,7 +1460,7 @@ $('shadow-area').onclick=()=>startShadowLayer(true);
 $('shadow-pencil').onclick=()=>startShadowLayer(false);
 for(const b of document.querySelectorAll('[data-art-tool]'))b.onclick=()=>{
  if(drag||gesture||touches.size||libraryBusy||ui.storageBlocked)return;
- if(ui.edit)setEdit(false); clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;setPick([]);ui.area=false;ui.sketch=false;
+ if(ui.edit)setEdit(false); clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;setPick([]);ui.area=false;ui.sketch=false;areaMaterial=null;labelPending=null;
  studio.setTool(b.dataset.artTool);syncUI();openSheet(null);view.focus();hint(HINTS[b.dataset.artTool]);
 };
 
@@ -1466,6 +1472,7 @@ function setEdit(on) {
   if (!on && ui.edit && ui.savedView) { const saved = ui.savedView; V = { ...saved.V, e: saved.V.e + (W - saved.W) / 2, f: saved.V.f + (H - saved.H) / 2 }; ui.userView = saved.user; ui.savedView = null; }
   ui.edit = on; ui.editOverview = false; computeView(); rebuild(); hint(on ? 'Drag a point or edge arrow. All points shows the wider view. Done returns to drawing.' : HINTS[selectedTool()]); }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
+  labelPending=null;areaMaterial=null;
   if (drag) return;
   if (b.dataset.tool === 'line' && selectedTool() === 'line' && !ui.edit && oneBrush()) { openSheet('brush'); return; }   // second tap: angle snap, box depth
   if (ui.edit) setEdit(false);
@@ -1535,7 +1542,7 @@ $('edit-done').addEventListener('click', () => { if (drag || gesture || touches.
 $('undo').addEventListener('click', () => { setPick([]); if (studio.undo()) changed(); });
 $('redo').addEventListener('click', () => { setPick([]); if (studio.redo()) changed(); });
 window.addEventListener('keydown', (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.target.tagName === 'INPUT') return;
+  if (!(e.ctrlKey || e.metaKey) || ['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); $('undo').click(); }
   else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); $('redo').click(); }
@@ -1546,6 +1553,20 @@ function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+const recordingStatus=$('arch-rec-status');
+const recorder=makeTimelapse({key:()=>JSON.stringify(studio.snapshot().project),render:max=>renderDocument(studio.snapshot().project,Math.min(1,max/Math.max(PAGE.width,PAGE.height)),PAGE),status:t=>{recordingStatus.textContent=t;}});
+function syncRecording(){
+ const active=recorder.active(),busy=recorder.busy(),supported=recorder.supported();
+ $('arch-rec-start').disabled=active||busy||!supported;
+ $('arch-rec-export').disabled=!active||busy;
+ $('arch-rec-reset').disabled=(!active&&!recorder.count())||busy;
+ if(!supported)recordingStatus.textContent='Video recording is unavailable in this browser.';
+}
+$('arch-rec-start').onclick=()=>{if(drag||gesture||libraryBusy)return;if(recorder.start()){syncRecording();openSheet(null);hint('Recording drawing stages. Export video when finished.');}};
+$('arch-rec-reset').onclick=()=>{if(!recorder.busy()&&confirm('Discard the unsaved recording?')){recorder.reset();syncRecording();}};
+$('arch-rec-export').onclick=async()=>{if(drag||gesture||libraryBusy||recorder.busy())return;$('arch-rec-export').disabled=$('arch-rec-reset').disabled=true;const video=await recorder.finish();if(video){download(video.blob,'perspective-sketch-process.'+video.extension);hint('Drawing process exported.');}syncRecording();};
+function checkRecording(){if(!recorder.active()&&!recorder.busy())return true;hint('Export or discard the active recording before switching drawings.');return false;}
+syncRecording();
 async function exportPNG(scale) {
   hint('Preparing image…');
   try {
@@ -1592,6 +1613,7 @@ $('backup').onclick = () => {
   hint('Project file saved. Use Open to bring it back.');
 };
 function pickStudioFile(){
+  if(!checkRecording())return;
  if(inCity||libraryBusy)return;
  if(drag||gesture||touches.size){hint('Finish your current stroke first.');return;}
  $('restore-file').click();
@@ -1616,7 +1638,7 @@ $('restore-file').onchange = async (e) => {
   }
   if(libraryBusy||drag||gesture||touches.size){hint('Finish your current stroke first.');return;}
   clearTimeout(saveTimer);clearTimeout(idleTimer);
-  clearArea();studio=probe;PAGE=size;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;
+  clearArea();labelPending=null;areaMaterial=null;studio=probe;PAGE=size;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;
   labelExports();proj=studio.snapshot().project;computeView();changed();
   if(ui.storageBlocked)$('save').textContent='Autosave paused. Export a project file to keep your work.';
   hint(ui.storageBlocked?'Project opened. Earlier saved data protected.':'Project opened. Undo history starts fresh.');openSheet(null);
@@ -1626,7 +1648,7 @@ $('restore-file').onchange = async (e) => {
 const makeId=()=> 'p-'+crypto.randomUUID();
 function activateRecord(row,engine,size){
   clearTimeout(saveTimer);clearTimeout(idleTimer);
-  clearArea();repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;pick.list=[];pick.T=pick.loop=null;ui.area=false;ui.sketch=false;activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
+  clearArea();labelPending=null;areaMaterial=null;repeatMode=false;bucketMode=false;customMotif=null;ui.special=null;pick.list=[];pick.T=pick.loop=null;ui.area=false;ui.sketch=false;activeRecord=row;studio=engine;PAGE=size;ui.storageBlocked=false;ui.edit=false;ui.savedView=null;ui.userView=false;ui.spaceDown=false;shapeDraft=null;proj=studio.snapshot().project;
   try{sessionStorage.setItem(SESSION_PROJECT,row.id);}catch{}
   labelExports();computeView();rebuild();$('save').textContent='Saved in My drawings';closeGallery();openSheet(null);
 }
@@ -1636,6 +1658,7 @@ function decodeRecord(row){
   if(!r.ok)throw Error(r.reason);return {engine,size};
 }
 async function switchLibrary(target,newEngine=null,title='Drawing'){
+  if(!checkRecording())return;
   if(inCity)return;
   if(libraryBusy||drag||gesture||touches.size||studio.snapshot().active){hint('Finish your stroke first.');return;}
   // Keep all input frozen during the durable transaction; never replace live art on failure.
@@ -1774,6 +1797,35 @@ function labelExports() { $('export-1').textContent = `PNG ${PAGE.width} × ${PA
 labelExports();
 if(inCity)for(const id of ['new-project','my-projects','restore'])$(id).hidden=true;
 
+// Architecture tools use the same validated stroke, layer, undo and file pipeline.
+function archReady(){return !drag&&!gesture&&!touches.size&&!libraryBusy&&!ui.storageBlocked;}
+$('arch-use-preset').onclick=()=>{
+ if(!archReady())return;const a=ARCH_PRESETS[$('arch-preset').value];if(!a)return;
+ if(ui.edit)setEdit(false);chooseTool(a.tool);setSize(a.tool,a.width);setOpacity(a.tool,a.opacity);setColor(a.color);writePrefs();syncUI();openSheet(null);view.focus();hint(a.name+' · ready');
+};
+$('arch-paint-material').onclick=()=>{
+ if(!archReady())return;const k=$('arch-material').value,m=MATERIALS[k];if(!m)return;
+ if(ui.edit)setEdit(false);chooseTool('area');areaMaterial=k;
+ if($('arch-default-color').checked)setColor(m.color);
+ openSheet(null);syncUI();view.focus();hint('Tap surface corners in order, starting top-left, then Paint · '+m.name);
+};
+$('arch-place-label').onclick=()=>{
+ if(!archReady())return;
+ const text=$('arch-label-text').value.trim(),font=$('arch-label-font').value,size=Number($('arch-label-size').value);
+ if(!validLabel(text,font)||!Number.isFinite(size)||size<8||size>160){hint('Enter a label (1–80 characters) and size 8–160.');return}
+ if(ui.edit)setEdit(false);chooseTool('pen');labelPending={text,font,size};
+ if(ui.mirror)setMirror(false);openSheet(null);view.focus();hint('Tap the top-left position for your label.');
+};
+function placeArchitectureLabel(p){
+ if(!labelPending||drag||gesture||touches.size>1||libraryBusy||ui.storageBlocked)return;
+ const {text,font,size}=labelPending,ctx=scratch.getContext('2d');ctx.save();ctx.font=fontFor(font,size);const w=ctx.measureText(text).width;ctx.restore();
+ const box=labelBox(p,size,text,PAGE,w);
+ if(!box){hint('Label does not fit here. Tap farther inside the page.');return}
+ const result=studio.commitShape({kind:'area',tool:'fill',geometryRevision:studio.geometryRevision(),layerId:studio.selectedId(),edges:[box],style:{width:1,color:prefs.color,kind:'sheet-text',text,font}});
+ if(!result.ok){hint('Label not placed · '+result.reason);return}
+ labelPending=null;changed();hint('Label placed. Select it to move, resize or recolour.');
+}
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&labelPending){labelPending=null;hint('Label placement cancelled.')}});
 // ---------- start ----------
 let loaded;try{
   if(bootRecord&&!bootFailed){const d=decodeRecord(bootRecord);studio=d.engine;PAGE=d.size;activeRecord=bootRecord;loaded={ok:true};}
@@ -1814,3 +1866,4 @@ if (new URLSearchParams(location.search).has('test')) {
     marker: (i) => { const m = markerPos(proj.geometry, i); return { x: m.x, y: m.y, off: m.off, lineOutside: !!m.lineOutside }; },
     prefs, toClient: (x, y) => { const r = view.getBoundingClientRect(), p = toScreen({ x, y }); return [r.left + p.x, r.top + p.y]; }, setView: (M) => { V = M; ui.userView = true; setX(); rebuild(); } };
 }
+
