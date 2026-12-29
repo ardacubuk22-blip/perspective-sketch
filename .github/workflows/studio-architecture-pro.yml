@@ -1,0 +1,29 @@
+name: Architecture Pro verification
+on:
+  pull_request:
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio-architecture-pro.yml'
+permissions:
+  contents: read
+jobs:
+  architecture-pro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify existing engine and architecture unit tests
+        run: node --test studio/studio-architecture-pro.test.mjs
+      - name: Install browser test dependency
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Test actual UI, exports and mobile touch
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/studio-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          for n in {1..20}; do curl -fsS http://127.0.0.1:8765/studio/ >/dev/null && break; sleep .25; done
+          node studio/studio-architecture-pro.e2e.mjs
