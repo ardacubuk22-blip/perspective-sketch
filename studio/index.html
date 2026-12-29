@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Studio · Perspective Sketch</title><meta name="description" content="Free online perspective drawing studio with pencil, ruler, layers and 1 to 5 point perspective guides."><link rel="canonical" href="https://perspective-sketch.com/studio/"><script src="/ps-stats.js?v=3"></script>
 <style>
@@ -143,7 +144,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
-<link rel="stylesheet" href="./studio-look.css?v=workspace-1">
+<link rel="stylesheet" href="./studio-look.css?v=architecture-pro-1">
 <link rel="stylesheet" href="./perspective-coach.css?v=1"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -290,6 +291,26 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 <button class="tile" data-go="area"><svg class="i"><use href="#i-area"/></svg><span>Fill area</span></button>
 <button class="tile" data-go="select"><svg class="i"><use href="#i-select"/></svg><span>Select</span></button><button class="tile" data-go="liquify"><svg class="i"><use href="#i-liquify"/></svg><span>Liquify</span></button>
 </div>
+<section class="arch-pro" aria-label="Architectural rendering">
+<h3>Architecture Pro</h3>
+<div class="arch-fields">
+<label for="arch-preset">Drawing preset</label>
+<select id="arch-preset"><option value="detail-ink">Detail ink</option><option value="contour-ink">Contour ink</option><option value="construction">Construction pencil</option><option value="graphite-tone">Graphite tone</option><option value="architect-marker">Architect marker</option><option value="glass-wash">Glass wash</option><option value="ambient-shadow">Ambient shadow</option></select>
+<button class="bordered" id="arch-use-preset">Use preset</button>
+<label for="arch-material">Surface material</label>
+<select id="arch-material"><option value="concrete">Concrete</option><option value="timber">Timber</option><option value="glazing">Glass</option><option value="metal">Brushed metal</option><option value="stone">Stone panels</option><option value="shade">Soft surface shadow</option><option value="reflection">Soft reflection</option></select>
+<label class="arch-check"><input type="checkbox" id="arch-default-color" checked> Use material colour</label>
+<button class="bordered" id="arch-paint-material">Paint surface</button>
+</div>
+<div class="row"><button class="bordered" data-art-tool="gradient-linear">Linear light</button><button class="bordered" data-art-tool="gradient-radial">Radial light</button></div>
+<h3>Sheet annotation</h3>
+<div class="arch-fields">
+<label for="arch-label-text">Label text</label><input id="arch-label-text" maxlength="80" placeholder="THE TIDAL FORUM">
+<label for="arch-label-font">Typeface</label><select id="arch-label-font"><option value="sans">Modern sans</option><option value="serif">Editorial serif</option><option value="mono">Technical mono</option></select>
+<label for="arch-label-size">Label size</label><input id="arch-label-size" type="number" min="8" max="160" value="36">
+<button class="bordered" id="arch-place-label">Place label</button>
+</div>
+</section>
 <h3>Architecture</h3><div class="tiles">
 <button class="tile" data-go="repeat"><svg class="i"><use href="#i-repeat"/></svg><span>Repeat</span></button>
 <button class="tile" data-go="shadow"><svg class="i"><use href="#i-shadow"/></svg><span>Cast shadow</span></button>
@@ -339,7 +360,8 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="sh"><h2><span class="export-heading">Drawings &amp; export</span><span class="gallery-heading">My drawings</span></h2><button data-close aria-label="Close export"><svg class="i"><use href="#i-close"/></svg></button></div>
       <div class="row file-options doc-links"><button class="bordered" id="desk-gallery">My drawings</button><button class="bordered" id="desk-new">New page</button></div>
       <div class="row file-options" id="city-transfer-row" hidden><button class="bordered" id="city-send">Send artwork to city</button><button class="bordered" id="city-return">Back to city plot</button></div><div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
-      <div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
+      <section class="file-options arch-record" aria-label="Drawing timelapse"><h3>Drawing timelapse</h3><p id="arch-rec-status" role="status" class="muted">Ready to record</p><div class="row"><button class="bordered" id="arch-rec-start">Start recording</button><button class="bordered" id="arch-rec-export" disabled>Export video</button><button id="arch-rec-reset" disabled>Discard recording</button></div><p class="muted">Captures committed artwork automatically. Video creation stays on this device.</p></section>
+<div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
       <div class="row file-options"><button class="bordered" id="convert-3d">Create 3D box from sketch</button></div><div class="row file-options"><a class="bordered" id="universal-3d-link" href="../play/surface/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;text-decoration:none;color:inherit">3D Studio ↗</a></div><div class="row file-options"><a class="bordered" id="dog-lab-link" hidden href="lab/dog.html" target="_blank" rel="noopener" style="display:none">Dog Blockout Lab · Preview ↗</a></div><div class="project-fields">
         <label for="project-name">Drawing name</label><input id="project-name" maxlength="80" placeholder="Untitled drawing">
         <label for="project-format">New page</label><select id="project-format"><option value="auto">Fit this screen</option><option value="1200x2100">Tall portrait</option><option value="1200x1600">Portrait 3:4</option><option value="1600x1200">Landscape 4:3</option></select>
@@ -403,7 +425,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=workspace-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=architecture-pro-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
@@ -456,4 +478,5 @@ if(new URLSearchParams(location.search).get('from')==='horizon'&&!document.docum
 </script>
 </body>
 </html>
+
 
