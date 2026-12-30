@@ -52,5 +52,10 @@ try{
  const cdp=await m.context().newCDPSession(m),dispatch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
  await dispatch('touchStart',...a);for(let i=1;i<=8;i++)await dispatch('touchMove',a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8);await dispatch('touchEnd');
  assert(await m.evaluate(()=>{const p=window.__studio.studio.snapshot().project;return p.reference.cx>p.width*.6&&p.reference.cy>p.height*.55}));assert(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await m.locator('#ref-move-done').tap();
- console.log('PASS emulated mobile reference import, move and responsive viewport');assert.deepEqual(errors,[]);
+ console.log('PASS emulated mobile reference import, move and responsive viewport');
+ const narrow=await browser.newPage({viewport:{width:320,height:851},isMobile:true,hasTouch:true,deviceScaleFactor:2});narrow.on('pageerror',e=>errors.push(e.message));await narrow.goto(root);await narrow.waitForFunction(()=>window.__studio);
+ assert(await narrow.locator('#open-project-shortcut').isVisible());assert(await narrow.locator('.top [data-sheet=file] .file-label').isVisible());
+ assert(await narrow.locator('.bar.top').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ await narrow.locator('#open-project-shortcut').tap();assert(await narrow.locator('#project-list').isVisible());
+ console.log('PASS 320px My drawings shortcut and labelled Export');assert.deepEqual(errors,[]);
 }finally{await browser.close();await rm(dir,{recursive:true,force:true})}
