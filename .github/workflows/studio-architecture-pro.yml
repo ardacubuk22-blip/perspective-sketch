@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify existing engine and architecture unit tests
-        run: node --test studio/studio-architecture-pro.test.mjs studio/studio-pro-drafting.test.mjs
+        run: node --test studio/studio-architecture-pro.test.mjs studio/studio-pro-drafting.test.mjs studio/studio-reference.test.mjs
       - name: Install browser test dependency
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
@@ -28,3 +28,4 @@ jobs:
           for n in {1..20}; do curl -fsS http://127.0.0.1:8765/studio/ >/dev/null && break; sleep .25; done
           node studio/studio-architecture-pro.e2e.mjs
           node studio/studio-pro-drafting.e2e.mjs
+          node studio/studio-reference.e2e.mjs
