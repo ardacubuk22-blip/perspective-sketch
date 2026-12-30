@@ -1,3 +1,4 @@
+import {paintReference} from './studio-reference.mjs?v=architecture-pro-3';
 import {paintDimension,paintSymbol} from './studio-pro-drafting.mjs?v=architecture-pro-2';
 import {paintArchitectureFill} from './studio-architecture-pro.mjs';
 // Studio renderer v0.3 (Claude, art direction). Pure canvas drawing; no app state.
@@ -215,10 +216,10 @@ export function compositeLayers(target, layers, X, scratch) {
   }
 }
 // Full document export, same replay path as the screen. scale 1 = 1200x1600.
-export function renderDocument(project, scale, page, transparent=false) {
+export function renderDocument(project, scale, page, transparent=false, referenceImage=null) {
   const w = Math.round(page.width * scale), h = Math.round(page.height * scale);
   const out = makeCanvas(w, h), oc = out.getContext('2d'), scratch = makeCanvas(w, h);
-  if(!transparent){oc.beginPath(); oc.rect(0, 0, w, h); fillPaper(oc, project.paper, affine(scale));}
+  if(!transparent){oc.beginPath(); oc.rect(0, 0, w, h); fillPaper(oc, project.paper, affine(scale));if(project.reference?.includeInExport&&referenceImage)paintReference(oc,project.reference,page,affine(scale),referenceImage);}
   compositeLayers(oc, project.layers, affine(scale), scratch);
   scratch.width = scratch.height = 1;     // release memory early
   return out;
