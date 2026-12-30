@@ -1,4 +1,4 @@
-import {paintReference} from './studio-reference.mjs?v=architecture-pro-3';
+import {paintReference} from './studio-reference.mjs?v=architecture-pro-3-webkit1';
 import {paintDimension,paintSymbol} from './studio-pro-drafting.mjs?v=architecture-pro-2';
 import {paintArchitectureFill} from './studio-architecture-pro.mjs';
 // Studio renderer v0.3 (Claude, art direction). Pure canvas drawing; no app state.
