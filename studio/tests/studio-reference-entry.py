@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright,expect
 BASE='http://127.0.0.1:8765/'
 async def verify(browser,engine):
  c=await browser.new_context(viewport={'width':320,'height':851},service_workers='block')
- await c.route('**/*',lambda route:route.continue_() if route.request.url.startswith(BASE) else route.abort())
+ await c.route('**/*',lambda route:route.continue_() if route.request.url.startswith((BASE,'blob:'+BASE,'data:')) else route.abort())
  p=await c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  await p.goto(BASE+'studio/?test&page=auto');await p.wait_for_function('!!window.__studio')
  await expect(p.locator('#open-project-shortcut')).to_be_visible()
@@ -20,7 +20,10 @@ async def verify(browser,engine):
  await p.locator('#reference-panel summary').click()
  png=await p.evaluate("""()=>{const c=document.createElement('canvas');c.width=300;c.height=240;const g=c.getContext('2d');g.fillStyle='#cf4040';g.fillRect(0,0,300,240);return c.toDataURL('image/png').split(',')[1]}""")
  await p.locator('#ref-file').set_input_files({'name':'plan.png','mimeType':'image/png','buffer':base64.b64decode(png)})
- await expect(p.locator('#ref-status')).to_have_text('Visible')
+ try:await expect(p.locator('#ref-status')).to_have_text('Visible')
+ except Exception:
+  print(engine+' import diagnostic: '+await p.locator('#hint').inner_text(),flush=True)
+  raise
  assert await p.evaluate("""()=>{const r=__studio.studio.snapshot().project.reference;return r.pixelWidth===300&&!r.includeInExport}""")
  await p.locator('#ref-toggle').click()
  await expect(p.locator('#ref-status')).to_have_text('Hidden')
