@@ -77,7 +77,7 @@ export const recolour = (strokes, picked, color) => strokes.map((s, i) => picked
 export function pushStrokes(strokes, x, y, dx, dy, r, page) {
   let any = false;
   const next = strokes.map((s) => {
-    if (wide(s)) return s;
+    if (wide(s)||s.style?.kind==='sheet-text') return s;
     const b = strokeBox(s); if (x + r < b.x0 || x - r > b.x1 || y + r < b.y0 || y - r > b.y1) return s;
     let pts = s.points.map((p) => [p.x, p.y, p.pressure]);
     if (s.tool === 'fill') {                                     // a closed outline: add corners evenly, within the polygon limit
@@ -93,3 +93,4 @@ export function pushStrokes(strokes, x, y, dx, dy, r, page) {
   });
   return any ? next : null;
 }
+

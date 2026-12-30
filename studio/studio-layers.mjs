@@ -1,5 +1,5 @@
 import {validArea} from './studio-area.mjs';
-import {createStudio as createV1,STORAGE_KEY as V1_KEY,validStyle,packStyle} from './studio-state.mjs?v=tools-1';
+import {createStudio as createV1,STORAGE_KEY as V1_KEY,validStyle,packStyle} from './studio-state.mjs?v=architecture-pro-1';
 import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -141,6 +141,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
   if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
   if(style!==null&&(!style||!validStyle(style)))return fail('invalid-style');
+  if(style?.kind==='sheet-text'&&(kind!=='area'||edges.length!==1||edges[0]?.length!==4||mirror))return fail('invalid-label');
   if((kind==='area'||kind==='facade-array')&&(!style||(kind==='area'&&edges.length!==1)||!edges.every(p=>validArea(p,width,height))))return fail('invalid-area');
   const base=core.snapshot().project;
   if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
@@ -190,3 +191,4 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,editStrokes,setMirror,mirror:()=>mirror,setPaper,paper:()=>paper,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }
+

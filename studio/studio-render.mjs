@@ -1,3 +1,4 @@
+import {paintArchitectureFill} from './studio-architecture-pro.mjs';
 // Studio renderer v0.3 (Claude, art direction). Pure canvas drawing; no app state.
 // All functions work in device pixels with a document->device affine X = {a,b,c,d,e,f,s,minW}
 // (x' = a x + c y + e, y' = b x + d y + f; s = uniform scale). Rotation and zoom keep grain anchored to the paper.
@@ -173,6 +174,7 @@ export function paintStroke(c, st, X) {
   if(st.tool==='soft'){if(st.style)paintSoft(c,st,X);c.restore();return;}
   if(st.tool==='gradient-linear'||st.tool==='gradient-radial'){if(st.style)paintWash(c,st,X);c.restore();return;}
   if(st.tool === 'fill'){
+    if(paintArchitectureFill(c,st,X)){c.restore();return;}
     c.fillStyle=st.style.color;c.beginPath();
     for(const [i,p] of pts.entries()){
       const x=X.a*p.x+X.c*p.y+X.e,y=X.b*p.x+X.d*p.y+X.f;
@@ -219,3 +221,4 @@ export function renderDocument(project, scale, page, transparent=false) {
   scratch.width = scratch.height = 1;     // release memory early
   return out;
 }
+
