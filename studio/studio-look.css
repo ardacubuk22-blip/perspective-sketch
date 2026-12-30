@@ -314,7 +314,9 @@ html,body,.app{overscroll-behavior:none}
  html:not(.city-context) .app .bar.top [data-sheet=file] .file-label{display:inline!important;font-size:10px;line-height:1.1}
 }
 @media(max-width:355px){
- html:not(.city-context) .app .bar.top #focus-canvas{display:none!important}
+ html:not(.city-context) .app:not(.clean) .bar.top{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));grid-auto-rows:44px;gap:0;justify-items:center;overflow:hidden}
+ html:not(.city-context) .app:not(.clean) .bar.top .grp{display:contents}
+ html:not(.city-context) .app:not(.clean) .bar.top #page-group{display:contents}
+ html:not(.city-context) .app:not(.clean) .bar.top #focus-canvas{display:flex!important}
  html:not(.city-context) .app .bar.top [data-sheet=file] svg{display:none!important}
- html:not(.city-context) .app .bar.top .grp:not(#page-group){flex:1 1 88px;min-width:88px}
 }
