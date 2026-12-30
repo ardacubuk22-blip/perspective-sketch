@@ -65,7 +65,9 @@ export async function normalizeReference(file){
  if(!jpeg&&!png&&!webp)throw Error('Choose a JPEG, PNG or WebP image.');
  const url=URL.createObjectURL(file);let image,canvas;
  try{
-  image=await decodeURL(url);
+  // WebKit may deny object-URL image access in sandboxed contexts. A local
+  // FileReader fallback still performs no network request.
+  try{image=await decodeURL(url)}catch{image=await decodeURL(await readDataURL(file));}
   const iw=image.naturalWidth,ih=image.naturalHeight;
   if(!iw||!ih||iw*ih>30000000)throw Error('Use an image smaller than 30 megapixels.');
   let k=Math.min(1,MAX_REFERENCE_EDGE/Math.max(iw,ih));canvas=document.createElement('canvas');
