@@ -29,13 +29,13 @@ jobs:
           node studio/studio-architecture-pro.e2e.mjs
           node studio/studio-pro-drafting.e2e.mjs
           node studio/studio-reference.e2e.mjs
-      - name: Install WebKit for existing cross-browser entry regression
+      - name: Install WebKit for cross-browser Studio entry regression
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps webkit
-      - name: Verify existing Studio routes and small screens (Chromium and WebKit)
+      - name: Verify direct Studio entry and reference on narrow screens (Chromium and WebKit)
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/studio-entry-http.log 2>&1 &
           trap 'kill $!' EXIT
           for n in {1..20}; do curl -fsS http://127.0.0.1:8765/studio/ >/dev/null && break; sleep .25; done
-          python studio/tests/studio-easy-open.py
+          python studio/tests/studio-reference-entry.py
