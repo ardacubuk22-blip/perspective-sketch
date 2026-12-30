@@ -1,4 +1,4 @@
-import {validReference,cleanReference} from './studio-reference.mjs?v=architecture-pro-3';
+import {validReference,cleanReference} from './studio-reference.mjs?v=architecture-pro-3-webkit1';
 import {validScale} from './studio-pro-drafting.mjs?v=architecture-pro-3';
 import {validArea} from './studio-area.mjs';
 import {createStudio as createV1,STORAGE_KEY as V1_KEY,validStyle,packStyle} from './studio-state.mjs?v=architecture-pro-3';
