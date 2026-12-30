@@ -144,7 +144,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
-<link rel="stylesheet" href="./studio-look.css?v=architecture-pro-1">
+<link rel="stylesheet" href="./studio-look.css?v=architecture-pro-2">
 <link rel="stylesheet" href="./perspective-coach.css?v=1"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -207,6 +207,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   <main>
     <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate. In Fill Area: arrows move the cursor, Space adds a corner, Enter fills."></div>
     <div class="area-controls" id="area-controls" role="group" aria-label="Fill area controls" hidden><button type="button" class="bordered" id="area-apply">Fill</button><button type="button" class="bordered" id="area-back">Last point</button><button type="button" class="bordered" id="area-cancel">Cancel</button></div>
+    <div class="area-controls" id="pro-controls" role="group" aria-label="Precision drafting" hidden><output id="pro-readout" aria-live="polite">Ready</output><button type="button" id="pro-cancel" class="bordered">Cancel</button></div>
     <div class="zoom-strip" id="zoom-strip" role="group" aria-label="Zoom" hidden><button id="zoom-out" aria-label="Zoom out">−</button><input id="zoom-range" type="range" min="-1.4" max="3.2" step="0.01" aria-label="Zoom"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-fit">Fit</button></div>
     <div class="area-controls" id="clean-pill" role="group" aria-label="Quick tools" hidden><button id="clean-undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button><button id="clean-erase" aria-label="Eraser" aria-pressed="false"><svg class="i"><use href="#i-eraser"/></svg></button><button id="clean-show" class="ok">Show tools</button></div>
     <div class="area-controls" id="shape-strip" role="group" aria-label="Shape" hidden>
@@ -271,6 +272,30 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-tools" hidden aria-label="Tools">
       <div class="sh"><h2>Tools</h2><button data-close aria-label="Close tools"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <section class="pro-quick" aria-label="Architecture quick tools">
+      <div class="pro-quick-title"><h3>Architecture workspace</h3><output id="pro-scale-readout">Not calibrated</output></div>
+      <div class="pro-grid" role="group" aria-label="Drawing shortcuts">
+        <button class="bordered" data-pro-preset="detail-ink">Detail pen</button><button class="bordered" data-pro-preset="construction">Construction</button><button class="bordered" data-pro-preset="architect-marker">Marker</button><button class="bordered" data-pro-preset="ambient-shadow">Shadow brush</button>
+      </div>
+      <details id="pro-precision" open><summary>Precision &amp; measurements</summary>
+      <p class="muted">Flat plans and elevations only. Perspective depth is not a real-world measurement.</p>
+      <div class="pro-inputs"><label for="pro-known">Known length</label><input id="pro-known" type="number" min="0.000001" max="1000000" step="any" value="5"><label class="sr-only" for="pro-unit">Unit</label><select id="pro-unit"><option value="m">m</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option><option value="ft">ft</option></select></div>
+      <div class="pro-grid"><button class="bordered" data-pro-mode="calibrate">Calibrate scale</button><button class="bordered" data-pro-mode="measure" disabled>Measure</button><button class="bordered" data-pro-mode="dimension" disabled>Dimension</button><button class="bordered" id="pro-clear-scale" disabled>Reset scale</button></div>
+      <div class="pro-inputs"><label for="pro-length">Exact length</label><input id="pro-length" type="number" min="0.000001" max="1000000" step="any" value="2"><select id="pro-angle" aria-label="Angle snap"><option value="0">Free angle</option><option value="15">15° snap</option><option value="45">45° snap</option><option value="90">90° snap</option></select></div>
+      <button class="bordered" data-pro-mode="exact" disabled>Draw exact line</button>
+      <label class="arch-check"><input id="pro-dim-side" type="checkbox"> Reverse dimension side</label>
+      </details>
+      <details id="pro-symbols"><summary>Architectural symbols</summary>
+      <div class="pro-symbols" role="group" aria-label="Original architectural symbols">
+        <button data-pro-symbol="person"><svg viewBox="0 0 100 100" aria-hidden="true"></svg>Person</button>
+        <button data-pro-symbol="tree"><svg viewBox="0 0 100 100" aria-hidden="true"></svg>Tree plan</button>
+        <button data-pro-symbol="door"><svg viewBox="0 0 100 100" aria-hidden="true"></svg>Door swing</button>
+        <button data-pro-symbol="stairs"><svg viewBox="0 0 100 100" aria-hidden="true"></svg>Stairs</button>
+        <button data-pro-symbol="north"><svg viewBox="0 0 100 100" aria-hidden="true"></svg>North arrow</button>
+        <button data-pro-symbol="chair"><svg viewBox="0 0 100 100" aria-hidden="true"></svg>Chair plan</button>
+      </div>
+      <p class="muted">Drag a box to place a scalable vector symbol.</p></details>
+      </section>
       <h3>Draw on a plane</h3>
       <div class="planes">
         <button data-face="oval"><svg viewBox="0 0 40 32"><path d="M3 24 13 5 37 8 29 28Z"/><ellipse cx="20" cy="15.5" rx="12" ry="10" transform="rotate(-26 20 16)"/></svg>Ellipse</button>
@@ -361,6 +386,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
       <div class="row file-options doc-links"><button class="bordered" id="desk-gallery">My drawings</button><button class="bordered" id="desk-new">New page</button></div>
       <div class="row file-options" id="city-transfer-row" hidden><button class="bordered" id="city-send">Send artwork to city</button><button class="bordered" id="city-return">Back to city plot</button></div><div class="row file-options"><button class="bordered" id="export-1">PNG 1200 × 1600</button><button class="bordered" id="export-2">PNG 2400 × 3200</button></div>
       <section class="file-options arch-record" aria-label="Drawing timelapse"><h3>Drawing timelapse</h3><p id="arch-rec-status" role="status" class="muted">Ready to record</p><div class="row"><button class="bordered" id="arch-rec-start">Start recording</button><button class="bordered" id="arch-rec-export" disabled>Export video</button><button id="arch-rec-reset" disabled>Discard recording</button></div><p class="muted">Captures committed artwork automatically. Video creation stays on this device.</p></section>
+<section class="file-options pro-pdf"><h3>Presentation sheet</h3><div class="row"><button class="bordered" id="pro-pdf-a4">A4 PDF</button><button class="bordered" id="pro-pdf-a3">A3 PDF</button></div><p class="muted">Fit to paper with margins; not a scale-accurate print.</p></section>
 <div class="row file-options"><button class="bordered" id="backup">Save project file</button><button class="bordered" id="restore">Open project file</button><input type="file" id="restore-file" accept="application/json,.json" hidden></div>
       <div class="row file-options"><button class="bordered" id="convert-3d">Create 3D box from sketch</button></div><div class="row file-options"><a class="bordered" id="universal-3d-link" href="../play/surface/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;text-decoration:none;color:inherit">3D Studio ↗</a></div><div class="row file-options"><a class="bordered" id="dog-lab-link" hidden href="lab/dog.html" target="_blank" rel="noopener" style="display:none">Dog Blockout Lab · Preview ↗</a></div><div class="project-fields">
         <label for="project-name">Drawing name</label><input id="project-name" maxlength="80" placeholder="Untitled drawing">
@@ -425,7 +451,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=architecture-pro-1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=architecture-pro-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
