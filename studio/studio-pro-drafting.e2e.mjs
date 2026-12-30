@@ -1,0 +1,45 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const root=process.env.STUDIO_TEST_URL||'http://127.0.0.1:8765/studio/?test&page=auto';
+const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+const dir=await mkdtemp(join(tmpdir(),'pro-drafting-'));
+const errors=[];
+try{
+ const p=await browser.newPage({viewport:{width:1363,height:936},acceptDownloads:true});p.on('pageerror',e=>errors.push(e.message));await p.goto(root);await p.waitForFunction(()=>window.__studio);
+ const project=()=>p.evaluate(()=>window.__studio.studio.snapshot().project),strokes=async()=>(await project()).layers.flatMap(l=>l.strokes);
+ const open=()=>p.locator('.bottom [data-sheet=tools]').click();
+ const pos=(x,y)=>p.evaluate(([x,y])=>window.__studio.toClient(x,y),[x,y]);
+ const drag=async(a,b,c,d)=>{const [x,y]=await pos(a,b),[X,Y]=await pos(c,d);await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(X,Y,{steps:12});await p.mouse.up();};
+ const {width:w,height:h}=await project();
+ await open();await p.locator('#pro-known').fill('5');await p.locator('[data-pro-mode=calibrate]').click();
+ await drag(w*.2,h*.2,w*.6,h*.2);const scale=(await project()).drawingScale;assert(scale);assert(Math.abs(scale.unitsPerDocumentUnit-5/(w*.4))<.0001);
+ assert.equal((await strokes()).length,0);await p.locator('#undo').click();assert.equal((await project()).drawingScale,undefined);await p.locator('#redo').click();assert.deepEqual((await project()).drawingScale,scale);
+ await open();await p.locator('[data-pro-mode=measure]').click();await drag(w*.2,h*.25,w*.4,h*.25);assert(Math.abs(parseFloat(await p.locator('#pro-readout').innerText())-2.5)<.03);assert.equal((await strokes()).length,0);
+ await p.locator('#pro-cancel').click();
+ await open();await p.locator('[data-pro-mode=dimension]').click();await drag(w*.2,h*.32,w*.6,h*.32);
+ assert.equal((await strokes()).at(-1).style.kind,'dimension');
+ await p.locator('#pro-cancel').click();
+ await open();await p.locator('#pro-length').fill('2');await p.locator('#pro-angle').selectOption('90');await p.locator('[data-pro-mode=exact]').click();await drag(w*.2,h*.5,w*.5,h*.51);
+ const s=(await strokes()).at(-1);assert.equal(s.tool,'pen');assert(Math.abs(Math.hypot(s.points[1].x-s.points[0].x,s.points[1].y-s.points[0].y)*scale.unitsPerDocumentUnit-2)<1e-7);
+ await p.locator('#pro-cancel').click();await open();await p.locator('#pro-symbols summary').click();await p.locator('[data-pro-symbol=tree]').click();await drag(w*.43,h*.55,w*.65,h*.77);
+ assert.equal((await strokes()).at(-1).style.symbol,'tree');await p.locator('#pro-cancel').click();
+ const hash=await p.evaluate(()=>window.__studio.exportHash(.5));await p.locator('#undo').click();await p.locator('#redo').click();assert.equal(await p.evaluate(()=>window.__studio.exportHash(.5)),hash);
+ await p.locator('.top [data-sheet=file]').click();const ev=p.waitForEvent('download');await p.locator('#pro-pdf-a3').click();const pdf=await ev;await pdf.saveAs(join(dir,'sheet.pdf'));const bytes=await readFile(join(dir,'sheet.pdf'));assert(bytes.length>3000);assert(bytes.subarray(0,8).toString().startsWith('%PDF-1.4'));
+ if(process.env.PSST_TEST_PDF)await pdf.saveAs(process.env.PSST_TEST_PDF);
+ const backupEvent=p.waitForEvent('download');await p.locator('#backup').click();const backup=await backupEvent;await backup.saveAs(join(dir,'backup.json'));const data=JSON.parse(await readFile(join(dir,'backup.json'),'utf8'));assert.deepEqual(data.drawingScale,scale);assert(data.layers.flatMap(l=>l.strokes).some(s=>s.style?.kind==='dimension'));
+ await p.waitForTimeout(700);await p.reload();await p.waitForFunction(()=>window.__studio);assert.equal(await p.evaluate(()=>window.__studio.exportHash(.5)),hash);assert.deepEqual((await project()).drawingScale,scale);
+ console.log('PASS actual plan calibration, measurement, exact line, dimension, tree symbol, undo, PDF, backup, reload');
+ const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});m.on('pageerror',e=>errors.push(e.message));await m.goto(root);await m.waitForFunction(()=>window.__studio);
+ await m.locator('.bottom [data-sheet=tools]').tap();await m.locator('#pro-known').fill('4');await m.locator('[data-pro-mode=calibrate]').tap();
+ // Real touch pointer stream through Chromium CDP, not direct model injection.
+ const mp=await m.evaluate(()=>window.__studio.studio.snapshot().project),points=await m.evaluate(([w,h])=>[window.__studio.toClient(w*.15,h*.3),window.__studio.toClient(w*.7,h*.3)],[mp.width,mp.height]);
+ const cdp=await m.context().newCDPSession(m);
+ const dispatch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+ await dispatch('touchStart',...points[0]);for(let i=1;i<=8;i++)await dispatch('touchMove',points[0][0]+(points[1][0]-points[0][0])*i/8,points[0][1]);await dispatch('touchEnd');
+ assert(await m.evaluate(()=>!!window.__studio.studio.snapshot().project.drawingScale));assert(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ console.log('PASS emulated mobile touch calibration and viewport');
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();await rm(dir,{recursive:true,force:true})}

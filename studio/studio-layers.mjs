@@ -1,5 +1,6 @@
+import {validScale} from './studio-pro-drafting.mjs?v=architecture-pro-2';
 import {validArea} from './studio-area.mjs';
-import {createStudio as createV1,STORAGE_KEY as V1_KEY,validStyle,packStyle} from './studio-state.mjs?v=architecture-pro-1';
+import {createStudio as createV1,STORAGE_KEY as V1_KEY,validStyle,packStyle} from './studio-state.mjs?v=architecture-pro-2';
 import {createIncrementalFilter,validatePressureCurve} from './studio-stabilize.mjs';
 export const STORAGE_KEY='psst-project-v2';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -26,18 +27,18 @@ export function compactStraight(points){
 }
 export function createLayerStudio({width=1200,height=1600,largeProject=false}={}){
  const MAX_BYTES=largeProject===true?6000000:3000000,MAX_POINTS=largeProject===true?200000:100000,MAX_STROKES=largeProject===true?4000:2000;
- let core=createV1({width,height,largeProject}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]],mirror=false,paper='plain';
+ let core=createV1({width,height,largeProject}),layers=[layer('layer-1','Drawing')],selected='layer-1',seq=2,past=[],future=[],dirty=false,activeId=null,amount=0,pressureAmount=0,blocked=false,live=null,strokeSerial=0,geometryRev=0,shapeSerial=0,lastCommitError=null,curve=[[0,0],[1,1]],mirror=false,paper='plain',drawingScale=null;
  // Mirror: every mark is repeated across the vertical centre of the page, in the same undo step.
  const reflect=s=>({...clone(s),raw:s.raw.map(p=>({...p,x:width-p.x})),points:s.points.map(p=>({...p,x:width-p.x})),assisted:false,family:null});
  const twins=list=>mirror?[...list,...list.filter(s=>!s.tool.startsWith('gradient-')).map(reflect)]:list;
- const current=()=>({layers,selected});
+ const current=()=>({layers,selected,drawingScale});
  const remember=()=>{past.push(current());if(past.length>MAX_HISTORY)past.shift();future=[];dirty=true;};
  const selectedLayer=()=>layers.find(l=>l.id===selected);
  function capacity(next=layers){
   let strokes=0,points=0;
   for(const l of next)for(const s of l.strokes){strokes++;points+=weight(s);}
   const {strokes:unused,...fields}=core.snapshot().project;
-  const bytes=JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length;
+  const bytes=JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq,...(drawingScale?{drawingScale}:{})}).length;
   const metrics=[{kind:'strokes',used:strokes,limit:MAX_STROKES},{kind:'points',used:points,limit:MAX_POINTS},{kind:'storage',used:bytes,limit:MAX_BYTES}];
   const limiting=metrics.reduce((a,b)=>a.used/a.limit>=b.used/b.limit?a:b);
   return {metrics,limiting,usage:limiting.used/limiting.limit};
@@ -46,7 +47,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   let strokes=0,points=0;
   for(const l of next)for(const s of l.strokes){strokes++;points+=weight(s);if(strokes>MAX_STROKES||points>MAX_POINTS)return false;}
   const {strokes:unused,...fields}=core.snapshot().project;
-  return JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq}).length<=MAX_BYTES;
+  return JSON.stringify({...fields,version:2,layers:next,selectedLayerId:selected,nextLayerId:seq,...(drawingScale?{drawingScale}:{})}).length<=MAX_BYTES;
  }
  const meta=()=>{const l=selectedLayer();if(!l)return null;const {strokes,...m}=l;return {...m,strokeCount:strokes.length};};
  function previewSince(cursor=0,token=null){
@@ -60,7 +61,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
  const activeStroke=()=>previewSince();
  function snapshot(){
   const s=core.snapshot(),{strokes,...base}=s.project;
-  return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq,...(paper==='plain'?{}:{paper})}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
+  return {project:clone({...base,version:2,layers,selectedLayerId:selected,nextLayerId:seq,...(paper==='plain'?{}:{paper}),...(drawingScale?{drawingScale}:{})}),tool:s.tool,active:s.active?{...s.active,...activeStroke()}:null,canUndo:past.length>0&&activeId===null,canRedo:future.length>0&&activeId===null,dirty:dirty||s.dirty,storageBlocked:blocked};
  }
  function begin(id,p,{cssPerDoc=1,timeMs}={}){lastCommitError=null;const l=selectedLayer();if(!Number.isFinite(cssPerDoc)||cssPerDoc<1e-6||cssPerDoc>1e6||activeId!==null||!l||l.locked||!l.visible||layers.reduce((n,l)=>n+l.strokes.length,0)>=MAX_STROKES||!core.begin(id,p))return false;activeId=id;const t=core.tool(),filter=(t==='line'||t.startsWith('gradient-'))?null:createIncrementalFilter({amount:t==='eraser'?0:amount,pressureAmount:t==='pencil'?pressureAmount:0,cssPerDoc,curve:t==='pencil'?curve:[[0,0],[1,1]]});live={token:++strokeSerial,filter};if(filter)filter.append(p,timeMs);return true;}
  function sample(id,p,{timeMs}={}){if(!core.sample(id,p))return false;if(live?.filter)live.filter.append(p,timeMs);return true;}
@@ -100,8 +101,8 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   const i=layers.findIndex(l=>l.id===id);if(activeId!==null||i<0||layers.length===1||layers[i].locked)return false;
   remember();layers=layers.filter(l=>l.id!==id);if(selected===id)selected=layers[Math.min(i,layers.length-1)].id;return true;
  }
- function undo(){if(activeId!==null||!past.length)return false;future.push(current());({layers,selected}=past.pop());dirty=true;return true;}
- function redo(){if(activeId!==null||!future.length)return false;past.push(current());({layers,selected}=future.pop());dirty=true;return true;}
+ function undo(){if(activeId!==null||!past.length)return false;future.push(current());({layers,selected,drawingScale}=past.pop());dirty=true;return true;}
+ function redo(){if(activeId!==null||!future.length)return false;past.push(current());({layers,selected,drawingScale}=future.pop());dirty=true;return true;}
  function save(storage){
   if(activeId!==null)return {ok:false,reason:'active-stroke'};if(blocked)return {ok:false,reason:'unreadable-storage'};
   try{const project=snapshot().project,raw=JSON.stringify(project),all=layers.flatMap(l=>l.strokes),points=all.reduce((n,s)=>n+weight(s),0),usage=Math.max(raw.length/MAX_BYTES,points/MAX_POINTS,all.length/MAX_STROKES);if(usage>1)return {ok:false,reason:'size-limit'};
@@ -115,6 +116,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    let raw=storage.getItem(STORAGE_KEY),migrated=false;if(raw===null){raw=storage.getItem(V1_KEY);if(raw===null){blocked=false;return {ok:false,reason:'missing'};}migrated=true;}
    if(typeof raw!=='string'||raw.length>MAX_BYTES)return fail('size-limit');
    const d=JSON.parse(raw);
+   if(d.drawingScale!==undefined&&!validScale(d.drawingScale))return fail('invalid-scale');
    if(migrated&&d.version!==1||!migrated&&d.version!==2)return fail('invalid-version');
    const ls=migrated?[{...layer('layer-1','Drawing'),strokes:d.strokes}]:d.layers;
    const sel=migrated?'layer-1':d.selectedLayerId,next=migrated?2:d.nextLayerId;
@@ -125,7 +127,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
    const clean=validated.snapshot().project;let i=0;
    const result=ls.map(l=>({id:l.id,name:l.name.trim(),visible:l.visible,locked:l.locked,opacity:l.opacity,strokes:clean.strokes.slice(i,i+=l.strokes.length)}));
    const replacement=createV1({width,height,largeProject}),r2=replacement.load(storageFor({...clean,strokes:[]}));if(!r2.ok)return fail(r2.reason);
-   core=replacement;geometryRev++;layers=result;selected=sel;seq=next;paper=PAPERS.includes(d.paper)?d.paper:'plain';past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
+   core=replacement;geometryRev++;layers=result;selected=sel;seq=next;paper=PAPERS.includes(d.paper)?d.paper:'plain';drawingScale=d.drawingScale?{...d.drawingScale}:null;past=[];future=[];dirty=migrated;blocked=false;return {ok:true,migrated};
   }catch{return fail('storage-or-parse-error');}
  }
  // Atomic flattened shape transaction. Shape editing and construction metadata are not persisted.
@@ -141,7 +143,7 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   if(!target||target.id!==layerId||target.locked||!target.visible)return fail('layer-unavailable');
   if(!Array.isArray(edges)||!edges.length||edges.length>256||(kind==='cuboid'&&edges.length!==12))return fail('invalid-edges');
   if(style!==null&&(!style||!validStyle(style)))return fail('invalid-style');
-  if(style?.kind==='sheet-text'&&(kind!=='area'||edges.length!==1||edges[0]?.length!==4||mirror))return fail('invalid-label');
+  if(['sheet-text','dimension','arch-symbol'].includes(style?.kind)&&(kind!=='area'||edges.length!==1||edges[0]?.length!==4||mirror))return fail('invalid-label');
   if((kind==='area'||kind==='facade-array')&&(!style||(kind==='area'&&edges.length!==1)||!edges.every(p=>validArea(p,width,height))))return fail('invalid-area');
   const base=core.snapshot().project;
   if(kind==='cuboid'&&base.geometry.mode>3)return fail('unsupported-projection');
@@ -184,11 +186,12 @@ export function createLayerStudio({width=1200,height=1600,largeProject=false}={}
   if(!fitsBudget(list))return fail('size-limit');
   remember();layers=list;return {ok:true};
  }
+ function setDrawingScale(s){if(activeId!==null||blocked||s!==null&&!validScale(s))return false;remember();drawingScale=s?{...s}:null;return true;}
  function setMirror(on){if(activeId!==null||typeof on!=='boolean')return false;mirror=on;return true;}
  function setPaper(id){if(activeId!==null||!PAPERS.includes(id)||id===paper)return false;paper=id;dirty=true;return true;}
  function changeGeometry(f){if(!f())return false;geometryRev++;return true;}
 
- return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,editStrokes,setMirror,mirror:()=>mirror,setPaper,paper:()=>paper,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
+ return {lastCommitError:()=>lastCommitError,capacity,snapshot,active:activeStroke,preview:activeStroke,previewSince,tool:()=>core.tool(),canUndo:()=>past.length>0&&activeId===null,canRedo:()=>future.length>0&&activeId===null,selectedLayerMeta:meta,selectedId:()=>selected,geometryRevision:()=>geometryRev,commitShape,editStrokes,setDrawingScale,setMirror,mirror:()=>mirror,setPaper,paper:()=>paper,setPressureCurve,pressureCurve:()=>curve.map(p=>p.slice()),begin,sample,end,cancel,setSmoothing,selectLayer,addLayer,updateLayer,moveLayer,deleteLayer,undo,redo,save,load,
  setStyle:s=>core.setStyle(s),setTool:t=>core.setTool(t),setToggle:(k,v)=>core.setToggle(k,v),setMode:m=>changeGeometry(()=>core.setMode(m)),setVP:(i,p)=>changeGeometry(()=>core.setVP(i,p))};
 }
 
