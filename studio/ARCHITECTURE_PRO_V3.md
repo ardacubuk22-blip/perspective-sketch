@@ -5,6 +5,9 @@ Tools → Reference & tracing. Import one local JPEG, PNG or WebP (up to 15 MB a
 
 An imported plan can be calibrated with the existing precision tools and traced on any normal layer. A reference remains in local project data and JSON backups. Default art exports exclude it, with an explicit opt-in for PNG/PDF. Gallery thumbnails, city cutouts, and process video exclude the reference. No network transfer is introduced. It is not editable vector geometry; direct PDF import, multiple reference images and camera-depth measurements are not included.
 
+## Small-screen repair
+The production 0.2 post-merge World workflow exposed an existing CSS rule that hid the My drawings shortcut and Export text on narrow phones. This candidate restores both, keeps 44px targets and moves less-essential focus/new-page operations into the existing menus. Added 320px UI coverage and the pre-existing cross-browser Studio entry regression to the PR workflow.
+
 ## Verification
 Existing V0.1/V0.2 tests plus new geometry/storage/security tests. Actual browser CI tests import a synthetic PNG, normalize it, check opacity, size, rotation, hide, move, draw, undo, backup/reload, conditional image export and mobile touch. Physical devices and competition benchmark remain open.
 Do not publish V0.3 without Product Director approval.
