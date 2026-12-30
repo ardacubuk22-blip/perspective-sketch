@@ -1,3 +1,4 @@
+import {paintDimension,paintSymbol} from './studio-pro-drafting.mjs?v=architecture-pro-2';
 import {paintArchitectureFill} from './studio-architecture-pro.mjs';
 // Studio renderer v0.3 (Claude, art direction). Pure canvas drawing; no app state.
 // All functions work in device pixels with a document->device affine X = {a,b,c,d,e,f,s,minW}
@@ -174,6 +175,7 @@ export function paintStroke(c, st, X) {
   if(st.tool==='soft'){if(st.style)paintSoft(c,st,X);c.restore();return;}
   if(st.tool==='gradient-linear'||st.tool==='gradient-radial'){if(st.style)paintWash(c,st,X);c.restore();return;}
   if(st.tool === 'fill'){
+    if(['dimension','arch-symbol'].includes(st.style?.kind)){c.transform(X.a,X.b,X.c,X.d,X.e,X.f);(st.style.kind==='dimension'?paintDimension:paintSymbol)(c,pts,st.style);c.restore();return;}
     if(paintArchitectureFill(c,st,X)){c.restore();return;}
     c.fillStyle=st.style.color;c.beginPath();
     for(const [i,p] of pts.entries()){
