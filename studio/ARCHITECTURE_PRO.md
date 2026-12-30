@@ -13,7 +13,7 @@ It is **not** a production release or a competition-quality certification.
 ## Local verification
 `node --test studio/studio-architecture-pro.test.mjs` (7 tests). Includes old fill and new label/texture serialization, undo/redo, existing gradients, rendering operations and a **mocked** video lifecycle.
 Native Canvas pixel verification: seven material swatches and typography rendered deterministically, backup reloaded identically, previous 156-stroke real project loaded.
-The local environment has no working browser binary; full interactive Chromium/iOS/mobile/tablet and actual MediaRecorder encoding are **not verified**.
+CI passed real Chromium browser tests for presets, surface paint, Undo/Redo, labels, radial gradient, decodable process video, PNG, backup/reload, and emulated mobile touch. Existing Studio workspace/stylus CI also passed. Physical iOS/Android/tablet and real stylus hardware remain unverified.
 No new network request or dependency was added in production code.
 
 ## Release gates
@@ -21,5 +21,5 @@ No new network request or dependency was added in production code.
 - Recreate a detailed architecture illustration on the candidate and compare with the baseline.
 - Confirm video memory limits and codec fallback.
 - Confirm text selection and transformations, and project backups across versions.
-- This preview's Studio HTML is explicitly noindex; remove the experimental noindex directive before merging to production, and keep preview-only indexing protections.
-- Product Director approval before merge or publishing.
+- Production host is indexable; non-production hostname gets noindex,nofollow. Keep preview-host indexing protections.
+- Product Director approved publishing on 30 December 2026. No claim of competition-quality 10/10 without a further visual benchmark.
