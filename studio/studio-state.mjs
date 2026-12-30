@@ -1,3 +1,4 @@
+import {validScale,validSymbol} from './studio-pro-drafting.mjs?v=architecture-pro-2';
 import {validLabel} from './studio-architecture-pro.mjs';
 import {validArea} from './studio-area.mjs';
 import {createGeometry,moveVP,constrainLine} from './studio-geometry.mjs';
@@ -10,8 +11,8 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Optional per-stroke style (Claude, pending ChatGPT review): width in document units, colour as #rrggbb.
 // Optional extras: opacity below 1, and kind (which chain or stamp). Both are left out of the file when not used.
-export const validStyle=st=>st==null||(typeof st==='object'&&Number.isFinite(st.width)&&st.width>=.5&&st.width<=200&&typeof st.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(st.color)&&(st.opacity===undefined||Number.isFinite(st.opacity)&&st.opacity>=.05&&st.opacity<=1)&&(st.kind===undefined||typeof st.kind==='string'&&/^[a-z-]{2,24}$/.test(st.kind))&&(st.kind==='sheet-text'?validLabel(st.text,st.font):st.text===undefined&&st.font===undefined));
-export const packStyle=st=>({width:st.width,color:st.color,...(st.opacity!==undefined&&st.opacity<1?{opacity:st.opacity}:{}),...(st.kind?{kind:st.kind}:{}),...(st.kind==='sheet-text'?{text:st.text,font:st.font}:{})});
+export const validStyle=st=>st==null||(typeof st==='object'&&Number.isFinite(st.width)&&st.width>=.5&&st.width<=200&&typeof st.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(st.color)&&(st.opacity===undefined||Number.isFinite(st.opacity)&&st.opacity>=.05&&st.opacity<=1)&&(st.kind===undefined||typeof st.kind==='string'&&/^[a-z-]{2,24}$/.test(st.kind))&&(st.kind==='sheet-text'?validLabel(st.text,st.font):st.text===undefined&&st.font===undefined)&&(st.kind==='dimension'?validScale(st.scale):st.scale===undefined)&&(st.kind==='arch-symbol'?validSymbol(st.symbol):st.symbol===undefined));
+export const packStyle=st=>({width:st.width,color:st.color,...(st.opacity!==undefined&&st.opacity<1?{opacity:st.opacity}:{}),...(st.kind?{kind:st.kind}:{}),...(st.kind==='sheet-text'?{text:st.text,font:st.font}:{}),...(st.kind==='dimension'?{scale:{...st.scale}}:{}),...(st.kind==='arch-symbol'?{symbol:st.symbol}:{})});
 // Strokes that were moved with Select may hang over the page edge (marked "moved") and carry their eraser holes ("cuts").
 const near=(p,w,h)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=-w&&p.y>=-h&&p.x<=2*w&&p.y<=2*h;
 const validMoved=(p,w,h)=>near(p,w,h)&&Number.isFinite(p.pressure)&&p.pressure>=0&&p.pressure<=1;
@@ -73,7 +74,7 @@ export function createStudio({width=1200,height=1600,largeProject=false}={}){
     if(!s||!(TOOLS.includes(s.tool)||s.tool==='fill')||typeof s.assisted!=='boolean'||![null,'vp1','vp2','vp3','horizontal','vertical','x','y','z'].includes(s.family)||!Array.isArray(s.raw)||!Array.isArray(s.points)||s.raw.length<2||s.points.length<2||s.raw.length>20000||s.points.length>20000||!s.raw.every(p=>(s.moved===true?validMoved:validPoint)(p,width,height))||!s.points.every(p=>(s.moved===true?validMoved:validPoint)(p,width,height))||!validStyle(s.style)||!validCuts(s.cuts,width,height))return {ok:false,reason:'invalid-stroke'};
     if(needsStyle(s.tool)&&(!s.style||s.assisted||s.family!==null))return {ok:false,reason:'invalid-art-stroke'};
     if(gradient(s.tool)&&(s.points.length!==2||s.points[0].x!==s.raw[0].x||s.points[0].y!==s.raw[0].y||s.points[1].x!==s.raw.at(-1).x||s.points[1].y!==s.raw.at(-1).y||(s.points[0].x===s.points[1].x&&s.points[0].y===s.points[1].y)))return {ok:false,reason:'invalid-gradient'};
-    if(s.style?.kind==='sheet-text'&&(s.tool!=='fill'||s.points.length!==4))return {ok:false,reason:'invalid-label'};
+    if(['sheet-text','dimension','arch-symbol'].includes(s.style?.kind)&&(s.tool!=='fill'||s.points.length!==4))return {ok:false,reason:'invalid-label'};
      if(s.tool==='fill'&&(!s.style||s.assisted||s.family!==null||!(s.moved===true?validArea(s.points.map(p=>({x:p.x+width,y:p.y+height})),3*width,3*height):validArea(s.points,width,height))||s.raw.length!==s.points.length||s.raw.some((p,i)=>p.x!==s.points[i].x||p.y!==s.points[i].y)))return {ok:false,reason:'invalid-area'};
     total+=s.raw.length+s.points.length+(s.cuts||[]).reduce((n,c)=>n+c.points.length,0);if(total>maxPoints)return {ok:false,reason:'size-limit'};
     clean.push({tool:s.tool,raw:s.raw.map(({x,y,pressure})=>({x,y,pressure})),points:s.points.map(({x,y,pressure})=>({x,y,pressure})),assisted:s.assisted,family:s.family,...(s.style?{style:packStyle(s.style)}:{}),...(s.moved===true?{moved:true}:{}),...(s.cuts?.length?{cuts:s.cuts.map(c=>({width:c.width,points:c.points.map(({x,y})=>({x,y}))}))}:{})});
