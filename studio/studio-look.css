@@ -275,3 +275,23 @@ html,body,.app{overscroll-behavior:none}
 .arch-fields select,.arch-fields input:not([type=checkbox]){width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink);background:#fff}
 .arch-fields .arch-check{display:flex;align-items:center;gap:8px;min-height:44px}.arch-fields .arch-check input{width:20px;height:20px;accent-color:var(--accent)}
 .arch-pro [data-art-tool]{flex:1;white-space:normal}.arch-record{margin:8px 0;border-block:1px solid var(--line);padding:8px 0}.arch-record .row{flex-wrap:wrap}
+
+/* Compact original drafting panel; preserves the full canvas and 44px touch targets. */
+.pro-quick{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bar);margin:8px 0 14px}
+.pro-quick-title{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.pro-quick-title h3{margin:0}.pro-quick-title output{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.pro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}.pro-grid button{min-height:44px;white-space:normal;line-height:1.2}
+.pro-quick details{border-top:1px solid var(--line);margin:8px 0 0;padding-top:4px}
+.pro-quick summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.pro-quick summary::before{content:'▸';margin-right:8px}.pro-quick details[open] summary::before{content:'▾'}
+.pro-inputs{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:5px;margin:8px 0}
+.pro-inputs input,.pro-inputs select{min-width:0;width:100%;min-height:44px;font:inherit;padding:5px;border:1px solid var(--line);border-radius:8px}
+.pro-quick .arch-check{display:flex;align-items:center;min-height:44px;gap:8px}
+.pro-quick input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.pro-symbols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pro-symbols button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);padding:6px;min-height:76px;font-size:11px;line-height:1.2}
+.pro-symbols svg{display:block;width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#pro-controls{gap:8px;max-width:calc(100% - 16px);border:1px solid var(--line)}
+#pro-readout{font-size:12px;font-weight:600;white-space:normal;padding-left:6px;max-width:220px}
+.pro-pdf{border-block:1px solid var(--line);margin:8px 0;padding:8px 0}
+.pro-quick .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
