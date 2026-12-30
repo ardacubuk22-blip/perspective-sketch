@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 const $ = (id) => document.getElementById(id);
 import { cafe } from './cafe.js';
 import { jobOf } from './surface-garage-core.mjs?v=1';
-import { PARTS, partStrokes, templateOf, changes, under, recolour } from './surface-templates.mjs?v=2';
+import { PARTS, partStrokes, templateOf, changes, under, recolour } from './surface-templates.mjs?v=arch1';
 import { kaede } from './kaede.js?v=31';
 import { bucketRegion, buildGLB } from './surface-bucket.mjs?v=17';
 import { CHAINS, chainGeometry, transferAlpha } from './surface-chains.mjs?v=18';
@@ -17,6 +17,7 @@ import { usdzFromGroups, fitForAR } from './surface-ar.mjs?v=28';
 import { openCameraAR, isAppleTouch } from './surface-camar.mjs?v=35';
 import { foliageGeometry, PAPERS, drawPaper } from './surface-foliage.mjs?v=23';
 import { SHAPES, shapeDef, measure, primLocal, samplesU, samplesV, wrapNear, spinProfile, scalePrim } from './surface-prims.mjs?v=21';
+import { sections, architecturePlan, applyArchitecture, towerGroup } from './surface-architecture.mjs?v=1';
 const QS = new URLSearchParams(location.search);
 const cafeMode = QS.has('cafe');
 const kaedeMode = cafeMode && QS.get('cafe') === 'kaede';
@@ -1567,7 +1568,7 @@ canvas.addEventListener('pointerdown', (ev) => {
     gesture = { mode: 'touch', multi: touches.length >= 2, t0: was ? was.t0 : performance.now(), moved: was ? was.moved : 0, maxN: Math.max(touches.length, was ? was.maxN : 0) }; resetPinch(); return;
   }
   // on a ready building, a drag that starts beside it turns the view
-  if (!gesture && doc.tpl && (garageLook() || !pageUnder(ev.clientX, ev.clientY).wall)) { gesture = ev.pointerType === 'touch' ? { mode: 'touch', multi: false, t0: performance.now(), moved: 0, maxN: 1 } : { mode: 'orbit' }; resetPinch(); return; }
+  if (!gesture && doc.tpl && (archOpen || garageLook() || !pageUnder(ev.clientX, ev.clientY).wall)) { gesture = ev.pointerType === 'touch' ? { mode: 'touch', multi: false, t0: performance.now(), moved: 0, maxN: 1 } : { mode: 'orbit' }; resetPinch(); return; }
   if (!gesture) startTool(ev);
 });
 canvas.addEventListener('pointermove', (ev) => {
@@ -3194,13 +3195,94 @@ function setBatched(on) {
   }
   dirty = true;
 }
+// Architecture workbench — separate from ink tools and the existing object joystick.
+let archOpen=false, archId='all', archDrag=null, archSections=[], archDoc=null, archPlanes=null;
+const archBtn=$('arch-toggle'), archPanel=$('arch-panel'), archOverlay=$('arch-overlay'), archSel=$('arch-section'), archHandles=[...archOverlay.querySelectorAll('button')];
+const archNames=['Width','Height','Depth'];
+function archSync(){
+  if(archDoc!==doc || archPlanes!==doc.planes){
+    archDoc=doc; archPlanes=doc.planes; archSections=cityMode||CAR?[]:sections(doc);
+    if(!archSections.some(s=>s.id===archId))archId='all';
+    archSel.replaceChildren(...archSections.map(s=>new Option(s.name,s.id))); archSel.value=archId;
+  }
+  const allowed=archSections.length>0&&!document.body.classList.contains('showcase');
+  archBtn.hidden=!allowed; if(!allowed)archOpen=false;
+  archPanel.hidden=archOverlay.hidden=!archOpen;
+  archBtn.setAttribute('aria-pressed',String(archOpen));
+}
+function archProjection(p){const q=v3(p).project(camera);return [(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2];}
+function archDraw(){
+  archSync(); if(!archOpen)return;
+  const section=archSections.find(s=>s.id===archId); if(!section)return;
+  const b={min:section.min.slice(),max:section.max.slice()};
+  if(archDrag){const a=archDrag.axis,f=archDrag.plan.factor,d=(b.max[a]-b.min[a])*(f-1); if(a===1)b.max[a]+=d;else{b.min[a]-=d/2;b.max[a]+=d/2;}}
+  const c=b.min.map((x,i)=>(x+b.max[i])/2);
+  const positions=[],panelBox=archPanel.getBoundingClientRect();
+  archHandles.forEach((h,a)=>{
+    const p=c.slice(); p[a]=a===2&&camera.position.z<c[2]?b.min[a]:a===0&&camera.position.x<c[0]?b.min[a]:b.max[a];
+    let [x,y]=archProjection(p), left=innerWidth<500?78:95;
+    x=Math.max(left,Math.min(innerWidth-30,x)); y=Math.max(194,Math.min(innerHeight-154,y));
+    if(x+24>panelBox.left&&y-24<panelBox.bottom&&y+24>panelBox.top)y=Math.min(innerHeight-66,panelBox.bottom+28);
+    for(const [px,py] of positions)if(Math.hypot(px-x,py-y)<52){if(y+54<innerHeight-90)y+=54;else x=Math.max(left,x-54);}
+    positions.push([x,y]);h.style.left=x+'px';h.style.top=y+'px';
+    h.setAttribute('aria-valuenow',(b.max[a]-b.min[a]).toFixed(2));h.setAttribute('aria-valuetext',(b.max[a]-b.min[a]).toFixed(2)+' metres');
+  });
+  $('arch-size').textContent=b.max.map((x,i)=>(x-b.min[i]).toFixed(1)).join(' × ')+' m';
+}
+function archSet(open){
+  if(archDrag)return; archOpen=open;closePops();stopAnim();fling=null;
+  if(open){if(sel)clearSel();archPlanes=null;archSync();if(archSections.some(s=>s.id==='tower')){archId='tower';archSel.value=archId;}}
+  dirty=true;archDraw();
+}
+archBtn.onclick=()=>archSet(!archOpen);
+$('arch-close').onclick=()=>archSet(false);
+archSel.onchange=()=>{if(!archDrag){archId=archSel.value;archDraw();dirty=true;}};
+function archPreview(J,f){
+  const plan=architecturePlan(doc,archId,J.axis,f); if(!plan)return;J.plan=plan;
+  for(const {id,s,t} of plan.items){const o=objs.get(id);if(!o)continue;const m=new THREE.Matrix4().makeScale(...s).setPosition(...t);o.group.matrix.copy(J.matrices.get(id)).premultiply(m);o.group.matrixWorldNeedsUpdate=true;}
+  dirty=true;archDraw();
+}
+function archFinish(commit){
+  const J=archDrag;if(!J)return;archDrag=null;archSel.disabled=false;
+  if(doc===J.doc&&doc.planes===J.planes){
+    placeAll();
+    if(commit&&Math.abs(J.plan.factor-1)>.006){snapshot();applyArchitecture(doc,J.plan);rebuildAll();updateUI();save();}
+  }
+  archPlanes=null;dirty=true;archDraw();
+}
+function archStep(axis,f){
+  if(archDrag)return;const p=architecturePlan(doc,archId,axis,f);if(!p||Math.abs(p.factor-1)<.006)return;
+  snapshot();applyArchitecture(doc,p);rebuildAll();updateUI();save();archPlanes=null;dirty=true;archDraw();
+}
+archHandles.forEach((h,axis)=>{
+  h.onpointerdown=e=>{
+    if(archDrag||e.button!==0)return;e.preventDefault();e.stopPropagation();closePops();stopAnim();fling=null;h.setPointerCapture(e.pointerId);
+    const plan=architecturePlan(doc,archId,axis,1);if(!plan)return;const b=plan.section, c=b.min.map((x,i)=>(x+b.max[i])/2),end=c.slice();
+    const sign=axis===0&&camera.position.x<c[0]||axis===2&&camera.position.z<c[2]?-1:1;
+    end[axis]=sign<0?b.min[axis]:b.max[axis];const [x0,y0]=archProjection(c),[x1,y1]=archProjection(end),dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);
+    archDrag={doc,planes:doc.planes,axis,id:e.pointerId,x:e.clientX,y:e.clientY,dx:L>12?dx/L:axis===1?0:1,dy:L>12?dy/L:axis===1?-1:0,k:Math.max(35,L*(axis===1?2:1)),plan,matrices:new Map([...objs].map(([id,o])=>[id,o.group.matrix.clone()]))};
+    archSel.disabled=true;
+  };
+  h.onpointermove=e=>{const J=archDrag;if(!J||J.id!==e.pointerId)return;e.preventDefault();if(J.doc!==doc||J.planes!==doc.planes){archFinish(false);return;}archPreview(J,1+((e.clientX-J.x)*J.dx+(e.clientY-J.y)*J.dy)/J.k);};
+  h.onpointerup=e=>{if(archDrag?.id===e.pointerId)archFinish(true);};
+  h.onpointercancel=h.onlostpointercapture=e=>{if(archDrag?.id===e.pointerId)archFinish(false);};
+  h.onkeydown=e=>{if(['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','+','-'].includes(e.key)){e.preventDefault();e.stopPropagation();archStep(axis,['ArrowUp','ArrowRight','+'].includes(e.key)?1.05:.95);}};
+});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&archOpen){if(archDrag)archFinish(false);else archSet(false);}});
+let archTap=null;
+canvas.addEventListener('pointerdown',e=>{if(archOpen&&!archDrag&&!archTap)archTap={id:e.pointerId,x:e.clientX,y:e.clientY};else archTap=null;});
+canvas.addEventListener('pointerup',e=>{const T=archTap;archTap=null;if(!archOpen||!T||T.id!==e.pointerId||Math.hypot(e.clientX-T.x,e.clientY-T.y)>8)return;const hit=pageUnder(e.clientX,e.clientY);const id=hit.wall&&towerGroup(hit.pl);if(id&&archSections.some(s=>s.id===id)){archId=id;archSel.value=id;archDraw();dirty=true;}});
+canvas.addEventListener('pointercancel',()=>archTap=null);
+addEventListener('blur',()=>archFinish(false));
+document.addEventListener('pointerdown',e=>{if(archOpen&&!archDrag&&e.target.closest('.rail,.learn-dock,.tpl-dock,.tpl-strip'))archSet(false);},true);
+
 let keptLight = '';
 function frame(now) { if (inXR) { requestAnimationFrame(frame); return; } if (turntable) { if (spinT) { cam.theta += Math.min(0.05, (now - spinT) / 1000) * 0.32; applyCamera(); dirty = true; } spinT = now; } stepAnim(now); stepFling(now); stepGoal(now); stepLens(now); if (dirty && !$('light-card').hidden) drawLightDial();
   const mv = now - lastMove < 160;
   // the city and ready buildings have thousands of marks: there each page stays one mesh all the time, not only while the view moves
   const keep = !!doc && (cityMode || !!doc.tpl) && !doc.neon; if (keep && batched && keptLight !== lightKey()) setBatched(false); keptLight = keep ? lightKey() : '';
   if ((mv || keep) && !batched && gl && !sel && (!live || keep) && doc && !doc.neon) setBatched(true); else if (!mv && !keep && batched) setBatched(false);
-  if (dirty && !window.__cityHold) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
+  if (dirty && !window.__cityHold) { mapCurved(); renderFrame(); drawGizmo(); drawJoy(); archDraw(); if (doc.vp) drawVP(); dirty = false; } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 window.__surface = { get doc() { return doc; }, cam, pose: (t, r, theta, phi) => { stopAnim(); fling = null; cam.target.set(...t); cam.r = r; cam.theta = theta; cam.phi = phi; applyCamera(); }, quickLook: () => quickLook(), arGroups: () => arGroups(), get arXR() { return arXR; }, setLens: (l) => setLens(l), get fov() { return camera.fov; }, lightCard: (o) => lightCard(o), pickColour: (x, y) => pickColour(x, y), batch: (on) => setBatched(on), setSmooth: (on) => { smoothOn = on; stopGoal(); }, get goal() { return camGoal && { r: camGoal.r, t: camGoal.t.toArray() }; }, get gliding() { return !!glide; }, frameStats: () => { const a = performance.now(); mapCurved(); const b = performance.now(); renderFrame(); const c = performance.now(); const i = renderer.info ? renderer.info.render : {}; return { mapMs: b - a, renderMs: c - b, calls: i.calls, tris: i.triangles, meshes: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh || o.isLine) n++; }); return n; })() }; }, STAMPS, CHAINS, exportGLB, addShape, SHAPES, loadDoc: (d) => restore(JSON.stringify(d)), hitAt: (x, y) => doc.planes.map((pl) => { const h = hitPlane(pl, x, y); return [pl.kind, h && (h.grazing ? "graze" : [h.u, h.v])]; }), setActive: (id) => { setActive(id); styleActive(); updateUI(); }, primPoint: (u, v) => surfOf(activePlane()).f(u, v).toArray(), bucketAt: (u, v) => bucketAt(activePlane(), [u, v], { t: 'fill', c: doc.color, o: doc.opacity }), perfectView, tapShortcut, setGuide: (a, o) => setGuide(a, o), toClient: (u, v) => toClient(activePlane(), u, v), project: (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, orbit: (dx, dy) => orbit(dx, dy), setTool, faceActive, view3D,

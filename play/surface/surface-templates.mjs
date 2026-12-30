@@ -243,7 +243,7 @@ export const templateOf = (id) => TEMPLATES.find((t) => t.id === id) || null;
 export function changes(doc) {
   const g = new Set(), u = new Set(), c = new Set(); let own = 0; if (!doc || !doc.tpl) return 0;
   for (const p of doc.planes) for (const s of p.strokes) { if (s.m) c.add('m' + s.g); if (s.g && s.g[0] === 't') g.add(s.g); else if (s.g) u.add(s.g); else if (!s.L) own++; if (s.e) c.add(p.id + ':' + (s.g || 'b') + s.c); }
-  return own + u.size + c.size + Math.max(0, doc.tpl.g - g.size);
+  return own + u.size + c.size + Math.max(0, doc.tpl.g - g.size) + Object.values(doc.tpl.arch || {}).filter(v => v === true).length;
 }
 // the parts an artist can add
 export const PARTS = [
