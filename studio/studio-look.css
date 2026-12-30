@@ -303,3 +303,18 @@ html,body,.app{overscroll-behavior:none}
 .ref-panel .ref-file{gap:6px}.ref-panel .ref-file button{flex:1;white-space:normal}
 .ref-check{display:flex;min-height:44px;align-items:center;gap:8px}.ref-check input{width:20px;height:20px;accent-color:var(--accent)}
 #ref-move-controls{max-width:calc(100% - 16px);gap:8px}#ref-move-controls span{font-size:12px;padding-left:6px}
+
+/* Restore direct project access on narrow phones without shrinking the 44px targets.
+   New page remains in Export; use labelled Export and keep the canvas unobstructed. */
+@media(max-width:759px){
+ html:not(.city-context) .app .bar.top #page-group{display:flex;flex:0 0 44px;min-width:44px;justify-content:center}
+ html:not(.city-context) .app .bar.top #page-group #new-page{display:none}
+ html:not(.city-context) .app .bar.top #page-group #open-project-shortcut{width:44px;min-width:44px;padding:0}
+ html:not(.city-context) .app .bar.top [data-sheet=file]{flex-direction:column;gap:1px;padding:0;min-height:44px}
+ html:not(.city-context) .app .bar.top [data-sheet=file] .file-label{display:inline!important;font-size:10px;line-height:1.1}
+}
+@media(max-width:355px){
+ html:not(.city-context) .app .bar.top #focus-canvas{display:none!important}
+ html:not(.city-context) .app .bar.top [data-sheet=file] svg{display:none!important}
+ html:not(.city-context) .app .bar.top .grp:not(#page-group){flex:1 1 88px;min-width:88px}
+}
