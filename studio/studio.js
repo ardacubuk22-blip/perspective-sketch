@@ -1,4 +1,4 @@
-import {initialReference,normalizeReference,decodeReference,paintReference,moveReference} from './studio-reference.mjs?v=architecture-pro-3';
+import {initialReference,normalizeReference,decodeReference,paintReference,moveReference} from './studio-reference.mjs?v=architecture-pro-3-webkit1';
 import {calibrate,validScale,measurement,formatLength,exactLine,dimensionQuad,symbolQuad,validSymbol,SYMBOLS} from './studio-pro-drafting.mjs?v=architecture-pro-3';
 import {sheetPDF} from './studio-sheet-pdf.mjs?v=architecture-pro-3';
 import {MATERIALS,ARCH_PRESETS,validLabel,labelBox,fontFor} from './studio-architecture-pro.mjs';
@@ -19,12 +19,12 @@ import {openLibrary,record} from './studio-library.mjs';
 import { guideNet, constrainLine } from './studio-geometry.mjs?v=net-1';
 import { graphiteSegment } from './studio-graphite-ruler.mjs';
 import { curvedGuides, curvedAnchors, constrainCurve } from './studio-curved-guides.mjs?v=net-1';
-import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=architecture-pro-3';
+import { createLayerStudio, STORAGE_KEY } from './studio-layers.mjs?v=architecture-pro-3-webkit1';
 import { validatePressureCurve, mapPressure } from './studio-stabilize.mjs';
 import { rulerLine, rectangle, ellipse, circle, perspectiveBox, measureLine } from './studio-precision.mjs';
 import { ART_BRUSHES, STAMPS, CHAINS, PAPER_LIST, fillPaper } from './studio-brushes.mjs?v=1';
 import { boxOf, lassoPick, tapPick, matrix, transformSelection, recolour, pushStrokes } from './studio-select.mjs?v=architecture-pro-3';
-import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=architecture-pro-3';
+import { PAPER, DEFAULT_WIDTH, affine, makeCanvas, sizeCanvas, paintStroke, renderLayer, compositeLayers, renderDocument } from './studio-render.mjs?v=architecture-pro-3-webkit1';
 
 // Page shape: a saved drawing keeps its own page; a new drawing gets the portrait shape closest to the screen,
 // so phones open a tall page that fills the view instead of a small sheet floating in empty space.
