@@ -144,7 +144,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
  #sheet-file:has(#project-list:not([hidden])){position:fixed;inset:8px;max-height:none;width:auto;z-index:12}
 }
 </style>
-<link rel="stylesheet" href="./studio-look.css?v=architecture-pro-2">
+<link rel="stylesheet" href="./studio-look.css?v=architecture-pro-3-narrow2">
 <link rel="stylesheet" href="./perspective-coach.css?v=1"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -207,6 +207,7 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
   <main>
     <div id="view" role="application" tabindex="0" aria-label="Drawing page, 1200 by 1600 units. Plus and minus zoom, 0 fits the page, square brackets rotate. In Fill Area: arrows move the cursor, Space adds a corner, Enter fills."></div>
     <div class="area-controls" id="area-controls" role="group" aria-label="Fill area controls" hidden><button type="button" class="bordered" id="area-apply">Fill</button><button type="button" class="bordered" id="area-back">Last point</button><button type="button" class="bordered" id="area-cancel">Cancel</button></div>
+    <div class="area-controls" id="ref-move-controls" role="group" aria-label="Position reference" hidden><span>Drag reference to position</span><button id="ref-move-done" class="bordered">Done</button></div>
     <div class="area-controls" id="pro-controls" role="group" aria-label="Precision drafting" hidden><output id="pro-readout" aria-live="polite">Ready</output><button type="button" id="pro-cancel" class="bordered">Cancel</button></div>
     <div class="zoom-strip" id="zoom-strip" role="group" aria-label="Zoom" hidden><button id="zoom-out" aria-label="Zoom out">−</button><input id="zoom-range" type="range" min="-1.4" max="3.2" step="0.01" aria-label="Zoom"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-fit">Fit</button></div>
     <div class="area-controls" id="clean-pill" role="group" aria-label="Quick tools" hidden><button id="clean-undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button><button id="clean-erase" aria-label="Eraser" aria-pressed="false"><svg class="i"><use href="#i-eraser"/></svg></button><button id="clean-show" class="ok">Show tools</button></div>
@@ -272,6 +273,17 @@ input.hex{width:110px;min-height:44px;border:1px solid var(--line);border-radius
 
     <section class="sheet" id="sheet-tools" hidden aria-label="Tools">
       <div class="sh"><h2>Tools</h2><button data-close aria-label="Close tools"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <details class="ref-panel" id="reference-panel">
+        <summary><span>Reference &amp; tracing</span><span id="ref-status">No image</span></summary>
+        <div class="row ref-file"><button type="button" class="bordered" id="ref-import">Import image</button><input type="file" id="ref-file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="bordered" id="ref-remove" disabled>Remove</button></div>
+        <div id="ref-settings" hidden>
+          <div class="field"><label for="ref-opacity">Opacity</label><input type="range" id="ref-opacity" min="5" max="100" step="5" value="45"><output id="ref-opacity-out">45%</output></div>
+          <div class="field"><label for="ref-scale">Size</label><input type="range" id="ref-scale" min="25" max="300" step="5" value="100"><output id="ref-scale-out">100%</output></div>
+          <div class="pro-grid"><button class="bordered" id="ref-move">Move reference</button><button class="bordered" id="ref-fit">Fit &amp; center</button><button class="bordered" id="ref-rotate">Rotate 90°</button><button class="bordered" id="ref-toggle" aria-pressed="true">Hide reference</button></div>
+          <label class="ref-check"><input type="checkbox" id="ref-export"> Include image in PNG/PDF</label>
+        </div>
+        <p class="muted">JPEG, PNG or WebP. Stored on this device and in project backups; excluded from PNG/PDF by default and always excluded from city and process video.</p>
+      </details>
       <section class="pro-quick" aria-label="Architecture quick tools">
       <div class="pro-quick-title"><h3>Architecture workspace</h3><output id="pro-scale-readout">Not calibrated</output></div>
       <div class="pro-grid" role="group" aria-label="Drawing shortcuts">
@@ -451,7 +463,7 @@ if (document.documentElement.dataset.gate) {
     ? '<div><h1 id="gate-h">Studio is coming soon</h1><p>This preview is for grown-up artists for now. Your Kids world has everything ready to draw.</p><a href="../">Back to my world</a></div>'
     : '<div><h1 id="gate-h">Check your learning mode</h1><p>We could not read your saved settings. Return to Perspective Sketch. Your saved data has not been changed.</p><a href="../">Back to Perspective Sketch</a></div>';
   document.body.append(g); g.querySelector('a').focus();
-} else { import('./studio.js?v=architecture-pro-2').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
+} else { import('./studio.js?v=architecture-pro-3-webkit1').catch(() => { document.getElementById('hint').textContent = 'Studio could not load. Reconnect and reload this page.'; }); }
 </script>
 <script type="module" src="./practice-card.mjs?v=1"></script>
 <script>
